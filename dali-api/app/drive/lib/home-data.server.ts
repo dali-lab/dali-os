@@ -1,4 +1,5 @@
 import { versionContentType } from "~/lib/file-type";
+import type { PageKind, Prisma, WorkspaceType } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { PAGE_ACCESS_SELECT, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
@@ -203,7 +204,124 @@ function matchesType(row: HomeSearchRow, type: string): boolean {
   return row.kind === type;
 }
 
-/** Search across every space the viewer can open, then narrow by type, space, owner and modified date. */
+const SEARCH_PAGE = { ...PAGE_ROW, createdById: true } as const;
+const SEARCH_FILE = {
+  id: true, title: true, updatedAt: true, projectId: true, workspaceType: true, workspaceId: true, folderPageId: true, linkAccess: true, linkPermission: true,
+  currentVersion: { select: { fileName: true, contentType: true, uploadedById: true } },
+} as const;
+
+const drivePagesFor = (userId: string) =>
+  ({
+    archivedAt: null,
+    kind: { in: DRIVE_PAGE_KINDS },
+    NOT: { parent: { kind: "Notebook" } },
+    OR: [{ workspaceType: { not: "Member" } }, { workspaceId: userId }],
+  }) satisfies Prisma.PageWhereInput;
+
+/** Pages and files whose title or text matches `q`. */
+async function matching(userId: string, q: string, ownerId: string | undefined, request: Request) {
+  const [content, titles] = await Promise.all([
+    searchPageContent(q, SEARCH_LIMIT, ownerId),
+    searchDriveTitles({ userId, q, termId: null, request, limit: SEARCH_LIMIT, ownerId }),
+  ]);
+  const snippets = new Map(content.map((h) => [h.pageId, h.snippet]));
+  const ids = [...new Set([...content.map((h) => h.pageId), ...titles.map((t) => t.id)])];
+  if (ids.length === 0) return { pages: [], files: [], snippets };
+  const [pageRows, fileRows] = await Promise.all([
+    prisma.page.findMany({ where: { id: { in: ids }, ...drivePagesFor(userId) }, select: SEARCH_PAGE }),
+    prisma.projectFile.findMany({ where: { id: { in: ids }, archivedAt: null }, select: SEARCH_FILE }),
+  ]);
+  const [pages, files] = await Promise.all([viewablePages(userId, pageRows, request), filterViewableFiles(userId, fileRows, request)]);
+  return { pages, files, snippets };
+}
+
+const BROWSE_BATCH = 100;
+const BROWSE_BATCHES = 5;
+
+/** Reads newest first until enough rows are ones the viewer can open. */
+async function firstViewable<T>(read: (skip: number) => Promise<T[]>, viewable: (rows: T[]) => Promise<T[]>): Promise<T[]> {
+  const out: T[] = [];
+  for (let batch = 0; batch < BROWSE_BATCHES && out.length < SEARCH_LIMIT; batch++) {
+    const rows = await read(batch * BROWSE_BATCH);
+    out.push(...(await viewable(rows)));
+    if (rows.length < BROWSE_BATCH) break;
+  }
+  return out;
+}
+
+const KINDS_BY_TYPE: Record<string, PageKind[]> = {
+  whiteboard: ["Whiteboard"],
+  slides: ["Slides"],
+  form: ["Form"],
+  folder: ["Folder"],
+  doc: ["FreeForm", "Structured", "Notebook"],
+};
+const NAMED_SPACES: WorkspaceType[] = ["Project", "EducationOffering", "Member", "Core"];
+
+function pagesInSpace(space: string, userId: string): Prisma.PageWhereInput {
+  if (space === "all") return {};
+  if (space === "mine") return { workspaceType: "Member", workspaceId: userId };
+  if (space === "lab") return { workspaceType: { notIn: NAMED_SPACES } };
+  return { workspaceType: { in: ["Project", "EducationOffering"] }, workspaceId: space };
+}
+
+function filesInSpace(space: string, userId: string): Prisma.ProjectFileWhereInput {
+  if (space === "all") return {};
+  if (space === "mine") return { projectId: null, workspaceType: "Member", workspaceId: userId };
+  if (space === "lab") return { projectId: null, OR: [{ workspaceType: null }, { workspaceType: { notIn: NAMED_SPACES } }] };
+  return { OR: [{ projectId: space }, { workspaceType: { in: ["Project", "EducationOffering"] }, workspaceId: space }] };
+}
+
+/** The newest pages and files the filters allow, for a search with no words in it. */
+async function newest(userId: string, filters: HomeSearchFilters, ownerId: string | undefined, since: Date | null, request: Request) {
+  const owner = ownerId ?? (filters.owner === "others" ? { not: userId } : undefined);
+  const updatedAt = since ? { gte: since } : undefined;
+  const page = { orderBy: [{ updatedAt: "desc" as const }, { id: "asc" as const }], take: BROWSE_BATCH };
+  const [pages, files] = await Promise.all([
+    filters.type === "file"
+      ? []
+      : firstViewable(
+          (skip) =>
+            prisma.page.findMany({
+              ...page,
+              skip,
+              where: {
+                ...drivePagesFor(userId),
+                ...(filters.type === "all" ? {} : { kind: { in: KINDS_BY_TYPE[filters.type] ?? [] } }),
+                createdById: owner,
+                updatedAt,
+                AND: [pagesInSpace(filters.space, userId)],
+              },
+              select: SEARCH_PAGE,
+            }),
+          (rows) => viewablePages(userId, rows, request),
+        ),
+    filters.type !== "all" && filters.type !== "file"
+      ? []
+      : firstViewable(
+          (skip) =>
+            prisma.projectFile.findMany({
+              ...page,
+              skip,
+              where: {
+                archivedAt: null,
+                OR: [{ workspaceType: null }, { workspaceType: { not: "Member" } }, { workspaceId: userId }],
+                ...(owner ? { currentVersion: { uploadedById: owner } } : {}),
+                updatedAt,
+                AND: [filesInSpace(filters.space, userId)],
+              },
+              select: SEARCH_FILE,
+            }),
+          (rows) => filterViewableFiles(userId, rows, request),
+        ),
+  ]);
+  return { pages, files, snippets: new Map<string, string>() };
+}
+
+/**
+ * Search across every space the viewer can open, narrowed by type, space, owner and modified date.
+ * With no words, the newest items the filters allow.
+ */
 export async function searchHome({
   userId,
   q,
@@ -218,24 +336,10 @@ export async function searchHome({
   now?: Date;
 }): Promise<HomeSearchRow[]> {
   const ownerId = filters.owner === "me" ? userId : filters.owner === "all" || filters.owner === "others" ? undefined : filters.owner;
-  const [content, titles] = await Promise.all([
-    searchPageContent(q, SEARCH_LIMIT, ownerId),
-    searchDriveTitles({ userId, q, termId: null, request, limit: SEARCH_LIMIT, ownerId }),
-  ]);
-  const snippets = new Map(content.map((h) => [h.pageId, h.snippet]));
-  const ids = [...new Set([...content.map((h) => h.pageId), ...titles.map((t) => t.id)])];
-  if (ids.length === 0) return [];
-  const [pageRows, fileRows] = await Promise.all([
-    prisma.page.findMany({
-      where: { id: { in: ids }, archivedAt: null, kind: { in: DRIVE_PAGE_KINDS }, NOT: { parent: { kind: "Notebook" } }, OR: [{ workspaceType: { not: "Member" } }, { workspaceId: userId }] },
-      select: { ...PAGE_ROW, createdById: true },
-    }),
-    prisma.projectFile.findMany({
-      where: { id: { in: ids }, archivedAt: null },
-      select: { id: true, title: true, updatedAt: true, projectId: true, workspaceType: true, workspaceId: true, folderPageId: true, linkAccess: true, linkPermission: true, currentVersion: { select: { fileName: true, contentType: true, uploadedById: true } } },
-    }),
-  ]);
-  const [pages, files] = await Promise.all([viewablePages(userId, pageRows, request), filterViewableFiles(userId, fileRows, request)]);
+  const days = MODIFIED_DAYS[filters.modified] ?? null;
+  const since = days === null ? null : new Date(now.getTime() - days * 86_400_000);
+  const { pages, files, snippets } = q ? await matching(userId, q, ownerId, request) : await newest(userId, filters, ownerId, since, request);
+  if (pages.length === 0 && files.length === 0) return [];
   const label = await spaceLabels([...pages, ...files.map((f) => ({ workspaceType: f.workspaceType ?? "Lab", workspaceId: f.workspaceId, projectId: f.projectId }))], userId);
   const ownerIds = [...new Set([...pages.flatMap((p) => p.createdById ?? []), ...files.flatMap((f) => f.currentVersion?.uploadedById ?? [])])];
   const owners = ownerIds.length ? await prisma.user.findMany({ where: { id: { in: ownerIds } }, select: { id: true, firstName: true, lastName: true } }) : [];
@@ -260,13 +364,11 @@ export async function searchHome({
       };
     }),
   ];
-  const days = MODIFIED_DAYS[filters.modified] ?? null;
-  const since = days === null ? 0 : now.getTime() - days * 86_400_000;
   return rows
     .filter((r) => matchesType(r, filters.type))
     .filter((r) => filters.space === "all" || r.spaceKey === filters.space)
     .filter((r) => (ownerId ? r.ownerId === ownerId : filters.owner === "all" || r.ownerId !== userId))
-    .filter((r) => new Date(r.at).getTime() >= since)
+    .filter((r) => !since || new Date(r.at) >= since)
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, SEARCH_LIMIT);
 }

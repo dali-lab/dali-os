@@ -248,7 +248,9 @@ describe("HomePanel", () => {
 
   it("still filters to your own items without looking anyone up", async () => {
     const urls = await mountWithPeople();
+    expect(urls().some((u) => u.startsWith("/api/drive/home-search"))).toBe(false);
     await pickFilter("Owner", "Owned by you");
+    expect(urls().filter((u) => u.startsWith("/api/drive/home-search"))).toEqual(["/api/drive/home-search?q=&type=all&space=all&owner=me&modified=any"]);
     expect(appliedFilters()).toEqual({ Owner: "Owned by you" });
     expect(urls().some((u) => u.startsWith("/api/mentions"))).toBe(false);
   });

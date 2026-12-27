@@ -13,6 +13,8 @@ import { choiceFilter, FilterBar } from "~/components/FilterBar";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { relativeTime } from "~/lib/relative-time";
 import {
+  hasHomeFilter,
+  HOME_MIN_QUERY,
   meetingWhen,
   NO_HOME_FILTERS,
   type HomeData,
@@ -153,8 +155,9 @@ function SearchSection({ spaces, onOpen, actions }: { spaces: SpaceLink[]; onOpe
     for (const set of [setType, setSpace, setOwner, setModified]) set("");
   };
   const setFilter = { type: setType, space: setSpace, owner: setOwner, modified: setModified };
-  const q = useDebounced(query.trim(), 300);
-  const url = useMemo(() => (q.length >= 2 ? `/api/drive/home-search?${new URLSearchParams({ q, ...filters })}` : null), [q, filters]);
+  const typed = useDebounced(query.trim(), 300);
+  const q = typed.length < HOME_MIN_QUERY ? "" : typed;
+  const url = useMemo(() => (q || hasHomeFilter(filters) ? `/api/drive/home-search?${new URLSearchParams({ q, ...filters })}` : null), [q, filters]);
   const results = useFetchedJson<{ rows: HomeSearchRow[] }>(url);
   const spaceOptions = [
     { value: "mine", label: "My Drive" },

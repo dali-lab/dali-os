@@ -73,6 +73,15 @@ describe("GET /api/drive/home-search", () => {
     expect(vi.mocked(searchHome).mock.calls[1][0].filters).toEqual({ type: "all", space: "all", owner: "all", modified: "any" });
   });
 
+  it("lists by filter alone, dropping a query too short to search", async () => {
+    vi.mocked(searchHome).mockResolvedValue([]);
+    await get(searchLoader, "/?owner=u9");
+    await get(searchLoader, "/?q=a&type=slides");
+    expect(vi.mocked(searchHome).mock.calls.map(([c]) => [c.q, c.filters.owner, c.filters.type])).toEqual([["", "u9", "all"], ["", "all", "slides"]]);
+    await get(searchLoader, "/?type=bogus&modified=decade");
+    expect(searchHome).toHaveBeenCalledTimes(2);
+  });
+
   it("passes a person's id through as the owner", async () => {
     vi.mocked(searchHome).mockResolvedValue([]);
     await get(searchLoader, "/?q=plan&owner=u9");

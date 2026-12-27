@@ -192,6 +192,10 @@ export function meetingWhen(
 export type HomeSearchFilters = { type: string; space: string; owner: string; modified: string };
 export const NO_HOME_FILTERS: HomeSearchFilters = { type: "all", space: "all", owner: "all", modified: "any" };
 
+/** A search needs this many letters; with fewer, only the filters count. */
+export const HOME_MIN_QUERY = 2;
+export const hasHomeFilter = (filters: HomeSearchFilters) =>
+  (Object.keys(NO_HOME_FILTERS) as (keyof HomeSearchFilters)[]).some((key) => filters[key] !== NO_HOME_FILTERS[key]);
 export const MODIFIED_DAYS: Record<string, number | null> = { any: null, week: 7, month: 30, year: 365 };
 
 // ── Past ────────────────────────────────────────────────────────────────────
