@@ -8,6 +8,8 @@ import { Tabs } from "~/components/ui/Tabs";
 import { CalendarsPanel } from "~/calendar/components/CalendarsPanel";
 import { ClassesManagerBody } from "~/calendar/components/ClassesManager";
 import { WorkingHoursCard } from "~/calendar/components/settings-cards";
+import { useDialog } from "~/components/ui/dialog";
+import { DISCARD_CHANGES } from "~/components/ui/dialog-context";
 import type { LoaderData } from "~/calendar/lib/types";
 
 // Everything that configures the Calendar page, behind the toolbar's one
@@ -57,14 +59,20 @@ export function CalendarSettingsModal({
   initialSection?: SectionId;
 }) {
   const [section, setSection] = useState<SectionId>(initialSection);
+  const [hoursDirty, setHoursDirty] = useState(false);
+  const { confirm } = useDialog();
   const { panel, cardPad } = useOsChrome();
   const active = SECTIONS.find((s) => s.id === section)!;
+  const openSection = async (id: SectionId) => {
+    if (id !== section && (!hoursDirty || (await confirm(DISCARD_CHANGES)))) setSection(id);
+  };
 
   return (
     <Modal
       open
       onClose={onClose}
       labelledBy={TITLE_ID}
+      isDirty={hoursDirty || undefined}
       // `!p-0` + flex column: the split pane owns its own padding, and the
       // rail has to reach the card's edges to read as a rail.
       containerClassName={modalCardClass("full", "h-[80vh] max-h-[calc(100vh-3rem)] flex flex-col overflow-hidden os-modal-card--flush")}
@@ -89,7 +97,7 @@ export function CalendarSettingsModal({
               <button
                 key={s.id}
                 type="button"
-                onClick={() => setSection(s.id)}
+                onClick={() => void openSection(s.id)}
                 aria-current={s.id === section}
                 className={cn(
                   "flex w-full items-center gap-2 rounded-os-item px-2.5 py-2 text-left text-sm transition-colors",
@@ -113,7 +121,7 @@ export function CalendarSettingsModal({
             items={SECTIONS.map((s) => ({
               label: s.label,
               active: s.id === section,
-              onClick: () => setSection(s.id),
+              onClick: () => void openSection(s.id),
             }))}
           />
 
@@ -134,6 +142,7 @@ export function CalendarSettingsModal({
             <WorkingHoursCard
               workingHours={data.workingHours}
               hasPersisted={data.hasPersistedWorkingHours}
+              onDirtyChange={setHoursDirty}
             />
           )}
         </div>

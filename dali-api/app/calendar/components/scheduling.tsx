@@ -1,5 +1,4 @@
 import { SkeletonRows } from "~/components/ui/Skeleton";
-import { StatusMark } from "~/components/ui/Pill";
 import { buttonClasses } from "~/components/ui/Button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -17,12 +16,11 @@ import {
   useRole,
   FloatingPortal,
 } from "@floating-ui/react";
-import { Combobox, type SelectOption } from "~/components/ui/floating";
 import { PersonLabel } from "~/components/ui/PersonPicker";
 import { usePanelClass } from "~/components/ui/floating/os-styles";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { fullName, formatSessionWhen } from "~/lib/display";
+import { formatDateRange, formatTimeOnly, fullName } from "~/lib/display";
 import type { RsvpStatus } from "~/calendar/lib/types";
 import { isGuestEmail } from "~/calendar/lib/guest-emails";
 import {
@@ -32,6 +30,10 @@ import {
 import {
   WeekGrid, BlockBlock, useRefreshOnFocus, workingHoursStripeLayer,
 } from "~/calendar/components/WeekGrid";
+import { AvailabilityProbe } from "~/calendar/components/AvailabilityProbe";
+import type { AvailabilityNames } from "~/calendar/components/AvailabilityNamesList";
+import { BestTimes, MAX_LENGTH, MIN_LENGTH } from "~/calendar/components/BestTimes";
+import { WhoIsFree, type PeopleAt, type Person } from "~/calendar/components/WhoIsFree";
 import { isoToZonedLocal, zonedLocalToIso } from "~/calendar/lib/composer-fields";
 import { buildGridDays } from "~/calendar/lib/layers";
 import { getZonedHourFraction, zonedDayStartUtc, zonedWallTimeUtc } from "~/lib/timezone";
@@ -482,104 +484,12 @@ export function ParticipantPicker({
   );
 }
 
-// "Find best times" search parameters: candidate starts every 15 min within an
-// 8am–9pm band — wide enough for DALI's daytime and evening meetings, tight
-// enough that a dead-of-night gap (everyone's calendar is empty at 3am) never
-// ranks as "everyone free" — and the top 3 distinct suggestions.
+// Candidate starts for the best times: every 15 minutes from 8am to 9pm, so an
+// empty 3am never ranks as "everyone free".
 const OPTIMAL_BAND_START_HOUR = 8;
 const OPTIMAL_BAND_END_HOUR = 21;
 const OPTIMAL_STEP_MINUTES = 15;
 const OPTIMAL_MAX_RESULTS = 3;
-const OPTIMAL_DURATIONS = [15, 30, 45, 60, 90];
-// Bounds for a typed custom length (matches the MCP optimizer's duration range).
-const OPTIMAL_MIN_MINUTES = 5;
-const OPTIMAL_MAX_MINUTES = 480;
-
-export type SlotSuggestions = { slots: RankedSlot[]; knownCount: number };
-
-// Rank colors for suggestions, shared by the grid's dotted outlines and the
-// form's buttons so each time reads as the same suggestion in both places.
-// Picked to stay legible over the green availability gradient.
-const SUGGESTION_COLORS = [
-  {
-    dot: "bg-[var(--os-role-violet-ink)]",
-    border: "border-[var(--os-role-violet-ink)]",
-    fill: "bg-[var(--os-role-violet-ink)]/20",
-  },
-  {
-    dot: "bg-[var(--os-role-cyan-ink)]",
-    border: "border-[var(--os-role-cyan-ink)]",
-    fill: "bg-[var(--os-role-cyan-ink)]/20",
-  },
-  {
-    dot: "bg-os-amber",
-    border: "border-os-amber",
-    fill: "bg-os-amber/20",
-  },
-];
-
-function optimalSlotLabel(s: RankedSlot, tz: string): string {
-  return formatSessionWhen(new Date(s.startMs), new Date(s.endMs), tz);
-}
-
-// The ranked "best times" as clickable pills, colour-matched to the grid's
-// dotted outlines (SUGGESTION_COLORS). Picking one fills the meeting's start +
-// end. Rendered by whichever surface owns the create form (the create modal),
-// fed the grid's suggestions via ScheduleWeekGrid's onSuggestionsChange.
-export function OptimalTimePills({
-  suggestions,
-  timezone,
-  selectedStartLocal,
-  onPick,
-  label = "Best times",
-}: {
-  suggestions: SlotSuggestions | null;
-  timezone: string;
-  selectedStartLocal?: string;
-  onPick: (startLocal: string, endLocal: string) => void;
-  label?: string;
-}) {
-  const toLocal = (ms: number) => isoToZonedLocal(new Date(ms).toISOString(), timezone);
-  if (!suggestions || suggestions.slots.length === 0) return null;
-  return (
-    <div>
-      <span className="mb-1.5 block text-xs font-semibold text-foreground">{label}</span>
-      <div className="flex flex-wrap gap-1.5">
-        {suggestions.slots.map((s, i) => {
-          const active = selectedStartLocal === toLocal(s.startMs);
-          const allFree = s.freeCount === suggestions.knownCount;
-          return (
-            <button
-              key={s.startMs}
-              type="button"
-              onClick={() => onPick(toLocal(s.startMs), toLocal(s.endMs))}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium text-foreground transition-colors",
-                active
-                  ? "border-os-accent-ink bg-os-accent-ink/10 ring-1 ring-os-accent-ink"
-                  : "border-border bg-os-field hover:bg-muted/50",
-              )}
-            >
-              <span
-                className={cn(
-                  "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-background",
-                  SUGGESTION_COLORS[i]?.dot,
-                )}
-              >
-                {i + 1}
-              </span>
-              <span>{optimalSlotLabel(s, timezone)}</span>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
-                {allFree && <StatusMark meaning="done" />}
-                {allFree ? "All free" : `${s.freeCount}/${suggestions.knownCount} free`}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 
 export function ScheduleWeekGrid({
   participantIds,
@@ -598,7 +508,6 @@ export function ScheduleWeekGrid({
   hideAvailability = false,
   weekNav,
   enableOptimalTimes = false,
-  onSuggestionsChange,
   availabilityUrl = "/api/calendar/group-availability",
   availabilityBody,
 }: {
@@ -638,13 +547,10 @@ export function ScheduleWeekGrid({
    */
   weekNav?: { onShift: (weeks: number) => void; onToday: () => void };
   /**
-   * Show a "Find best times" control above the grid that ranks the week's slots
-   * by participant availability. Off by default so the /calendar grid is
+   * Show the best times row above the grid. Off by default so the /calendar grid is
    * unchanged; the create/edit meeting modals turn it on.
    */
   enableOptimalTimes?: boolean;
-  /** Receives the ranked suggestions whenever they change (null when none apply). */
-  onSuggestionsChange?: (s: SlotSuggestions | null) => void;
   /** Where to POST for availability. Default is the member-directory endpoint;
    *  the partner portal points this at /api/partner/availability, which
    *  resolves participants server-side and never returns a perUser key. */
@@ -661,12 +567,13 @@ export function ScheduleWeekGrid({
   // this one participant's free intervals so you can read one person's
   // availability at a glance instead of the aggregate gradient.
   const [hoveredUserId, setHoveredUserId] = useState<string | null>(null);
+  const [pointedSlotMs, setPointedSlotMs] = useState<number | null>(null);
   // Length the "best times" ranking targets; seeds from the meeting's implied
   // duration.
   const [slotMinutes, setSlotMinutes] = useState<number>(() =>
     Number.isInteger(durationMinutes) &&
-    durationMinutes >= OPTIMAL_MIN_MINUTES &&
-    durationMinutes <= OPTIMAL_MAX_MINUTES
+    durationMinutes >= MIN_LENGTH &&
+    durationMinutes <= MAX_LENGTH
       ? durationMinutes
       : 30,
   );
@@ -924,49 +831,38 @@ export function ScheduleWeekGrid({
         })()
       : [];
 
-  // Compute the selected-slot overlay (rendered separately so we can show a
-  // hover popover with attending vs. unavailable participants).
-  type SelectedSlot = {
-    dow: number;
-    startHour: number;
-    duration: number;
-    available: UserOption[];
-    busy: UserOption[];
-    outsideHours: UserOption[];
-    unknown: UserOption[];
+  const usersById = new Map(users.map((u) => [u.id, u]));
+  const perUserById = new Map((data?.perUser ?? []).map((p) => [p.userId, p]));
+
+  const personOf = (id: string): Person => {
+    const user = usersById.get(id);
+    return { id, name: user ? userLabel(user) : id };
   };
-  let selectedSlot: SelectedSlot | null = null;
-  if (selectedRange && data?.perUser && participantIds.length > 0) {
-    const { dow, startHour, duration, startMs, endMs } = selectedRange;
-    const usersById = new Map(users.map((u) => [u.id, u]));
-    const perUserById = new Map(data.perUser.map((p) => [p.userId, p]));
-    const available: UserOption[] = [];
-    const busy: UserOption[] = [];
-    const outsideHours: UserOption[] = [];
-    const unknown: UserOption[] = [];
+
+  /** Everyone invited, by what they are doing for a whole slot. Someone with no
+   *  busy source is unknown, never free or busy. */
+  function peopleAt(startMs: number, endMs: number): PeopleAt {
+    const people: PeopleAt = { available: [], busy: [], outsideHours: [], unknown: [] };
     for (const uid of participantIds) {
-      const user = usersById.get(uid) ?? {
-        id: uid,
-        firstName: uid,
-        lastName: "",
-        daliEmail: null,
-      };
-      // No busy source → availability unknown; never counted free or busy.
-      if (!isKnown(uid)) {
-        unknown.push(user);
-        continue;
-      }
-      const status = slotStatus(
-        perUserById.get(uid) ?? { free: [], working: [] },
-        startMs,
-        endMs,
-      );
-      if (status === "available") available.push(user);
-      else if (status === "outsideHours") outsideHours.push(user);
-      else busy.push(user);
+      const status = isKnown(uid)
+        ? slotStatus(perUserById.get(uid) ?? { free: [], working: [] }, startMs, endMs)
+        : "unknown";
+      people[status].push(personOf(uid));
     }
-    selectedSlot = { dow, startHour, duration, available, busy, outsideHours, unknown };
+    return people;
   }
+
+  function namesAt(startMs: number, endMs: number): AvailabilityNames {
+    const { available, busy, outsideHours, unknown } = peopleAt(startMs, endMs);
+    const names = (people: Person[]) => people.map((p) => p.name);
+    return { available: names(available), busy: names(busy), outsideHours: names(outsideHours), unknown: names(unknown) };
+  }
+
+  const canProbe = !!data?.perUser && !hideAvailability && participantIds.length > 0;
+  const selectedSlot =
+    selectedRange && data?.perUser && participantIds.length > 0
+      ? { ...selectedRange, ...peopleAt(selectedRange.startMs, selectedRange.endMs) }
+      : null;
 
   // ── Aggregate mode (no perUser — the partner portal's endpoint) ──────────
   // Paint each day's free windows straight from the server's `days` buckets
@@ -1002,8 +898,8 @@ export function ScheduleWeekGrid({
   // ~/calendar/lib/optimal-times). Recomputed every render so it always matches
   // the current participants / week / length; nothing is auto-applied.
   // perUserFree is already known-only and sorted, and the day anchors come from
-  // the same cellMs the gradient uses, so each freeCount matches the "X/N free"
-  // the slot shows once picked.
+  // the same cellMs the gradient uses, so each freeCount matches the count the
+  // slot shows once picked.
   const suggestions: RankedSlot[] =
     enableOptimalTimes && !hideAvailability && !showingSelfOnly && knownCount > 0
       ? findOptimalSlots({
@@ -1018,28 +914,6 @@ export function ScheduleWeekGrid({
           minStartMs: Date.now(),
         })
       : [];
-  const suggestionsKey = suggestions.map((x) => `${x.startMs}-${x.endMs}-${x.freeCount}`).join(",");
-  useEffect(() => {
-    onSuggestionsChange?.(suggestions.length > 0 ? { slots: suggestions, knownCount } : null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [suggestionsKey, knownCount]);
-
-  // Length options for the Combobox: the presets, plus the current value when
-  // it's a typed custom one so the trigger can still render its label.
-  const durationOptions: SelectOption[] = (
-    OPTIMAL_DURATIONS.includes(slotMinutes)
-      ? OPTIMAL_DURATIONS
-      : [...OPTIMAL_DURATIONS, slotMinutes].sort((a, b) => a - b)
-  ).map((m) => ({ value: String(m), label: `${m} min` }));
-
-  // Accept a typed whole-minute length within bounds as a custom Combobox row.
-  const parseCustomMinutes = (q: string): SelectOption | null => {
-    if (!/^\d+$/.test(q)) return null;
-    const n = parseInt(q, 10);
-    if (n < OPTIMAL_MIN_MINUTES || n > OPTIMAL_MAX_MINUTES) return null;
-    return { value: String(n), label: `${n} min` };
-  };
-
   const weekGrid = (
     <WeekGrid
       days={days}
@@ -1105,28 +979,22 @@ export function ScheduleWeekGrid({
         const dayEndMs = cellMs(dayIdx, 24);
         return (
           <>
-            {suggestions.map((s, i) =>
+            {suggestions.map((s) =>
               s.startMs >= dayStartMs && s.startMs < dayEndMs ? (
                 <div
                   key={s.startMs}
+                  data-best-time={formatTimeOnly(new Date(s.startMs), timezone)}
+                  data-pointed={s.startMs === pointedSlotMs || undefined}
                   className={cn(
-                    "pointer-events-none absolute left-0.5 right-0.5 z-[2] rounded-md border-2 shadow-sm",
-                    SUGGESTION_COLORS[i]?.border,
-                    SUGGESTION_COLORS[i]?.fill,
+                    "pointer-events-none absolute left-0.5 right-0.5 z-[2] overflow-hidden rounded-md border border-os-accent-ink px-1.5 text-xs font-semibold text-os-accent-ink",
+                    s.startMs === pointedSlotMs ? "bg-os-accent-ink/20" : "bg-card",
                   )}
                   style={{
                     top: (wallHour(s.startMs) - GRID_START_H) * HOUR_PX,
                     height: ((s.endMs - s.startMs) / 3_600_000) * HOUR_PX,
                   }}
                 >
-                  <span
-                    className={cn(
-                      "absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-background ring-1 ring-background/70",
-                      SUGGESTION_COLORS[i]?.dot,
-                    )}
-                  >
-                    {i + 1}
-                  </span>
+                  {formatTimeOnly(new Date(s.startMs), timezone)}
                 </div>
               ) : null,
             )}
@@ -1134,9 +1002,7 @@ export function ScheduleWeekGrid({
               <SelectedSlotBlock
                 startHour={selectedSlot.startHour}
                 duration={selectedSlot.duration}
-                available={selectedSlot.available}
-                busy={[...selectedSlot.busy, ...selectedSlot.outsideHours]}
-                unknown={selectedSlot.unknown}
+                label={formatTimeOnly(new Date(selectedSlot.startMs), timezone)}
               />
             )}
             {aggregateSelected && days[dayIdx]?.dayOfWeek === aggregateSelected.dow && (
@@ -1168,6 +1034,22 @@ export function ScheduleWeekGrid({
                 </div>
               </div>
             )}
+            {canProbe && (
+              <AvailabilityProbe
+                dayOfWeek={days[dayIdx]!.dayOfWeek}
+                timezone={timezone}
+                at={(hour) => cellMs(dayIdx, hour)}
+                namesFor={namesAt}
+                onPick={
+                  onSelectRange &&
+                  ((hour) => {
+                    const { dateUtc } = days[dayIdx]!;
+                    const end = Math.min(24, hour + (durationMinutes > 0 ? durationMinutes : 30) / 60);
+                    onSelectRange(dayHourToLocal(dateUtc, hour), dayHourToLocal(dateUtc, end));
+                  })
+                }
+              />
+            )}
           </>
         );
       }}
@@ -1189,7 +1071,7 @@ export function ScheduleWeekGrid({
   return (
     <section className={cn(panel, "p-4 flex flex-col", compact && "min-h-0")}>
       <WeekToolbar
-        monthLabel={"Schedule preview"}
+        monthLabel={formatDateRange(days[0]!.dateUtc, days[6]!.dateUtc, "UTC")}
         weekStartIso={weekStartIso}
         weekNav={weekNav}
         onRefresh={refresh}
@@ -1215,31 +1097,29 @@ export function ScheduleWeekGrid({
             <div className="px-4 py-2 text-xs text-destructive">{error}</div>
           )}
           {enableOptimalTimes && !hideAvailability && !showingSelfOnly && (
-            <div className="mb-3 flex flex-wrap items-center gap-2 px-2">
-              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                Best times for
-                <Combobox
-                  value={String(slotMinutes)}
-                  onChange={(v) => setSlotMinutes(Number(v))}
-                  options={durationOptions}
-                  allowCustom={parseCustomMinutes}
-                  ariaLabel="Meeting length"
-                  placeholder="e.g. 45"
-                  emptyLabel={`Type ${OPTIMAL_MIN_MINUTES}–${OPTIMAL_MAX_MINUTES} min`}
-                  className="w-28"
-                />
-              </label>
-              {knownCount === 0 && !loading && (
-                <span className="text-xs text-muted-foreground">
-                  Add people with a linked calendar to compare availability.
-                </span>
-              )}
-              {data && knownCount > 0 && suggestions.length === 0 && (
-                <span className="text-xs text-muted-foreground">
-                  No open slots this week for a {slotMinutes}-min meeting.
-                </span>
-              )}
-            </div>
+            <BestTimes
+              slots={suggestions}
+              knownCount={knownCount}
+              unknownCount={unknownParticipantIds.length}
+              ready={!!data}
+              minutes={slotMinutes}
+              onMinutesChange={setSlotMinutes}
+              timezone={timezone}
+              pickedStartMs={selectedRange?.startMs}
+              onPick={
+                onSelectRange &&
+                ((slot) => {
+                  const toLocal = (ms: number) => isoToZonedLocal(new Date(ms).toISOString(), timezone);
+                  onSelectRange(toLocal(slot.startMs), toLocal(slot.endMs));
+                  if (compactScrollRef.current) {
+                    compactScrollRef.current.scrollTop = (wallHour(slot.startMs) - 1 - GRID_START_H) * HOUR_PX;
+                  }
+                })
+              }
+              onPoint={setPointedSlotMs}
+              namesFor={namesAt}
+              onNextWeek={weekNav && (() => weekNav.onShift(1))}
+            />
           )}
           {compact ? (
             // Full-size grid in a scroll container (legible text), pre-scrolled
@@ -1255,16 +1135,18 @@ export function ScheduleWeekGrid({
             weekGrid
           )}
           {!hideAvailability && !showingSelfOnly && data && participantIds.length > 0 && (
-            <ParticipantAvailabilityList
-              participantIds={participantIds}
-              users={users}
-              availableIds={
-                selectedSlot ? new Set(selectedSlot.available.map((u) => u.id)) : null
+            <WhoIsFree
+              people={
+                selectedSlot ?? {
+                  available: participantIds.filter(isKnown).map(personOf),
+                  busy: [],
+                  outsideHours: [],
+                  unknown: unknownParticipantIds.map(personOf),
+                }
               }
-              outsideHoursIds={new Set(selectedSlot?.outsideHours.map((u) => u.id))}
-              unknownIds={new Set(unknownParticipantIds)}
-              hoveredUserId={hoveredUserId}
-              onHover={setHoveredUserId}
+              picked={!!selectedSlot}
+              pointedId={hoveredUserId}
+              onPoint={setHoveredUserId}
             />
           )}
         </>
@@ -1273,201 +1155,13 @@ export function ScheduleWeekGrid({
   );
 }
 
-// Per-person availability for the picked slot, listed under the grid. The wide
-// panel has room to state the whole answer, so this replaces both the invitee
-// roster that used to sit above the grid and the hover popover on the selected
-// block. Once a slot is picked the names split into Available / Busy /
-// Outside hours groups;
-// before that it's one flat roster. Participants with no linked calendar are
-// always split into a separate "No calendar" group so they're never mistaken
-// for free. Hovering a known name overlays that person's free intervals.
-export function ParticipantAvailabilityList({
-  participantIds,
-  users,
-  availableIds,
-  outsideHoursIds,
-  unknownIds,
-  hoveredUserId,
-  onHover,
-}: {
-  participantIds: string[];
-  users: UserOption[];
-  /** Ids free for the whole selected slot, or null when no slot is picked. */
-  availableIds: Set<string> | null;
-  outsideHoursIds: Set<string>;
-  /** Ids whose availability is unknown (no linked calendar / failed sync).
-   *  Slot-independent — surfaced even before a time is picked. */
-  unknownIds: Set<string>;
-  hoveredUserId: string | null;
-  onHover: (userId: string | null) => void;
-}) {
-  const usersById = new Map(users.map((u) => [u.id, u]));
-  const entries = participantIds.map(
-    (uid) =>
-      usersById.get(uid) ?? { id: uid, firstName: uid, lastName: "", daliEmail: null },
-  );
-  const unknown = entries.filter((u) => unknownIds.has(u.id));
-  const known = entries.filter((u) => !unknownIds.has(u.id));
-  const available = availableIds ? known.filter((u) => availableIds.has(u.id)) : [];
-  const outsideHours = availableIds ? known.filter((u) => outsideHoursIds.has(u.id)) : [];
-  const busy = availableIds
-    ? known.filter((u) => !availableIds.has(u.id) && !outsideHoursIds.has(u.id))
-    : [];
-
-  const chip = (user: UserOption, free: boolean | null) => {
-    const active = hoveredUserId === user.id;
-    return (
-      <button
-        key={user.id}
-        type="button"
-        onMouseEnter={() => onHover(user.id)}
-        onMouseLeave={() => onHover(null)}
-        onFocus={() => onHover(user.id)}
-        onBlur={() => onHover(null)}
-        className={cn(
-          "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium transition-colors",
-          active
-            ? "bg-os-accent text-os-on-accent"
-            : "bg-muted text-muted-foreground hover:bg-muted/70",
-        )}
-      >
-        <StatusMark meaning={free === null ? "unset" : free ? "done" : "stopped"} />
-        {userLabel(user)}
-      </button>
-    );
-  };
-
-  // Unknown participants can't be overlaid on the grid (their "free" is just
-  // working hours, not real availability), so these are plain, non-hoverable
-  // chips with a hollow gray dot.
-  const unknownChip = (user: UserOption) => (
-    <span
-      key={user.id}
-      title="No calendar connected, so we can't tell when they're free"
-      className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
-    >
-      <span
-        aria-hidden
-        className="h-1.5 w-1.5 shrink-0 rounded-full border border-muted-foreground/50"
-      />
-      {userLabel(user)}
-    </span>
-  );
-
-  const group = (label: string, members: UserOption[], free: boolean) =>
-    members.length === 0 ? null : (
-      <div>
-        <div className="mb-1 text-[10px] font-semibold text-muted-foreground">
-          {label} · {members.length}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {members.map((u) => chip(u, free))}
-        </div>
-      </div>
-    );
-
-  const unknownGroup =
-    unknown.length === 0 ? null : (
-      <div>
-        <div className="mb-1 text-[10px] font-semibold text-muted-foreground">
-          No calendar · {unknown.length}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {unknown.map((u) => unknownChip(u))}
-        </div>
-        <div className="mt-1 text-[10px] text-os-muted">
-          Not counted as free, because we can't see their calendar.
-        </div>
-      </div>
-    );
-
-  return (
-    <div className="mt-3 flex flex-col gap-2.5 border-t border-border px-2 pt-3">
-      {availableIds ? (
-        <>
-          {group("Available", available, true)}
-          {group("Busy", busy, false)}
-          {group("Outside working hours", outsideHours, false)}
-          {unknownGroup}
-        </>
-      ) : (
-        <>
-          <div>
-            <div className="mb-2 text-xs font-medium text-muted-foreground">
-              Pick a time to see who&apos;s free
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {known.map((u) => chip(u, null))}
-            </div>
-          </div>
-          {unknownGroup}
-        </>
-      )}
-    </div>
-  );
-}
-
-export function SelectedSlotBlock({
-  startHour,
-  duration,
-  available,
-  busy,
-  unknown,
-}: {
-  startHour: number;
-  duration: number;
-  available: UserOption[];
-  busy: UserOption[];
-  unknown: UserOption[];
-}) {
-  // "known" = participants we can actually judge. Everyone-free is only claimed
-  // when every known participant is free AND no one is unaccounted-for.
-  const known = available.length + busy.length;
-  const everyoneFree = known > 0 && busy.length === 0 && unknown.length === 0;
-  const top = (startHour - HOURS[0]) * HOUR_PX;
-  const height = duration * HOUR_PX;
+function SelectedSlotBlock({ startHour, duration, label }: { startHour: number; duration: number; label: string }) {
   return (
     <div
-      className={cn(
-        "absolute left-0 right-0 z-[3] rounded-md border-2",
-        everyoneFree
-          ? "border-os-green bg-os-green/15"
-          : "border-os-accent-ink bg-os-accent-ink/10",
-      )}
-      style={{ top, height }}
+      className="absolute left-0.5 right-0.5 z-[3] overflow-hidden rounded-md bg-os-accent px-1.5 text-xs font-semibold text-os-on-accent"
+      style={{ top: (startHour - HOURS[0]) * HOUR_PX, height: duration * HOUR_PX }}
     >
-      <div
-        className={cn(
-          "m-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold shadow-sm",
-          everyoneFree ? "bg-os-green text-background" : "bg-os-accent text-os-on-accent",
-        )}
-      >
-        {everyoneFree ? (
-          <>
-            <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden fill="none">
-              <path
-                d="M2.5 6.4l2.4 2.4 4.6-5.2"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            Everyone&apos;s free
-          </>
-        ) : known === 0 ? (
-          <span>{unknown.length} no calendar</span>
-        ) : (
-          <>
-            <span>
-              {available.length}/{known} free
-            </span>
-            {unknown.length > 0 && (
-              <span className="font-normal opacity-80">· {unknown.length} no calendar</span>
-            )}
-          </>
-        )}
-      </div>
+      {label}
     </div>
   );
 }

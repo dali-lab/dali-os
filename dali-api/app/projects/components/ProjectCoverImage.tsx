@@ -20,6 +20,8 @@ export function ProjectCoverImage({
 }) {
   if (parseCover(imageUrl)) return <CoverThumb url={imageUrl!} className={placeholderClassName} />;
 
+  const placeholder = <InitialCover name={name} className={`${placeholderClassName} border-b border-border`} />;
+
   if (imageUrl) {
     return (
       <ThumbImage
@@ -28,9 +30,10 @@ export function ProjectCoverImage({
         loading={lazy ? "lazy" : undefined}
         decoding="async"
         className={className}
+        fallback={placeholder}
       />
     );
   }
 
-  return <InitialCover name={name} className={`${placeholderClassName} border-b border-border`} />;
+  return placeholder;
 }

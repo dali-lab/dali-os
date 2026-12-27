@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { Outlet, RouterProvider, createMemoryRouter } from "react-router";
+import { Outlet, RouterProvider, createMemoryRouter, useLoaderData } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TaskBoardOptions } from "~/projects/lib/task-board";
 import { boardData, byLabel, cleanup, click, defaultOptions, defaultTasks, flush, mockFetch, q, render, sprints, type, type FetchCall } from "../../__tests__/harness";
@@ -251,5 +251,140 @@ describe("New epic dialog", () => {
     await type(byLabel<HTMLInputElement>("Epic name")!, "Payments");
     await click(createButton("epic"));
     expect(writes()[0]!.body).toEqual({ title: "Payments" });
+  });
+});
+
+describe("Create & add", () => {
+  let router!: ReturnType<typeof createMemoryRouter>;
+  let root: ReturnType<typeof createRoot> | null = null;
+  let options: TaskBoardOptions;
+  let release: (() => void) | null;
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = null;
+  });
+
+  async function board() {
+    options = { ...OPTIONS, stories: [] };
+    release = null;
+    function Board() {
+      const loaded = useLoaderData() as TaskBoardOptions;
+      return (
+        <ToastProvider>
+          <DialogProvider>
+            <ProgressTab data={boardData()} tasks={[]} options={loaded} canEdit currentUserId="u1" currentUserName="Ada" timeline={null} />
+          </DialogProvider>
+        </ToastProvider>
+      );
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? "GET";
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+        calls.push({ url, method, body });
+        if (method !== "POST") return Response.json({ ok: true });
+        if (url === "/api/projects/p1/epics") options = { ...options, epics: [...options.epics, { id: "newEpic", title: body.title, termIds: [] }] };
+        if (url === "/api/epics/newEpic/stories") options = { ...options, stories: [{ id: "newStory", title: body.title, epicId: "newEpic" }] };
+        return Response.json({ ok: true, id: url.endsWith("stories") ? "newStory" : "newEpic" });
+      }),
+    );
+    let first = true;
+    router = createMemoryRouter([
+      {
+        path: "/",
+        Component: Board,
+        HydrateFallback: () => null,
+        loader: async () => {
+          if (!first && holdRefresh) await new Promise<void>((r) => (release = r));
+          first = false;
+          return options;
+        },
+      },
+    ]);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => root!.render(<RouterProvider router={router} />));
+    await flush();
+    await keydown(document.body, { key: "E", shiftKey: true });
+  }
+  let holdRefresh = false;
+  beforeEach(() => {
+    holdRefresh = false;
+  });
+  const addNext = { key: "Enter", metaKey: true, shiftKey: true };
+
+  it("goes from an epic to a story to a task, each filed under the last", async () => {
+    await board();
+    await type(byLabel<HTMLInputElement>("Epic name")!, "Partner updates");
+    await click(button("Create & add story"));
+    await flush();
+    expect(epicChip()!.textContent).toBe("Partner updates");
+    expect(document.activeElement).toBe(byLabel("Story name"));
+
+    await type(byLabel<HTMLInputElement>("Story name")!, "Weekly summary");
+    await click(button("Create & add task"));
+    await flush();
+    expect(byLabel("Part of")!.textContent).toContain("Weekly summary");
+    expect(document.activeElement).toBe(byLabel("Task title"));
+    expect(button("Create & add")).toBeUndefined();
+
+    await type(byLabel<HTMLInputElement>("Task title")!, "Draft it");
+    await keydown(byLabel("Task title")!, addNext);
+    expect(writes().map((w) => w.url)).toEqual(["/api/projects/p1/epics", "/api/epics/newEpic/stories", "/api/projects/p1/tasks"]);
+    expect(writes()[2]!.body).toMatchObject({ epicId: "newEpic", storyId: "newStory" });
+    expect(q("[role=dialog]")).toBeNull();
+  });
+
+  it("does the same with Cmd+Shift+Enter from the description, once", async () => {
+    await board();
+    await type(byLabel<HTMLInputElement>("Epic name")!, "Partner updates");
+    const outcome = q<HTMLTextAreaElement>('[role=dialog] textarea[aria-label="Outcome"]')!;
+    await keydown(outcome, addNext);
+    await flush();
+    expect(writes()).toHaveLength(1);
+    expect(byLabel("Story name")).not.toBeNull();
+  });
+
+  it("moves on even when Create more is on", async () => {
+    window.localStorage.setItem(createMoreKey("epic"), "1");
+    await board();
+    await type(byLabel<HTMLInputElement>("Epic name")!, "Partner updates");
+    await keydown(byLabel("Epic name")!, addNext);
+    await flush();
+    expect(byLabel("Story name")).not.toBeNull();
+  });
+
+  it("needs a name first", async () => {
+    await board();
+    expect((button("Create & add story") as HTMLButtonElement).disabled).toBe(true);
+    await keydown(byLabel("Epic name")!, addNext);
+    expect(writes()).toEqual([]);
+  });
+
+  it("stays put with what was typed when saving fails", async () => {
+    await board();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Nope" }, { status: 400 })));
+    await type(byLabel<HTMLInputElement>("Epic name")!, "Partner updates");
+    await click(button("Create & add story"));
+    expect(byLabel<HTMLInputElement>("Epic name")!.value).toBe("Partner updates");
+    expect((button("Create & add story") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("can't save twice while the board refreshes, and stays closed if closed meanwhile", async () => {
+    holdRefresh = true;
+    await board();
+    await type(byLabel<HTMLInputElement>("Epic name")!, "Partner updates");
+    await click(button("Create & add story"));
+    await click(button("Create & add story"));
+    await keydown(byLabel("Epic name")!, { key: "Enter" });
+    expect(writes()).toHaveLength(1);
+    await click(byLabel("Close"));
+    await click(button("Discard"));
+    await act(async () => release!());
+    await flush();
+    expect(q("[role=dialog]")).toBeNull();
   });
 });

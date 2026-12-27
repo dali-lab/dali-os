@@ -47,6 +47,7 @@ export function useRowSelection(rowIds: readonly string[], { enabled = true }: {
 
   const selectedIds = useMemo(() => rowIds.filter((id) => selected.has(id)), [rowIds, selected]);
   const allSelected = rowIds.length > 0 && selectedIds.length === rowIds.length;
+  const someSelected = selectedIds.length > 0 && !allSelected;
 
   const clear = useCallback(() => {
     setSelected(new Set());
@@ -96,5 +97,5 @@ export function useRowSelection(rowIds: readonly string[], { enabled = true }: {
     return () => window.removeEventListener("keydown", onKey);
   }, [enabled, hasSelection, clear, selectAll]);
 
-  return { selected, selectedIds, allSelected, clear, replace, toggleAll, toggle, onRowChange };
+  return { selected, selectedIds, allSelected, someSelected, clear, replace, toggleAll, toggle, onRowChange };
 }

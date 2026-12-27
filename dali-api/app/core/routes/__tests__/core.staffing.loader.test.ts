@@ -12,6 +12,7 @@ const prisma = vi.hoisted(() => ({
   staffingBoardMember: { findMany: vi.fn() },
   projectTerm: { findMany: vi.fn() },
   user: { findMany: vi.fn() },
+  mentorshipPair: { findMany: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma }));
 vi.mock("~/lib/auth", () => ({
@@ -108,6 +109,7 @@ beforeEach(() => {
   prisma.staffingBoardMember.findMany.mockResolvedValue([]);
   prisma.projectTerm.findMany.mockResolvedValue([]);
   prisma.user.findMany.mockResolvedValue([]);
+  prisma.mentorshipPair.findMany.mockResolvedValue([]);
   vi.mocked(loadStaffingPlans).mockResolvedValue({});
 });
 
@@ -150,6 +152,23 @@ describe("planning on the board", () => {
 });
 
 describe("staffing loader", () => {
+  it("returns the term's mentor pairings by name", async () => {
+    prisma.mentorshipPair.findMany.mockResolvedValue([
+      {
+        projectId: "p1",
+        mentorUserId: "m1",
+        menteeUserId: "e1",
+        mentor: { firstName: "Grace", lastName: "Hopper" },
+        mentee: { firstName: "Ada", lastName: "Lovelace" },
+      },
+    ]);
+    const data = await run();
+    expect(prisma.mentorshipPair.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { termId: "t1" } }));
+    expect(data.mentorPairs).toEqual([
+      { projectId: "p1", mentorUserId: "m1", menteeUserId: "e1", mentorName: "Grace Hopper", menteeName: "Ada Lovelace" },
+    ]);
+  });
+
   it("redirects a viewer who cannot see staffing, without creating a cycle or returning data", async () => {
     vi.mocked(canViewStaffing).mockResolvedValue(false);
     const res = await run();

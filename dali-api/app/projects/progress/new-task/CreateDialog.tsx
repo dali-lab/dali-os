@@ -8,7 +8,7 @@ import { TextInput } from "~/components/ui/TextInput";
 import { isComposing } from "~/components/ui/composing";
 import { Toggle } from "~/components/ui/Toggle";
 import { quoted } from "~/lib/confirm-copy";
-import { submitShortcutLabel } from "~/lib/shortcuts";
+import { submitAndAddShortcutLabel, submitShortcutLabel } from "~/lib/shortcuts";
 
 export type CreateNoun = "task" | "story" | "epic";
 
@@ -48,6 +48,7 @@ export function CreateDialog({
   ready,
   onCreate,
   onCreateMore,
+  addNext,
   onClose,
 }: {
   noun: CreateNoun;
@@ -61,6 +62,8 @@ export function CreateDialog({
   ready: boolean;
   onCreate: () => Promise<boolean>;
   onCreateMore: () => void;
+  /** Creates this, then opens the dialog for what goes under it. */
+  addNext?: { label: string; create: () => Promise<boolean> };
   onClose: () => void;
 }) {
   const dialog = useDialog();
@@ -74,10 +77,11 @@ export function CreateDialog({
     onClose();
   }, [dirty, dialog, title, noun, onClose]);
 
-  async function submit() {
+  async function submit(next?: typeof addNext) {
     if (!ready || busy) return;
     setBusy(true);
-    const ok = await onCreate();
+    const ok = await (next ? next.create() : onCreate());
+    if (ok && next) return;
     setBusy(false);
     if (!ok) return;
     if (createMore) {
@@ -91,7 +95,7 @@ export function CreateDialog({
   function onKeyDown(e: KeyboardEvent) {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      void submit();
+      void submit(e.shiftKey ? addNext : undefined);
     }
   }
 
@@ -140,7 +144,7 @@ export function CreateDialog({
         <div className="px-5 pb-[18px] pt-1">{description}</div>
         <div className="flex flex-wrap items-center gap-1.5 px-5 pb-4">{chips}</div>
         {children}
-        <div className="flex items-center justify-end gap-2 px-5 pb-4 pt-1">
+        <div className="flex flex-wrap items-center justify-end gap-2 px-5 pb-4 pt-1">
           <Toggle
             tone="os"
             label={copy.more}
@@ -151,6 +155,12 @@ export function CreateDialog({
               writeCreateMore(noun, e.target.checked);
             }}
           />
+          {addNext && (
+            <Button variant="secondary" onClick={() => void submit(addNext)} disabled={!ready || busy}>
+              {addNext.label}
+              <span className="font-mono text-xs font-normal touch:hidden">{submitAndAddShortcutLabel()}</span>
+            </Button>
+          )}
           <Button onClick={() => void submit()} disabled={!ready || busy}>
             Create {noun}
             <span className="font-mono text-xs font-normal touch:hidden">{submitShortcutLabel()}</span>

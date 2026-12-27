@@ -35,7 +35,7 @@ To make a new Google calendar, type a name in the **New calendar** box under an 
 
 ## Working hours and buffers
 
-In **Calendar settings**, open **Working hours** and switch on **Working hours enabled**. Set the hours you are bookable on each day. Use **Add segment** to add more than one block in a day, for example a morning and an afternoon. A day you leave off shows as **Unavailable**. The reset button puts the hours back to the defaults. Hours use your saved time zone.
+In **Calendar settings**, open **Working hours** and switch on **Working hours enabled**. Set the hours you are bookable on each day. Use **Add segment** to add more than one block in a day, for example a morning and an afternoon. When you change a day's times, places or segments, choose **Save** next to that day, or **Cancel** to go back. Segments in one day can't overlap. Turning a day on or off saves right away. A day you leave off shows as **Unavailable**. The reset button puts the hours back to the defaults. Hours use your saved time zone.
 
 Your free time is your working hours minus your busy events. If working hours are off, you count as free any time you are not busy. DALI OS pads 15 minutes on each side of every busy event, so nobody is booked straight up against one. There is no setting for the buffer in the app today.
 

@@ -27,7 +27,7 @@ const person = (id: string, firstName: string) => ({ id, firstName, lastName: "L
 
 async function mount(
   props: Partial<Parameters<typeof ProjectMentorshipTab>[0]> = {},
-  pairs: unknown[] = [],
+  { pairs = [], mentors = [], termForms = null, error }: { pairs?: unknown[]; mentors?: unknown[]; termForms?: object | null; error?: string } = {},
 ) {
   const Stub = createRoutesStub([
     {
@@ -45,7 +45,9 @@ async function mount(
       path: "/api/mentorship/pairs",
       loader: ({ request }) => {
         pairsRequests.push(new URL(request.url).search);
-        return { pairs };
+        if (error) return Response.json({ error }, { status: 403 });
+        if (new URL(request.url).searchParams.get("view") !== "grid") return { pairs };
+        return { grid: { weeks: [1, 2], currentWeek: 2, termSelected: true, mentors }, termForms };
       },
     },
   ]);
@@ -55,10 +57,38 @@ async function mount(
   });
 }
 
+const cell = { week: 1, weekOfIso: "2026-01-05", state: "missing", noteId: null, vibe: null, due: true, canCreate: false };
+const group = {
+  mentor: { ...person("m1", "Grace"), photoUrl: null },
+  rows: [
+    {
+      key: "r1", pairId: "pair1", manual: false, mentee: { ...person("e1", "Ada"), photoUrl: null }, menteeId: "e1",
+      projectId: "p1", domainId: "d1", projectName: "Atlas", domainCode: "ENG", cells: [cell, { ...cell, week: 2 }],
+    },
+  ],
+};
+
 describe("ProjectMentorshipTab", () => {
-  it("loads this project's pairs for the current term", async () => {
+  it("shows each pairing's weekly notes and links to the project's notes", async () => {
+    await mount({ canOpenStaffing: true }, { mentors: [group] });
+    expect(container.textContent).toContain("Grace Lovelace");
+    expect(container.textContent).toContain("Ada Lovelace");
+    expect(container.querySelectorAll("[role=table] [role=row] [role=cell]").length).toBe(3);
+    const link = [...container.querySelectorAll("a")].find((a) => a.textContent === "View project notes");
+    expect(link?.getAttribute("href")).toBe("/mentorship/browse?projectId=p1&term=t26w");
+    expect(container.textContent).not.toContain("No mentors paired yet");
+  });
+
+  it("offers another try when it can't load", async () => {
+    await mount({}, { error: "Forbidden" });
+    expect(container.querySelector("[role=alert]")!.textContent).toContain("Couldn't load mentorship");
+    await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Try again")!.click());
+    expect(pairsRequests).toHaveLength(2);
+  });
+
+  it("loads this project's grid for the current term", async () => {
     await mount();
-    expect(pairsRequests).toEqual(["?projectId=p1&termId=t26w"]);
+    expect(pairsRequests).toEqual(["?projectId=p1&termId=t26w&view=grid"]);
   });
 
   it("explains when pairings appear, naming the term", async () => {
@@ -91,8 +121,8 @@ describe("ProjectMentorshipTab", () => {
     expect(link?.getAttribute("href")).toBe("/core/staffing?project=p1");
   });
 
-  it("lists pairings instead of the empty state once there are any", async () => {
-    await mount({ canOpenStaffing: true }, [
+  it("lists pairings between terms, when there are no weeks to show", async () => {
+    await mount({ canOpenStaffing: true, currentTermId: null, currentTermCode: null }, { pairs: [
       {
         id: "pair1",
         manual: false,
@@ -101,7 +131,7 @@ describe("ProjectMentorshipTab", () => {
         domain: { id: "d1", code: "ENG", displayName: "Engineering" },
         term: { id: "t26w", code: "26W" },
       },
-    ]);
+    ] });
     expect(container.textContent).toContain("Ada Lovelace");
     expect(container.textContent).toContain("Mentor: Grace Lovelace");
     expect(container.querySelector("h2")!.textContent).toBe("Engineering (ENG)");

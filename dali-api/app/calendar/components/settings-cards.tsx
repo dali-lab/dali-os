@@ -1,6 +1,6 @@
 import { GoogleIcon } from "~/calendar/components/GoogleIcon";
 import { useFetcher } from "react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock, Plus, X, RotateCcw, Building2, Wifi } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -17,7 +17,7 @@ import { pendingForm } from "~/calendar/lib/fetcher-pending";
 import { DAY_LABELS } from "~/calendar/lib/event-block";
 import type { CalendarLinkDTO, WhDay } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 
 /* ------------------------------------------------------------------ */
@@ -135,14 +135,25 @@ export function WorkingHoursCard({
   workingHours,
   hasPersisted,
   hint,
+  onDirtyChange,
 }: {
   workingHours: WhDay[];
   hasPersisted: boolean;
   /** One line under the heading. The card already titles itself, so callers
    *  add context here rather than stacking a second heading above it. */
   hint?: string;
+  /** Whether any day has edits that haven't been saved. */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { card, cardPad } = useOsChrome();
+  const dirtyDays = useRef(new Set<number>());
+  const onDayDirty = useCallback(
+    (dayOfWeek: number, dirty: boolean) => {
+      dirtyDays.current[dirty ? "add" : "delete"](dayOfWeek);
+      onDirtyChange?.(dirtyDays.current.size > 0);
+    },
+    [onDirtyChange],
+  );
   const { confirm } = useDialog();
   const resetFetcher = useFetcher();
   const toggleFetcher = useFetcher();
@@ -250,7 +261,7 @@ export function WorkingHoursCard({
       {enabled && (
         <div className={cn(card, cardPad, "flex flex-col gap-2")}>
           {shownHours.map((d) => (
-            <DayRow key={d.dayOfWeek} day={d} locked={toggleBusy} />
+            <DayRow key={d.dayOfWeek} day={d} locked={toggleBusy} onDirtyChange={onDayDirty} />
           ))}
         </div>
       )}
@@ -264,93 +275,107 @@ export function WorkingHoursCard({
 
 type LocalSegment = { startMinute: number; endMinute: number; location: "InPerson" | "Remote" };
 
+/** What stops these segments from being saved, in words for the member. */
+export function segmentProblem(segments: LocalSegment[]): string | null {
+  if (segments.some((s) => s.endMinute <= s.startMinute)) return "Each segment must end after it starts.";
+  const sorted = byStart(segments);
+  if (sorted.some((s, i) => i > 0 && s.startMinute < sorted[i - 1]!.endMinute)) {
+    return "Segments can't overlap. Adjust the start or end time.";
+  }
+  return null;
+}
+
+const byStart = (segments: LocalSegment[]) => [...segments].sort((a, b) => a.startMinute - b.startMinute);
+
 /** `locked`: the week is being seeded or reset, and an edit sent now could land before it
  *  or be wiped by it. */
-function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
-  const fetcher = useFetcher();
-  // Stick the last submitted segments until the loader catches up — formData
-  // alone clears a frame early and the day checkbox / hours twitch back.
-  const [optimisticSegments, setOptimisticSegments] = useState<LocalSegment[] | null>(null);
-  const pending = fetcher.formData;
-  const pendingSegments: LocalSegment[] | null = (() => {
-    if (!pending) return null;
-    if (pending.get("intent") !== "set-working-segments") return null;
-    const raw = pending.get("segments");
-    if (typeof raw !== "string") return null;
-    try {
-      return JSON.parse(raw) as LocalSegment[];
-    } catch {
-      return null;
-    }
-  })();
-  const loaderSegments: LocalSegment[] = day.segments.map((s) => ({
-    startMinute: s.startMinute,
-    endMinute: s.endMinute,
-    location: s.location,
-  }));
-  const loaderKey = JSON.stringify(loaderSegments);
+function DayRow({
+  day,
+  locked,
+  onDirtyChange,
+}: {
+  day: WhDay;
+  locked: boolean;
+  onDirtyChange: (dayOfWeek: number, dirty: boolean) => void;
+}) {
+  const { dayOfWeek } = day;
+  const name = DAY_LABELS[dayOfWeek];
+  const fetcher = useFetcher<{ error?: string }>();
+  const [draft, setDraft] = useState<LocalSegment[] | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  // Held until the loader agrees: the fetcher goes idle before the new hours arrive.
+  const [sent, setSent] = useState<{ segments: LocalSegment[]; draft: LocalSegment[] | null; before: unknown } | null>(null);
+  const saved: LocalSegment[] = day.segments.map(({ startMinute, endMinute, location }) => ({ startMinute, endMinute, location }));
+  const savedKey = JSON.stringify(saved);
 
   useEffect(() => {
-    if (optimisticSegments === null) return;
-    if (loaderKey === JSON.stringify(optimisticSegments)) {
-      setOptimisticSegments(null);
-    }
-  }, [loaderKey, optimisticSegments]);
+    if (sent && savedKey === JSON.stringify(sent.segments)) setSent(null);
+  }, [savedKey, sent]);
 
   useEffect(() => {
-    if (fetcher.state !== "idle" || optimisticSegments === null) return;
-    const err =
-      fetcher.data && typeof fetcher.data === "object" && "error" in fetcher.data
-        ? (fetcher.data as { error?: unknown }).error
-        : null;
-    if (err) setOptimisticSegments(null);
-  }, [fetcher.state, fetcher.data, optimisticSegments]);
+    if (!sent || fetcher.state !== "idle" || fetcher.data === sent.before || !fetcher.data?.error) return;
+    setDraft(sent.draft);
+    setSent(null);
+    setMessage(`Couldn't save ${name}. Try again.`);
+  }, [fetcher.state, fetcher.data, sent, name]);
 
-  const segments: LocalSegment[] =
-    pendingSegments ?? optimisticSegments ?? loaderSegments;
+  useEffect(() => {
+    if (!locked) return;
+    setDraft(null);
+    setMessage(null);
+  }, [locked]);
+
+  const settled = sent?.segments ?? saved;
+  const segments = draft ?? settled;
+  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(settled);
+  useEffect(() => {
+    onDirtyChange(dayOfWeek, dirty);
+    return () => onDirtyChange(dayOfWeek, false);
+  }, [dayOfWeek, dirty, onDirtyChange]);
 
   const enabled = segments.length > 0;
   const busy = fetcher.state !== "idle" || locked;
 
   const submitSegments = (next: LocalSegment[]) => {
-    setOptimisticSegments(next);
-    fetcher.submit(
-      {
-        intent: "set-working-segments",
-        dayOfWeek: String(day.dayOfWeek),
-        segments: JSON.stringify(next),
-      },
+    setSent({ segments: next, draft, before: fetcher.data });
+    setDraft(null);
+    setMessage(null);
+    void fetcher.submit(
+      { intent: "set-working-segments", dayOfWeek: String(dayOfWeek), segments: JSON.stringify(next) },
       { method: "post" },
     );
   };
 
+  const save = () => {
+    const problem = segmentProblem(segments);
+    if (problem) setMessage(problem);
+    else submitSegments(byStart(segments));
+  };
+
+  const edit = (next: LocalSegment[] | null) => {
+    if (busy) return;
+    setDraft(next);
+    setMessage(null);
+  };
+
   const toggleEnabled = () => {
     if (busy) return;
-    if (enabled) submitSegments([]);
-    else
-      submitSegments([
-        { startMinute: DEFAULT_WORK_START_MIN, endMinute: DEFAULT_WORK_END_MIN, location: "InPerson" },
-      ]);
+    submitSegments(
+      enabled
+        ? []
+        : [{ startMinute: DEFAULT_WORK_START_MIN, endMinute: DEFAULT_WORK_END_MIN, location: "InPerson" }],
+    );
   };
 
-  const updateSegment = (idx: number, patch: Partial<LocalSegment>) => {
-    if (busy) return;
-    const next = segments.map((s, i) => (i === idx ? { ...s, ...patch } : s));
-    submitSegments(next);
-  };
+  const updateSegment = (idx: number, patch: Partial<LocalSegment>) =>
+    edit(segments.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
 
-  const removeSegment = (idx: number) => {
-    if (busy) return;
-    submitSegments(segments.filter((_, i) => i !== idx));
-  };
+  const removeSegment = (idx: number) => edit(segments.filter((_, i) => i !== idx));
 
   const addSegment = () => {
-    if (busy) return;
-    // Default new segment to start where the last one ends (or 9am if empty).
     const last = segments[segments.length - 1];
     const start = last ? Math.min(last.endMinute, 1380) : DEFAULT_WORK_START_MIN;
-    const end = Math.min(start + 60, 1440);
-    submitSegments([...segments, { startMinute: start, endMinute: end, location: "InPerson" }]);
+    edit([...segments, { startMinute: start, endMinute: Math.min(start + 60, 1440), location: "InPerson" }]);
   };
 
   return (
@@ -361,30 +386,32 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
         checked={enabled}
         disabled={busy}
         onChange={toggleEnabled}
-        aria-label={`${DAY_LABELS[day.dayOfWeek]} enabled`}
+        aria-label={`${name} enabled`}
       />
       <span className="mt-1 text-sm font-medium text-foreground w-9 flex-shrink-0">
-        {DAY_LABELS[day.dayOfWeek]}
+        {name}
       </span>
       {enabled ? (
         <div className="flex flex-col gap-1.5 flex-1 min-w-0">
           {segments.map((seg, idx) => (
             <div key={idx} className="flex items-center gap-2">
               <TimeField
+                disabled={busy}
                 valueMin={seg.startMinute}
                 onCommit={(min) => updateSegment(idx, { startMinute: min })}
-                aria-label={`${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1} start`}
+                aria-label={`${name} segment ${idx + 1} start`}
               />
               <span className="text-muted-foreground text-sm">–</span>
               <TimeField
+                disabled={busy}
                 valueMin={seg.endMinute}
                 onCommit={(min) => updateSegment(idx, { endMinute: min })}
-                aria-label={`${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1} end`}
+                aria-label={`${name} segment ${idx + 1} end`}
               />
               <Segmented
                 className="ml-auto"
                 iconOnly
-                ariaLabel={`${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1} place`}
+                ariaLabel={`${name} segment ${idx + 1} place`}
                 value={seg.location}
                 onChange={(location) => updateSegment(idx, { location })}
                 options={[
@@ -397,7 +424,7 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
                   appears when there are multiple segments to pick from. */}
               {segments.length > 1 && (
                 <IconButton
-                  label={`Remove ${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1}`}
+                  label={`Remove ${name} segment ${idx + 1}`}
                   tooltip="Remove segment"
                   icon={X}
                   tone="destructive"
@@ -407,16 +434,28 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
               )}
             </div>
           ))}
-          <button
-            type="button"
-            onClick={addSegment}
-            className={buttonClasses("secondary", "sm", "self-start")}
-          >
-            <Plus className="size-icon-sm" /> Add segment
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="secondary" disabled={busy} onClick={addSegment}>
+              <Plus className="size-icon-sm" /> Add segment
+            </Button>
+            {dirty && (
+              <>
+                <Button size="sm" variant="primary" disabled={busy} onClick={save}>
+                  Save {name}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => edit(null)}>
+                  Cancel
+                </Button>
+              </>
+            )}
+          </div>
+          {message && <p role="alert" className="text-xs text-destructive">{message}</p>}
         </div>
       ) : (
-        <span className="mt-1 text-sm text-muted-foreground ml-1">Unavailable</span>
+        <div className="mt-1 ml-1 text-sm text-muted-foreground">
+          Unavailable
+          {message && <p role="alert" className="text-xs text-destructive">{message}</p>}
+        </div>
       )}
     </div>
   );
@@ -430,7 +469,7 @@ function TimeField({
   valueMin,
   onCommit,
   ...rest
-}: { valueMin: number; onCommit: (min: number) => void } & React.AriaAttributes) {
+}: { valueMin: number; onCommit: (min: number) => void; disabled?: boolean } & React.AriaAttributes) {
   const [text, setText] = useState(formatTime(valueMin));
   // Keep the typed text in sync when the canonical minute changes (toggle on,
   // reset to defaults, another day edit revalidating the week).

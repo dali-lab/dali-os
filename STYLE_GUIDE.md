@@ -215,6 +215,8 @@ Mulish for everything. Plus Jakarta Sans is only the `dali.os` wordmark (`font-o
 - Look in `app/components/ui/` first: there is one for each kind of value.
 - No native select, checkbox, date input or `window.confirm`. ESLint blocks them
   outside `app/components/ui` and the editor node views.
+- A checkbox that stands for a list shows a dash (`indeterminate`) when some of
+  it is selected.
 - The round tick only marks work done (tasks, checklists, attendance).
 
 ### Dialogs and panels

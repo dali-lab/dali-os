@@ -108,6 +108,28 @@ describe("rankSlots", () => {
 });
 
 describe("findOptimalSlots", () => {
+  const DAY = 24 * HOUR;
+  const week = (perUserFree: MsInterval[][]) =>
+    findOptimalSlots({
+      dayMinuteMs: [0, 1, 2, 3].map((d) => dayFrom(d * DAY)),
+      perUserFree,
+      bandStartHour: 9,
+      bandEndHour: 17,
+      stepMinutes: 15,
+      durationMinutes: 60,
+      maxResults: 3,
+    }).map((s) => [Math.floor(s.startMs / DAY), (s.startMs % DAY) / HOUR, s.freeCount]);
+
+  it("offers one time a day, best day first", () => {
+    const all = iv(0, 4 * DAY);
+    const notMonday = iv(DAY, 4 * DAY);
+    expect(week([[all], [notMonday]])).toEqual([[1, 9, 2], [2, 9, 2], [3, 9, 2]]);
+  });
+
+  it("offers several times on a day when no other day has any", () => {
+    expect(week([[iv(DAY + 9 * HOUR, DAY + 11 * HOUR)]])).toEqual([[1, 9, 1], [1, 10, 1]]);
+  });
+
   it("finds the fully-free slot across a day for a set of participants", () => {
     // Two people: A busy 9–10, B busy 10–11. The only hour both are free in
     // 9–12 is 11–12.

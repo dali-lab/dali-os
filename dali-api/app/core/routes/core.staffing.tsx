@@ -132,6 +132,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     boardMemberRows,
     piRows,
     coreMembers,
+    mentorPairRows,
   ] = await Promise.all([
     prisma.staffingPreference.findMany({
       where: { staffingCycleId: cycle.id },
@@ -210,6 +211,16 @@ export async function loader({ request }: Route.LoaderArgs) {
       },
     }),
     canManage ? listActiveCoreMembers(request) : Promise.resolve([]),
+    prisma.mentorshipPair.findMany({
+      where: { termId: selectedTerm.id },
+      select: {
+        projectId: true,
+        mentorUserId: true,
+        menteeUserId: true,
+        mentor: { select: { firstName: true, lastName: true, daliEmail: true } },
+        mentee: { select: { firstName: true, lastName: true, daliEmail: true } },
+      },
+    }),
   ]);
 
   const memberUserIds = Array.from(new Set(preferences.map((p) => p.userId)));
@@ -456,6 +467,11 @@ export async function loader({ request }: Route.LoaderArgs) {
       ),
     ) as Record<string, PiPerson>,
     coreMembers,
+    mentorPairs: mentorPairRows.map(({ mentor, mentee, ...ids }) => ({
+      ...ids,
+      mentorName: personName(mentor),
+      menteeName: personName(mentee),
+    })),
     members,
     outsideDomain,
     initialAssignments,
@@ -522,6 +538,7 @@ export default function StaffingPage() {
         canManage={data.canManage}
         pisByProject={data.pisByProject}
         coreMembers={data.coreMembers}
+        mentorPairs={data.mentorPairs}
       />
     </div>
   );

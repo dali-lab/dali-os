@@ -79,15 +79,14 @@ export function candidateSlots(
 
 /**
  * Rank candidate slots by how many known participants are free for the whole
- * slot (desc), earliest first on ties, then greedily keep only slots that don't
- * overlap an already-kept one — so the suggestions are distinct times spread
- * across the week rather than five variants of the same morning. Slots nobody is
- * free for are dropped.
+ * slot (desc), earliest first on ties, keeping one per day. When only one day
+ * has any, its slots that don't overlap are kept instead.
  */
 export function rankSlots(
   candidates: MsInterval[],
   perUserFree: MsInterval[][],
   maxResults: number,
+  dayOf: (startMs: number) => number = () => 0,
 ): RankedSlot[] {
   const scored: RankedSlot[] = [];
   for (const c of candidates) {
@@ -98,12 +97,14 @@ export function rankSlots(
     if (freeCount > 0) scored.push({ startMs: c.startMs, endMs: c.endMs, freeCount });
   }
   scored.sort((a, b) => b.freeCount - a.freeCount || a.startMs - b.startMs);
+  const oneDay = new Set(scored.map((s) => dayOf(s.startMs))).size === 1;
 
   const kept: RankedSlot[] = [];
   for (const s of scored) {
     if (kept.length >= maxResults) break;
-    if (kept.some((k) => s.startMs < k.endMs && k.startMs < s.endMs)) continue; // overlaps a kept slot
-    kept.push(s);
+    const clashes = (k: RankedSlot) =>
+      oneDay ? s.startMs < k.endMs && k.startMs < s.endMs : dayOf(k.startMs) === dayOf(s.startMs);
+    if (!kept.some(clashes)) kept.push(s);
   }
   return kept;
 }
@@ -128,5 +129,8 @@ export function findOptimalSlots(opts: {
     opts.durationMinutes,
     opts.minStartMs ?? 0,
   );
-  return rankSlots(candidates, opts.perUserFree, opts.maxResults);
+  const dayStarts = opts.dayMinuteMs.map((atMinute) => atMinute(0));
+  return rankSlots(candidates, opts.perUserFree, opts.maxResults, (startMs) =>
+    dayStarts.filter((dayStart) => dayStart <= startMs).length,
+  );
 }

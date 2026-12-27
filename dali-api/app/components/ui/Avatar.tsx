@@ -1,6 +1,7 @@
 import { cn } from "~/lib/cn";
 import { initialsFromName } from "~/lib/display";
 import { firstLetter } from "~/lib/first-letter";
+import { ThumbImage } from "~/components/ThumbImage";
 import { Tooltip } from "~/components/ui/floating";
 import { useAvatarStatus } from "~/components/presence/PresenceStatusProvider";
 import { formatLastActive } from "~/lib/presence";
@@ -50,13 +51,7 @@ export function Avatar({ photoUrl, name, size = "md", className, userId }: Avata
   const showDot = !!userId && size !== "xs" && size !== "compact";
   const tint = useInitialsTint();
 
-  const avatarEl = photoUrl ? (
-    <img
-      src={photoUrl}
-      alt={name}
-      className={cn("rounded-full object-cover", SIZES[size], className)}
-    />
-  ) : (
+  const initials = (
     <div
       className={cn(
         "font-medium rounded-full flex items-center justify-center",
@@ -68,6 +63,16 @@ export function Avatar({ photoUrl, name, size = "md", className, userId }: Avata
     >
       {size === "xs" || size === "compact" ? firstLetter(name) || "?" : initialsFromName(name)}
     </div>
+  );
+  const avatarEl = photoUrl ? (
+    <ThumbImage
+      src={photoUrl}
+      alt={name}
+      className={cn("rounded-full object-cover", SIZES[size], className)}
+      fallback={initials}
+    />
+  ) : (
+    initials
   );
 
   if (!showDot) return avatarEl;

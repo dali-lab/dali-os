@@ -38,6 +38,10 @@ export function submitShortcutLabel(): string {
   return isMac() ? '⌘↵' : 'Ctrl+Enter'
 }
 
+export function submitAndAddShortcutLabel(): string {
+  return isMac() ? '⌘⇧↵' : 'Ctrl+Shift+Enter'
+}
+
 /** ⌘ on a Mac, where Ctrl belongs to the system's text editing keys (⌃K, ⌃D); Ctrl elsewhere. */
 export function modKey(e: Pick<KeyEventLike, 'metaKey' | 'ctrlKey'>): boolean {
   return e.metaKey || (e.ctrlKey && !isMac())

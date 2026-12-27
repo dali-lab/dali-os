@@ -42,7 +42,6 @@ export const RULES = {
       (has(e.cls, "border") || has(e.cls, "bg-(?:os-accent|os-container|os-well|muted|foreground|destructive|\\[.+?\\])"))),
     except: {
       "calendar/components/role-fields.tsx": "the hours legend, which also hides a role",
-      "calendar/components/scheduling.tsx": "a time or person that lights up on the chart beside it",
       "community/components/GallerySimilarStrip.tsx": "the last tile of a photo strip",
       "community/routes/community.gallery.tsx": "the last tile of a photo strip",
       "components/ui/": "the shared parts themselves",

@@ -707,6 +707,7 @@ export const prisma = {
     update: vi.fn(),
   },
   userAvailabilitySettings: {
+    findMany: vi.fn().mockResolvedValue([]),
     findUnique: vi.fn().mockResolvedValue(null),
   },
   workingHoursDay: {

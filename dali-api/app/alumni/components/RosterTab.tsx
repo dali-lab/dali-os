@@ -87,7 +87,7 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
     [rows, stage, classYear, query, sort],
   );
   const shownIds = useMemo(() => shown.map((r) => r.id), [shown]);
-  const { selected, allSelected, clear, toggleAll, onRowChange } = useRowSelection(shownIds);
+  const { selected, allSelected, someSelected, clear, toggleAll, onRowChange } = useRowSelection(shownIds);
   const selectedRows = useMemo(() => shown.filter((r) => selected.has(r.id)), [shown, selected]);
   const plan = useMemo(() => planSelection(selectedRows), [selectedRows]);
   const shownPlan = useMemo(() => planSelection(shown), [shown]);
@@ -193,6 +193,7 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
                   tone="os"
                   aria-label="Select all alumni"
                   checked={allSelected}
+                  indeterminate={someSelected}
                   disabled={shown.length === 0}
                   onChange={toggleAll}
                 />

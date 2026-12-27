@@ -24,6 +24,7 @@ const { encrypt } = await import("~/calendar/lib/calendar-crypto.server");
 const {
   getValidAccessTokenForLink,
   fetchBusyEvents,
+  fetchBusyFromLinks,
   searchCalendarEvents,
   MAX_EVENT_PAGES,
   EVENTS_PAGE_SIZE,
@@ -106,6 +107,32 @@ describe("getValidAccessTokenForLink", () => {
   it("throws when the link is missing", async () => {
     prismaMock.userCalendarLink.findUnique.mockResolvedValueOnce(null);
     await expect(getValidAccessTokenForLink("nope")).rejects.toThrow(/not found/);
+  });
+});
+
+describe("fetchBusyFromLinks", () => {
+  it("asks Google for the events first, with no database read or calendar list before them", async () => {
+    prismaMock.userCalendarLink.findMany.mockClear();
+    prismaMock.userCalendarLink.findUnique.mockClear();
+    prismaMock.userCalendarLink.update.mockResolvedValue({});
+    const fetchFn = mockFetchSequence([
+      { items: [{ id: "e1", start: { dateTime: "2026-05-12T13:00:00Z" }, end: { dateTime: "2026-05-12T14:00:00Z" } }] },
+    ]);
+    const oauthTokens = encryptedTokens({
+      accessToken: "tok",
+      refreshToken: "r",
+      expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+    });
+    const out = await fetchBusyFromLinks(
+      [{ id: "L1", subCalendarIds: [], oauthTokens }],
+      new Date("2026-05-12T00:00:00Z"),
+      new Date("2026-05-13T00:00:00Z"),
+    );
+    expect(out).toHaveLength(1);
+    expect(fetchFn).toHaveBeenCalledOnce();
+    expect(String(fetchFn.mock.calls[0]![0])).toContain("/calendars/primary/events");
+    expect(prismaMock.userCalendarLink.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.userCalendarLink.findUnique).not.toHaveBeenCalled();
   });
 });
 

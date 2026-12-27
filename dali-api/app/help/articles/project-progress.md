@@ -68,6 +68,8 @@ Lab milestones Core set for your project sit in a row above the epics, each with
 
 Select a story or an epic to open its panel beside the page. Stories keep notes, a checklist and comments. A story or epic shows a status worked out from its tasks. Anyone who can edit the project can set the status by hand, and **From its tasks** goes back to the worked-out one. Use **Blocked by** to pick the epics an epic waits on, or the stories in the same epic a story waits on. **Blocks** lists the ones waiting on it, and selecting any of them opens it. Selecting a task opens the same kind of panel, and every field saves as you change it.
 
+To add a story or an epic, open the arrow beside **New task**, or press Shift+S or Shift+E. **Create & add story** saves the epic and opens a new story in it. **Create & add task** saves the story and opens a new task in it. The shortcut for both is Cmd+Shift+Enter on a Mac and Ctrl+Shift+Enter elsewhere.
+
 ## Filter and Display
 
 **Filter** narrows what the Board and List show: owner, story, due (**Overdue**) and dependencies. Under **Dependencies**, pick **Blocked** to see work that is waiting on something that isn't done, or **Blocking** to see work other open work is waiting on. What is on shows as a chip beside the button. Remove one with its **x**, or remove them all with **Clear**.

@@ -118,7 +118,12 @@ export async function getValidAccessTokenForLink(linkId: string): Promise<string
     select: { oauthTokens: true },
   });
   if (!link) throw new Error(`UserCalendarLink ${linkId} not found`);
-  const t = parseStoredTokens(link.oauthTokens);
+  return accessTokenFromStored(linkId, link.oauthTokens);
+}
+
+async function accessTokenFromStored(linkId: string, oauthTokens: string): Promise<string> {
+  if (fakeGcalEnabled()) return FAKE_GCAL_TOKEN;
+  const t = parseStoredTokens(oauthTokens);
   if (t.expiresAt && new Date(t.expiresAt).getTime() > Date.now() + REFRESH_BUFFER_MS) {
     return t.accessToken;
   }
@@ -542,37 +547,58 @@ export async function fetchBusyEvents(
     where: { userId, provider: "Google", enabled: true },
     select: { id: true, subCalendarIds: true },
   });
-  if (links.length === 0) return [];
+  return readBusyFromLinks(links, start, end, {
+    tokenFor: (l) => prefetchedTokens?.get(l.id) ?? getValidAccessTokenForLink(l.id),
+    calendarListFor: async (l, token) =>
+      // Colour is best-effort; events still render (untinted) without it.
+      prefetchedCalendarLists?.get(l.id) ?? listCalendarsForLink(l.id, token).catch(() => undefined),
+    scope,
+    report,
+  });
+}
+
+/**
+ * Busy events from links the caller already loaded, stored tokens included, so
+ * the events are the first thing asked of Google. Leaves out calendar colors.
+ */
+export async function fetchBusyFromLinks(
+  links: { id: string; subCalendarIds: string[]; oauthTokens: string }[],
+  start: Date,
+  end: Date,
+  report?: EventReadReport,
+): Promise<BusyEvent[]> {
+  return readBusyFromLinks(links, start, end, {
+    tokenFor: (l) => accessTokenFromStored(l.id, l.oauthTokens),
+    scope: "availability",
+    report,
+  });
+}
+
+async function readBusyFromLinks<L extends { id: string; subCalendarIds: string[] }>(
+  links: L[],
+  start: Date,
+  end: Date,
+  opts: {
+    tokenFor: (link: L) => string | Promise<string>;
+    calendarListFor?: (link: L, token: string) => Promise<GoogleCalendarListEntry[] | undefined>;
+    scope: CalendarReadScope;
+    report?: EventReadReport;
+  },
+): Promise<BusyEvent[]> {
   const results = await Promise.all(
     links.map(async (l) => {
       try {
-        // Use a pre-fetched token if the caller already holds one for this
-        // link; otherwise fetch it (one DB read + optional refresh).
-        const token = prefetchedTokens?.get(l.id) ?? await getValidAccessTokenForLink(l.id);
-
-        // Build the color map: prefer a pre-fetched list from the caller,
-        // then fall back to fetching ourselves (best-effort; untinted on fail).
-        let calendarList = prefetchedCalendarLists?.get(l.id);
-        if (!calendarList) {
-          try {
-            calendarList = await listCalendarsForLink(l.id, token);
-          } catch {
-            // Colour is best-effort; events still render (untinted).
-          }
-        }
-        const colorById = new Map<string, string | undefined>(
-          (calendarList ?? []).map((c) => [c.id, c.backgroundColor]),
-        );
-
+        const token = await opts.tokenFor(l);
+        const calendarList = await opts.calendarListFor?.(l, token);
         const events = await fetchBusyForLink(
           l.id,
           l.subCalendarIds,
-          calendarIdsForScope(l.subCalendarIds, calendarList, scope),
+          calendarIdsForScope(l.subCalendarIds, calendarList, opts.scope),
           start,
           end,
           token,
-          colorById,
-          report,
+          new Map((calendarList ?? []).map((c) => [c.id, c.backgroundColor])),
+          opts.report,
         );
         void prisma.userCalendarLink
           .update({ where: { id: l.id }, data: { lastSyncedAt: new Date(), syncError: null } })

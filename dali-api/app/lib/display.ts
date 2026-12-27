@@ -2,10 +2,13 @@ import { firstLetter } from "~/lib/first-letter";
 import { dateToTermCode, termName } from "~/lib/terms.shared";
 import { APPLICATION_TZ, APPLICATION_TZ_LABEL, formatInTimeZone, getZonedYMD } from "~/lib/timezone";
 
-/** "Jane Smith" -> "JS"; "Jane" -> "JA"; "" -> "?". */
+const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|phd|md)\.?$/i;
+
+/** "Jane Smith" -> "JS"; "Jane" -> "JA"; "Jo Li III" -> "JL"; "" -> "?". */
 export function initialsFromName(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
+  if (parts.length > 2 && NAME_SUFFIX.test(parts[parts.length - 1]!)) parts.pop();
   const first = firstLetter(parts[0]!);
   return first + firstLetter(parts.length === 1 ? parts[0]!.slice(first.length) : parts[parts.length - 1]!);
 }

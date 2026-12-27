@@ -57,6 +57,8 @@ describe("WorkingHoursCard day edits", () => {
     const place = container.querySelector("[aria-label='Tue segment 1 place']")!;
     const remote = place.querySelector<HTMLElement>("[aria-label='Remote']")!;
     await act(async () => remote.click());
+    expect(submit).not.toHaveBeenCalled();
+    await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Save Tue")!.click());
     expect(submit).toHaveBeenCalledOnce();
     expect(JSON.parse(submit.mock.calls[0][0].segments)).toEqual([{ ...seg, location: "Remote" }]);
   });

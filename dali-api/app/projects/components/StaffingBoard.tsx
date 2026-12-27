@@ -35,6 +35,7 @@ import { AlertCircle } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { cn } from "~/lib/cn";
+import { mentorPairLabel, type BoardMentorPair } from "../lib/mentor-pair-label";
 import { MemberCard } from "./MemberCard";
 import { ProjectFinalizeRow, StaffingColumnHeader } from "./StaffingColumnHeader";
 import { TermSetup } from "./TermSetup";
@@ -93,6 +94,7 @@ type Props = {
   canManage: boolean;
   pisByProject: Record<string, PiPerson>;
   coreMembers: PiPerson[];
+  mentorPairs?: BoardMentorPair[];
 };
 
 /** Name a card's member for confirm copy. */
@@ -101,6 +103,7 @@ function cardName(card: Pick<MemberCardModel, "firstName" | "lastName" | "email"
 }
 
 const NOBODY: MemberInput[] = [];
+const NO_PAIRS: BoardMentorPair[] = [];
 
 export function StaffingBoard({
   cycleId,
@@ -121,6 +124,7 @@ export function StaffingBoard({
   canManage,
   pisByProject,
   coreMembers,
+  mentorPairs = NO_PAIRS,
 }: Props) {
   const dialog = useDialog();
   const toast = useToast();
@@ -853,6 +857,7 @@ export function StaffingBoard({
       <MemberCard
         card={card}
         projectNames={projectNames}
+        mentorLine={mentorPairLabel(mentorPairs, card.userId, card.columnKey)}
         onOpenBid={() => bidPanel.open(card.userId)}
         canManage={canManage}
         dragHandleProps={dragHandleProps}
