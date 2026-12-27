@@ -19,6 +19,8 @@ export const HUNT_SPOTS = [
   { key: "calendar-classes", kind: "task", label: "Calendar settings: after adding a class" },
   { key: "timesheet-entry", kind: "task", label: "Timesheet: after logging hours with a role and note" },
   { key: "jobx-extension", kind: "task", label: "Timesheet: after connecting the JobX Chrome extension" },
+  { key: "ask-dali", kind: "task", label: "Ask DALI: after asking a question" },
+  { key: "profile-complete", kind: "task", label: "Profile: once their profile is 100% complete" },
   { key: "resources-hub", kind: "hidden", label: "Resources: inside a hub's header" },
   { key: "drive-star", kind: "task", label: "Drive: after starring something" },
   { key: "recording-start", kind: "task", label: "Meeting notes: after starting a recording" },

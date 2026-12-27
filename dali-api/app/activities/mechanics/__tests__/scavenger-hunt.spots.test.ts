@@ -10,10 +10,14 @@ vi.mock("~/lib/db.server", () => ({
     userFavorite: { count: vi.fn() },
     meetingRecording: { count: vi.fn() },
     mailSubscription: { count: vi.fn() },
+    aiUsage: { count: vi.fn() },
     event: { count: vi.fn() },
     activityEvent: { findMany: vi.fn() },
   },
 }));
+
+const quest = vi.hoisted(() => ({ loadQuestProfile: vi.fn() }));
+vi.mock("~/alumni/lib/alumni-game.server", () => quest);
 
 import { prisma } from "~/lib/db.server";
 import {
@@ -128,6 +132,7 @@ describe("hunt spots: task checks", () => {
       { userId: "u1", createdAt: { gte: STARTS }, roleRefId: { not: null }, note: { not: null } },
     ],
     ["jobx-extension", "event", { type: "timesheet.extension.connected", actorId: "u1" }],
+    ["ask-dali", "aiUsage", { userId: "u1", day: { gte: "2027-01-05" }, askCount: { gt: 0 } }],
     ["drive-star", "userFavorite", { userId: "u1", favoritedAt: { gte: STARTS } }],
     ["recording-start", "meetingRecording", { userId: "u1", createdAt: { gte: STARTS } }],
     ["email-inbox", "mailSubscription", { userId: "u1" }],
@@ -144,6 +149,22 @@ describe("hunt spots: task checks", () => {
     m[model].count.mockResolvedValue(2);
     expect(await check("u1", STARTS)).toBe(true);
     expect(m[model].count).toHaveBeenLastCalledWith({ where });
+  });
+});
+
+describe("profile-complete spot", () => {
+  const codes = [{ id: "p", value: "ALLABOUTME", label: "Profile", points: 2, spot: "profile-complete" }];
+
+  it("holds the code while anything on the profile is unanswered", async () => {
+    quest.loadQuestProfile.mockResolvedValue({ name: "Ada Lovelace", hometown: null });
+    expect(await resolveSpotCode(hunt(codes), "u1", "profile-complete")).toBeNull();
+    expect(quest.loadQuestProfile).toHaveBeenCalledWith("u1");
+  });
+
+  it("gives the code right away to someone already at 100%, counting what they skipped", async () => {
+    quest.loadQuestProfile.mockResolvedValue({ name: "Ada Lovelace", hometown: "London", minors: "skipped" });
+    expect(await resolveSpotCode(hunt(codes), "u1", "profile-complete")).toBe("ALLABOUTME");
+    expect(await unlockedTaskCodes(hunt(codes), "u1")).toEqual({ p: "ALLABOUTME" });
   });
 });
 

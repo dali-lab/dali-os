@@ -27,7 +27,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - Events `signing.binding.rescinded` and `partner.contract.withdrawn`.
 - `get_activity` reads one activity in full. For a scavenger hunt that includes every code and the site spots a code can show on. Core only.
 - The `timesheet.extension.connected` event fires the first time a member's JobX extension reads their hours. Only that member sees it.
-- `manage_activity` accepts two more scavenger hunt spots: `timesheet-entry` (logging hours) and `jobx-extension` (connecting the JobX extension).
+- `manage_activity` accepts four more scavenger hunt spots: `timesheet-entry` (logging hours), `jobx-extension` (connecting the JobX extension), `ask-dali` (asking Ask DALI a question) and `profile-complete` (a 100% complete profile).
 
 ### Changed
 

@@ -1,3 +1,4 @@
+import { HuntSpot } from "~/components/activities/HuntSpot";
 import { Notice } from "~/components/ui/Notice";
 import { formatDateShort } from "~/lib/display";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -131,6 +132,7 @@ export default function AskPanel({
             ))}
           </div>
         )}
+        <HuntSpot spot="ask-dali" recheck={last?.status} className="mt-6 self-start md:mx-4" />
         <div ref={endRef} />
       </div>
     </PanelFrame>

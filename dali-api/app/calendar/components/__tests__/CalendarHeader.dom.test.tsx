@@ -25,7 +25,7 @@ describe("CalendarHeader", () => {
       ),
     );
     expect(container.children).toHaveLength(1);
-    expect(container.textContent).toMatch(/Today.*Dec 20 – 26, 2026.*Calendar.*Rooms.*Timesheet.*Add event/);
+    expect(container.textContent).toMatch(/Today.*Dec 20 – 26, 2026.*Calendar.*Timesheet.*Rooms.*Add event/);
   });
 });
 
