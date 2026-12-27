@@ -34,15 +34,22 @@ describe("which versions are kept", () => {
     expect(await kept()).toEqual(["a", "b", "newest"]);
   });
 
-  it("keeps the last version of each hour from 7 to 30 days", async () => {
-    await add("h1-early", "2026-12-10T14:05:00Z");
-    await add("h1-last", "2026-12-10T14:55:00Z");
-    await add("h2", "2026-12-10T15:01:00Z");
+  it("keeps the last version of each hour from 7 to 14 days", async () => {
+    await add("h1-early", "2026-12-17T14:05:00Z");
+    await add("h1-last", "2026-12-17T14:55:00Z");
+    await add("h2", "2026-12-17T15:01:00Z");
     await run();
     expect(await kept()).toEqual(["h1-last", "h2", "newest"]);
   });
 
-  it("keeps the last version of each Dartmouth day from 30 days to a year", async () => {
+  it("drops to one a day right after 14 days", async () => {
+    await add("two-pm", "2026-12-12T19:05:00Z");
+    await add("four-pm", "2026-12-12T21:05:00Z");
+    await run();
+    expect(await kept()).toEqual(["four-pm", "newest"]);
+  });
+
+  it("keeps the last version of each Dartmouth day from 14 days to a year", async () => {
     await add("early", "2026-10-05T14:00:00Z");
     await add("late-evening", "2026-10-06T03:30:00Z");
     await add("next-morning", "2026-10-06T13:00:00Z");
@@ -65,9 +72,9 @@ describe("which versions are kept", () => {
     expect(await kept()).toEqual(["last", "named", "newest"]);
   });
 
-  it.each(["Before agent edit", "Before enhance"])("keeps %s for 30 days, then thins it", async (label) => {
-    await add("recent-auto", "2026-12-10T14:05:00Z", { label });
-    await add("recent-last", "2026-12-10T14:55:00Z");
+  it.each(["Before agent edit", "Before enhance"])("keeps %s for 14 days, then thins it", async (label) => {
+    await add("recent-auto", "2026-12-17T14:05:00Z", { label });
+    await add("recent-last", "2026-12-17T14:55:00Z");
     await add("old-auto", "2026-10-05T14:00:00Z", { label });
     await add("old-last", "2026-10-05T15:00:00Z");
     await run();
