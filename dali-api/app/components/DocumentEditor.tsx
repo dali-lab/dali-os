@@ -29,6 +29,7 @@ import { PageBarTitle } from "~/components/shell/page-bar-slot";
 import { PageMenuRows } from "~/components/shell/OverflowMenu";
 import type { PageMenuItems } from "~/components/shell/page-menu";
 import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
+import { DOC_CARD_WIDTH, DOC_TITLE_CLASS } from "~/components/doc/page-card";
 import { PageBarMenuItems, PageBarPortal, SHELL_HEADER_VAR, pageBarTextButton, usePageBarSlot } from "~/components/shell/page-bar-slot";
 import { useTaskProjects } from "~/components/doc/task/task-api";
 import { taskBlockConfig } from "~/components/doc/task/task-composer-state";
@@ -291,11 +292,11 @@ export function DocumentEditor({
   // document was the last surface still wearing the brand shell's dress — 6px
   // corners, 14px glyphs and a coral "on" state — beside os pages that had all
   // moved to the design's roomier pills and its accent.
-  const { actionIcon, popover, pageTitle, bodyText } = useOsChrome();
+  const { actionIcon, popover, bodyText } = useOsChrome();
   // A box exactly as tall as the title's first line (same type classes, one of
   // its own line heights: 1lh), so what sits beside the title stays centered
   // on line one even when the title wraps, whatever the typography setting.
-  const titleLineBox = cn(pageTitle, "doc-title flex h-[1lh] shrink-0 items-center leading-tight");
+  const titleLineBox = cn(DOC_TITLE_CLASS, "flex h-[1lh] shrink-0 items-center");
   const headerBtn = (active = false) => (docked ? pageBarTextButton(active) : buttonClasses("secondary"));
   // Page style (the ⋯ menu's last section): per-page font / small-text /
   // full-width, persisted on Page.typography via the API route.
@@ -917,11 +918,7 @@ export function DocumentEditor({
         className={`doc-canvas ${inPanel || flat ? "" : "rounded-xl border border-border bg-card"} ${
           flat
             ? "min-w-0 w-full max-w-[1000px]"
-            : showColumn
-              ? "flex-1 min-w-0"
-              : typo.fullWidth
-                ? "w-full"
-                : "w-full max-w-[1400px]"
+            : cn(showColumn ? "flex-1 min-w-0" : "w-full", !inPanel && !typo.fullWidth && DOC_CARD_WIDTH)
         }${typo.font !== "default" ? ` doc-canvas--${typo.font}` : ""}${
           typo.smallText ? " doc-canvas--small" : ""
         }${typo.nestingGuides ? " doc-canvas--guides" : ""}${inPanel ? " doc-canvas--panel" : ""}`}
@@ -948,7 +945,7 @@ export function DocumentEditor({
             A flat meeting note starts at the canvas edge with a short top. */}
         <div
           className={
-            inPanel ? "px-1 pt-6 pb-6" : flat ? "w-full px-0 pt-2 pb-6" : cn("px-4 pb-6 pt-12 sm:px-7", !typo.fullWidth && "mx-auto max-w-[calc(var(--container-reading)+2*(54px+1.75rem))]")
+            inPanel ? "px-1 pt-6 pb-6" : flat ? "w-full px-0 pt-2 pb-6" : "px-4 pb-6 pt-12 sm:px-7"
           }
         >
           {/* The title block's left padding matches the .bn-editor
@@ -970,7 +967,7 @@ export function DocumentEditor({
                 </div>
               )}
               {canEdit ? (
-                <h1 className={cn(pageTitle, "doc-title min-w-0 leading-tight")}>
+                <h1 className={cn(DOC_TITLE_CLASS, "min-w-0")}>
                 <span
                   ref={titleRef}
                   contentEditable
@@ -991,7 +988,7 @@ export function DocumentEditor({
                 />
                 </h1>
               ) : (
-                <h1 className={cn(pageTitle, "doc-title min-w-0 leading-tight select-text")}>
+                <h1 className={cn(DOC_TITLE_CLASS, "min-w-0 select-text")}>
                   {initialTitle}
                 </h1>
               )}
@@ -1191,7 +1188,7 @@ export function DocumentEditor({
     // Centred on the same column as the paper card so the thread list lines up
     // with the text it's about.
     <div className="flex justify-center pb-12">
-      <div className={typo.fullWidth ? "w-full" : "w-full max-w-[1400px]"}>
+      <div className={cn("w-full", !inPanel && !typo.fullWidth && DOC_CARD_WIDTH)}>
         <DocCommentsPanel
           pageId={pageId}
           currentUserId={currentUserId}

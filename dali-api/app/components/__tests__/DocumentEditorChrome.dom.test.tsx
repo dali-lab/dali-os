@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, useEffect, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
+import { DOC_CARD_WIDTH } from "~/components/doc/page-card";
 
 function MockDocEditor({ onEditorReady }: { onEditorReady?: (editor: unknown) => void }) {
   useEffect(() => onEditorReady?.({ document: [] }), []);
@@ -411,16 +412,21 @@ describe.each(["pageBar", "panel"] as const)("Version history shortcut in the %s
 });
 
 describe("the text column", () => {
-  const column = () => container.querySelector("[aria-label='Document title']")!.closest("[class*='sm:px-7']")!;
+  const card = () => container.querySelector(".doc-canvas")!;
 
-  it("is the reading width plus the editor's gutters", async () => {
+  it("sets the width of the card around it", async () => {
     await mount("inline");
-    expect(column().className).toContain("max-w-[calc(var(--container-reading)+2*(54px+1.75rem))]");
+    expect(card().className).toContain(DOC_CARD_WIDTH);
+  });
+
+  it("leaves a side panel to its own width", async () => {
+    await mount("panel");
+    expect(card().className).not.toContain("max-w-");
   });
 
   it("has no limit on a full width page", async () => {
     await mount("inline", { typography: { font: "sans", smallText: false, fullWidth: true, nestingGuides: false } });
-    expect(column().className).not.toContain("max-w-");
+    expect(card().className).not.toContain("max-w-");
   });
 });
 

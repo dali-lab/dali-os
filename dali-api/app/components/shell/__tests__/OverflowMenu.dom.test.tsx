@@ -60,6 +60,18 @@ describe("OverflowMenu", () => {
     expect(trigger()).not.toBeNull();
   });
 
+  it("stays put with its sticky header while the page scrolls, submenus included", async () => {
+    mount(
+      <OverflowMenu
+        shellItems={[{ group: "contents", key: "export", label: "Export", rows: [{ key: "pdf", label: "PDF", onSelect: run }] }]}
+      />,
+    );
+    await open();
+    expect((menu() as HTMLElement).style.position).toBe("fixed");
+    await act(async () => row("Export").click());
+    expect(document.body.querySelector<HTMLElement>("[data-menu-sub]")!.style.position).toBe("fixed");
+  });
+
   it("puts groups in the fixed order whatever order the page adds them in, facts last", async () => {
     mount(
       <>

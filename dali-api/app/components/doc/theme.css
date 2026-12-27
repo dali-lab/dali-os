@@ -422,12 +422,6 @@ html.dark .dali-doc .bn-thread-mark:not([data-orphan="true"]):hover {
   height: 0;
 }
 
-/* Paper card: fluid, capped at 1400px, white surface, light hairline, soft
- * brand-1 shadow. Fills available width with ~24px margins on each side. */
-.doc-canvas {
-  /* max-width enforced via Tailwind max-w-[1400px] in JSX */
-}
-
 /* Contenteditable title — suppresses the box that the global
  * `input { background-color: var(--color-card) }` rule in app.css paints.
  * Because this is a <h1[contenteditable]>, not an <input>, that rule doesn't
@@ -480,14 +474,33 @@ html.dark .dali-doc .bn-thread-mark:not([data-orphan="true"]):hover {
   font-family: var(--doc-font);
 }
 
+/* The title is the largest text on the page, so headings sit below it. BlockNote
+ * leaves data-level off a level 1 heading, and --prev-level drives the change
+ * between levels. */
+.doc-canvas [data-content-type="heading"]:is(:not([data-level]), [data-level="1"]),
+.doc-canvas [data-prev-level="1"] {
+  --level: 1.75em;
+  --prev-level: 1.75em;
+}
+.doc-canvas [data-content-type="heading"][data-level="2"],
+.doc-canvas [data-prev-level="2"] {
+  --level: 1.4em;
+  --prev-level: 1.4em;
+}
+.doc-canvas [data-content-type="heading"][data-level="3"],
+.doc-canvas [data-prev-level="3"] {
+  --level: 1.2em;
+  --prev-level: 1.2em;
+}
+/* Twice the distance from the block's top to the middle of its first line. */
+.doc-canvas .bn-side-menu[data-block-type="heading"][data-level="1"] { height: 75px; }
+.doc-canvas .bn-side-menu[data-block-type="heading"][data-level="2"] { height: 68px; }
+.doc-canvas .bn-side-menu[data-block-type="heading"][data-level="3"] { height: 63px; }
+
 /* Small text: BlockNote sizes headings and spacing in em, so one base
- * font-size scales the whole body (default is 16px). The title drops from the
- * shared os page-title size (36px) by the same proportion. */
+ * font-size scales the whole body. */
 .doc-canvas--small .dali-doc .bn-editor {
   font-size: 14px;
-}
-.doc-canvas--small .doc-title {
-  font-size: 30px;
 }
 
 /* The doc body states the app's 15px scale itself — the library default is a
@@ -500,7 +513,7 @@ html:root .doc-canvas--small .dali-doc .bn-editor {
   font-size: 13px;
 }
 html:root .doc-canvas--small .doc-title {
-  font-size: 20px;
+  font-size: 28px;
 }
 
 .dali-doc--page .bn-block-content:is([data-content-type="paragraph"], [data-content-type="bulletListItem"], [data-content-type="numberedListItem"]) {
