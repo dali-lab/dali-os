@@ -7786,6 +7786,8 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
                 "calendar-classes",
                 "timesheet-entry",
                 "jobx-extension",
+                "ask-dali",
+                "profile-complete",
                 "resources-hub",
                 "drive-star",
                 "recording-start",

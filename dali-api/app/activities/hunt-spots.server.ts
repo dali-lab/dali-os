@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { questPercent } from "~/alumni/lib/quest";
+import { loadQuestProfile } from "~/alumni/lib/alumni-game.server";
 import type { HuntSpotKey } from "./hunt-spots";
 
 type TaskCheck = (userId: string, since: Date, targetId?: string) => Promise<boolean>;
@@ -6,7 +8,7 @@ type TaskCheck = (userId: string, since: Date, targetId?: string) => Promise<boo
 const exists = (n: number) => n > 0;
 
 // Each check reads the records the feature already writes. One-time setup
-// (classes, inboxes, the JobX extension) counts even if done before the hunt; repeatable actions
+// (classes, inboxes, the JobX extension, a full profile) counts even if done before the hunt; repeatable actions
 // must happen during it.
 export const TASK_CHECKS: Partial<Record<HuntSpotKey, TaskCheck>> = {
   "gallery-react": (userId, since) =>
@@ -33,6 +35,12 @@ export const TASK_CHECKS: Partial<Record<HuntSpotKey, TaskCheck>> = {
       .then(exists),
   "jobx-extension": (userId) =>
     prisma.event.count({ where: { type: "timesheet.extension.connected", actorId: userId } }).then(exists),
+  // Usage is counted per UTC day, so a question from earlier on the first day counts.
+  "ask-dali": (userId, since) =>
+    prisma.aiUsage
+      .count({ where: { userId, day: { gte: since.toISOString().slice(0, 10) }, askCount: { gt: 0 } } })
+      .then(exists),
+  "profile-complete": async (userId) => questPercent(await loadQuestProfile(userId)) >= 100,
   "drive-star": (userId, since) =>
     prisma.userFavorite.count({ where: { userId, favoritedAt: { gte: since } } }).then(exists),
   "recording-start": (userId, since) =>

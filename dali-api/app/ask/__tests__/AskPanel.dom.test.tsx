@@ -9,6 +9,10 @@ import { newTurn, type AskThread, type AskThreadState, type AskTurn } from "../t
 import { ASK_PANEL } from "~/lib/side-panel";
 import { FALLBACK_STARTERS, type StarterIndex } from "../starters";
 
+vi.mock("~/components/activities/HuntSpot", () => ({
+  HuntSpot: ({ spot, recheck }: { spot: string; recheck?: string }) => <span data-spot={spot} data-recheck={recheck} />,
+}));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.scrollIntoView ??= () => {};
 
@@ -247,5 +251,20 @@ describe("linkCitations", () => {
     expect(linkCitations("A [1] and B [2][3]. [c](x)")).toBe(
       "A [1](#ask-cite-1) and B [2](#ask-cite-2)[3](#ask-cite-3). [c](x)",
     );
+  });
+});
+
+describe("the scavenger hunt spot", () => {
+  it("sits under the answer and checks again when the answer finishes", () => {
+    mount({ turns: [turn({ status: "done", text: "Friday", answer: "Friday" })], remaining: null });
+    const spot = document.body.querySelector("[data-spot='ask-dali']");
+    expect(spot?.getAttribute("data-recheck")).toBe("done");
+    const answer = document.body.querySelector("section[aria-busy]")!;
+    expect(answer.compareDocumentPosition(spot!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("is there before a first question, for a member who already asked one", () => {
+    mount({ turns: [], remaining: null });
+    expect(document.body.querySelector("[data-spot='ask-dali']")).not.toBeNull();
   });
 });

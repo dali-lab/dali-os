@@ -1,3 +1,4 @@
+import { HuntSpot } from "~/components/activities/HuntSpot";
 import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { formatDateShort } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
@@ -390,6 +391,8 @@ function MemberHeader({
             />
           </div>
         </div>
+
+        {isSelf && <HuntSpot spot="profile-complete" className="self-start" />}
 
         {/* Status / warmth badges + presence */}
         {(isStaff || hasAlumniView || member.gradProgram || showNewBadge || showBirthday || presenceLabel) && (
