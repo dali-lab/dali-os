@@ -70,8 +70,6 @@ function planning(over: Partial<TimelinePlanning> = {}): TimelinePlanning {
     ],
     emptyTitle: "No epics this term",
     emptyBody: "Plan this term's epics, or bring over the ones 26W didn't finish.",
-    request: null,
-    onRequestHandled: vi.fn(),
     onCreateEpic: vi.fn(async () => true),
     onCreateStory: vi.fn(async () => true),
     onRename: vi.fn(),
@@ -156,7 +154,7 @@ function item(text: string): HTMLElement {
 }
 
 function openMore(rowId: string) {
-  click(q(`[data-label="${rowId}"] [aria-label="More"]`));
+  click(q(`[data-label="${rowId}"] [aria-label^="Actions for"]`));
 }
 
 function type(el: HTMLInputElement, value: string) {
@@ -273,6 +271,14 @@ describe("PlanTimeline story menu", () => {
     click(label("Expand Onboarding"));
   }
 
+  it("gives story rows the same 44px as the outline, in both columns", () => {
+    setup({ planning: planning() });
+    expandFirst();
+    expect(q('[data-label="s1"]')!.style.height).toBe("44px");
+    expect(q('[data-row="s1"]')!.style.height).toBe("44px");
+    expect(q('[data-row="e1"]')!.style.height).toBe("60px");
+  });
+
   it("lists the story actions", () => {
     setup({ planning: planning() });
     expandFirst();
@@ -380,75 +386,61 @@ describe("PlanTimeline new epic row", () => {
     expect(plan.onCreateEpic).toHaveBeenCalledWith("Payments");
   });
 
-  it("answers a create request: story under the selected epic, epic at the bottom", () => {
-    const plan = planning({ request: { kind: "story", nonce: 1 } });
-    const view = setup({ planning: plan, selected: { type: "epic", id: "e2" } });
-    expect(plan.onRequestHandled).toHaveBeenCalled();
-    expect(q('[data-add-story="e2"]')).not.toBeNull();
-    view.rerender({ planning: { ...plan, request: { kind: "epic", nonce: 2 } } });
-    expect(document.activeElement).toBe(label("New epic"));
+  it("pins the scheduling hint to the visible part of a scrolled grid", () => {
+    setup({ planning: planning(), measuredWidth: 1100 });
+    click(byText("New epic", "button"));
+    const hint = byText(NEW_EPIC_HINT, "[data-timeline-grid] span")!;
+    expect(hint.className).toContain("sticky");
+    expect(hint.className).toContain("left-2");
+    expect(hint.style.maxWidth).toBe("844px");
   });
 
-  it("asks which epic when a story is requested with nothing selected", async () => {
-    const plan = planning({ request: { kind: "story", nonce: 3 } });
+  it("keeps an Add story row under the last story of an open epic", async () => {
+    const plan = planning();
     setup({ planning: plan });
     expect(q("[data-add-story]")).toBeNull();
-    const top = q("[data-pick-story]")!;
-    expect(top.nextElementSibling?.getAttribute("data-label")).toBe("e1");
+    click(label("Expand Onboarding"));
+    const row = q('[data-add-story="e1"]')!;
+    expect(row.previousElementSibling?.getAttribute("data-label")).toBe("s2");
+    expect(row.nextElementSibling?.getAttribute("data-label")).toBe("e2");
+    click(byText("Add story", "button"));
     const input = label("New story") as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
     type(input, "Filters");
     key(input, "Enter");
     await flush();
-    expect(plan.onCreateStory).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(label("Epic"));
-    click(label("Epic"));
-    click(byText("Search", "[role=option]"));
-    key(input, "Enter");
-    await flush();
-    expect(plan.onCreateStory).toHaveBeenCalledWith("e2", "Filters");
-    expect(q("[data-pick-story]")).toBeNull();
-    expect(q('[data-row="s1"]') ?? q('[data-label="e2"]')).not.toBeNull();
+    expect(plan.onCreateStory).toHaveBeenCalledWith("e1", "Filters");
+    expect(input.value).toBe("");
+    key(input, "Escape");
+    expect(label("New story")).toBeNull();
+    expect(byText("Add story", "button")).not.toBeNull();
   });
 
-  it("keeps the grid aligned with the story picker row", () => {
-    setup({ planning: planning({ request: { kind: "story", nonce: 4 } }) });
-    const labels = document.querySelectorAll("[data-timeline] > div:first-child > div").length;
-    const grid = q("[data-timeline-grid]")!.children.length;
-    expect(labels).toBeGreaterThan(0);
-    expect(grid).toBeGreaterThan(0);
-    expect(q("[data-pick-story]")).not.toBeNull();
+  it("keeps the chart rows level with the names when the Add story row shows", () => {
+    setup({ planning: planning() });
+    click(label("Expand Onboarding"));
+    const heights = (rows: Element[]) => rows.map((r) => (r as HTMLElement).style.height);
+    const names = [...q('[data-label="e1"]')!.parentElement!.children];
+    const chart = [...q('[data-row="e1"]')!.parentElement!.children];
+    const from = (rows: Element[], sel: string) => rows.slice(rows.findIndex((r) => r.matches(sel)));
+    expect(heights(from(chart, '[data-row="e1"]').slice(0, 5))).toEqual(heights(from(names, '[data-label="e1"]').slice(0, 5)));
   });
 
-  it("puts a requested story under the epic of the open task", () => {
-    const plan = planning({
-      request: { kind: "story", nonce: 5 },
-      tasks: [{ id: "t9", epicId: "e2", storyId: null }],
-    });
-    setup({ planning: plan, selected: { type: "task", id: "t9" } });
-    expect(q('[data-add-story="e2"]')).not.toBeNull();
-    expect(q("[data-pick-story]")).toBeNull();
-  });
-
-  it("puts a requested story under the only epic", () => {
-    setup({ planning: planning({ request: { kind: "story", nonce: 6 } }), rows: [ROWS[1]!] });
-    expect(q('[data-add-story="e2"]')).not.toBeNull();
-    expect(q("[data-pick-story]")).toBeNull();
-  });
-
-  it("puts a requested story under the epic of the open story", () => {
-    setup({ planning: planning({ request: { kind: "story", nonce: 7 } }), selected: { type: "story", id: "s2" } });
-    expect(q('[data-add-story="e1"]')).not.toBeNull();
+  it("shows no Add story row to viewers", () => {
+    setup({ planning: planning(), editable: false });
+    click(label("Expand Onboarding"));
+    expect(q("[data-add-story]")).toBeNull();
   });
 
   it("shows no planning controls to viewers or on the partner roadmap", () => {
     setup({ planning: planning(), editable: false });
     expect(q("[data-new-epic]")).toBeNull();
-    expect(label("More")).toBeNull();
+    expect(q(`[aria-label^="Actions for"]`)).toBeNull();
     act(() => root!.unmount());
     root = createRoot(host!);
     act(() => root!.render(<PlanTimeline {...baseProps({ planning: planning(), audience: "partner", editable: true })} />));
     expect(q("[data-new-epic]")).toBeNull();
-    expect(label("More")).toBeNull();
+    expect(q(`[aria-label^="Actions for"]`)).toBeNull();
   });
 });
 

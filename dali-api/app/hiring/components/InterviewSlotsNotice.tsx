@@ -11,7 +11,7 @@ export function InterviewSlotsNotice({
   onRetry: () => void;
 }) {
   return (
-    <div className="px-6 py-8 rounded-os-card bg-os-card text-center mb-8">
+    <div className="px-6 py-8 rounded-os-card bg-card text-center mb-8 border border-border">
       {status === "loading" ? (
         <div className="flex justify-center">
           <Spinner label="Loading interview times" size="lg" />
@@ -19,7 +19,7 @@ export function InterviewSlotsNotice({
       ) : status === "error" ? (
         <div className="flex flex-col items-center gap-3">
           <p className="text-muted-foreground">Interview times couldn't be loaded.</p>
-          <Button variant="secondary" size="sm" onClick={onRetry}>
+          <Button variant="secondary" onClick={onRetry}>
             Try again
           </Button>
         </div>

@@ -44,6 +44,7 @@ beforeEach(() => {
     update: vi.fn().mockResolvedValue({}),
   };
   db.domainApplication = {
+    findFirst: vi.fn().mockResolvedValue({ domainId: "dom-1", closureReason: null, domain: { name: "Design" } }),
     findMany: vi.fn().mockResolvedValue([]),
     updateMany: vi.fn().mockResolvedValue({}),
   };
@@ -192,11 +193,32 @@ describe("use-waitlisted and stop-using-waitlisted", () => {
   });
 
   it("reports a waitlisted application that cannot be reused", async () => {
-    vi.mocked(reuseWaitlistedApplication).mockResolvedValue({ error: "x" } as never);
+    vi.mocked(reuseWaitlistedApplication).mockResolvedValue("not-found");
     const res = await runPortalApplyAction(
       post({ intent: "use-waitlisted", cycleId: "cycle-1", waitlistedDomainApplicationId: "da-w" }),
     );
     expect(res).toEqual({ error: "That application can't be used for this cycle." });
+  });
+
+  it("says which domain has closed when it can't be reused", async () => {
+    vi.mocked(reuseWaitlistedApplication).mockResolvedValue({ closedDomain: "Design" });
+    db.domainApplicationCycle.findMany.mockResolvedValue([{ domainId: "dom-1", closeDate: new Date("2000-01-01") }]);
+    const res = await runPortalApplyAction(
+      post({ intent: "use-waitlisted", cycleId: "cycle-1", waitlistedDomainApplicationId: "da-w" }),
+    );
+    expect(res).toEqual({ error: "Design is closed on your application, so it can't be changed." });
+    expect(vi.mocked(reuseWaitlistedApplication).mock.calls[0][0].closedDomainIds).toEqual(new Set(["dom-1"]));
+  });
+
+  it.each([
+    ["its window has closed", new Date("2000-01-01"), null],
+    ["the applicant withdrew from it", null, "WithdrawnByApplicant"],
+  ])("won't start over on a domain when %s", async (_, closeDate, closureReason) => {
+    db.domainApplicationCycle.findMany.mockResolvedValue([{ domainId: "dom-1", closeDate }]);
+    db.domainApplication.findFirst.mockResolvedValue({ domainId: "dom-1", closureReason, domain: { name: "Design" } });
+    const res = await runPortalApplyAction(post({ intent: "stop-using-waitlisted", applicationId: "app-1", domainId: "dom-1" }));
+    expect(res).toEqual({ error: "Design is closed on your application, so it can't be changed." });
+    expect(stopUsingWaitlistedApplication).not.toHaveBeenCalled();
   });
 
   it("stops using it only on an owned application", async () => {

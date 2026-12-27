@@ -18,9 +18,6 @@ import {
 import { emailList, membersCsv } from "~/members/lib/bulk-export";
 import { BULK_SCHEDULE_MAX_INVITEES } from "~/members/lib/bulk-limits";
 
-const RAISED =
-  "bg-card shadow-[0_1px_0_rgba(255,255,255,0.7)_inset,0_1px_3px_var(--color-os-shadow)] hover:-translate-y-px hover:shadow-[0_1px_0_rgba(255,255,255,0.7)_inset,0_3px_8px_var(--color-os-shadow)] active:translate-y-0";
-
 export function MembersBulkBar({
   selected,
   canEdit,
@@ -40,7 +37,6 @@ export function MembersBulkBar({
   const toast = useToast();
   const navigate = useNavigate();
   const [modal, setModal] = useState<BulkModalKind | null>(null);
-  if (selected.length === 0) return null;
   const ids = selected.map((r) => r.id);
 
   async function copyEmails() {
@@ -72,50 +68,52 @@ export function MembersBulkBar({
 
   return (
     <>
-      <div
-        className={cn(
-          card,
-          Z.sticky,
-          "sticky bottom-4 mx-auto flex max-w-full flex-wrap items-center gap-1.5 border border-os-container bg-background px-3 py-2.5 md:gap-2",
-          "shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_2px_4px_var(--color-os-shadow),0_20px_48px_-8px_var(--color-os-shadow)]",
-        )}
-        data-testid="members-bulk-bar"
-      >
-        <span className="whitespace-nowrap rounded-full bg-os-container px-2.5 py-1 text-xs font-medium text-foreground shadow-[inset_0_1px_2px_var(--color-os-shadow)]">
-          {selected.length} selected
-        </span>
-        <Button variant="secondary" size="sm" className={RAISED} onClick={() => setModal("group")}>
-          <UsersRound className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Add to group</span>
-        </Button>
-        <Button variant="secondary" size="sm" className={RAISED} onClick={() => setModal("message")}>
-          <Mail className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Email</span>
-        </Button>
-        <Button variant="secondary" size="sm" className={RAISED} onClick={schedule}>
-          <CalendarPlus className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Schedule</span>
-        </Button>
-        <Button variant="secondary" size="sm" className={RAISED} onClick={() => void copyEmails()}>
-          <Copy className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Copy emails</span>
-        </Button>
-        <Button variant="secondary" size="sm" className={RAISED} onClick={exportCsv}>
-          <Download className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Export CSV</span>
-        </Button>
-        {canEdit && (
-          <Menu
-            align="right"
-            ariaLabel="Roles and status"
-            trigger={
-              <Button variant="secondary" size="sm" className={RAISED} type="button">
-                <MoreHorizontal className="h-3.5 w-3.5" aria-hidden /> <span>Roles</span>
-              </Button>
-            }
-          >
-            {canGrantRoles && <MenuItem onSelect={() => setModal("core-title")}>Add Core title</MenuItem>}
-            {canGrantRoles && <MenuItem onSelect={() => setModal("domain-lead")}>Make domain lead</MenuItem>}
-            <MenuItem onSelect={() => setModal("status")}>Change status</MenuItem>
-          </Menu>
-        )}
-        <IconButton label="Clear selection" icon={X} tooltipSide="top" onClick={onClear} />
-      </div>
+      {selected.length > 0 && (
+        <div
+          className={cn(
+            card,
+            Z.sticky,
+            "sticky bottom-4 mx-auto flex max-w-full flex-wrap items-center gap-1.5 border border-border bg-popover px-3 py-2.5 md:gap-2",
+            "shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_2px_4px_var(--color-os-shadow),0_20px_48px_-8px_var(--color-os-shadow)]",
+          )}
+          data-testid="members-bulk-bar"
+        >
+          <span className="whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
+            {selected.length} selected
+          </span>
+          <Button variant="secondary" onClick={() => setModal("group")}>
+            <UsersRound className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Add to group</span>
+          </Button>
+          <Button variant="secondary" onClick={() => setModal("message")}>
+            <Mail className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Email</span>
+          </Button>
+          <Button variant="secondary" onClick={schedule}>
+            <CalendarPlus className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Schedule</span>
+          </Button>
+          <Button variant="secondary" onClick={() => void copyEmails()}>
+            <Copy className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Copy emails</span>
+          </Button>
+          <Button variant="secondary" onClick={exportCsv}>
+            <Download className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Export CSV</span>
+          </Button>
+          {canEdit && (
+            <Menu
+              align="right"
+              ariaLabel="Roles and status"
+              trigger={
+                <Button variant="secondary" type="button">
+                  <MoreHorizontal className="size-icon-sm" aria-hidden /> <span>Roles</span>
+                </Button>
+              }
+            >
+              {canGrantRoles && <MenuItem onSelect={() => setModal("core-title")}>Add Core title</MenuItem>}
+              {canGrantRoles && <MenuItem onSelect={() => setModal("domain-lead")}>Make domain lead</MenuItem>}
+              <MenuItem onSelect={() => setModal("status")}>Change status</MenuItem>
+            </Menu>
+          )}
+          <IconButton label="Clear selection" icon={X} tooltipSide="top" onClick={onClear} />
+        </div>
+      )}
       {modal && (
         <BulkModal
           kind={modal}

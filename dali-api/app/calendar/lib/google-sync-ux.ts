@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { expandOccurrences } from "~/calendar/lib/meeting-occurrences";
 import { weeklyMeetingDays } from "~/calendar/lib/series-end";
 import { READ_FAILURES_BEFORE_NOTICE } from "~/calendar/lib/google-read-error";
@@ -16,7 +17,7 @@ export type ContinuationRow = {
 export type ContinuationNote = { text: string; linkLabel: string; id: string };
 
 const plain = (s: string) => s.replace(/\s/g, " ");
-const dayLabel = (d: Date) => formatInTimeZone(d, APPLICATION_TZ, { month: "short", day: "numeric" });
+const dayLabel = (d: Date) => formatDateShort(d);
 const clock = (d: Date) => plain(formatInTimeZone(d, APPLICATION_TZ, { hour: "numeric", minute: "2-digit" }));
 
 function joinList(items: string[]): string {

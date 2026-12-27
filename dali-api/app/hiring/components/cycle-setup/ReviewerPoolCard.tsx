@@ -1,13 +1,13 @@
 import { useFetcher } from "react-router";
 import { X } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
-import { Tooltip } from "~/components/ui/floating";
 import { PersonPicker } from "~/components/ui/PersonPicker";
 import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Pill } from "~/components/ui/Pill";
-import { SetupCard, rowTrigger } from "./SetupCard";
+import { SetupCard } from "./SetupCard";
+import { IconButton } from "~/components/ui/IconButton";
 
 const MIN_POOL_SIZE = 2;
 
@@ -25,7 +25,7 @@ export function ReviewerPoolCard({
   /** Lab members cycles default the pool to the graduating Core seniors. */
   canResetToDefault: boolean;
 }) {
-  const { bodyText, formTrigger } = useOsChrome();
+  const { bodyText } = useOsChrome();
   const fetcher = useFetcher<{ error?: string }>();
   const dialog = useDialog();
   const assignedIds = new Set(reviewers.map((r) => r.userId));
@@ -49,7 +49,7 @@ export function ReviewerPoolCard({
       title: "Reset the pool to the graduating Core seniors?",
       description:
         "This replaces everyone currently in the pool with the graduating Core seniors. Anyone dropped stops reading this cycle's applications.",
-      confirmLabel: "Reset pool",
+      confirmLabel: "Reset",
       tone: "destructive",
     });
     if (!ok) return;
@@ -61,7 +61,7 @@ export function ReviewerPoolCard({
       title="Reviewer pool"
       description={`Every reviewer reads every application. Add at least ${MIN_POOL_SIZE}.`}
       action={
-        <Pill tone={meetsMin ? "accent" : "warning"}>
+        <Pill dot={meetsMin ? "active" : "waiting"}>
           {reviewers.length} of {MIN_POOL_SIZE}
         </Pill>
       }
@@ -72,20 +72,15 @@ export function ReviewerPoolCard({
         <>
           <div className="flex flex-col gap-2">
             {reviewers.map((r) => (
-              <div key={r.userId} className="flex items-center justify-between gap-3 rounded-os-item bg-os-well px-4 py-3">
+              <div key={r.userId} className="flex items-center justify-between gap-3 rounded-os-item bg-popover px-4 py-3 border border-border">
                 <span className="text-sm font-semibold text-foreground">{r.displayName}</span>
-                <Tooltip content="Remove">
-                  <button
-                    type="button"
-                    aria-label={`Remove ${r.displayName}`}
-                    onClick={() =>
+                <IconButton
+                  label={`Remove ${r.displayName}`}
+                  icon={X}
+                  onClick={() =>
                       void removeReviewer(r.userId, r.displayName)
                     }
-                    className="rounded-os-item p-1.5 text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </Tooltip>
+                />
               </div>
             ))}
             {reviewers.length === 0 && <p className={cn(bodyText, "py-3 text-center")}>No reviewers yet.</p>}
@@ -101,14 +96,14 @@ export function ReviewerPoolCard({
                   if (userId) fetcher.submit({ intent: "add-reviewer-pool", userId }, { method: "post" });
                 }}
                 people={candidates.map((m) => ({ id: m.userId, name: m.displayName }))}
-                className={rowTrigger(formTrigger)}
+                className="w-full"
               />
             </div>
             {canResetToDefault && (
               <button
                 type="button"
                 onClick={() => void resetToDefault()}
-                className={buttonClasses("secondary", "sm")}
+                className={buttonClasses("secondary")}
               >
                 Reset to graduating Core seniors
               </button>

@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useEffect, useState } from "react";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
@@ -7,12 +8,11 @@ import { useToast } from "~/components/ui/toast";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import type { FeedbackRequestRow } from "~/hiring/lib/feedback-requests";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { formatInTimeZone } from "~/lib/timezone";
 
 export function FeedbackRequestsPanel({ cycleId, domainId }: { cycleId: string; domainId?: string }) {
   const toast = useToast();
   const timeZone = useUserTimeZone();
-  const formatDay = (iso: string) => formatInTimeZone(iso, timeZone, { month: "short", day: "numeric", year: "numeric" });
+  const formatDay = (iso: string) => formatDateShort(iso, timeZone);
   const [rows, setRows] = useState<FeedbackRequestRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [marking, setMarking] = useState<string | null>(null);
@@ -62,10 +62,10 @@ export function FeedbackRequestsPanel({ cycleId, domainId }: { cycleId: string; 
     <SetupCard
       title="Feedback requests"
       description="Applicants who weren't accepted and asked for feedback. Reply to them by email, then mark the request answered."
-      action={open > 0 ? <Pill tone="warning">{open} open</Pill> : undefined}
+      action={open > 0 ? <Pill dot="waiting">{open} open</Pill> : undefined}
     >
       {failed ? (
-        <p className="text-sm text-os-red">Couldn't load feedback requests. Refresh to try again.</p>
+        <p className="text-sm text-destructive">Couldn't load feedback requests. Refresh to try again.</p>
       ) : rows === null ? (
         <Spinner label="Loading feedback requests" />
       ) : rows.length === 0 ? (
@@ -79,9 +79,9 @@ export function FeedbackRequestsPanel({ cycleId, domainId }: { cycleId: string; 
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-sm font-medium text-foreground">
                   {r.applicantName}
-                  {!domainId && <span className="text-os-grey"> · {r.domainName}</span>}
+                  {!domainId && <span className="text-muted-foreground"> · {r.domainName}</span>}
                 </span>
-                <span className="text-sm text-os-grey">
+                <span className="text-sm text-muted-foreground">
                   {r.applicantEmail ? (
                     <a href={`mailto:${r.applicantEmail}`} className="hover:underline">
                       {r.applicantEmail}
@@ -93,13 +93,13 @@ export function FeedbackRequestsPanel({ cycleId, domainId }: { cycleId: string; 
                 </span>
               </div>
               {r.answeredAt ? (
-                <span className="text-sm text-os-grey">
+                <span className="text-sm text-muted-foreground">
                   Answered {formatDay(r.answeredAt)}
                   {r.answeredByName ? ` by ${r.answeredByName}` : ""}
                 </span>
               ) : (
-                <Button variant="secondary" size="sm" onClick={() => markAnswered(r.id)} disabled={marking === r.id}>
-                  {marking === r.id ? "Saving…" : "Mark answered"}
+                <Button variant="secondary" onClick={() => markAnswered(r.id)} pending={marking === r.id}>
+                  Mark answered
                 </Button>
               )}
             </li>

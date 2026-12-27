@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useFetcher, useRevalidator, useSearchParams } from "react-router";
-import { SearchInput } from "~/components/ui/SearchInput";
+import { formatDateShort, formatDateTime } from "~/lib/display";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useFetcher, useRevalidator } from "react-router";
 import { PagerLinks } from "~/components/ui/Pager";
 import type {
   ResponseRow,
@@ -17,29 +17,16 @@ import { ResponsesEmptyState } from "~/forms/components/ResponsesEmptyState";
 import { ResponsePanel, type PanelResponse } from "~/forms/components/ResponsePanel";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { RESPONSES_PAGE_SIZE } from "~/forms/lib/page-size";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { cn } from "~/lib/cn";
+import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function formatTimestamp(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
-function responseSubtitle(response: ResponseRow, versionNumber: number): string {
+function responseSubtitle(response: ResponseRow, versionNumber: number, tz: string): string {
   return [
     response.email,
-    `Submitted ${formatTimestamp(response.createdAt)}`,
+    `Submitted ${formatDateTime(response.createdAt, tz)}`,
     `Version ${versionNumber}`,
     response.edited && "Edited",
     response.slot,
@@ -54,7 +41,7 @@ function PartnerApplicationLink({ response }: { response: ResponseRow }) {
   return (
     <Link
       to={`/core/partners/applications/${response.partnerApplication.id}`}
-      className="mb-4 inline-block text-xs font-medium text-os-accent hover:underline"
+      className="mb-4 inline-block text-xs font-medium text-os-accent-ink hover:underline"
     >
       Partner application: {response.partnerApplication.title} →
     </Link>
@@ -64,7 +51,7 @@ function PartnerApplicationLink({ response }: { response: ResponseRow }) {
 function ResponseDelete({ response, onDeleted }: { response: ResponseRow; onDeleted: () => void }) {
   const fetcher = useFetcher<{ ok?: true; error?: string }>();
   const confirmSubmit = useConfirmSubmit();
-  const done = fetcher.data?.ok === true;
+  const done = fetcher.state === "idle" && fetcher.data?.ok === true;
   useEffect(() => {
     if (done) onDeleted();
   }, [done, onDeleted]);
@@ -81,7 +68,7 @@ function ResponseDelete({ response, onDeleted }: { response: ResponseRow; onDele
       method="post"
       className="flex items-center gap-3"
       onSubmit={confirmSubmit({
-        title: `Delete this response from ${response.name}?`,
+        title: `Delete the response from ${response.name}?`,
         description: [...response.deleteEffects, "This can't be undone."].join(" "),
         tone: "destructive",
         confirmLabel: "Delete",
@@ -89,8 +76,8 @@ function ResponseDelete({ response, onDeleted }: { response: ResponseRow; onDele
     >
       <input type="hidden" name="intent" value="delete-form-response" />
       <input type="hidden" name="submissionId" value={response.id} />
-      <Button type="submit" variant="destructive" size="sm" disabled={fetcher.state !== "idle"}>
-        {fetcher.state !== "idle" ? "Deleting…" : "Delete response"}
+      <Button type="submit" variant="secondary" tone="danger" pending={fetcher.state !== "idle"}>
+        Delete response
       </Button>
       {error && <span className="text-xs text-destructive">{error}</span>}
     </fetcher.Form>
@@ -118,13 +105,11 @@ export function VersionResults({
   versionNumber,
   results,
   tracker = null,
-  lead,
 }: {
   formId: string;
   versionNumber: number;
   results: VersionResponses;
   tracker?: TrackerCounts | null;
-  lead: ReactNode;
 }) {
   const {
     isPartnerApplicationForm,
@@ -137,11 +122,12 @@ export function VersionResults({
     filterQuestions,
     responses,
   } = results;
-  const [searchParams, setSearchParams] = useSearchParams();
+  const tz = useUserTimeZone();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const columnControls = useResultColumns(results.hiddenColumns);
-  const urlQuery = searchParams.get("q") ?? "";
+  const urlQuery = (searchParams.get("q") ?? "").trim();
   const slot = searchParams.get("slot") ?? "";
-  const [query, setQuery] = useState(urlQuery);
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300, resets: "page" });
   const { id: openId, open: openResponse, close: closeResponse } = useRecordPanel("response");
   const [stepTo, setStepTo] = useState<{ page: number; end: "first" | "last" } | null>(null);
   const revalidator = useRevalidator();
@@ -150,28 +136,15 @@ export function VersionResults({
 
   function clearFilters() {
     setQuery("");
-    const next = new URLSearchParams(searchParams);
-    for (const key of ["q", "slot", "a", "page"]) next.delete(key);
-    setSearchParams(next, { replace: true, preventScrollReset: true });
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const key of ["q", "slot", "a", "page"]) next.delete(key);
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
   }
-
-  // Filters start over at the first page; every other param (view, version) stays.
-  function updateParams(changes: Record<string, string>) {
-    const next = new URLSearchParams(searchParams);
-    next.delete("page");
-    for (const [key, value] of Object.entries(changes)) {
-      if (value) next.set(key, value);
-      else next.delete(key);
-    }
-    setSearchParams(next, { replace: true, preventScrollReset: true });
-  }
-
-  useEffect(() => {
-    if (query.trim() === urlQuery) return;
-    const timer = setTimeout(() => updateParams({ q: query.trim() }), 300);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
 
   const rows = useMemo(
     () =>
@@ -191,10 +164,15 @@ export function VersionResults({
 
   function stepPage(target: number, end: "first" | "last") {
     setStepTo({ page: target, end });
-    const next = new URLSearchParams(searchParams);
-    if (target > 1) next.set("page", String(target));
-    else next.delete("page");
-    setSearchParams(next, { replace: true, preventScrollReset: true });
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (target > 1) next.set("page", String(target));
+        else next.delete("page");
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
   }
 
   useEffect(() => {
@@ -208,7 +186,7 @@ export function VersionResults({
     id: r.id,
     submissionId: r.id,
     name: r.name,
-    subtitle: responseSubtitle(r, versionNumber),
+    subtitle: responseSubtitle(r, versionNumber, tz),
     fields: r.rows,
     lead: <PartnerApplicationLink response={r} />,
     canEdit: !r.editBlocked,
@@ -221,7 +199,7 @@ export function VersionResults({
       {isPartnerApplicationForm && (
         <Link
           to="/core/partners"
-          className="block bg-os-accent/10 rounded-os-item px-4 py-3 text-sm text-os-accent font-medium hover:bg-os-accent/15 transition"
+          className="block bg-os-accent-ink/10 rounded-os-item px-4 py-3 text-sm text-os-accent-ink font-medium hover:bg-os-accent-ink/15 transition"
         >
           These responses are partner applications. Review them on the
           Partner Applications board →
@@ -230,43 +208,36 @@ export function VersionResults({
 
       {totalCount === 0 ? (
         <>
-          {lead}
           {trackerLine}
-          <div className="rounded-os-card bg-os-card">
+          <div className="rounded-os-card bg-card border border-border">
             <ResponsesEmptyState>{`Answers to v${versionNumber} show up here as people submit the form.`}</ResponsesEmptyState>
           </div>
         </>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            {lead}
-            <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
-              <SearchInput
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by name, email or answer"
-                aria-label="Search responses by name, email or answer"
-                size="sm"
-                containerClassName="w-full sm:w-64 min-w-[12rem]"
-              />
+          <ResultsFilterBar
+            search={{
+              value: query,
+              onChange: setQuery,
+              placeholder: "Search by name, email or answer",
+              label: "Search responses by name, email or answer",
+            }}
+            questions={filterQuestions}
+            slotOptions={slotOptions}
+            count={responseCountText(matchCount, totalCount)}
+            end={
               <ExportCsvLink
                 formId={formId}
                 versionNumber={versionNumber}
                 searchParams={searchParams}
                 matching={narrowed ? matchCount : undefined}
               />
-            </div>
-          </div>
-
-          <ResultsFilterBar
-            questions={filterQuestions}
-            slotOptions={slotOptions}
-            count={responseCountText(matchCount, totalCount)}
+            }
           />
 
           {trackerLine}
 
-          <div className="rounded-os-card bg-os-card overflow-hidden">
+          <div className="rounded-os-card bg-card overflow-hidden border border-border">
             {rows.length === 0 ? (
               <ResponsesEmptyState filtered onClear={narrowed ? clearFilters : undefined} />
             ) : (
@@ -282,7 +253,7 @@ export function VersionResults({
                           e.stopPropagation();
                           openResponse(r.id);
                         }}
-                        className="text-left hover:underline"
+                        className={cn("text-left hover:underline", TOUCH_HIT_AREA)}
                       >
                         {r.name}
                       </button>
@@ -295,8 +266,8 @@ export function VersionResults({
                     className: "px-4 py-2.5 text-muted-foreground whitespace-nowrap",
                     cell: (r) => (
                       <>
-                        {formatDate(r.createdAt)}
-                        {r.edited && <span className="ml-1.5 text-xs text-os-grey">Edited</span>}
+                        {formatDateShort(r.createdAt, tz)}
+                        {r.edited && <span className="ml-1.5 text-xs text-muted-foreground">Edited</span>}
                       </>
                     ),
                   },
@@ -315,7 +286,7 @@ export function VersionResults({
                             r.partnerApplication ? (
                               <Link
                                 to={`/core/partners/applications/${r.partnerApplication.id}`}
-                                className="text-xs font-medium text-os-accent hover:underline whitespace-nowrap"
+                                className="text-xs font-medium text-os-accent-ink hover:underline whitespace-nowrap"
                               >
                                 {r.partnerApplication.title} →
                               </Link>

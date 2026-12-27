@@ -39,10 +39,15 @@ beforeEach(() => {
 });
 
 describe("maintenance prices", () => {
+  it("leaves prices alone when the form has no price fields", async () => {
+    await callAction({ intent: "settings-save", staleDays: "14" });
+    expect(db.partnerCrmSettings.upsert.mock.calls[0][0].update).toEqual({ interviewPanelUserIds: [], staleDays: 14 });
+  });
+
   it("saves each tier's per-term price in cents, blank meaning not set", async () => {
-    const res = await callAction({ intent: "maintenance-prices", Hosting: "500", Mild: "1,250.50", Medium: "" });
+    const res = await callAction({ intent: "settings-save", staleDays: "14", Hosting: "500", Mild: "1,250.50", Medium: "" });
     expect(res).toEqual({ ok: true });
-    const data = { maintenanceHostingCents: 50000, maintenanceMildCents: 125050, maintenanceMediumCents: null };
+    const data = { interviewPanelUserIds: [], staleDays: 14, maintenanceHostingCents: 50000, maintenanceMildCents: 125050, maintenanceMediumCents: null };
     expect(db.partnerCrmSettings.upsert).toHaveBeenCalledWith({
       where: { id: "default" },
       create: { id: "default", ...data },
@@ -51,20 +56,20 @@ describe("maintenance prices", () => {
     expect(logAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "partner.settings.save",
-        metadata: { maintenancePrices: { Hosting: 50000, Mild: 125050, Medium: null } },
+        metadata: expect.objectContaining({ maintenancePrices: { Hosting: 50000, Mild: 125050, Medium: null } }),
       }),
     );
   });
 
   it("rejects a price that isn't an amount", async () => {
-    const res = await callAction({ intent: "maintenance-prices", Hosting: "lots", Mild: "", Medium: "" });
+    const res = await callAction({ intent: "settings-save", staleDays: "14", Hosting: "lots", Mild: "", Medium: "" });
     expect(res).toMatchObject({ error: expect.stringContaining("Hosting") });
     expect(db.partnerCrmSettings.upsert).not.toHaveBeenCalled();
   });
 
   it("is Core-only", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
-    await callAction({ intent: "maintenance-prices", Hosting: "1", Mild: "", Medium: "" });
+    await callAction({ intent: "settings-save", staleDays: "14", Hosting: "1", Mild: "", Medium: "" });
     expect(db.partnerCrmSettings.upsert).not.toHaveBeenCalled();
   });
 });

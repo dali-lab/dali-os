@@ -60,12 +60,12 @@ export function PopoverActions({
   onSave: () => void;
 }) {
   return (
-    <div className="-mx-3 -mb-3 mt-0.5 flex items-center justify-between border-t border-os-container px-3 py-2">
-      <Button variant="ghost" size="xs" tone="danger" onClick={onDelete}>
-        <Trash2 size={12} strokeWidth={1.5} aria-hidden />
+    <div className="-mx-3 -mb-3 mt-0.5 flex items-center justify-between border-t border-border px-3 py-2">
+      <Button variant="ghost" size="sm" tone="danger" onClick={onDelete}>
+        <Trash2 className="size-icon-sm" aria-hidden />
         {deleteLabel}
       </Button>
-      <Button size="xs" onClick={onSave}>
+      <Button size="sm" onClick={onSave}>
         {saveLabel}
       </Button>
     </div>

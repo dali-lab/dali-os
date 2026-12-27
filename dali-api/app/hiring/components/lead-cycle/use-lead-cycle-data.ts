@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useToast } from "~/components/ui/toast";
 import { useDialog } from "~/components/ui/dialog";
 import { zonedDayStartUtc, APPLICATION_TZ } from "~/lib/timezone";
+import { sendJson } from "~/hiring/lib/lead-cycle-fetch";
 import { STATUS_LABELS } from "~/hiring/lib/labels";
 import type { InterviewConfig, RoomHoldConflict, CycleReviewer, CycleInterviewer, InterviewRow, PendingInviteRow } from "~/hiring/lib/lead-cycle-types";
 import type { CoverageData } from "~/hiring/components/lead-cycle/InterviewCoverage";
@@ -47,9 +48,10 @@ export function useLeadCycleData({
   const dialog = useDialog();
 
   const [config, setConfig] = useState<InterviewConfig>(DEFAULT_CONFIG);
-  const [configSaved, setConfigSaved] = useState(false);
+  const [savedConfig, setSavedConfig] = useState<InterviewConfig>(DEFAULT_CONFIG);
   const [configSaving, setConfigSaving] = useState(false);
-  const [availableRooms, setAvailableRooms] = useState<{ id: string; name: string }[]>([]);
+  const [configError, setConfigError] = useState<string | null>(null);
+  const [availableRooms, setAvailableRooms] = useState<{ id: string; name: string }[] | null>(null);
   const [holdConflicts, setHoldConflicts] = useState<RoomHoldConflict[] | null>(null);
   const [reviewers, setReviewers] = useState<CycleReviewer[]>([]);
   const [interviewers, setInterviewers] = useState<CycleInterviewer[]>([]);
@@ -76,15 +78,17 @@ export function useLeadCycleData({
       const r = await fetch(`/api/hiring/cycles/${cycleId}/interview-config?round=${viewRoundId}`, { credentials: "include" });
       if (!r.ok) return;
       const data = await r.json();
-      if (data) {
-        setConfig({
-          ...data,
-          interviewStartDate: data.interviewStartDate?.slice(0, 10) ?? "",
-          interviewEndDate: data.interviewEndDate?.slice(0, 10) ?? "",
-          roomIds: (data.rooms ?? []).map((room: { id: string }) => room.id),
-          holdRooms: !!data.holdRooms,
-        });
-      }
+      const loaded: InterviewConfig = data
+        ? {
+            ...data,
+            interviewStartDate: data.interviewStartDate?.slice(0, 10) ?? "",
+            interviewEndDate: data.interviewEndDate?.slice(0, 10) ?? "",
+            roomIds: (data.rooms ?? []).map((room: { id: string }) => room.id),
+            holdRooms: !!data.holdRooms,
+          }
+        : DEFAULT_CONFIG;
+      setConfig(loaded);
+      setSavedConfig(loaded);
     } catch {}
   }, [cycleId, viewRoundId]);
 
@@ -150,6 +154,10 @@ export function useLeadCycleData({
   }, [cycleId, isMemberCycle, hasInterviews, loadStatus, loadConfig, loadRooms, loadReviewers, loadInterviewers, loadInterviews, loadCoverage]);
 
   useEffect(() => {
+    setCycleStatus(initialStatus);
+  }, [initialStatus, revalidateKey]);
+
+  useEffect(() => {
     if (!cycleId) return;
     if (!isMemberCycle) loadReviewers();
     if (hasInterviews) loadInterviewers();
@@ -187,6 +195,7 @@ export function useLeadCycleData({
   async function saveConfig(overrideConflicts = false) {
     if (!cycleId) return;
     setConfigSaving(true);
+    setConfigError(null);
     try {
       const toZonedMidnightIso = (ymd: string): string => {
         const [y, m, d] = ymd.split("-").map(Number);
@@ -207,8 +216,9 @@ export function useLeadCycleData({
       });
       if (res.ok) {
         setHoldConflicts(null);
-        setConfigSaved(true);
-        setTimeout(() => setConfigSaved(false), 2000);
+        const { id } = await res.json();
+        setSavedConfig({ ...config, id });
+        setConfig((c) => ({ ...c, id }));
         if (overrideConflicts) {
           const peopleCount = new Set(
             (holdConflicts ?? []).flatMap((c) => c.items.map((i) => `${i.organizer.firstName} ${i.organizer.lastName}`)),
@@ -218,7 +228,13 @@ export function useLeadCycleData({
       } else if (res.status === 409) {
         const data = await res.json().catch(() => null);
         if (data?.conflicts) setHoldConflicts(data.conflicts);
+        else setConfigError(data?.error ?? "The interview settings couldn't be saved. Try again.");
+      } else {
+        const data = await res.json().catch(() => null);
+        setConfigError(data?.error ?? "The interview settings couldn't be saved. Try again.");
       }
+    } catch {
+      setConfigError("The interview settings couldn't be saved. Try again.");
     } finally {
       setConfigSaving(false);
     }
@@ -231,13 +247,11 @@ export function useLeadCycleData({
 
   async function addReviewer(userId: string, domainId: string) {
     if (!cycleId) return;
-    const res = await fetch(`/api/hiring/cycles/${cycleId}/reviewers`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, domainId }),
+    const sent = await sendJson(`/api/hiring/cycles/${cycleId}/reviewers`, "Couldn't add the reviewer. Try again.", {
+      json: { userId, domainId },
     });
-    if (res.ok) await loadReviewers();
+    if (sent.ok) await loadReviewers();
+    else toast.error(sent.error);
   }
 
   async function removeReviewer(reviewerId: string) {
@@ -248,27 +262,27 @@ export function useLeadCycleData({
       !(await dialog.confirm({
         title: `Remove ${name} as a reviewer?`,
         description: "They will no longer be assignable to applicants in this domain. Any reviews already submitted will be deleted.",
-        confirmLabel: "Remove reviewer",
+        confirmLabel: "Remove",
         tone: "destructive",
       }))
     )
       return;
-    const res = await fetch(`/api/hiring/cycles/${cycleId}/reviewers/${reviewerId}`, {
-      method: "DELETE",
-      credentials: "include",
-    });
-    if (res.ok) setReviewers((prev) => prev.filter((r) => r.id !== reviewerId));
+    const sent = await sendJson(
+      `/api/hiring/cycles/${cycleId}/reviewers/${reviewerId}`,
+      "Couldn't remove the reviewer. Try again.",
+      { method: "DELETE" },
+    );
+    if (sent.ok) setReviewers((prev) => prev.filter((r) => r.id !== reviewerId));
+    else toast.error(sent.error);
   }
 
   async function addInterviewer(userId: string, domainId: string) {
     if (!cycleId) return;
-    const res = await fetch(`/api/hiring/cycles/${cycleId}/interviewers`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, domainId, interviewRoundId: viewRoundId }),
+    const sent = await sendJson(`/api/hiring/cycles/${cycleId}/interviewers`, "Couldn't add the interviewer. Try again.", {
+      json: { userId, domainId, interviewRoundId: viewRoundId },
     });
-    if (res.ok) await loadInterviewers();
+    if (sent.ok) await loadInterviewers();
+    else toast.error(sent.error);
   }
 
   async function removeInterviewer(interviewerId: string) {
@@ -278,25 +292,27 @@ export function useLeadCycleData({
     if (
       !(await dialog.confirm({
         title: `Remove ${name} as an interviewer?`,
-        confirmLabel: "Remove interviewer",
+        confirmLabel: "Remove",
         tone: "destructive",
       }))
     )
       return;
-    const res = await fetch(`/api/hiring/cycles/${cycleId}/interviewers`, {
-      method: "DELETE",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ interviewerId }),
-    });
-    if (res.ok) setInterviewers((prev) => prev.filter((i) => i.id !== interviewerId));
+    const sent = await sendJson(
+      `/api/hiring/cycles/${cycleId}/interviewers`,
+      "Couldn't remove the interviewer. Try again.",
+      { method: "DELETE", json: { interviewerId } },
+    );
+    if (sent.ok) setInterviewers((prev) => prev.filter((i) => i.id !== interviewerId));
+    else toast.error(sent.error);
   }
 
   return {
     config,
     setConfig,
-    configSaved,
+    savedConfig,
     configSaving,
+    configError,
+    clearConfigError: () => setConfigError(null),
     availableRooms,
     holdConflicts,
     reviewers,

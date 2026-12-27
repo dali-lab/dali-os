@@ -6,6 +6,7 @@ export type SegmentedOption<T extends string> = {
   label: string;
   count?: number;
   disabled?: boolean;
+  testId?: string;
   icon?: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   /** Spoken name when the label alone doesn't say what the option does. */
   ariaLabel?: string;
@@ -13,8 +14,10 @@ export type SegmentedOption<T extends string> = {
   tone?: "warning";
 };
 
-/** A short either/or choice drawn as one pill with a thumb that slides to the
- *  picked side. */
+const THUMB = "bg-os-switch-thumb shadow-[0_0_0_1px_var(--color-os-container-hi)]";
+
+/** Shows the same things another way, or sets a value that is saved: two to four
+ *  choices in a grey box, never the section color. */
 export function Segmented<T extends string>({
   value: controlled,
   defaultValue,
@@ -25,8 +28,7 @@ export function Segmented<T extends string>({
   options,
   ariaLabel,
   fullWidth = false,
-  size = "sm",
-  pill = false,
+  iconOnly = false,
   activation = "auto",
   className,
 }: {
@@ -36,16 +38,15 @@ export function Segmented<T extends string>({
   onChange?: (next: T) => void;
   /** Posts the picked value under this name inside a plain `<Form>`; nothing is posted while nothing is picked. */
   name?: string;
-  /** "track" is the sliding switcher; "pills" is a well of accent-filled pills (attendance); "tiles" is separate small squares (1-5 scores). */
-  look?: "track" | "pills" | "tiles";
+  /** "track" is the switch; "tiles" is separate small boxes (1-5 scores, a recommendation). */
+  look?: "track" | "tiles";
   disabled?: boolean;
   options: SegmentedOption<T>[];
   ariaLabel: string;
   /** Stretch across the container, splitting it evenly between options. */
   fullWidth?: boolean;
-  size?: "sm" | "md";
-  /** Fully rounded capsule instead of the square-cornered switcher. */
-  pill?: boolean;
+  /** Shows each option's icon alone, with its label as the name and tooltip. */
+  iconOnly?: boolean;
   /** "manual" makes arrow keys only move focus, for a choice that saves right away. */
   activation?: "auto" | "manual";
   className?: string;
@@ -74,7 +75,7 @@ export function Segmented<T extends string>({
     const ro = new ResizeObserver(measure);
     ro.observe(group);
     return () => ro.disconnect();
-  }, [idx, options.length, fullWidth, size, track]);
+  }, [idx, options.length, fullWidth, iconOnly, track]);
 
   const pick = (next: T) => {
     if (controlled === undefined) setInner(next);
@@ -94,7 +95,7 @@ export function Segmented<T extends string>({
     }
   };
 
-  const tabbable = idx >= 0 ? idx : options.findIndex((o) => !o.disabled);
+  const tabbable = idx >= 0 && !options[idx].disabled ? idx : options.findIndex((o) => !o.disabled);
 
   return (
     <div
@@ -103,15 +104,7 @@ export function Segmented<T extends string>({
       aria-label={ariaLabel}
       className={cn(
         "relative",
-        track
-          ? cn(
-              pill ? "rounded-full" : "rounded-lg",
-              "border border-border bg-muted/40",
-              size === "md" ? "p-1" : "p-0.5",
-            )
-          : look === "pills"
-            ? "gap-1 rounded-os-item bg-os-well p-1"
-            : "gap-0.5",
+        track ? "h-[28px] rounded-lg bg-os-well p-[2px] touch:h-[44px]" : "gap-0.5",
         fullWidth ? "flex w-full" : "inline-flex max-md:max-w-full max-md:overflow-x-auto max-md:no-scrollbar",
         className,
       )}
@@ -120,11 +113,7 @@ export function Segmented<T extends string>({
       {track && thumb && (
         <span
           aria-hidden
-          className={cn(
-            "absolute left-0 bg-background shadow-sm transition-[transform,width] duration-200 ease-out",
-            pill ? "rounded-full" : "rounded-md",
-            size === "md" ? "top-1 bottom-1" : "top-0.5 bottom-0.5",
-          )}
+          className={cn("absolute bottom-[2px] left-0 top-[2px] rounded-md", THUMB, "transition-[transform,width] duration-open motion-reduce:transition-none")}
           style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }}
         />
       )}
@@ -136,44 +125,40 @@ export function Segmented<T extends string>({
             type="button"
             role="radio"
             aria-checked={checked}
-            aria-label={o.ariaLabel}
+            aria-label={o.ariaLabel ?? (iconOnly ? o.label : undefined)}
+            title={iconOnly ? o.label : undefined}
+            data-testid={o.testId}
             disabled={disabled || o.disabled}
             tabIndex={i === tabbable ? 0 : -1}
             onClick={() => pick(o.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              "relative inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
+              "relative inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               "whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50",
-              look === "pills" &&
-                cn(
-                  "rounded-os-item px-3.5 py-1.5 text-sm touch:min-h-[40px]",
-                  checked ? "bg-os-accent text-os-on-accent" : "text-os-grey enabled:hover:text-foreground",
-                ),
               look === "tiles" &&
                 cn(
-                  "h-7 w-7 rounded border text-xs touch:h-[40px] touch:w-[40px]",
+                  "h-7 min-w-7 rounded-lg border px-2 text-xs touch:h-[40px] touch:min-w-[40px]",
                   checked
-                    ? "border-os-accent bg-os-accent text-os-on-accent"
+                    ? "border-foreground bg-foreground text-background"
                     : "border-border text-muted-foreground enabled:hover:bg-muted",
                 ),
               track &&
                 cn(
-                  pill ? "rounded-full" : "rounded-md",
-                  size === "md" ? "h-7 text-sm touch:h-[40px]" : "h-6 text-xs touch:h-[40px] touch:text-sm",
+                  "h-full rounded-lg text-xs touch:h-[40px] touch:text-sm",
                   // Full width splits the row evenly, so side padding would only
                   // push a long label past its share.
-                  fullWidth ? "min-w-0 flex-1 truncate px-1.5" : size === "md" ? "px-4" : "px-3",
+                  fullWidth ? "min-w-0 flex-1 truncate px-1.5" : iconOnly ? "w-[28px] touch:w-[40px]" : "px-[10px]",
                   checked
-                    ? cn("text-foreground", !thumb && "bg-background shadow-sm")
+                    ? cn("text-foreground", !thumb && THUMB)
                     : o.tone === "warning"
                       ? "text-os-amber enabled:hover:bg-os-amber/10"
                       : "text-muted-foreground enabled:hover:text-foreground",
                 ),
             )}
           >
-            {o.icon && <o.icon className={o.tone ? "mr-0.5 h-3 w-3 shrink-0" : "mr-1.5 h-3.5 w-3.5 shrink-0"} aria-hidden />}
-            {o.label}
-            {o.count != null && <span className="ml-1.5 tabular-nums opacity-60">{o.count}</span>}
+            {o.icon && <o.icon className={cn("shrink-0", o.tone ? "size-icon-sm" : "size-icon-sm", !iconOnly && (o.tone ? "mr-0.5" : "mr-1.5"))} aria-hidden />}
+            {!iconOnly && o.label}
+            {o.count != null && <span className="ml-1.5 font-normal tabular-nums">{o.count}</span>}
           </button>
         );
       })}

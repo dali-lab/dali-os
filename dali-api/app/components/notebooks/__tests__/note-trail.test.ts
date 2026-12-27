@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { noteTabLabel, noteTrail, tabWeekLabels, openingTab, standaloneNoteTitle } from "~/components/notebooks/note-trail";
+
+vi.setSystemTime(new Date("2026-10-25T16:00:00Z"));
 
 const location = {
   scopeId: "projects",
@@ -40,12 +42,12 @@ describe("noteTabLabel", () => {
   });
 
   it("keeps the date a new note was titled with", () => {
-    expect(noteTabLabel({ title: "Oct 19, 2026", meetingOccurrenceStart: occurrence })).toBe("Oct 19, 2026");
+    expect(noteTabLabel({ title: "Oct 19", meetingOccurrenceStart: occurrence })).toBe("Oct 19");
   });
 
   it("falls back to the meeting date when the title is cleared", () => {
-    expect(noteTabLabel({ title: "", meetingOccurrenceStart: occurrence })).toBe("Oct 19, 2026");
-    expect(noteTabLabel({ title: "   ", meetingOccurrenceStart: occurrence })).toBe("Oct 19, 2026");
+    expect(noteTabLabel({ title: "", meetingOccurrenceStart: occurrence })).toBe("Oct 19");
+    expect(noteTabLabel({ title: "   ", meetingOccurrenceStart: occurrence })).toBe("Oct 19");
   });
 
   it("shows a plain document by its title", () => {

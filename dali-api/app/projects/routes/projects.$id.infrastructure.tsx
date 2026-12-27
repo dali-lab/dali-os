@@ -1,9 +1,10 @@
-import { useLoaderData } from "react-router";
+import { useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/projects.$id.infrastructure";
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { loadInfraPage } from "~/lib/infra/infra-page.server";
 import { loadPageSetup } from "~/lib/infra/setup/page.server";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import { InfraPage } from "~/components/infra/InfraPage";
 
 export const meta: Route.MetaFunction = ({ data }) => [
@@ -21,6 +22,10 @@ export const handle = {
     ];
   },
 };
+
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, []);
+}
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);

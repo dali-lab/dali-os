@@ -174,14 +174,14 @@ export function rankResults(entries: Rankable[], query: string, cap = PER_CATEGO
 export type ReviewerRow = { applicationCycleId: string; domainId: string };
 
 // Which hiring applications a user may see, mirroring the LIST route
-// (app/hiring/routes/applications.tsx): Core sees every cycle/domain; everyone
+// (app/hiring/routes/applications.tsx): Admin sees every cycle/domain; everyone
 // else sees only their assigned (cycle, domain) reviewer pairs. Deliberately
 // does NOT grant domain leads blanket access — the list view doesn't either, so
 // search never discloses more than that view already would.
 export function computeHiringVisibility(
-  isCore: boolean,
+  isAdmin: boolean,
   reviewerRows: ReviewerRow[],
 ): { all: true } | { all: false; pairs: ReviewerRow[] } {
-  if (isCore) return { all: true };
+  if (isAdmin) return { all: true };
   return { all: false, pairs: reviewerRows };
 }

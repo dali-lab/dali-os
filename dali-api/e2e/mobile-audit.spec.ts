@@ -44,7 +44,7 @@ const ROUTES: Array<{ path: string; label: string }> = [
   // --- expanded routes ---
   { path: '/drive', label: 'drive' },
   { path: '/education', label: 'education' },
-  // "My Tasks" in the nav is the /notifications route (see routes.ts line 19)
+  // "My tasks" in the nav is the /notifications route (see routes.ts line 19)
   { path: '/notifications', label: 'my-tasks' },
   // /members is already in the list above; /people does not exist as a route —
   // the canonical directory URL is /members.
@@ -62,7 +62,7 @@ const ROUTES: Array<{ path: string; label: string }> = [
 ];
 
 // Routes considered but DROPPED (do not exist in app/routes.ts):
-//   /my-tasks  — the nav calls it "My Tasks" but the route is /notifications
+//   /my-tasks  — the nav calls it "My tasks" but the route is /notifications
 //   /people    — no such route; /members is the canonical member directory
 
 type Finding = {

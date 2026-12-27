@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/groups.server", () => ({ listVisibleGroupsForUser: vi.fn() }));
-vi.mock("~/core/lib/announcements-sent.server", () => ({ loadSentAnnouncements: vi.fn() }));
+vi.mock("~/lib/db.server", () => ({ prisma: {} }));
+vi.mock("~/core/lib/announcements-sent.server", async (original) => ({
+  ...(await original<typeof import("~/core/lib/announcements-sent.server")>()),
+  loadSentAnnouncements: vi.fn(),
+}));
 
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
@@ -38,5 +42,12 @@ describe("api.announcements.sent", () => {
     const [cursor, groups] = vi.mocked(loadSentAnnouncements).mock.calls[0];
     expect(cursor).toBe("abc");
     expect(groups.get("g1")).toEqual({ id: "g1", name: "Design" });
+  });
+
+  it("keeps the search and status the page is showing", async () => {
+    await call("?cursor=abc&q=demo&view=sent");
+    expect(vi.mocked(loadSentAnnouncements).mock.calls[0][2]).toEqual({ status: "sent", q: "demo" });
+    await call("?cursor=abc&view=nonsense");
+    expect(vi.mocked(loadSentAnnouncements).mock.calls[1][2]).toEqual({ status: null, q: "" });
   });
 });

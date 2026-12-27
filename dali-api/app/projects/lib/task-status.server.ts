@@ -34,6 +34,8 @@ export type MoveTaskArgs = {
   position?: number;
   request?: Request;
   quiet?: boolean;
+  /** Puts a finished task back as it was, so nothing is filled in on the way. */
+  undoDone?: boolean;
 };
 
 export type MoveTaskResult = {
@@ -83,7 +85,8 @@ export async function moveTask(args: MoveTaskArgs, tx?: EventTx): Promise<MoveTa
     orderedIds !== undefined
       ? orderedIds.indexOf(taskId)
       : (args.position ?? (await nextColumnPosition(task.projectId, status)));
-  const planned = changed ? await planPlanningSideEffects(task, task.project.kind, status, actorId !== null) : null;
+  const undoing = args.undoDone === true && task.status === "Done";
+  const planned = changed && !undoing ? await planPlanningSideEffects(task, task.project.kind, status, actorId !== null) : null;
 
   let autoAssignedUserId: string | null = null;
   await withEventsTx(tx, async (db) => {
@@ -101,10 +104,10 @@ export async function moveTask(args: MoveTaskArgs, tx?: EventTx): Promise<MoveTa
         data: { status, position, ...(changed ? { activityAt: new Date() } : {}) },
       });
     }
-    if (!planned) return;
-    if (Object.keys(planned.data).length > 0) await db.task.update({ where: { id: taskId }, data: planned.data });
+    if (!changed) return;
+    if (planned && Object.keys(planned.data).length > 0) await db.task.update({ where: { id: taskId }, data: planned.data });
     const actor = actorId === null ? SYSTEM : memberActor(actorId);
-    const assignActorId = planned.assignActor ? actorId : null;
+    const assignActorId = planned?.assignActor ? actorId : null;
     if (assignActorId !== null) {
       const { added } = await applyTaskAssignees(db, {
         taskId,

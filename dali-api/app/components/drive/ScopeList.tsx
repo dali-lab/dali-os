@@ -47,7 +47,7 @@ export function ScopeList({
   }
 
   return (
-    <div className="flex flex-col divide-y divide-border/50" data-testid="drive-listing">
+    <div className="flex flex-col divide-y divide-border" data-testid="drive-listing">
       {scopes.map((scope) => (
         <ScopeRow key={scope.id} scope={scope} focused={focusId === scope.id} dragging={dragging} onOpen={onOpen} />
       ))}
@@ -74,7 +74,7 @@ export function ScopeTile({ scope, focused, dragging, onOpen }: ScopeEntryProps)
         e.stopPropagation();
         onOpen(scope.id);
       }}
-      className={`${GRID_TILE} ${drop.isOver ? DROP_RING : focused ? "bg-os-container/40" : "hover:bg-os-hover"}`}
+      className={`${GRID_TILE} ${drop.isOver ? DROP_RING : focused ? "bg-muted/40" : "hover:bg-os-hover"}`}
     >
       {scopeIcon(scope, "xl")}
       <span className={`${GRID_LABEL} ${focused ? "bg-os-accent text-os-on-accent" : "text-foreground"}`}>
@@ -98,19 +98,19 @@ export function ScopeRow({ scope, focused, dragging, onOpen }: ScopeEntryProps) 
         onOpen(scope.id);
       }}
       className={`group flex items-center ${t.itemRow} ${t.row} cursor-default select-none rounded-lg ${
-        drop.isOver ? DROP_RING : focused ? "bg-os-container text-os-accent" : "hover:bg-os-hover"
+        drop.isOver ? DROP_RING : focused ? "bg-muted text-os-accent-ink" : "hover:bg-os-hover"
       }`}
     >
       {scopeIcon(scope, "sm")}
       <span className="min-w-0 flex-1 truncate font-medium text-foreground">{scopeLabel(scope)}</span>
       {scope.scopeAudience ? (
         <span
-          className={`shrink-0 ${t.badge} tracking-wide text-muted-foreground opacity-0 group-hover:opacity-100 focus-within:opacity-100 touch:opacity-100 transition-opacity`}
+          className={`shrink-0 ${t.badge} text-muted-foreground opacity-0 group-hover:opacity-100 focus-within:opacity-100 touch:opacity-100 transition-opacity`}
         >
           {scope.scopeAudience}
         </span>
       ) : null}
-      <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+      <ChevronRight className="size-icon-sm text-muted-foreground shrink-0" />
     </div>
   );
 }

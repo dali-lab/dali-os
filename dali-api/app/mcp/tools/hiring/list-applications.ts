@@ -1,5 +1,7 @@
 import { prisma } from "~/lib/db.server";
+import { domainApplicationState } from "~/hiring/lib/application-pipeline-filter";
 import { domainApplicationBlindLabels } from "~/hiring/lib/anonymization.server";
+import { confidentialityCleared, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { hasCycleAccess } from "~/lib/roles";
 import { seesAllCycleDomains } from "~/hiring/lib/cycle-access.server";
 import { McpForbiddenError, McpNotFoundError } from "../../registry";
@@ -10,7 +12,7 @@ const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
 export const LIST_APPLICATIONS_TOOL = {
   name: "list_applications",
   description:
-    "List domain application summary rows for a hiring cycle. Optionally filter by domain or application status. Core/domain-leads see all domains; reviewers see only their assigned domains. Returns applicant summary rows (no full answers). Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
+    "List domain application summary rows for a hiring cycle. Optionally filter by domain or application status. Core/domain-leads see all domains; reviewers see only their assigned domains, once they have signed the cycle's confidentiality agreement. Returns applicant summary rows (no full answers). Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -49,6 +51,13 @@ export async function runListApplications(userId: string, input: Input): Promise
     throw new McpForbiddenError("No access to this cycle");
   }
 
+  const confState = await getCycleConfidentialityState(userId, input.cycleId);
+  if (!confidentialityCleared(confState)) {
+    throw new McpForbiddenError(
+      `Confidentiality agreement required (${confState.status}). Sign it in the web app first.`,
+    );
+  }
+
   let visibleDomainIds: string[] | null = null; // null = all
 
   if (!(await seesAllCycleDomains(userId, input.cycleId))) {
@@ -84,6 +93,8 @@ export async function runListApplications(userId: string, input: Input): Promise
     select: {
       id: true,
       domainId: true,
+      submittedAt: true,
+      closureReason: true,
       domain: { select: { displayName: true, name: true } },
       application: {
         select: {
@@ -100,9 +111,9 @@ export async function runListApplications(userId: string, input: Input): Promise
   });
 
   // Status is event-sourced, so the filter can't be pushed into Prisma.
-  const filtered = input.status
-    ? domainApps.filter((da) => (da.application.statusUpdates[0]?.newStatus ?? "Draft") === input.status)
-    : domainApps;
+  const statusOf = (da: (typeof domainApps)[number]) =>
+    domainApplicationState({ ...da, statusUpdates: da.application.statusUpdates });
+  const filtered = input.status ? domainApps.filter((da) => statusOf(da) === input.status) : domainApps;
 
   const blindLabels = await domainApplicationBlindLabels({
     cycleId: input.cycleId,
@@ -114,8 +125,8 @@ export async function runListApplications(userId: string, input: Input): Promise
   const sorted = filtered
       .map((da) => {
         const u = da.application.user;
-        const updates = da.application.statusUpdates;
-        const submittedAt = updates.find((s) => s.newStatus === "Submitted")?.createdAt ?? null;
+        const status = statusOf(da);
+        const submittedAt = status === "Draft" ? null : da.submittedAt;
         return {
           domainApplicationId: da.id,
           applicationId: da.application.id,
@@ -124,7 +135,7 @@ export async function runListApplications(userId: string, input: Input): Promise
             (`${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() || null),
           domain: da.domain?.displayName ?? da.domain?.name ?? null,
           domainId: da.domainId ?? null,
-          status: updates[0]?.newStatus ?? "Draft",
+          status,
           submittedAt: submittedAt ? submittedAt.toISOString() : null,
           reviewCount: da._count.reviews,
         };

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -8,6 +8,8 @@ import {
   cancelledMeetingLine,
   type CancelledMeeting,
 } from "~/components/meeting/CancelledMeetingBanner";
+
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

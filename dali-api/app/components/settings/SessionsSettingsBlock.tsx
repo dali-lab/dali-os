@@ -1,15 +1,15 @@
+import { formatDateShort } from "~/lib/display";
+import { buttonClasses, Button } from "~/components/ui/Button";
 import { Form, useNavigation } from "react-router";
 import { Bot, Laptop, Monitor, Smartphone } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
 import { useConfirmSubmit } from "~/components/ui/dialog";
-import { useOsChrome } from "~/components/os-chrome";
 import { Pill } from "~/components/ui/Pill";
 import type { SessionRowDTO } from "~/lib/settings-page.server";
 import {
   SettingsEmptyRow,
   SettingsIconTile,
-  settingsDangerBtn,
   settingsList,
 } from "~/components/settings/SettingsSection";
 
@@ -44,14 +44,14 @@ export function SignOutOthersButton({
         title: `Sign out ${others} other ${others === 1 ? "session" : "sessions"}?`,
         description:
           "Every device except this one will need to sign in again, including the desktop app and connected apps.",
-        confirmLabel: "Sign out others",
+        confirmLabel: "Sign out",
         tone: "destructive",
       })}
     >
       <input type="hidden" name="intent" value="revoke-others" />
-      <button type="submit" disabled={submitting} className={settingsDangerBtn}>
+      <Button type="submit" variant="secondary" tone="danger" pending={submitting}>
         Sign out others ({others})
-      </button>
+      </Button>
     </Form>
   );
 }
@@ -63,7 +63,6 @@ export function SessionsSettingsBlock({
   sessions: SessionRowDTO[];
   currentSessionId: string;
 }) {
-  const { actionBtn } = useOsChrome();
   const confirmSubmit = useConfirmSubmit();
   const submitting = useNavigation().state !== "idle";
 
@@ -78,16 +77,16 @@ export function SessionsSettingsBlock({
         return (
           <li key={s.id} className="flex items-center gap-4 px-6 py-4">
             <SettingsIconTile>
-              <Icon className="h-4 w-4" />
+              <Icon className="size-icon" />
             </SettingsIconTile>
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
                 {label}
-                {isCurrent && <Pill dot="accent">This device</Pill>}
+                {isCurrent && <Pill dot="active">This device</Pill>}
               </p>
-              <p className="truncate text-sm text-os-grey" title={s.userAgent ?? undefined}>
+              <p className="truncate text-sm text-muted-foreground" title={s.userAgent ?? undefined}>
                 {s.kind.type === "oauth" && s.device !== "Unknown device" && <>{s.device} · </>}
-                Signed in {new Date(s.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                Signed in {formatDateShort(s.createdAt)}
                 {s.ip && (
                   <>
                     {" · "}
@@ -119,7 +118,7 @@ export function SessionsSettingsBlock({
               >
                 <input type="hidden" name="intent" value="revoke-one" />
                 <input type="hidden" name="sessionId" value={s.id} />
-                <button type="submit" disabled={submitting} className={actionBtn()}>
+                <button type="submit" disabled={submitting} className={buttonClasses("secondary")}>
                   {kind === "mcp" ? "Revoke" : "Sign out"}
                 </button>
               </Form>

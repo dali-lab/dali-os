@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { serializeEvent, type SerializedEvent } from "./serialize";
 import type { EventRow, EventViewer } from "./types";
-import { VISIBILITY } from "./visibility.server";
+import { REDACTION, VISIBILITY } from "./visibility.server";
 import { eventDef, isEventType } from "./registry";
 import { visibilityCacheKey } from "./visibility-keys";
 
@@ -94,7 +94,20 @@ export async function listEvents(args: ListEventsArgs): Promise<ListEventsResult
   };
 
   const verdicts = await mapBounded(rows, VISIBILITY_CONCURRENCY, check);
-  const events = rows.filter((_, i) => verdicts[i]).map(serializeEvent);
+  const redact = async (row: EventRow): Promise<EventRow | null> => {
+    if (!isEventType(row.type)) return null;
+    const rule = eventDef(row.type).visibility;
+    const fn = REDACTION[rule];
+    if (!fn) return row;
+    try {
+      return await fn(row, args.viewer, args.request);
+    } catch (err) {
+      console.error(`[events] redaction for rule "${rule}" failed for event ${row.id}:`, err);
+      return null;
+    }
+  };
+  const shown = await mapBounded(rows.filter((_, i) => verdicts[i]), VISIBILITY_CONCURRENCY, redact);
+  const events = shown.filter((row) => row !== null).map(serializeEvent);
   const last = rows.at(-1);
   return { events, next: last?.position?.toString() ?? args.after, ...(gap ? { gap: true as const } : {}) };
 }

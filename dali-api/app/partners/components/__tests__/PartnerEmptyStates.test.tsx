@@ -8,8 +8,8 @@ describe("partner empty states", () => {
     expect(empty).toContain('data-empty-state-art="buildings"');
     expect(empty).toContain("No partners yet");
     const filtered = renderToStaticMarkup(<PartnerDirectoryEmpty filtered />);
-    expect(filtered).toContain('data-empty-state-art="search"');
-    expect(filtered).toContain("No partners match this search");
+    expect(filtered).toContain("data-no-results");
+    expect(filtered).toContain("No partners match");
   });
 
   it("draws referral art for no referrals and search for a filtered list", () => {
@@ -17,7 +17,7 @@ describe("partner empty states", () => {
     expect(empty).toContain('data-empty-state-art="referral"');
     expect(empty).toContain("No referrals yet");
     const filtered = renderToStaticMarkup(<ReferralsEmpty filtered />);
-    expect(filtered).toContain('data-empty-state-art="search"');
-    expect(filtered).toContain("No referrals match this search");
+    expect(filtered).toContain("data-no-results");
+    expect(filtered).toContain("No referrals match");
   });
 });

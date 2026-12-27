@@ -4,6 +4,7 @@ import { isOfferingManager } from "~/education/lib/access.server";
 import { toDatetimeLocal } from "~/education/lib/datetime-local";
 import { APPLICATION_TZ, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 import { prisma } from "~/lib/db.server";
+import { isoDatetime } from "./dates";
 import {
   requireForAction,
   McpNotFoundError,
@@ -134,6 +135,11 @@ export async function runManageEducationSession(ctx: McpCtx, args: Args) {
 
   if (!(await isOfferingManager(ctx.user.id, args.offeringId))) {
     throw new McpForbiddenError();
+  }
+
+  args = { ...args };
+  for (const field of ["datetime", "endsAt", "startDatetime"] as const) {
+    if (args[field]) args[field] = isoDatetime(args[field], field);
   }
 
   if (args.action === "set_check_in_open") {

@@ -35,6 +35,15 @@ import { getPageAccess, getPageAccessBulk, PAGE_ACCESS_SELECT } from "~/lib/page
 import { canViewFile } from "~/lib/fileAccess.server";
 import { createPage } from "~/drive/lib/page-create.server";
 import { copyPageContent } from "~/drive/lib/page-copy.server";
+import {
+  canEditDrive,
+  driveOf,
+  fail,
+  resolveCopyDestination,
+  sameDrive,
+  validDriveShape,
+  type Failure,
+} from "~/drive/lib/copy-destination.server";
 import { copyObject, isS3Configured } from "~/lib/s3.server";
 import { addToNotebook, loadManageableNotebook } from "~/drive/lib/notebook-access.server";
 import {
@@ -62,15 +71,14 @@ export type DriveItemType = "page" | "file" | "form" | "agreement" | "rubric";
 export type DriveItemRef = { type: DriveItemType; id: string };
 export type Via = "mcp";
 
-export type { Drive, MoveTarget };
+export { driveOf };
+export type { Drive, Failure, MoveTarget };
 
 export type MovedFrom = {
   workspaceType: WorkspaceType;
   workspaceId: string | null;
   parentPageId: string | null;
 };
-
-export type Failure = { ok: false; status: number; error: string } | { ok: false; response: Response };
 
 export type ItemMoved = {
   ok: true;
@@ -90,10 +98,6 @@ export const MEMBER_DEST_ERROR = "Nothing can be moved into My Drive";
 const ARTIFACT_HOME_ERROR = "Agreements and rubrics only live in the Core drive";
 const CORE_DRIVE: Drive = { workspaceType: "Core", workspaceId: null };
 
-function fail(status: number, error: string): Failure {
-  return { ok: false, status, error };
-}
-
 function thrown(err: unknown): Failure {
   if (isHttpError(err)) return fail(err.status, err.message);
   throw err;
@@ -109,12 +113,6 @@ export async function failureParts(result: Failure): Promise<{ error: string; st
   return { error: body.error ?? "Couldn't complete that", status: result.response.status };
 }
 
-const sameDrive = (a: Drive, b: Drive) => a.workspaceType === b.workspaceType && a.workspaceId === b.workspaceId;
-
-export function driveOf(row: { workspaceType: WorkspaceType; workspaceId: string | null }): Drive {
-  return { workspaceType: row.workspaceType, workspaceId: row.workspaceId };
-}
-
 type FileScope = { projectId: string | null; workspaceType: WorkspaceType | null; workspaceId: string | null };
 
 export function fileDrive(file: FileScope): Drive {
@@ -127,28 +125,10 @@ function fileScopeData(dest: Drive): Prisma.ProjectFileUncheckedUpdateManyInput 
   return { projectId: null, workspaceType: dest.workspaceType, workspaceId: dest.workspaceId };
 }
 
-function validDriveShape(d: Drive): boolean {
-  return d.workspaceType === "Lab" || d.workspaceType === "Core" ? d.workspaceId === null : d.workspaceId !== null;
-}
-
 /** A top-level move or create in the Core drive lands in the Core root, which holds everything in that drive. */
 async function inCoreRoot(target: MoveTarget, current: Drive): Promise<MoveTarget> {
   if (target.folderId || (target.drive ?? current).workspaceType !== "Core") return target;
   return { ...target, folderId: await findRoot("core") };
-}
-
-async function canEditDrive(userId: string, dest: Drive, request?: Request): Promise<boolean> {
-  if (dest.workspaceType === "Member") return dest.workspaceId === userId;
-  if (dest.workspaceType === "Lab") return isLabMember(userId, request);
-  if (dest.workspaceType === "Core") return isCore(userId, request);
-  if (dest.workspaceType === "EducationOffering") {
-    if ((await offeringSpaceState(userId, dest.workspaceId!, request)).archived && !(await isCore(userId, request))) return false;
-    return isOfferingManager(userId, dest.workspaceId!);
-  }
-  const space = await projectSpaceState(userId, dest.workspaceId!, request);
-  if (await isCore(userId, request)) return true;
-  if (space.archived) return false;
-  return !space.earlierOnly && (await isProjectMember(userId, dest.workspaceId!));
 }
 
 const limitedScopeId = (chain: ReadonlyArray<ChainRow>) => chain.find((row) => row.scopeKind !== null)?.id ?? null;
@@ -1177,30 +1157,6 @@ export type ItemCopied = {
 
 type CopyRow = { id: string; title: string; kind: string; parentPageId: string | null; iconEmoji: string | null; coverImageUrl: string | null; position: number };
 
-async function resolveCopyDestination(
-  userId: string,
-  target: Pick<MoveTarget, "folderId" | "drive">,
-  request?: Request,
-): Promise<{ ok: true; dest: Drive; folderId: string | null; depth: number } | Failure> {
-  const chain = target.folderId ? await loadAncestorChain(target.folderId) : [];
-  const folder = chain[0];
-  if (target.folderId && (!folder || folder.archivedAt !== null)) return fail(404, "Folder not found");
-  const dest = folder ? driveOf(folder) : (target.drive ?? null);
-  if (!dest || !validDriveShape(dest)) return fail(400, GROUP_ROOT_ERROR);
-  if (target.drive && !sameDrive(target.drive, dest)) return fail(400, "That folder isn't in that drive");
-  if (dest.workspaceType === "Member" && dest.workspaceId !== userId) return fail(403, "You can't add to that drive");
-  if (dest.workspaceType === "Lab" && (await getUserRoles(userId, request)).hasAlumniView) return fail(403, "Alumni can't add to the lab Drive");
-  if (folder) {
-    if (folder.kind !== "Folder") return fail(400, "Pages can only nest inside a folder");
-    const depth = chainDepth(chain);
-    if (depth < 0 || depth >= MAX_PAGE_DEPTH) return fail(400, "Folder is too deeply nested");
-    if (!(await getPageAccess(userId, folder.id, request)).canEdit) return fail(403, "You can't put things in that folder");
-    return { ok: true, dest, folderId: folder.id, depth };
-  }
-  if (!(await canEditDrive(userId, dest, request))) return fail(403, "You can't add to that drive");
-  return { ok: true, dest, folderId: await (dest.workspaceType === "Core" ? findRoot("core") : null), depth: -1 };
-}
-
 /** The pages under `rootId` the viewer can see, parents before children, and how many levels deep they go. */
 async function collectCopyTree(userId: string, rootId: string, request?: Request) {
   const rows: CopyRow[] = [];
@@ -1310,6 +1266,8 @@ export async function copyItem(
         position,
         createdById: userId,
         isTemplate: false,
+        linkAccess: "Inherit",
+        linkPermission: "View",
       },
       actor,
       request,

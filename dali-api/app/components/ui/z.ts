@@ -7,6 +7,7 @@ export const Z = {
   takeoverTop: "z-[46]",
   modal: "z-50",
   popover: "z-[60]",
+  toast: "z-[65]",
   tooltip: "z-[70]",
   top: "z-[100]",
 } as const;

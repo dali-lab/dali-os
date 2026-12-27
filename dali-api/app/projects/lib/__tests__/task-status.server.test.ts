@@ -281,6 +281,22 @@ describe("moveTask planning side effects", () => {
     });
   });
 
+  it("puts an undone task back as it was, with no sprint, deadline or assignee filled in", async () => {
+    vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext());
+    db.task.findUnique.mockResolvedValue(taskRow({ status: "Done", sprintStartsOn: null, dueAt: null, assignees: [] }));
+    await moveTask({ taskId: "t1", actorId: "u1", status: "InProgress", undoDone: true });
+    expect(sideEffect()).toBeUndefined();
+    expect(db.taskAssignee.createMany).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, expect.objectContaining({ data: { from: "Done", to: "InProgress", projectId: "p1" } }));
+  });
+
+  it("only skips the fill for a task that was finished", async () => {
+    vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext());
+    db.task.findUnique.mockResolvedValue(taskRow({ status: "Backlog", sprintStartsOn: null, dueAt: null }));
+    await moveTask({ taskId: "t1", actorId: "u1", status: "Todo", undoDone: true });
+    expect(sideEffect()!.data).toMatchObject({ dueAtDefault: true });
+  });
+
   it("clears the sprint and a default deadline when a task goes back to Backlog, keeping a hand-set one", async () => {
     db.task.findUnique.mockResolvedValue(taskRow({ dueAtDefault: true }));
     await moveTask({ taskId: "t1", actorId: "u1", status: "Backlog" });

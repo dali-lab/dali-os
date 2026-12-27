@@ -51,10 +51,10 @@ export function PendingRequestRow({ meetingId, request, started = false, onDecid
         </p>
         <p className="text-sm text-muted-foreground">“{request.reason}”</p>
         <div className="mt-1.5 flex gap-2">
-          <Button variant="secondary" size="xs" onClick={() => decide("approve")} disabled={busy}>
+          <Button variant="secondary" size="sm" onClick={() => decide("approve")} disabled={busy}>
             Excuse
           </Button>
-          <Button variant="ghost" size="xs" onClick={() => decide("decline")} disabled={busy}>
+          <Button variant="ghost" size="sm" onClick={() => decide("decline")} disabled={busy}>
             Decline
           </Button>
         </div>

@@ -1,3 +1,4 @@
+import { termCodeLabel } from "~/lib/display";
 import type { Prisma } from "~/generated/prisma/client";
 import type { JobContext, JobResult } from "~/jobs/registry";
 import { prisma } from "~/lib/db.server";
@@ -11,7 +12,6 @@ import { APPLICATION_TZ, getZonedParts } from "~/lib/timezone";
 const DAY_MS = 86_400_000;
 const RECIPIENT_CHUNK = 200;
 const MAX_RECIPIENTS_PER_TERM = 5_000;
-const SEASON_NAMES: Record<string, string> = { W: "Winter", S: "Spring", X: "Summer", F: "Fall" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export type ClassReminderStep = "7d" | "3d" | "start";
@@ -27,16 +27,16 @@ export function reminderCopy(
   step: ClassReminderStep,
   daysUntilStart: number,
 ): { title: string; body: string } {
-  const season = SEASON_NAMES[term.code.slice(-1)] ?? "The";
+  const name = termCodeLabel(term.code);
   const when = `${MONTHS[term.startDate.getUTCMonth()]} ${term.startDate.getUTCDate()}`;
   if (step === "start") {
-    return { title: "Classes start today", body: `Add your ${term.code} classes so nobody books over them.` };
+    return { title: "Classes start today", body: `Add your ${name} classes so nobody books over them.` };
   }
-  const title = `Add your ${term.code} classes`;
+  const title = `Add your ${name} classes`;
   const lead =
     step === "7d"
-      ? `${season} term starts ${when}.`
-      : `${season} term starts in ${daysUntilStart} ${daysUntilStart === 1 ? "day" : "days"}.`;
+      ? `${name} starts ${when}.`
+      : `${name} starts in ${daysUntilStart} ${daysUntilStart === 1 ? "day" : "days"}.`;
   return { title, body: `${lead} Add your classes so nobody books over them.` };
 }
 

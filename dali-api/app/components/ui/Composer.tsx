@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { forwardRef, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "~/lib/cn";
 import { TextArea } from "./TextArea";
@@ -35,7 +36,7 @@ export const Composer = forwardRef<
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key !== "Enter" || isComposing(e)) return;
     const send = submitKey === "mod-enter" ? e.metaKey || e.ctrlKey : !e.shiftKey;
     if (!send) return;
     e.preventDefault();
@@ -46,7 +47,7 @@ export const Composer = forwardRef<
     <div
       className={cn(
         "flex items-end gap-2.5 rounded-os-card border py-2.5 pl-4 pr-2.5 transition-colors",
-        disabled ? "border-os-well bg-os-card" : "border-os-container bg-os-bg focus-within:border-os-accent",
+        disabled ? "border-os-well bg-card" : "border-border bg-os-field focus-within:border-ring focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-os-focus)_25%,transparent)]",
         className,
       )}
     >

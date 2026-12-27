@@ -28,7 +28,7 @@ const render = function (this: ThisParameterType<Render>, block, editor) {
       options={LANGUAGE_OPTIONS}
       disabled={!editor.isEditable}
       ariaLabel="Code language"
-      buttonClassName={TRIGGER_CLASS}
+      buttonClassName={TRIGGER_CLASS} bare
       insideEditor
       onChange={(language) => editor.updateBlock(block.id, { props: { language } })}
     />,

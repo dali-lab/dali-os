@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, createElement, useState } from "react";
+import { act as reactAct, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DndContext, MouseSensor, useDraggable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
@@ -36,6 +36,17 @@ const actions = { onRename: vi.fn(), onRequestMove: vi.fn(), onDelete: vi.fn() }
 const renameTo = vi.fn();
 const inlineActions = { ...actions, onRenameTo: renameTo };
 
+/** React's act never recovers from overlapping calls, so a test that times out inside one is waited for before the next starts. */
+let acting: Promise<void> | null = null;
+function act(run: () => Promise<unknown>): Promise<void> {
+  const result = Promise.resolve(reactAct(async () => void (await run())));
+  const settled: Promise<void> = result.catch(() => {}).then(() => {
+    if (acting === settled) acting = null;
+  });
+  acting = settled;
+  return result;
+}
+
 let container: HTMLDivElement;
 let root: Root;
 const onOpenItem = vi.fn();
@@ -58,11 +69,14 @@ type MountOptions = {
   folderId?: string | null;
   search?: string;
   onHistory?: boolean;
-  initialSelectedId?: string;
   revealId?: string;
   revealRename?: boolean;
+  onRevealed?: () => void;
+  onSearchChange?: (q: string) => void;
+  onClearFilters?: () => void;
   inlineRename?: boolean;
   typeFilter?: DriveTypeFilter;
+  onClearType?: () => void;
   scopes?: DriveTreeScope[];
   canUpload?: boolean;
   receiverViewer?: { isCore: boolean; isProjectMember: boolean };
@@ -85,16 +99,18 @@ async function mount(opts: MountOptions = {}) {
       currentScopeId: loc.scopeId,
       currentFolderId: loc.folderId,
       typeFilter: opts.typeFilter ?? "all",
+      onClearType: opts.onClearType,
       search: searchState,
-      onSearchChange: vi.fn(),
+      onSearchChange: opts.onSearchChange ?? vi.fn(),
       onNavigate: (scopeId: string | null, folderId: string | null) => {
         onNavigate(scopeId, folderId);
         setLoc({ scopeId, folderId });
       },
       onHistory: opts.onHistory ? onHistory : undefined,
-      initialSelectedId: opts.initialSelectedId,
       revealId: opts.revealId,
       revealRename: opts.revealRename,
+      onRevealed: opts.onRevealed,
+      onClearFilters: opts.onClearFilters,
       onMove,
       onMoveToScope,
       onOpenItem,
@@ -170,8 +186,9 @@ beforeEach(() => {
   window.localStorage.clear();
   vi.clearAllMocks();
 });
-afterEach(() => {
-  act(() => root.unmount());
+afterEach(async () => {
+  while (acting) await acting;
+  reactAct(() => root.unmount());
   container.remove();
   document.body.innerHTML = "";
 });
@@ -490,8 +507,8 @@ describe("DriveBrowser columns: layout follows the URL", () => {
 
   it("marks the open folder in its column from the location, not from a separate highlight", async () => {
     await mount({ folderId: "f1" });
-    expect(row("folder", "f1").className).toContain("bg-os-container");
-    expect(row("doc", "d1").className).not.toContain("bg-os-container");
+    expect(row("folder", "f1").className).toContain("bg-muted");
+    expect(row("doc", "d1").className).not.toContain("bg-muted");
   });
 
   it("moves between columns with left and right, focusing the open folder going left", async () => {
@@ -550,7 +567,7 @@ describe("DriveBrowser: drag past the threshold selects (marquee)", () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 40));
     });
-    expect(byTestId("drive-marquee").className).toContain("border-os-accent");
+    expect(byTestId("drive-marquee").className).toContain("border-os-accent-ink");
     await pointer(col, "pointerup", 10, 75);
     expect(byTestId("drive-marquee")).toBeNull();
     expect(["f1", "d1", "d2", "d3"].map(isSelected)).toEqual([false, false, true, true]);
@@ -633,13 +650,13 @@ describe("DriveBrowser: drives that are still loading", () => {
 
   it.each(["columns", "list"] as const)("says a drive is loading in the %s view, never that it is empty", async (view) => {
     await mount({ view, scopeId: "projects", scopes: [lab, unloaded("projects")] });
-    expect(container.textContent).toContain("Loading…");
+    expect(container.querySelector(".os-skeleton")).not.toBeNull();
     expect(container.textContent).not.toContain("This folder is empty");
   });
 
   it("shows the drive as empty once it has loaded with nothing in it", async () => {
     await mount({ view: "list", scopeId: "projects", scopes: [lab, { ...unloaded("projects"), loaded: undefined }] });
-    expect(container.textContent).not.toContain("Loading…");
+    expect(container.querySelector(".os-skeleton")).toBeNull();
     expect(container.textContent).toContain("This folder is empty");
   });
 
@@ -798,8 +815,8 @@ describe("DriveBrowser bulk bar", () => {
     const el = bar()!;
     expect(el.className).toContain("absolute");
     expect(el.className).toContain("-translate-x-1/2");
-    expect(el.className).toContain("bg-os-card");
-    expect(el.className).not.toContain("bg-os-accent/10");
+    expect(el.className).toContain("bg-card");
+    expect(el.className).not.toContain("bg-os-accent-ink/10");
     expect(el.querySelector('[data-testid="drive-bulk-move"]')?.textContent).toContain("Move");
     expect(el.querySelector('[data-testid="drive-bulk-delete"]')?.textContent).toContain("Delete");
     expect(el.querySelector('[aria-label="Clear selection"]')).not.toBeNull();
@@ -854,7 +871,7 @@ describe("DriveBrowser bulk bar", () => {
       await click(button()!);
 
       expect((button() as HTMLButtonElement).disabled).toBe(true);
-      expect(button()!.textContent).toContain("Preparing");
+      expect(button()!.getAttribute("aria-busy")).toBe("true");
       await act(async () => {
         finish(Response.json({ error: "No" }, { status: 413 }));
         await new Promise((r) => setTimeout(r, 0));
@@ -1075,8 +1092,8 @@ describe("DriveBrowser drag: dropping on a folder", () => {
     place(row("folder", to), 100);
     await carry(row("doc", from), 100);
     expect(row("folder", to).className).toContain("ring-2");
-    expect(row("folder", to).className).toContain("ring-os-accent");
-    expect(row("folder", to).className).toContain("bg-os-accent/10");
+    expect(row("folder", to).className).toContain("ring-os-accent-ink");
+    expect(row("folder", to).className).toContain("bg-os-accent-ink/10");
     await release();
     expect(onMove).toHaveBeenCalledWith("lab", [expect.objectContaining({ id: from })], to);
   });
@@ -1097,9 +1114,9 @@ describe("DriveBrowser drag: dropping on a folder", () => {
     place(row("doc", "d1"), 0);
     place(row("folder", "f1"), 100);
     await carry(row("doc", "d1"), 100);
-    expect(row("folder", "f1").className).toContain("ring-os-accent");
+    expect(row("folder", "f1").className).toContain("ring-os-accent-ink");
     await mouse(document, "mousemove", 300);
-    expect(row("folder", "f1").className).not.toContain("ring-os-accent");
+    expect(row("folder", "f1").className).not.toContain("ring-os-accent-ink");
     await release();
     expect(onMove).not.toHaveBeenCalled();
   });
@@ -1121,8 +1138,8 @@ describe("DriveBrowser drag: dropping on a folder", () => {
     await act(async () => {
       document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, cancelable: true, button: 0, clientX: 150, clientY: 110 }));
     });
-    expect(row("folder", "f3").className).toContain("ring-os-accent");
-    expect(row("folder", "f1").className).not.toContain("ring-os-accent");
+    expect(row("folder", "f3").className).toContain("ring-os-accent-ink");
+    expect(row("folder", "f1").className).not.toContain("ring-os-accent-ink");
     await release();
     expect(onMove).toHaveBeenCalledWith("lab", [expect.objectContaining({ id: "d1" })], "f3");
   });
@@ -1157,7 +1174,7 @@ describe("DriveBrowser drag: dropping on a notebook", () => {
       place(row("doc", "nb1"), 100);
       await carry(row("doc", "d1"), 100);
       expect(row("doc", "nb1").className).toContain("ring-2");
-      expect(row("doc", "nb1").className).toContain("ring-os-accent");
+      expect(row("doc", "nb1").className).toContain("ring-os-accent-ink");
       await release();
     });
 
@@ -1223,7 +1240,7 @@ describe("DriveBrowser drag: dropping on a notebook", () => {
     place(row("doc", "d1"), 0);
     place(row("doc", "d2"), 100);
     await carry(row("doc", "d1"), 100);
-    expect(row("doc", "d2").className).not.toContain("ring-os-accent");
+    expect(row("doc", "d2").className).not.toContain("ring-os-accent-ink");
     await release();
   });
 });
@@ -1234,7 +1251,7 @@ describe("DriveBrowser drag: dropping on the breadcrumb", () => {
     place(row("doc", "d4"), 0);
     place(byTestId("drive-crumb-scope"), 100);
     await carry(row("doc", "d4"), 100);
-    expect(byTestId("drive-crumb-scope").className).toContain("ring-os-accent");
+    expect(byTestId("drive-crumb-scope").className).toContain("ring-os-accent-ink");
     await release();
     expect(onMove).toHaveBeenCalledWith("lab", [expect.objectContaining({ id: "d4" })], null);
   });
@@ -1244,7 +1261,7 @@ describe("DriveBrowser drag: dropping on the breadcrumb", () => {
     place(row("doc", "d4"), 0);
     place(crumbRoot()!, 100);
     await carry(row("doc", "d4"), 100);
-    expect(crumbRoot()!.className).not.toContain("ring-os-accent");
+    expect(crumbRoot()!.className).not.toContain("ring-os-accent-ink");
     await release();
     expect(onMove).not.toHaveBeenCalled();
     expect(onMoveToScope).not.toHaveBeenCalled();
@@ -1260,7 +1277,7 @@ describe("DriveBrowser drag: dropping on a drive", () => {
     place(byTestId("drive-scope-core"), 100);
     await carry(row("doc", "d1"), 100);
     expect(byTestId("drive-scope-core").className).toContain("ring-2");
-    expect(byTestId("drive-scope-core").className).toContain("ring-os-accent");
+    expect(byTestId("drive-scope-core").className).toContain("ring-os-accent-ink");
     await release();
     expect(onMoveToScope).toHaveBeenCalledWith("lab", "core", [expect.objectContaining({ id: "d1" })]);
   });
@@ -1270,7 +1287,7 @@ describe("DriveBrowser drag: dropping on a drive", () => {
     place(row("doc", "d1"), 0);
     place(byTestId("drive-scope-mine"), 100);
     await carry(row("doc", "d1"), 100);
-    expect(byTestId("drive-scope-mine").className).not.toContain("ring-os-accent");
+    expect(byTestId("drive-scope-mine").className).not.toContain("ring-os-accent-ink");
     await release();
     expect(onMoveToScope).not.toHaveBeenCalled();
   });
@@ -1319,7 +1336,7 @@ describe("DriveBrowser drag: dropping on a drive", () => {
       place(byTestId(`drive-scope-${id}`), 100);
       await carry(byTestId("src"), 100);
       expect(byTestId(`drive-scope-${id}`).className).toContain("ring-2");
-      expect(byTestId(`drive-scope-${id}`).className).toContain("ring-os-accent");
+      expect(byTestId(`drive-scope-${id}`).className).toContain("ring-os-accent-ink");
       await release();
       expect(dropped).toHaveBeenCalledWith({ destScopeId: id });
     });
@@ -1329,7 +1346,7 @@ describe("DriveBrowser drag: dropping on a drive", () => {
       place(byTestId("src"), 0);
       place(byTestId(`drive-scope-${id}`), 100);
       await carry(byTestId("src"), 100);
-      expect(byTestId(`drive-scope-${id}`).className).not.toContain("ring-os-accent");
+      expect(byTestId(`drive-scope-${id}`).className).not.toContain("ring-os-accent-ink");
       await release();
       expect(dropped).toHaveBeenCalledWith(undefined);
     });
@@ -1351,7 +1368,7 @@ describe("DriveBrowser drag: dropping on a drive", () => {
       place(byTestId("src"), 0);
       place(byTestId(`drive-scope-${id}`), 100);
       await carry(byTestId("src"), 100);
-      expect(byTestId(`drive-scope-${id}`).className).not.toContain("ring-os-accent");
+      expect(byTestId(`drive-scope-${id}`).className).not.toContain("ring-os-accent-ink");
       await release();
       expect(dropped).toHaveBeenCalledWith(undefined);
     });
@@ -1514,7 +1531,7 @@ describe("DriveBrowser search results: right-click matches the ... button", () =
   });
 });
 
-describe("DriveBrowser reveal: initialSelectedId", () => {
+describe("DriveBrowser reveal: on mount", () => {
   const scrolled: (string | null)[] = [];
   beforeEach(() => {
     scrolled.length = 0;
@@ -1524,7 +1541,7 @@ describe("DriveBrowser reveal: initialSelectedId", () => {
   });
 
   it.each(["columns", "list", "grid"] as const)("selects and scrolls to the given row on mount in %s", async (view) => {
-    await mount({ view, initialSelectedId: "d2" });
+    await mount({ view, revealId: "d2" });
     expect(isSelected("d2")).toBe(true);
     expect(isSelected("d1")).toBe(false);
     expect(bar()).toBeNull();
@@ -1532,22 +1549,15 @@ describe("DriveBrowser reveal: initialSelectedId", () => {
   });
 
   it("finds a row inside the folder the location points at", async () => {
-    await mount({ folderId: "f1", initialSelectedId: "d4" });
+    await mount({ folderId: "f1", revealId: "d4" });
     expect(isSelected("d4")).toBe(true);
     expect(scrolled).toContain("d4");
   });
 
   it("focuses it too, so the keyboard continues from there", async () => {
-    await mount({ view: "list", initialSelectedId: "d1" });
+    await mount({ view: "list", revealId: "d1" });
     await key(pane("list"), "ArrowDown");
     expect(isSelected("d2")).toBe(true);
-  });
-
-  it("selects nothing for an id that is not on screen, and does not catch up when it appears later", async () => {
-    await mount({ initialSelectedId: "d4" });
-    expect(["d1", "d2", "d3"].map(isSelected)).toEqual([false, false, false]);
-    await click(row("folder", "f1"));
-    expect(isSelected("d4")).toBe(false);
   });
 
   it("selects nothing without an id", async () => {
@@ -1713,8 +1723,8 @@ describe("DriveBrowser columns: the open trail is not a selection", () => {
     await click(row("folder", "f1"));
     await click(row("folder", "f2"));
     for (const id of ["f1", "f2"]) {
-      expect(row("folder", id).className).toContain("bg-os-container");
-      expect(row("folder", id).className).not.toContain("text-os-accent");
+      expect(row("folder", id).className).toContain("bg-muted");
+      expect(row("folder", id).className).not.toContain("text-os-accent-ink");
     }
     expect(selectedCount()).toBe(0);
   });
@@ -1722,8 +1732,8 @@ describe("DriveBrowser columns: the open trail is not a selection", () => {
   it("tints a row as selected only when it is actually selected", async () => {
     await mount({ folderId: "f1" });
     await click(row("doc", "d4"));
-    expect(row("doc", "d4").className).toContain("text-os-accent");
-    expect(row("folder", "f1").className).not.toContain("text-os-accent");
+    expect(row("doc", "d4").className).toContain("text-os-accent-ink");
+    expect(row("folder", "f1").className).not.toContain("text-os-accent-ink");
   });
 });
 
@@ -1742,7 +1752,7 @@ describe("DriveBrowser columns: stepping into a folder with the keyboard", () =>
 
 describe("DriveBrowser reveal: survives the navigation clear", () => {
   it("keeps a revealed row selected when it sits in the folder the location points at", async () => {
-    await mount({ folderId: "f1", initialSelectedId: "d5" });
+    await mount({ folderId: "f1", revealId: "d5" });
     expect(isSelected("d5")).toBe(true);
     expect(selectedCount()).toBe(1);
   });
@@ -1761,6 +1771,16 @@ describe("DriveBrowser reveal: revealId", () => {
     });
     expect(isSelected("dNew")).toBe(true);
     expect(selectedCount()).toBe(1);
+  });
+
+  it("tells the host once the row has been revealed, not while it is still missing", async () => {
+    const onRevealed = vi.fn();
+    await mount({ view: "list", revealId: "dNew", onRevealed });
+    expect(onRevealed).not.toHaveBeenCalled();
+    await act(async () => {
+      swapScopes([{ ...lab, items: [...lab.items, doc("dNew")] }, mine]);
+    });
+    expect(onRevealed).toHaveBeenCalledTimes(1);
   });
 
   it("does not re-select it after the user has moved on", async () => {
@@ -1800,13 +1820,13 @@ function fileDrag(
   Object.defineProperty(ev, "dataTransfer", {
     value: { types, files, items: items ?? files.map((f) => osEntry(f)), dropEffect: "none" },
   });
-  act(() => {
+  reactAct(() => {
     el.dispatchEvent(ev);
   });
   return ev;
 }
 const overlayText = () => container.textContent?.includes("Drop files to upload") ?? false;
-const lit = (el: Element) => el.className.includes("ring-os-accent");
+const lit = (el: Element) => el.className.includes("ring-os-accent-ink");
 
 describe.each(["columns", "list"] as const)("DriveBrowser %s: dropping OS files uploads", (view) => {
   it("drops on the pane into the current folder", async () => {
@@ -1960,18 +1980,14 @@ describe("DriveBrowser open to the side", () => {
     onOpenItem.mockClear();
     onOpenBeside.mockClear();
   });
-  afterEach(() => {
-    act(() => root.unmount());
-    container.remove();
-    window.localStorage.clear();
-  });
+  afterEach(() => window.localStorage.clear());
 
   const hoverButton = (id: string) => container.querySelector(`[data-testid="drive-item-beside-${id}"]`);
 
   it("offers the hover button on document rows only when the host can open beside", async () => {
     await mount({ view: "list" });
     expect(hoverButton("d1")).toBeNull();
-    act(() => root.unmount());
+    reactAct(() => root.unmount());
     container.remove();
     await mount({ view: "list", beside: true });
     expect(hoverButton("d1")?.getAttribute("aria-label")).toBe("Open to the side");
@@ -2022,8 +2038,8 @@ describe("DriveBrowser open to the side", () => {
 
   it("tints the row whose document is open in the side panel, without a label", async () => {
     await mount({ view: "list", beside: true, entry: "/?side=doc:d2" });
-    expect(row("doc", "d2").className).toContain("bg-os-accent/10");
-    expect(row("doc", "d1").className).not.toContain("bg-os-accent/10");
+    expect(row("doc", "d2").className).toContain("bg-os-accent-ink/10");
+    expect(row("doc", "d1").className).not.toContain("bg-os-accent-ink/10");
     expect(row("doc", "d2").textContent).not.toContain("Open beside");
   });
 });
@@ -2034,7 +2050,7 @@ describe("DriveBrowser columns: empty folder", () => {
     const empty = container.querySelector('[data-empty-state-art="folder-upload"]');
     expect(empty).not.toBeNull();
     expect(empty!.getAttribute("aria-hidden")).toBe("true");
-    expect(empty!.parentElement!.textContent).toContain("This folder is empty");
+    expect(empty!.closest(".text-center")!.textContent).toContain("This folder is empty");
   });
 
   it("keeps a full folder's column free of the empty art", async () => {
@@ -2146,11 +2162,20 @@ describe("DriveBrowser on touch", () => {
     expect(isSelected("d1")).toBe(true);
   });
 
+  it("offers Select to a mouse too, where a click then picks instead of replacing the selection", async () => {
+    await mount({ view: "list" });
+    await click(byTestId("drive-select-mode"));
+    for (const id of ["d1", "d2"]) {
+      await pointerDown(row("doc", id), "mouse");
+      await plainClick(row("doc", id));
+    }
+    expect(bar()?.textContent).toContain("2 selected");
+  });
+
   it("Select mode turns taps into a multi-selection with the bulk bar, and Done clears it", async () => {
     await mount({ view: "list" });
     const selectBtn = byTestId("drive-select-mode");
     expect(selectBtn.textContent).toBe("Select");
-    expect(selectBtn.parentElement!.className).toContain("hidden touch:inline-flex");
     await click(selectBtn);
     expect(selectBtn.textContent).toBe("Done");
     await tap(row("doc", "d1"));
@@ -2178,7 +2203,7 @@ describe("DriveBrowser on touch", () => {
     stubWidth(false);
     await mount();
     expect(container.querySelector('[data-testid="drive-columns"]')).not.toBeNull();
-    act(() => root.unmount());
+    reactAct(() => root.unmount());
     container.remove();
     stubWidth(true);
     window.localStorage.setItem("dali_drive_view", "columns");
@@ -2338,5 +2363,46 @@ describe("DriveBrowser: the row menu follows capabilities", () => {
     await mount({ view: "list", scopes: [withCan({ edit: true, organize: true, delete: true, share: true }), mine] });
     await contextMenu(row("doc", "d1"));
     for (const label of ["Rename", "Move to…", "Delete"]) expect(itemOf(label)?.disabled).toBe(false);
+  });
+});
+
+describe("a type filter that matches nothing", () => {
+  it("offers to clear the filter instead of calling the folder empty", async () => {
+    const onClearType = vi.fn();
+    await mount({ view: "list", typeFilter: "rubric", scopes: [{ ...lab, items: lab.items.filter((i) => i.type === "doc") }], onClearType });
+    expect(document.body.textContent).toContain("Nothing of that type here");
+    expect(document.body.textContent).not.toContain("This folder is empty");
+    await act(async () => [...document.querySelectorAll("button")].find((b) => b.textContent === "Clear filters")!.click());
+    expect(onClearType).toHaveBeenCalledOnce();
+  });
+
+  it("says so in columns too", async () => {
+    await mount({ typeFilter: "rubric", scopes: [{ ...lab, items: lab.items.filter((i) => i.type === "doc") }] });
+    expect(document.body.textContent).toContain("Nothing of that type here");
+  });
+});
+
+describe("DriveBrowser: clearing a search that matches nothing", () => {
+  it("clears the search and the host's filters", async () => {
+    const onSearchChange = vi.fn();
+    const onClearFilters = vi.fn();
+    await mount({ view: "list", search: "zzz", onSearchChange, onClearFilters });
+    expect(container.textContent).toContain("No files match");
+    await click([...container.querySelectorAll("button")].find((b) => b.textContent === "Clear filters")!);
+    expect(onSearchChange).toHaveBeenCalledWith("");
+    expect(onClearFilters).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("DriveBrowser: a click on a button in the pane at the drive's top level", () => {
+  it("runs the button without leaving the drive, while empty space still leaves", async () => {
+    const onClearType = vi.fn();
+    await mount({ view: "list", scopes: [{ ...lab, items: [doc("d1")] }, mine], typeFilter: "rubric", onClearType });
+    onNavigate.mockClear();
+    await click([...container.querySelectorAll("button")].find((b) => b.textContent === "Clear filters")!);
+    expect(onClearType).toHaveBeenCalledTimes(1);
+    expect(onNavigate).not.toHaveBeenCalled();
+    await click(container.querySelector("[data-drive-pane]")!);
+    expect(onNavigate).toHaveBeenCalledWith(null, null);
   });
 });

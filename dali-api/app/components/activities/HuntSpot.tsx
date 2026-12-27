@@ -142,17 +142,17 @@ export function HuntSpot({
               className={cn(
                 "inline-flex shrink-0 items-center justify-center rounded-full transition",
                 earned
-                  ? "h-7 gap-1.5 bg-os-accent/10 px-2.5 text-xs font-medium text-os-accent hover:bg-os-accent/20"
+                  ? "h-7 gap-1.5 bg-os-accent-ink/10 px-2.5 text-xs font-medium text-os-accent-ink hover:bg-os-accent-ink/20"
                   : cn(
-                      "h-5 w-5 hover:scale-110",
+                      "h-5 w-5 motion-safe:hover:scale-110",
                       tone === "onBand"
                         ? "text-os-on-band/40 hover:text-os-on-band"
-                        : "text-muted-foreground/30 hover:text-os-accent",
+                        : "text-muted-foreground/30 hover:text-os-accent-ink",
                     ),
                 className,
               )}
             >
-              <Sparkles className={earned ? "h-3.5 w-3.5" : "h-3 w-3"} aria-hidden />
+              <Sparkles className={earned ? "size-icon-sm" : "size-icon-sm"} aria-hidden />
               {earned && "Code unlocked"}
             </button>
           }
@@ -194,8 +194,8 @@ function CodeCard({
         {code}
       </p>
       <div className="flex gap-2">
-        <button type="button" onClick={copy} className={buttonClasses("secondary", "sm")}>
-          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+        <button type="button" onClick={copy} className={buttonClasses("secondary")}>
+          {copied ? <Check className="size-icon-sm" /> : <Copy className="size-icon-sm" />}
           {copied ? "Copied" : "Copy"}
         </button>
         <button
@@ -204,7 +204,7 @@ function CodeCard({
             onEnter?.();
             openActivity({ id: huntId, prefill: code });
           }}
-          className={cn(buttonClasses("primary", "sm"), "flex-1")}
+          className={cn(buttonClasses("primary"), "flex-1")}
         >
           Enter code
         </button>
@@ -228,7 +228,7 @@ export function HuntSpotCard({
   return (
     <SpotLoader huntId={huntId} spot={spot} recheck={recheck}>
       {(code) => (
-        <div className={cn("rounded-os-item bg-os-accent/10 p-3", className)}>
+        <div className={cn("rounded-os-item bg-os-accent-ink/10 p-3", className)}>
           <CodeCard code={code} huntId={huntId} earned={huntSpotKind(spot) === "task"} onEnter={onEnter} />
         </div>
       )}

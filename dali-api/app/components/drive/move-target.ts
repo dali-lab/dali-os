@@ -1,5 +1,6 @@
 import type { Destination } from "~/components/drive/FolderPicker";
 import type { PickerRows } from "~/components/drive/picker-rows";
+import { isVirtualSpace } from "~/drive/lib/drive-spaces";
 
 export type MoveTarget = {
   workspaceType: "Lab" | "Core" | "Project" | "EducationOffering";
@@ -20,7 +21,7 @@ export type MoveCurrent = { type: string; id?: string | null };
  *  (My Drive, or the bare Projects / Education list). */
 export function resolveMoveTarget(dest: Destination, rows: PickerRows): MoveTarget | null {
   const drive = rows.drives.find((d) => d.id === dest.driveId);
-  if (!drive || drive.id === "mine") return null;
+  if (!drive || drive.id === "mine" || isVirtualSpace(drive.id)) return null;
   if (drive.id === "projects" || drive.id === "education") {
     if (!dest.folderId) return null;
     const byId = new Map(rows.folders.map((f) => [f.id, f]));

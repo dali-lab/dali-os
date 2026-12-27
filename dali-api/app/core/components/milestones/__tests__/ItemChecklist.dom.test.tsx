@@ -55,6 +55,22 @@ describe("ItemChecklist", () => {
     expect(input().value).toBe("");
   });
 
+  it("doesn't add an item while Enter is picking a word", () => {
+    const h = render();
+    type("Tri");
+    act(() => void input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, isComposing: true })));
+    expect(h.onAdd).not.toHaveBeenCalled();
+    press("Enter");
+    expect(h.onAdd).toHaveBeenCalledExactlyOnceWith("Tri");
+  });
+
+  it("stops a rename at the same length as a new item", () => {
+    render();
+    const rename = document.querySelector<HTMLInputElement>('input[aria-label="Checklist item"]')!;
+    expect(rename.maxLength).toBe(input().maxLength);
+    expect(rename.maxLength).toBeGreaterThan(0);
+  });
+
   it("ignores a blank item", () => {
     const h = render();
     type("   ");

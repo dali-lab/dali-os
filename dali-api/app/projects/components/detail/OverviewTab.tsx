@@ -1,3 +1,4 @@
+import { relativeTime } from "~/lib/relative-time";
 import type { ReactNode } from "react";
 import { Form } from "react-router";
 import { Info } from "lucide-react";
@@ -10,7 +11,7 @@ import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { PartnersSection } from "~/projects/components/detail/PartnersSection";
 import { DescriptionSegment, DetailsSegment } from "~/projects/components/detail/DetailsSegments";
 import { type LoaderData } from "~/projects/components/detail/types";
-import { ACTIVITY_LABELS, relativeTime } from "~/projects/components/detail/constants";
+import { ACTIVITY_LABELS } from "~/projects/components/detail/constants";
 import { PrincipalInvestigatorsSection, TeamSection } from "~/projects/components/detail/TeamSection";
 import { MeetingsSection } from "~/projects/components/detail/MeetingsSection";
 import { ChallengeSection } from "~/projects/components/detail/ChallengeSection";
@@ -107,7 +108,7 @@ export function OverviewTab({
       {canEditFinance && (
         <EditableSection
           title="Payroll chart strings"
-          icon={<Info className="w-4 h-4" />}
+          icon={<Info className="size-icon" />}
           canEdit={false}
         >
           {() => (
@@ -155,12 +156,12 @@ export function OverviewTab({
           <h2 className={sectionTitle}>
             Recent activity
           </h2>
-          <ul className={cn("flex flex-col gap-2", "rounded-os-card bg-os-container/40 p-4")}>
+          <ul className={cn("flex flex-col gap-2", "rounded-os-card bg-os-well p-4")}>
             {recentActivity.map((a) => (
               <li key={a.id} className="text-xs text-muted-foreground">
                 <span className="text-foreground font-medium">{a.actorName}</span>{" "}
                 {ACTIVITY_LABELS[a.action] ?? a.action}
-                <span className="text-muted-foreground/70">
+                <span className="text-os-muted">
                   {" "}
                   · {relativeTime(a.createdAt)}
                 </span>

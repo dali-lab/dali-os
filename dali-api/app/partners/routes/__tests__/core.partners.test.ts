@@ -8,7 +8,6 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(a
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn() }));
 vi.mock("../../components/PartnerBoard", () => ({ PartnerBoard: () => null }));
 vi.mock("../../components/PartnerApplicationModal", () => ({ PartnerApplicationModal: () => null }));
-vi.mock("../../components/PartnerSettingsModal", () => ({ PartnerSettingsModal: () => null }));
 import { prisma } from "~/lib/db.server";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore, currentTerm } from "~/lib/roles";

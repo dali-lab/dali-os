@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 export type SowState = "Draft" | "Shared" | "Accepted";
 
 export type SowApprovalInfo = {
@@ -7,13 +8,13 @@ export type SowApprovalInfo = {
 };
 
 export type SowStatus = {
-  pill: { label: string; tone: "accent" | "success" | "warning" };
+  pill: { label: string; tone: "active" | "done" | "waiting" };
   approveLabel: "Approve" | "Approve changes" | null;
   approvedNote: string | null;
 };
 
 const dateLabel = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+  formatDateShort(iso);
 
 export function approvedByLine(approval: SowApprovalInfo): string | null {
   if (!approval.approvedAt) return null;
@@ -24,18 +25,19 @@ export function approvedByLine(approval: SowApprovalInfo): string | null {
 export function sowStatus(state: SowState, approval: SowApprovalInfo): SowStatus | null {
   if (state === "Draft") return null;
   if (state === "Shared") {
-    return { pill: { label: "Ready for review", tone: "accent" }, approveLabel: "Approve", approvedNote: null };
+    return { pill: { label: "In review", tone: "waiting" }, approveLabel: "Approve", approvedNote: null };
   }
   if (approval.editedSinceApproval) {
     return {
-      pill: { label: "Changed since approval", tone: "warning" },
+      pill: { label: "Changed since approval", tone: "waiting" },
       approveLabel: "Approve changes",
       approvedNote: approvedByLine(approval),
     };
   }
-  return { pill: { label: "Approved", tone: "success" }, approveLabel: null, approvedNote: approvedByLine(approval) };
+  return { pill: { label: "Approved", tone: "done" }, approveLabel: null, approvedNote: approvedByLine(approval) };
 }
 
+/** The line under the title. The status itself is the tag beside it. */
 export function sowMetaLine(
   state: SowState,
   approval: SowApprovalInfo,
@@ -44,14 +46,11 @@ export function sowMetaLine(
   const status = sowStatus(state, approval);
   if (!status) return null;
   if (state === "Shared") {
-    if (!shared) return status.pill.label;
+    if (!shared) return null;
     const by = shared.sharedByName ? ` by ${shared.sharedByName}` : "";
-    return `${status.pill.label} · Shared ${dateLabel(shared.sharedAt)}${by}`;
+    return `Shared ${dateLabel(shared.sharedAt)}${by}`;
   }
-  if (approval.editedSinceApproval) {
-    return [status.pill.label, status.approvedNote].filter(Boolean).join(" · ");
-  }
-  return status.approvedNote ?? status.pill.label;
+  return status.approvedNote;
 }
 
 export const SOW_APPROVE_DIALOG = (approveLabel: "Approve" | "Approve changes") => ({

@@ -13,12 +13,12 @@ export function CopyField({ value, label }: { value: string; label: string }) {
     }
   }
   return (
-    <div className="flex items-center gap-2 rounded-os-item bg-os-well py-1.5 pl-3 pr-1.5">
-      <code aria-label={label} className="min-w-0 flex-1 select-all break-all font-mono text-[13px] text-foreground">
+    <div className="flex items-center gap-2 rounded-os-item bg-popover py-1.5 pl-3 pr-1.5 border border-border">
+      <code aria-label={label} className="min-w-0 flex-1 select-all break-all font-mono text-sm text-foreground">
         {value}
       </code>
-      <Button size="sm" variant="secondary" onClick={copy}>
-        <Copy className="h-3.5 w-3.5" aria-hidden />
+      <Button variant="secondary" onClick={copy}>
+        <Copy className="size-icon-sm" aria-hidden />
         Copy
       </Button>
     </div>

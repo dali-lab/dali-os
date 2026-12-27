@@ -1,6 +1,8 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState, type ReactNode } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { Check } from "lucide-react";
 import { Button } from "~/components/ui/Button";
+import { ResultMoment } from "~/components/ui/ResultMoment";
 
 export function SelfCheckInCard({
   eyebrow,
@@ -46,26 +48,23 @@ export function SelfCheckInCard({
   }
 
   return (
-    <div className="os-shell min-h-screen flex items-center justify-center bg-os-bg text-foreground p-4">
-      <div className="w-full max-w-sm rounded-os-card bg-os-card p-5 text-center">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{eyebrow}</p>
-        <h1 className="mt-1 font-heading text-xl font-bold text-foreground">{title}</h1>
+    <div className="os-shell min-h-screen flex items-center justify-center bg-background text-foreground p-4">
+      <div className="w-full max-w-sm rounded-os-card bg-card p-5 text-center border border-border">
+        <p className="text-xs font-semibold text-muted-foreground">{eyebrow}</p>
+        <h1 className="mt-1 text-lg font-bold text-foreground">{title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{when}</p>
 
         <div className="mt-6">
           {blocked ? (
-            <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">{blocked}</p>
+            <Notice tone="danger">{blocked}</Notice>
           ) : present ? (
-            <div className="flex flex-col items-center gap-2 text-os-green">
-              <CheckCircle2 className="w-12 h-12" aria-hidden />
-              <p className="text-base font-semibold text-foreground">You're checked in.</p>
-            </div>
+            <ResultMoment icon={Check} title="You're checked in" />
           ) : !open ? (
-            <p className="text-sm text-muted-foreground bg-muted rounded-md px-3 py-2">{closedText}</p>
+            <p className="text-sm text-muted-foreground bg-muted rounded-lg px-3 py-2">{closedText}</p>
           ) : (
             <>
-              <Button type="button" onClick={checkIn} disabled={submitting} className="w-full">
-                {submitting ? "Checking in…" : "Check in"}
+              <Button type="button" onClick={checkIn} pending={submitting} className="w-full">
+                Check in
               </Button>
               {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
             </>

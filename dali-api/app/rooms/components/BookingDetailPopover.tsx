@@ -1,15 +1,16 @@
+import { formatSessionWhen } from "~/lib/display";
+import { browserZone } from "~/lib/timezone";
 import { Link } from "react-router";
 import { CalendarDays, Pencil, X } from "lucide-react";
 import { AnchoredCard } from "~/components/ui/floating/AnchoredCard";
 import { EventDetailBody, popoverActionBtn } from "~/calendar/components/WeekGrid";
 import { cn } from "~/lib/cn";
-import { timeLabel, type BookingAccess, type ScheduleItem } from "~/rooms/lib/timeline";
+import { type BookingAccess, type ScheduleItem } from "~/rooms/lib/timeline";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 
 /** Date, times, and whether it repeats, on one line. */
 export function bookingWhen(item: ScheduleItem) {
-  const day = new Date(item.start).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
-  const when = `${day} · ${timeLabel(item.start)} to ${timeLabel(item.end)}`;
+  const when = formatSessionWhen(item.start, item.end, browserZone());
   return item.recurring ? `${when} · Repeats` : when;
 }
 
@@ -47,17 +48,17 @@ export function BookingDetailPopover({
         onClose={onClose}
         footer={
           <>
-            {access.note && <p className="mt-3.5 text-[13px] text-os-grey">{access.note}</p>}
+            {access.note && <p className="mt-3.5 text-sm text-muted-foreground">{access.note}</p>}
             {hasActions && (
               <div className="mt-3.5 flex items-center gap-2">
                 {access.canEdit && (
                   <button type="button" onClick={onEdit} className={popoverActionBtn}>
-                    <Pencil className="h-3.5 w-3.5 text-os-grey" aria-hidden /> Edit
+                    <Pencil className="size-icon-sm text-muted-foreground" aria-hidden /> Edit
                   </button>
                 )}
                 {access.calendarHref && (
                   <Link to={access.calendarHref} className={popoverActionBtn}>
-                    <CalendarDays className="h-3.5 w-3.5 text-os-grey" aria-hidden /> Open in Calendar
+                    <CalendarDays className="size-icon-sm text-muted-foreground" aria-hidden /> Open in Calendar
                   </Link>
                 )}
                 {access.canCancel && (
@@ -66,7 +67,7 @@ export function BookingDetailPopover({
                     onClick={onCancel}
                     className={cn(popoverActionBtn, "ml-auto text-destructive hover:border-destructive/40")}
                   >
-                    <X className="h-3.5 w-3.5" aria-hidden />
+                    <X className="size-icon-sm" aria-hidden />
                     {underway ? "End" : "Cancel"}
                     {item.recurring ? "…" : ""}
                   </button>

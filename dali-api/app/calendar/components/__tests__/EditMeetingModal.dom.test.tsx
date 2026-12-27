@@ -34,6 +34,8 @@ vi.mock("~/components/notebooks/NotebookPicker", () => ({
   },
 }));
 
+import { modalCardClass } from "~/components/os-chrome";
+
 const { EditMeetingModal } = await import("~/calendar/components/EditMeetingModal");
 
 const editContext = {
@@ -119,6 +121,13 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
+});
+
+it("is as wide as Create event while the guests' week shows, so no day is cut off", async () => {
+  const card = () => document.querySelector(".os-modal-card")!;
+  expect(card().className).toContain(modalCardClass("week"));
+  await openWith({ meeting: { ...editContext.meeting, scopeType: "Custom", groupId: null, participantUserIds: [] } });
+  expect(card().className).toContain(modalCardClass("medium"));
 });
 
 describe("EditMeetingModal notebook", () => {

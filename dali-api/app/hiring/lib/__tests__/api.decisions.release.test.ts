@@ -83,6 +83,8 @@ const USER_ID = "user-hl";
 const MEMBER_ID = "member-hl";
 const DECISION_ID = "dec-1";
 const CYCLE_ID = "cycle-1";
+const at = (newStatus: string, day: number) => ({ newStatus, createdAt: new Date(Date.UTC(2026, 9, day)) });
+const SUBMITTED = [at("Submitted", 1)];
 
 function setupAuth() {
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: USER_ID } } as any);
@@ -115,15 +117,19 @@ function setupApplicantContext(
     offerRespondBy?: Date | null;
     waitlistRespondBy?: Date | null;
     startTermIds?: string[];
+    statusUpdates?: { newStatus: string; createdAt: Date }[];
+    closureReason?: string | null;
   } = {},
 ) {
   const domainName = opts.domainName === undefined ? "Engineering" : opts.domainName;
   mockPrisma.domainApplication.findUnique.mockResolvedValue({
     id: "da-1",
+    closureReason: opts.closureReason ?? null,
     domain: domainName ? { id: "dom-1", name: domainName, displayName: opts.domainDisplayName ?? domainName } : null,
     application: {
       userId: "applicant-user-id",
       applicationCycleId: CYCLE_ID,
+      statusUpdates: opts.statusUpdates ?? SUBMITTED,
       startTermId: opts.startTermCode ? `t-${opts.startTermCode}` : null,
       startTerm: opts.startTermCode ? { code: opts.startTermCode } : null,
       applicationCycle: {
@@ -155,7 +161,8 @@ beforeEach(() => {
   // dev-redirect path is asserted in its own test below.
   process.env.DALI_APP_ENV = "prod";
   (mockPrisma as any).dALIMember = { findUnique: vi.fn() };
-  (mockPrisma as any).decision = { findUnique: vi.fn(), create: vi.fn() };
+  (mockPrisma as any).decision = { findUnique: vi.fn(), findFirst: vi.fn().mockResolvedValue(null), create: vi.fn(), findMany: vi.fn(async () => []) };
+  (mockPrisma as any).$queryRaw = vi.fn().mockResolvedValue([]);
   (mockPrisma as any).domainApplication = {
     findUnique: vi.fn(),
     updateMany: vi.fn().mockResolvedValue({ count: 0 }),
@@ -308,6 +315,44 @@ describe("POST /api/hiring/decisions/:id/release", () => {
     expect(mockEnqueue).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["withdrawn", { statusUpdates: [at("Submitted", 1), at("Withdrawn", 2)] }, /withdrew their application/],
+    ["reopened and not sent again", { statusUpdates: [at("Submitted", 1), at("Withdrawn", 2), at("Draft", 3)] }, /hasn't submitted it again/],
+    ["accepted to another domain", { closureReason: "AcceptedElsewhere" }, /accepted to another domain/],
+  ])("refuses to release when the applicant is %s", async (_name, change, message) => {
+    setupAuth();
+    setupFinalDecision("Accepted");
+    setupApplicantContext(change);
+    const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(message);
+    expect(mockPrisma.decision.create).not.toHaveBeenCalled();
+    expect(promoteToMember).not.toHaveBeenCalled();
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
+  it("releases to someone who withdrew, reopened and sent it again", async () => {
+    setupAuth();
+    setupFinalDecision("Accepted");
+    setupApplicantContext({ statusUpdates: [at("Submitted", 1), at("Withdrawn", 2), at("Draft", 3), at("Submitted", 4)] });
+    mockPrisma.emailTemplate.findUnique.mockResolvedValue({ subject: "Welcome!", body: CREDS });
+    const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+    expect(res.status).toBe(201);
+  });
+
+  it("still sends the letter when an acceptance side effect throws", async () => {
+    setupAuth();
+    setupFinalDecision("Accepted");
+    setupApplicantContext();
+    mockPrisma.emailTemplate.findUnique.mockResolvedValue({ subject: "Welcome!", body: CREDS });
+    vi.mocked(promoteToMember).mockRejectedValueOnce(new Error("db hiccup"));
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+    expect(res.status).toBe(201);
+    expect(mockEnqueue).toHaveBeenCalledWith(expect.objectContaining({ eventType: "hiring.decision.release" }));
+    errSpy.mockRestore();
+  });
+
   it("returns 409 when the decision is not Final", async () => {
     setupAuth();
     mockPrisma.decision.findUnique.mockResolvedValue({
@@ -360,6 +405,7 @@ describe("POST /api/hiring/decisions/:id/release", () => {
       application: {
         userId: "applicant-user-id",
         applicationCycleId: CYCLE_ID,
+        statusUpdates: SUBMITTED,
         applicationCycle: { applicants: "Students", startTermIds: [] },
         user: {
           firstName: "Grace",

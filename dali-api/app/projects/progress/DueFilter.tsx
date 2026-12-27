@@ -12,7 +12,6 @@ export function DueFilter() {
         ariaLabel="Due"
         value={due}
         options={DUE_OPTIONS}
-        buttonClassName="h-8"
         onChange={setDue}
       />
     </div>

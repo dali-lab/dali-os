@@ -56,13 +56,15 @@ function dateMs(value: string | null | undefined): number | null {
   return Number.isNaN(ms) ? null : ms;
 }
 
-export function epicSprints(
-  epic: Pick<BoardEpic, "startsAt" | "endsAt">,
+type PlannedDates = Pick<BoardEpic, "startsAt" | "endsAt">;
+
+export function plannedSprints(
+  item: PlannedDates,
   tasks: readonly Pick<PlanTask, "sprintStartsOn">[],
   sprints: readonly FlatSprint[],
 ): string | null {
-  const startMs = dateMs(epic.startsAt);
-  const endMs = dateMs(epic.endsAt);
+  const startMs = dateMs(item.startsAt);
+  const endMs = dateMs(item.endsAt);
   if (startMs === null && endMs === null) return sprintRange(tasks, sprints);
   return sprintSpanLabel(startMs, endMs, sprints);
 }
@@ -84,7 +86,7 @@ export function collapsedByDefault(status: TaskStatus | null): boolean {
 
 export function buildPlanRows(input: {
   epics: readonly BoardEpic[];
-  stories: readonly BoardStory[];
+  stories: readonly (BoardStory & PlannedDates)[];
   tasks: readonly PlanTask[];
   rollups: { stories: Record<string, ProgressRollup>; epics: Record<string, ProgressRollup> };
   sprints: readonly FlatSprint[];
@@ -116,7 +118,7 @@ export function buildPlanRows(input: {
         id: e.id,
         title: e.title,
         status,
-        sprints: epicSprints(e, epicTasks, sprints),
+        sprints: plannedSprints(e, epicTasks, sprints),
         tasks: countTasks(epicTasks),
         owner: epicOwner(e),
         archived: !!e.archived,
@@ -127,7 +129,7 @@ export function buildPlanRows(input: {
             id: s.id,
             title: s.title,
             status: rollups.stories[s.id]?.effective ?? null,
-            sprints: sprintRange(st, sprints),
+            sprints: plannedSprints(s, st, sprints),
             tasks: countTasks(st),
             owner: storyOwner(s, st),
             archived: !!s.archived,

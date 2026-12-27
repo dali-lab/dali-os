@@ -17,13 +17,11 @@ import {
   isValidDueOn,
   isValidWeek,
   notesBlocks,
-  nextTermLabel,
   renumber,
   reorder,
   stepWeek,
   titleLineClamp,
   previousTerm,
-  termLabel,
   weekRange,
   weekStartMs,
   weekSummary,
@@ -107,13 +105,7 @@ describe("ordering helpers", () => {
   });
 });
 
-describe("labels and summaries", () => {
-  it("labels terms and the next one", () => {
-    expect(termLabel({ season: "F", year: 2026 })).toBe("Fall 26");
-    expect(nextTermLabel({ season: "F", year: 2026 })).toBe("Winter 27");
-    expect(nextTermLabel({ season: "W", year: 2027 })).toBe("Spring 27");
-  });
-
+describe("summaries", () => {
   it("summarises a week with a +N more count and a planned count", () => {
     const mk = (id: string, kind: "Milestone" | "Plan"): MilestoneItem => ({
       id,

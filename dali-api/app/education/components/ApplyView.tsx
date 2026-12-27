@@ -1,6 +1,5 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link } from "react-router";
-import { cn } from "~/lib/cn";
-import { useOsChrome } from "~/components/os-chrome";
 import { OfferingApplyForm } from "~/education/components/OfferingApplyForm";
 import { MyStatusChip, TypeBadge } from "~/education/components/OfferingCard";
 import { buttonClasses } from "~/components/ui/Button";
@@ -21,14 +20,14 @@ type ApplyViewProps = {
 
 const FRAME = {
   member: {
-    wrapper: "flex flex-col gap-4 max-w-2xl",
+    wrapper: "flex max-w-reading flex-col gap-4",
     h1: "mt-1",
-    card: "bg-card border border-border rounded-lg",
+    card: "bg-card rounded-os-card border border-border",
   },
   portal: {
-    wrapper: "max-w-2xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-4",
+    wrapper: "max-w-reading px-4 sm:px-6 py-8 flex flex-col gap-4",
     h1: "mt-1",
-    card: "bg-os-card rounded-os-card",
+    card: "bg-card rounded-os-card border border-border",
   },
 } as const;
 
@@ -42,7 +41,6 @@ export function ApplyView({
   defaultAnswers,
   versionUpdatedAt,
 }: ApplyViewProps) {
-  const chrome = useOsChrome();
   const frame = FRAME[surface.kind];
   const notice = myStatus ? applicationNotice(myStatus) : null;
   return (
@@ -52,9 +50,9 @@ export function ApplyView({
           <TypeBadge type={offering.type} />
           <MyStatusChip status={myStatus} />
         </div>
-        <h1 className={cn(chrome.pageTitle, frame.h1)}>
-          {offering.requiresReview ? "Apply to" : "RSVP for"} {offering.title}
-        </h1>
+        <PageTitle className={frame.h1}>
+          {offering.requiresReview ? "Apply to" : "Sign up for"} {offering.title}
+        </PageTitle>
       </header>
 
       {open ? (
@@ -69,7 +67,7 @@ export function ApplyView({
                 ? "Update application"
                 : offering.requiresReview
                   ? "Submit application"
-                  : "RSVP"
+                  : "Sign up"
             }
           />
         </div>
@@ -77,21 +75,21 @@ export function ApplyView({
         <div className={frame.card}>
           <EmptyState
             art={notice ? "application-stack" : "term-calendar"}
-            title={notice?.title ?? "Sign-ups aren't open"}
+            title={notice?.title ?? "Sign-up isn't open"}
             actions={
               <>
                 {myStatus === "Approved" && (
-                  <Link to={`${surface.base}/${offering.id}/hub`} className={buttonClasses("primary", "sm")}>
+                  <Link to={`${surface.base}/${offering.id}`} className={buttonClasses("primary")}>
                     Open course
                   </Link>
                 )}
-                <Link to={`${surface.base}/${offering.id}`} className={buttonClasses("secondary", "sm")}>
-                  Back to offering
+                <Link to={`${surface.base}/${offering.id}`} className={buttonClasses("secondary")}>
+                  Back to course
                 </Link>
               </>
             }
           >
-            {notice?.body ?? "The offering page shows when sign-ups open."}
+            {notice?.body ?? "The course page shows when sign-up opens."}
           </EmptyState>
         </div>
       )}

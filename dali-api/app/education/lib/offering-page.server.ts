@@ -1,8 +1,32 @@
 import type { EduApplicationStatus } from "~/generated/prisma/enums";
 import { collabDocToHtml } from "~/collab/export";
+import { certificateRule, sessionsForCertificate } from "~/education/lib/completion-rule";
 import { getOfferingDetail, registrationOpen } from "~/education/lib/offerings.server";
 
 type Detail = NonNullable<Awaited<ReturnType<typeof getOfferingDetail>>>;
+
+/** What the header of every version of the course page needs. */
+export function courseHeaderData(offering: Omit<Detail, "coverSrc" | "photos"> & { coverSrc: string | null }) {
+  return {
+    id: offering.id,
+    title: offering.title,
+    type: offering.type,
+    iconEmoji: offering.iconEmoji,
+    coverSrc: offering.coverSrc,
+    status: offering.status,
+    closedOutAt: offering.closedOutAt,
+    registrationOpensAt: offering.registrationOpensAt,
+    registrationClosesAt: offering.registrationClosesAt,
+    endsAt: offering.endsAt,
+    capacity: offering.capacity,
+    approvedCount: offering.approvedCount,
+    certificate: certificateRule(offering),
+    sessionsForCertificate: sessionsForCertificate(offering, offering.sessions.length),
+    sessions: offering.sessions.map((s) => ({ datetime: s.datetime, endsAt: s.endsAt, location: s.location })),
+  };
+}
+
+export type CourseHeaderData = ReturnType<typeof courseHeaderData>;
 
 export async function offeringPageData(
   offering: Detail,

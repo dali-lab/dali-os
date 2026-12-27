@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import type { ProgressTimelineData } from "../types";
@@ -8,7 +9,6 @@ import { ProgressProvider } from "../context";
 import { NewTaskButton } from "../NewTaskButton";
 import { NewTaskProvider } from "../new-task";
 import { boardData, byLabel, cleanup, click, defaultOptions, flush, mockFetch, q, render, setValue } from "./harness";
-import { clearCreateRequest } from "../timeline/planning";
 import type { TaskBoardOptions } from "~/projects/lib/task-board";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -39,7 +39,6 @@ const TIMELINE: ProgressTimelineData = {
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
-  clearCreateRequest();
   vi.unstubAllGlobals();
 });
 
@@ -106,7 +105,7 @@ async function enter(input: HTMLInputElement, value: string) {
 }
 
 async function openRowMenu(id: string) {
-  await click(q(`[data-label="${id}"] [aria-label="More"]`));
+  await click(q(`[data-label="${id}"] [aria-label^="Actions for"]`));
 }
 
 const posts = (calls: { url: string; method: string; body: unknown }[]) => calls.filter((c) => c.method !== "GET");
@@ -124,6 +123,7 @@ describe("New task split button", () => {
     const root = createRoot(host);
     await act(async () => {
       root.render(
+        <MemoryRouter>
           <ProgressProvider
             value={{ data: boardData("AlumniOutreach"), tasks: [], options: defaultOptions, canEdit: true, currentUserId: "u1", currentUserName: "Ada", timeline: null }}
           >
@@ -131,6 +131,7 @@ describe("New task split button", () => {
               <NewTaskButton />
             </NewTaskProvider>
           </ProgressProvider>
+        </MemoryRouter>,
       );
     });
     expect(q("[data-new-split]")).toBeNull();
@@ -148,59 +149,37 @@ describe("New task split button", () => {
     expect(q("[role=dialog]")).not.toBeNull();
   });
 
-  it("opens the New epic row on the timeline from the menu", async () => {
+  it("opens the New epic dialog from the menu without leaving the board", async () => {
     const { router } = await mount();
     await click(byLabel("More to create"));
     await click(menuItem("Epic"));
-    expect(router.state.location.search).toContain("view=timeline");
-    expect(document.activeElement).toBe(byLabel("New epic"));
-  });
-
-  it("asks which epic on Shift+S from the board when nothing is open", async () => {
-    const { router } = await mount();
-    await press("S");
-    expect(router.state.location.search).toContain("view=timeline");
-    expect(q("[data-add-story]")).toBeNull();
-    expect(q("[data-pick-story]")).not.toBeNull();
-    expect(byLabel("Epic")).not.toBeNull();
-  });
-
-  it("keeps Outline in place for Shift+E and opens its New epic row", async () => {
-    const { router } = await mount({ url: "/?view=outline" });
-    await press("E");
-    expect(router.state.location.search).toBe("?view=outline");
+    expect(router.state.location.search).toBe("");
+    expect(q("#new-epic-crumb")!.textContent).toBe("DalimapNew epic");
     expect(document.activeElement).toBe(byLabel("Epic name"));
   });
 
-  it("opens the Add story row of the open story's epic in Outline", async () => {
-    const { router } = await mount({ url: "/?view=outline&side=story:s1" });
+  it.each(["/", "/?view=timeline", "/?view=outline"])("opens the dialogs with Shift+S and Shift+E on %s", async (url) => {
+    await mount({ url });
     await press("S");
-    expect(router.state.location.search).toContain("view=outline");
-    expect(document.activeElement).toBe(byLabel("Story name in Accounts"));
-    expect(q("[data-pick-story]")).toBeNull();
-  });
-
-  it("asks which epic in Outline when nothing is open", async () => {
-    const { router } = await mount({ url: "/?view=outline" });
-    await press("S");
-    expect(router.state.location.search).toBe("?view=outline");
-    expect(q("[data-pick-story]")).not.toBeNull();
-    expect(byLabel("Epic")).not.toBeNull();
+    expect(q("#new-story-crumb")).not.toBeNull();
+    await press("E");
+    expect(q("#new-epic-crumb")).toBeNull();
+    await click(byLabel("Close"));
+    await press("E");
+    expect(q("#new-epic-crumb")).not.toBeNull();
   });
 
   it("ignores Shift+E while typing in a field", async () => {
-    const { router } = await mount({ url: "/?view=timeline" });
-    await press("S");
-    const field = byLabel<HTMLInputElement>("New story")!;
-    await press("E", field);
-    expect(byLabel("New epic")).toBeNull();
-    expect(router.state.location.search).toContain("view=timeline");
+    await mount({ url: "/?view=timeline" });
+    await click(button("New epic"));
+    await press("E", byLabel("New epic")!);
+    expect(q("[role=dialog]")).toBeNull();
   });
 
   it("registers no shortcuts for viewers", async () => {
     await mount({ canEdit: false });
     await press("E");
-    expect(byLabel("New epic")).toBeNull();
+    expect(q("[role=dialog]")).toBeNull();
   });
 });
 
@@ -278,7 +257,7 @@ describe("Timeline planning writes", () => {
     await openRowMenu("e1");
     await click(menuItem("Delete epic"));
     const dialog = q("[role=dialog]")!;
-    expect(dialog.textContent).toContain('Delete "Accounts"?');
+    expect(dialog.textContent).toContain('Delete “Accounts”?');
     expect(dialog.textContent).toContain("Deletes its 4 stories. 2 tasks stay.");
     expect(posts(calls)).toEqual([]);
     await click([...dialog.querySelectorAll("button")].find((b) => b.textContent === "Delete")!);
@@ -345,5 +324,13 @@ describe("Timeline empty state", () => {
     expect(button("New epic")).toBeNull();
     expect(button("Bring over unfinished epics")).toBeNull();
     expect(carryoverGets(calls)).toEqual([]);
+  });
+
+  it("clears filters that hide every epic on the timeline", async () => {
+    const { router } = await mount({ url: "/?view=timeline&owner=nobody" });
+    expect(document.body.textContent).toContain("No epics match");
+    await click(button("Clear filters"));
+    expect(router.state.location.search).not.toContain("owner");
+    expect(document.body.textContent).not.toContain("No epics match");
   });
 });

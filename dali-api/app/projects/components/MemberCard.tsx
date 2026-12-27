@@ -63,9 +63,9 @@ export function MemberCard(props: Props) {
 
   if (card.isExternalMentor) {
     return (
-      <div className="flex select-none flex-col gap-2 rounded-os-item border border-os-container bg-background p-2.5">
+      <div className="flex select-none flex-col gap-2 rounded-os-item border border-border bg-popover p-2.5">
         <CardHeader {...props} fullName={fullName} />
-        <Pill size="sm" dot="accent" className="self-start">
+        <Pill className="self-start">
           External mentor
         </Pill>
         <DomainText card={card} />
@@ -78,7 +78,7 @@ export function MemberCard(props: Props) {
     <div
       {...(canManage ? dragHandleProps : {})}
       onClick={onOpenBid}
-      role="button"
+      role="group"
       tabIndex={0}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -88,12 +88,12 @@ export function MemberCard(props: Props) {
       }}
       aria-label={`View ${fullName}'s bid`}
       className={cn(
-        "flex select-none flex-col gap-2 rounded-os-item border bg-background p-2.5",
+        "flex select-none flex-col gap-2 rounded-os-item border bg-popover p-2.5",
         card.possibleHire
           ? stale
             ? "border-dashed border-os-amber"
             : "border-dashed border-os-container-hi"
-          : "border-os-container",
+          : "border-border",
         canManage ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
         isDragging
           ? "opacity-40"
@@ -189,12 +189,12 @@ function MemberBody({
       {(card.unresolvedBid || card.manuallyAdded) && (
         <div className="flex flex-wrap gap-1">
           {card.unresolvedBid && (
-            <Pill size="sm" dot="warning">
+            <Pill dot="waiting">
               Bid unresolved
             </Pill>
           )}
           {card.manuallyAdded && (
-            <Pill size="sm" dot="neutral">
+            <Pill dot="unset">
               Added by hand
             </Pill>
           )}
@@ -283,7 +283,7 @@ function PossibleHireBody({ card, onAccept }: { card: MemberCardModel; onAccept?
       </p>
       {placed && onAccept && (
         <CardControls>
-          <Button size="xs" onClick={onAccept}>
+          <Button size="sm" onClick={onAccept}>
             Accept
           </Button>
         </CardControls>

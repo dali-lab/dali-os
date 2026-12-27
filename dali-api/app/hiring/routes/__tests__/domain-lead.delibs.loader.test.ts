@@ -29,7 +29,7 @@ const mockPrisma = prisma as unknown as Record<string, any>;
 
 function board(roundId: string) {
   mockPrisma.delibsSession = {
-    findUniqueOrThrow: vi.fn().mockResolvedValue({
+    findUnique: vi.fn().mockResolvedValue({
       id: "s1",
       roundId,
       domainId: "d1",
@@ -58,6 +58,11 @@ beforeEach(() => {
 });
 
 describe("domain-lead delibs board loader", () => {
+  it("is not found for a board that does not exist", async () => {
+    mockPrisma.delibsSession = { findUnique: vi.fn().mockResolvedValue(null) };
+    await expect(callLoader()).rejects.toMatchObject({ status: 404 });
+  });
+
   it("uses the first round's columns (it leads to interviews) and its label", async () => {
     board("first");
     const res = await callLoader();

@@ -1,4 +1,4 @@
-import { getZonedYMD } from "~/lib/timezone";
+import { getZonedYMD, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 import type { LoaderData, MemberClassDTO, CalendarLinkDTO } from "~/calendar/lib/types";
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -22,6 +22,17 @@ export function isoToZonedFields(iso: string, timezone: string): { date: string;
   const mm = parts.find((p) => p.type === "minute")?.value ?? "00";
   if (hh === "24") hh = "00"; // some ICU builds render midnight as "24"
   return { date: `${year}-${dtPad(month)}-${dtPad(day)}`, time: `${hh}:${mm}` };
+}
+
+/** ISO instant → "YYYY-MM-DDTHH:mm" wall clock in `timezone`. */
+export function isoToZonedLocal(iso: string, timezone: string): string {
+  const { date, time } = isoToZonedFields(iso, timezone);
+  return `${date}T${time}`;
+}
+
+/** "YYYY-MM-DDTHH:mm" wall clock in `timezone` → ISO instant, "" when blank. */
+export function zonedLocalToIso(local: string, timezone: string): string {
+  return zonedDateTimeLocalToUtc(local, timezone)?.toISOString() ?? "";
 }
 
 export function isoToDateInput(iso: string): string {

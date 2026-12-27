@@ -4,7 +4,8 @@ import { FormField } from "~/components/ui/FormField";
 import { TONES, safeHref, type ComponentData } from "../kinds";
 import { EditPopover, PopoverActions, PopoverError, useTriggerAnchor } from "./EditPopover";
 import { IMAGE_UPLOAD_ACCEPT, uploadEditorImage } from "../../upload";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
+import { useToast } from "~/components/ui/toast";
 
 export function FeatureEditor({
   draft,
@@ -18,6 +19,7 @@ export function FeatureEditor({
   onClose: () => void;
 }) {
   const f = draft.fields;
+  const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [popOpen, setPopOpen] = useState(false);
@@ -40,6 +42,7 @@ export function FeatureEditor({
     if (validHref()) setPopOpen(false);
   };
   const done = () => {
+    if (uploading) return;
     if (!validHref()) return setPopOpen(true);
     onSave(draft);
   };
@@ -48,6 +51,8 @@ export function FeatureEditor({
     setUploading(true);
     try {
       set({ image: await uploadEditorImage(file) });
+    } catch {
+      toast.error("Upload failed.");
     } finally {
       setUploading(false);
     }
@@ -70,9 +75,9 @@ export function FeatureEditor({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className={buttonClasses("primary", "sm", "dali-cmp-done")} onClick={done}>
+        <Button className="dali-cmp-done" pending={uploading} onClick={done}>
           Done
-        </button>
+        </Button>
       </div>
 
       <div className={`dali-cmp-feature dali-cmp-tone--${f.tone || "warning"}`}>
@@ -99,12 +104,12 @@ export function FeatureEditor({
         </div>
           <div className="dali-cmp-feature-edit__artbtns">
             <button type="button" disabled={uploading} aria-label={f.image ? "Change image" : "Add image"} onClick={() => fileRef.current?.click()}>
-              <ImagePlus size={14} strokeWidth={1.5} aria-hidden />
+              <ImagePlus className="size-icon-sm" aria-hidden />
               {uploading ? "Uploading" : f.image ? "Change image" : "Add image"}
             </button>
             {f.image && (
               <button type="button" aria-label="Remove image" title="Remove image" onClick={() => set({ image: "" })}>
-                <X size={14} strokeWidth={1.5} aria-hidden />
+                <X className="size-icon-sm" aria-hidden />
               </button>
             )}
           </div>
@@ -156,7 +161,7 @@ export function FeatureEditor({
                   setPopOpen(true);
                 }}
               >
-                <Plus size={12} strokeWidth={1.5} aria-hidden />
+                <Plus className="size-icon-sm" aria-hidden />
                 Add button
               </button>
             )}

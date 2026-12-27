@@ -56,6 +56,8 @@ import { cachedTerms } from "~/lib/reference-cache.server";
 import { patchGoogleCalendarEvent } from "~/calendar/lib/google-calendar.server";
 import { endSeries, previewEndSeries, snoozeEndNotice } from "~/calendar/lib/end-series.server";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 vi.mock("~/lib/reference-cache.server", () => ({ cachedTerms: vi.fn() }));
 
 const mockPrisma = prisma as unknown as {

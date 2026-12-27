@@ -968,6 +968,25 @@ describe("lead.cycle.$id action — save-term-dates (one Save for the card)", ()
     };
   });
 
+  const pickClose = (status: string, closeDate: string) => {
+    const cycle = { id: CYCLE_ID, applicants: "Students", startTermIds: [], ...before(status) };
+    mockPrisma.applicationCycle.findUnique.mockResolvedValue(cycle);
+    mockPrisma.applicationCycle.findUniqueOrThrow = vi.fn().mockResolvedValue(cycle);
+    return callAction({ intent: "save-term-dates", termId: "term-26f", openDate: "2026-10-05", closeDate, offerRespondBy: "2026-11-20" });
+  };
+
+  it("refuses a close date that has passed while applications are open, and saves nothing", async () => {
+    const res = (await pickClose("Open", "2020-01-02")) as Response;
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain("That close date has passed.");
+    expect(mockPrisma.applicationCycle.update).not.toHaveBeenCalled();
+  });
+
+  it("says so when a later close date opened applications again", async () => {
+    const res = (await pickClose("UnderReview", "2999-01-02")) as Response;
+    expect(res.headers.get("Location")).toContain("notice=deadline-set-reopened");
+  });
+
   it("saves only the term when the dates didn't change", async () => {
     mockPrisma.applicationCycle.findUniqueOrThrow = vi.fn().mockResolvedValue(before("Draft"));
     await callAction({ intent: "save-term-dates", termId: "term-27w", openDate: "2026-10-05", closeDate: "2026-10-18" });

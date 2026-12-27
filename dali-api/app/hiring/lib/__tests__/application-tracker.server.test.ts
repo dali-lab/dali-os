@@ -5,6 +5,8 @@ vi.mock("~/lib/db.server");
 import { prisma } from "~/lib/db.server";
 import { loadApplicationTracker, describeOpenDomainsNote } from "~/hiring/lib/application-tracker.server";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 const mockPrisma = prisma as unknown as Record<string, any>;
 
 const USER_ID = "user-1";
@@ -70,6 +72,28 @@ describe("loadApplicationTracker", () => {
     });
   });
 
+  it("reads a reopened application as a draft and says what it still misses", async () => {
+    mockPrisma.application.findFirst.mockResolvedValue({
+      id: "app-1",
+      answers: {},
+      statusUpdates: [
+        { newStatus: "Submitted", createdAt: new Date("2026-10-15") },
+        { newStatus: "Withdrawn", createdAt: new Date("2026-10-16") },
+        { newStatus: "Draft", createdAt: new Date("2026-10-17") },
+      ],
+      domainApplications: [
+        {
+          ...da({ submittedAt: new Date("2026-10-15") }),
+          answers: {},
+          challengeFormVersion: { questions: [{ key: "q1", type: "text", required: true, data: { label: "Portfolio link" } }] },
+        },
+      ],
+    });
+    const { applicationStatus, domainApplications } = await loadApplicationTracker(USER_ID, CYCLE_ID, "Open");
+    expect(applicationStatus).toBe("Draft");
+    expect(domainApplications[0]).toMatchObject({ inferredStatus: "ApplicationOpen", missing: "Portfolio link is missing" });
+  });
+
   it("has no deadline and treats having no ready domains as closed (nothing to apply to)", async () => {
     const result = await loadApplicationTracker(USER_ID, CYCLE_ID, "Open");
     expect(result.deadline).toBeNull();
@@ -125,6 +149,31 @@ describe("loadApplicationTracker", () => {
     expect(result.deadline).toBe("2026-10-26T03:59:59.000Z");
     expect(result.hasOpenSelectedDomain).toBe(false);
     expect(result.addableDomainNames).toEqual(["Engineering"]);
+  });
+
+  it("doesn't offer an edit for an open domain they withdrew from", async () => {
+    pinNow("2026-10-21T14:00:00Z");
+    mockPrisma.domainApplicationCycle.findMany.mockResolvedValue([
+      { domainId: "engs", closeDate: new Date("2026-10-26T03:59:59Z"), domain: { name: "Engineering" } },
+      { domainId: "pm", closeDate: new Date("2026-10-24T03:59:59Z"), domain: { name: "Product" } },
+    ]);
+    const submittedAt = new Date("2026-10-15");
+    const withdrawn = da({ domainId: "engs", submittedAt, closureReason: "WithdrawnByApplicant" });
+    const load = async (...domainApplications: unknown[]) => {
+      mockPrisma.application.findFirst.mockResolvedValue({
+        id: "app-1",
+        statusUpdates: [{ newStatus: "Submitted", createdAt: submittedAt }],
+        domainApplications,
+      });
+      return loadApplicationTracker(USER_ID, CYCLE_ID, "Open");
+    };
+    const alone = await load(withdrawn);
+    expect(alone.hasOpenSelectedDomain).toBe(false);
+    expect(alone.domainApplications[0].withdrawnByApplicant).toBe(true);
+    const both = await load(withdrawn, da({ id: "da-2", domainId: "pm", submittedAt }));
+    expect(both.hasOpenSelectedDomain).toBe(true);
+    expect(both.deadline).toBe("2026-10-24T03:59:59.000Z");
+    expect(both.domainApplications[1].withdrawnByApplicant).toBe(false);
   });
 
   it("deadline stays on the applicant's own open domain when one is open", async () => {

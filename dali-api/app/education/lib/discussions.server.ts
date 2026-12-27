@@ -263,6 +263,7 @@ async function notifyDiscussionPost(args: {
   });
   if (!offering) return;
 
+  const instructorIds = await offeringInstructorIds(args.offeringId);
   let recipientIds: string[];
   if (args.parentId) {
     const parent = await prisma.educationDiscussionPost.findUnique({
@@ -271,7 +272,6 @@ async function notifyDiscussionPost(args: {
     });
     recipientIds = parent ? [parent.authorId] : [];
   } else {
-    const instructorIds = await offeringInstructorIds(args.offeringId);
     if (args.authorIsManager || instructorIds.has(args.authorId)) {
       const enrollees = await prisma.educationApplication.findMany({
         where: { offeringId: args.offeringId, status: "Approved" },
@@ -301,7 +301,7 @@ async function notifyDiscussionPost(args: {
     },
     recipients: users.map((u) => ({
       userId: u.id,
-      link: `${educationLink(u, offering.id)}/hub?tab=discussions`,
+      link: `${instructorIds.has(u.id) ? `/education/${offering.id}` : educationLink(u, offering.id)}?tab=discussions`,
     })),
   });
 }

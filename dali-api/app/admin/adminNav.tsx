@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import {
   AppWindow,
   BarChart3,
@@ -10,20 +11,20 @@ import {
   Inbox,
   LayoutDashboard,
   Mail,
-  Receipt,
+  Scale,
   ScrollText,
   SendHorizonal,
   Server,
   ShieldBan,
   Sparkles,
   UserCog,
+  UserPlus,
   Users,
 } from "lucide-react";
-import { NavLink, useRouteLoaderData } from "react-router";
-import type { ReactNode } from "react";
-import { cn } from "~/lib/cn";
+import { useLocation, useRouteLoaderData } from "react-router";
 import { useFeatureFlags } from "~/components/FeatureFlags";
-import { useOsChrome } from "~/components/os-chrome";
+import { PageTabRow, type PageRowControl } from "~/components/os-page";
+import type { Crumb } from "~/components/Breadcrumbs";
 import { clusterTrail, type NavCluster, type NavSection } from "~/lib/cluster-nav";
 
 // Admin is one sidebar entry per tool family ("section"), each with its tools as
@@ -36,6 +37,8 @@ export type AdminSection = Omit<NavCluster, "hubPath"> & {
   /** The section's own URL. It redirects to the first tab the viewer can open. */
   path: string;
   hubPath: string;
+  /** The page name two rail rows share, shown above them in the trail. */
+  group?: string;
   alert?: AdminAlertKey;
 };
 
@@ -50,15 +53,27 @@ export const ADMIN_OVERVIEW = {
 
 export const ADMIN_SECTIONS: AdminSection[] = [
   section({
-    key: "payroll",
-    label: "Payroll",
-    path: "/admin/payroll",
-    description: "Set up the term's hires, then reconcile TimesheetX actuals against staffing.",
-    icon: Receipt,
+    key: "hire-setup",
+    group: "Payroll",
+    label: "Hire setup",
+    path: "/admin/payroll/hire-setup",
+    description: "The per-term payroll export: project, Core, Instructor and Technigala hires.",
+    icon: UserPlus,
     adminOnly: true,
     sections: [
-      { key: "hire-setup", label: "Hire setup", to: "/admin/payroll/hire-setup", icon: Receipt, description: "The per-term payroll export: project, Core, Instructor and Technigala hires." },
-      { key: "reconcile", label: "Reconcile", to: "/admin/payroll/reconcile", icon: Receipt, description: "TimesheetX actuals against DALI OS staffing, by project and student." },
+      { key: "hire-setup", label: "Hire setup", to: "/admin/payroll/hire-setup", icon: UserPlus, description: "The per-term payroll export: project, Core, Instructor and Technigala hires." },
+    ],
+  }),
+  section({
+    key: "reconcile",
+    group: "Payroll",
+    label: "Reconcile",
+    path: "/admin/payroll/reconcile",
+    description: "TimesheetX actuals against DALI OS staffing, by project and student.",
+    icon: Scale,
+    adminOnly: true,
+    sections: [
+      { key: "reconcile", label: "Reconcile", to: "/admin/payroll/reconcile", icon: Scale, description: "TimesheetX actuals against DALI OS staffing, by project and student." },
     ],
   }),
   section({
@@ -173,23 +188,35 @@ export function adminTrail(active: string, isAdmin: boolean) {
   // A single-tab section stops the trail at the section, so it never reads
   // "Onboarding › Onboarding".
   const single = ADMIN_SECTIONS.find((s) => s.sections.length === 1 && s.sections[0]!.key === active);
-  return clusterTrail({
+  const trail = clusterTrail({
     rootLabel: "Admin",
     rootPath: "/admin",
     clusters: ADMIN_SECTIONS,
     active: single?.key ?? active,
     isAdmin,
   });
+  if (!single?.group) return trail;
+  const [root, section] = trail;
+  const mates = ADMIN_SECTIONS.filter((s) => s.group === single.group);
+  return [
+    root!,
+    { ...section!, label: single.group },
+    {
+      label: single.label,
+      to: single.path,
+      siblings: mates.map((s) => ({ label: s.label, to: s.path, current: s.key === single.key })),
+    },
+  ];
 }
 
 // A route's `handle` opts into the admin trail: `export const handle =
 // adminHandle("jobs")`. Reads the viewer's admin status from the route's loader
 // data (`isAdmin`, or `viewerIsAdmin` on the pages that name it that way).
-export function adminHandle(active: string) {
+export function adminHandle(active: string, leaf?: (params: URLSearchParams) => Crumb) {
   return {
-    breadcrumbTrail: (data: unknown) => {
+    breadcrumbTrail: (data: unknown, params = new URLSearchParams()) => {
       const d = data as { isAdmin?: boolean; viewerIsAdmin?: boolean } | null;
-      return adminTrail(active, !!d?.isAdmin || !!d?.viewerIsAdmin);
+      return [...adminTrail(active, !!d?.isAdmin || !!d?.viewerIsAdmin), ...(leaf ? [leaf(params)] : [])];
     },
   };
 }
@@ -200,76 +227,36 @@ export function useViewerIsAdmin(): boolean {
 }
 
 /**
- * Opens every admin page but the Overview: the section's tabs with the page's
- * actions beside them. Only a detail page shows a title, its record's name.
+ * The top of an Admin page. A section is a place, so its name is only in the
+ * trail: what shows is the tabs and the main action. A page about one thing in
+ * a section (an activity, an account) uses `RecordHeader` instead.
  */
-export function AdminSectionHeader({
-  section: sectionKey,
-  actions,
-  title,
-  description,
-}: {
-  section: string;
-  actions?: ReactNode;
-  title?: ReactNode;
-  /** Shown under `title`. */
-  description?: ReactNode;
-}) {
-  const { pageTitle, bodyText } = useOsChrome();
+export function AdminSectionHeader({ section: sectionKey, controls = [] }: { section: string; controls?: PageRowControl[] }) {
+  const { pathname } = useLocation();
   const isAdmin = useViewerIsAdmin();
   const flags = useFeatureFlags();
   const section = sectionByKey(sectionKey);
   if (!section) return null;
   const tabs = visibleTabs(section, isAdmin, flags);
-  const actionRow = actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>;
-  const tabRow = tabs.length > 1 && (
-    <nav
-      aria-label={`${section.label} tools`}
-      className="flex min-w-0 flex-1 gap-7 overflow-x-auto border-b border-os-container"
-    >
-      {tabs.map((t) => (
-        <NavLink
-          key={t.key}
-          to={t.to}
-          prefetch="intent"
-          className={({ isActive }) =>
-            cn(
-              "-mb-px whitespace-nowrap border-b-2 pb-3 text-[15px] transition-colors",
-              isActive
-                ? "border-os-accent font-semibold text-foreground"
-                : "border-transparent text-os-grey hover:text-foreground",
-            )
-          }
-        >
-          {t.label}
-        </NavLink>
-      ))}
-    </nav>
-  );
-
-  if (title) {
-    return (
-      <div className="flex flex-col gap-6">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className={pageTitle}>{title}</h1>
-            {description && <p className={cn(bodyText, "mt-1.5 max-w-2xl")}>{description}</p>}
-          </div>
-          {actionRow}
-        </header>
-        {tabRow}
-      </div>
-    );
-  }
-
   return (
     <>
-      <h1 className="sr-only">{section.label}</h1>
-      {(tabRow || actionRow) && (
-        <div className={cn("flex gap-4", tabRow ? "flex-col-reverse md:flex-row md:items-end" : "justify-end")}>
-          {tabRow}
-          {actionRow}
-        </div>
+      <PageTitle hidden>{section.label}</PageTitle>
+      {(tabs.length > 1 || controls.length > 0) && (
+        <PageTabRow
+          label={`${section.label} tools`}
+          prefetch="intent"
+          controls={controls}
+          tabs={
+            tabs.length > 1
+              ? tabs.map((t) => ({
+                  label: t.label,
+                  icon: t.icon,
+                  href: t.to,
+                  active: pathname === t.to || pathname.startsWith(`${t.to}/`),
+                }))
+              : []
+          }
+        />
       )}
     </>
   );

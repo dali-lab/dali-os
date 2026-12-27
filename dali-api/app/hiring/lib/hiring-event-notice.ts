@@ -8,6 +8,7 @@
 
 import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
+import { notWithdrawnWhere } from "./application-pipeline.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { getApplicationsGmailRefreshToken } from "~/lib/gmail-integration.server";
 import { APPLICATION_TZ, APPLICATION_TZ_LABEL } from "~/lib/timezone";
@@ -39,14 +40,11 @@ interface AnnouncementRecipient {
   firstName: string;
 }
 
-// Everyone still in the running: never Withdrawn and not yet hired (a
-// Released Accepted decision). Draft and Submitted both count as "started".
 async function getAnnouncementRecipients(cycleId: string): Promise<AnnouncementRecipient[]> {
   const applications = await prisma.application.findMany({
     where: {
-      applicationCycleId: cycleId,
+      ...(await notWithdrawnWhere({ applicationCycleId: cycleId })),
       domainApplications: { some: { selected: true } },
-      statusUpdates: { none: { newStatus: "Withdrawn" } },
       NOT: {
         domainApplications: {
           some: { selected: true, decisions: { some: { type: "Accepted", stage: "Released" } } },

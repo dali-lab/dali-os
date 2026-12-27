@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { PartnerEmailsSection } from "../PartnerEmailsSection";
+
+vi.setSystemTime(new Date("2026-12-20T16:00:00Z"));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -36,7 +38,7 @@ describe("PartnerEmailsSection", () => {
     await mount();
     expect(container.textContent).toContain("Line one");
     expect(container.textContent).not.toContain("Old body");
-    expect(container.textContent).toContain("Ada Lovelace · Nov 10, 2026");
+    expect(container.textContent).toContain("Ada Lovelace · Nov 10");
   });
 
   it("expands an older email on click", async () => {

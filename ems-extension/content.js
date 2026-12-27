@@ -54,7 +54,7 @@
     .bar { display: flex; align-items: center; gap: 10px; }
     .brand { font-family: "Plus Jakarta Sans", "Mulish", sans-serif; font-weight: 700; font-size: 17px; color: #13293a; }
     .brand span { color: ${TEAL}; }
-    .muted { color: #78899a; }
+    .muted { color: #586a7b; }
     .grow { flex: 1 1 auto; }
     .chip { display: flex; align-items: center; gap: 6px; padding: 1px 8px; border: 1px solid #ccd7e2; border-radius: 9999px; background: #fff; font-size: 12px; font-weight: 600; color: #13293a; }
     .chip .dot { width: 7px; height: 7px; border-radius: 9999px; background: #0f7a4d; }
@@ -85,7 +85,7 @@
     .stack { display: flex; flex-direction: column; gap: 8px; }
     .shead { display: flex; align-items: center; gap: 10px; }
     .section { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #4d5c69; }
-    .ssub { font-size: 12px; color: #78899a; }
+    .ssub { font-size: 12px; color: #586a7b; }
     .ssub.amber { font-weight: 700; color: #8f5400; }
     .ssub.green { font-weight: 700; color: #0f6b3f; }
     .heading { display: flex; flex-direction: column; gap: 2px; }
@@ -94,15 +94,15 @@
     .card.picked { border-color: ${TEAL}; background: #e6f2f3; }
     .card-top { display: flex; align-items: center; gap: 6px; }
     .card-top strong { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .seats { flex: 0 0 auto; font-size: 11px; color: #78899a; }
+    .seats { flex: 0 0 auto; font-size: 11px; color: #586a7b; }
     .card-head { display: flex; flex-direction: column; gap: 2px; }
     .meta { font-size: 11px; color: #4d5c69; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .cov { display: flex; align-items: baseline; gap: 4px; }
     .cov strong { font-size: 22px; line-height: 24px; }
     .cov span { color: #4d5c69; }
-    .detail { font-size: 11px; color: #78899a; margin-top: -4px; }
+    .detail { font-size: 11px; color: #586a7b; margin-top: -4px; }
     .tags { display: flex; gap: 4px; flex-wrap: wrap; }
-    .tag { padding: 0 6px; border-radius: 6px; background: #eaeff5; color: #4d5c69; font-size: 10px; font-weight: 700; line-height: 16px; }
+    .tag { padding: 0 6px; border-radius: 6px; background: #dfe6ee; color: #4d5c69; font-size: 10px; font-weight: 700; line-height: 16px; }
     .tag.amber { background: #fdf0e0; color: #8f5400; }
     .btn { height: 28px; border: none; border-radius: 8px; background: ${TEAL}; color: #fff; font-size: 12px; font-weight: 700; margin-top: auto; }
     .btn.ghost { border: 1px solid #ccd7e2; background: #fff; color: #4d5c69; }

@@ -2,6 +2,8 @@
 // sign page: renders the in-force version with the member's fields interactive,
 // validates + records the signature, and shows the signed copy afterward.
 
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, Link, useLoaderData, useActionData } from "react-router";
 import { ShieldCheck, Download } from "lucide-react";
 import type { Route } from "./+types/sign.$bindingId";
@@ -50,6 +52,10 @@ async function resolveSigning(
   if (memberState.status === "signed") return { role: "member", status: "signed" };
   return null;
 }
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [LISTS.toSign, { label: (data as { name?: string }).name || "Sign" }],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${(data as { name?: string } | undefined)?.name ?? "Sign"} · DALI OS` },
@@ -208,7 +214,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   try {
     fieldValues = JSON.parse((formData.get("fieldValues") as string) || "{}");
   } catch {
-    return { error: "Could not read your inputs — please try again." };
+    return { error: "Could not read your inputs. Please try again." };
   }
 
   // Re-derive the role server-side (never trust a client-posted role): the same
@@ -279,13 +285,13 @@ export default function SignBindingPage() {
 
   if (data.status === "closed") {
     return (
-      <div className="max-w-3xl mx-auto py-10">
-        <h1 className="sr-only">{data.name}</h1>
+      <div className="max-w-reading mx-auto py-10">
+        <PageTitle hidden>{data.name}</PageTitle>
         <EmptyState
           art="page-seal"
           title={data.closed === "rescinded" ? `${data.name} was withdrawn` : `${data.name} is closed`}
           actions={
-            <Link to="/sign" className={buttonClasses("secondary", "sm")}>
+            <Link to="/sign" className={buttonClasses("secondary")}>
               Documents to sign
             </Link>
           }
@@ -301,13 +307,13 @@ export default function SignBindingPage() {
 
   if (data.status === "signed") {
     return (
-      <div className="max-w-3xl mx-auto py-10 space-y-6">
+      <div className="max-w-reading mx-auto py-10 space-y-6">
         <div className="space-y-1">
           <div className="flex items-center gap-3">
-            <ShieldCheck className="w-6 h-6 text-os-green" />
-            <h1 className="text-2xl font-bold text-foreground">
+            <ShieldCheck className="size-icon-xl text-os-green" />
+            <PageTitle>
               You have {data.signerRole === "mentee" ? "countersigned" : "signed"} {data.name}
-            </h1>
+            </PageTitle>
           </div>
           <p className="text-sm text-muted-foreground">
             {data.rescinded
@@ -323,15 +329,15 @@ export default function SignBindingPage() {
         <div className="flex items-center gap-3">
           <Link
             to={data.next ?? "/sign"}
-            className={buttonClasses("primary", "md")}
+            className={buttonClasses("primary")}
           >
             Continue
           </Link>
           <a
             href={`/sign/${data.bindingId}/pdf`}
-            className={buttonClasses("secondary", "md")}
+            className={buttonClasses("secondary")}
           >
-            <Download className="w-4 h-4" /> Download PDF
+            <Download className="size-icon" /> Download PDF
           </a>
         </div>
       </div>
@@ -339,8 +345,8 @@ export default function SignBindingPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto py-10 space-y-6">
-      <h1 className="text-2xl font-bold text-foreground">{data.name}</h1>
+    <div className="max-w-reading mx-auto py-10 space-y-6">
+      <PageTitle>{data.name}</PageTitle>
       <p className="text-sm text-muted-foreground">
         {data.signerRole === "mentee"
           ? "Your mentor has signed this agreement. Review it below and add your signature to countersign."

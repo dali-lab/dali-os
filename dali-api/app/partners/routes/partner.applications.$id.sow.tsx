@@ -1,6 +1,8 @@
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
+import { Pill } from "~/components/ui/Pill";
 import { redirect, useLoaderData } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
-import { FileText, Home, ScrollText } from "lucide-react";
 import type { Route } from "./+types/partner.applications.$id.sow";
 import { prisma } from "~/lib/db.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
@@ -24,14 +26,13 @@ export const handle = {
     const app = (data as { application?: { id: string; title: string; iconEmoji: string | null } } | undefined)
       ?.application;
     return [
-      { label: "Home", to: "/partner", icon: <Home className="h-3.5 w-3.5" /> },
+      LISTS.partnerHome,
       {
         label: app?.title ?? "Application",
         to: app ? `/partner/applications/${app.id}` : undefined,
         emoji: app?.iconEmoji ?? null,
-        icon: <ScrollText className="h-3.5 w-3.5" />,
       },
-      { label: "Statement of work", icon: <FileText className="h-3.5 w-3.5" /> },
+      { label: "Statement of work" },
     ];
   },
 };
@@ -94,19 +95,22 @@ export default function PartnerSowPage() {
         userName={session.userName}
         userId={session.currentUserId}
         editable={isApplicant}
-        className="rounded-os-card bg-os-card py-2"
+        className="rounded-os-card bg-card py-2 border border-border"
         above={
           <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <h1 className={chrome.pageTitle}>Statement of work</h1>
-              {metaLine && <p className="mt-1 text-sm text-os-grey">{metaLine}</p>}
+              <div className="flex flex-wrap items-center gap-3">
+                <PageTitle>Statement of work</PageTitle>
+                {status && <Pill dot={status.pill.tone}>{status.pill.label}</Pill>}
+              </div>
+              {metaLine && <p className="mt-1 text-sm text-muted-foreground">{metaLine}</p>}
             </div>
             <div className="flex items-center gap-3">
               {status?.approveLabel &&
                 (isApplicant ? (
                   <SowApproveButton label={status.approveLabel} />
                 ) : (
-                  <p className="text-sm text-os-grey">Waiting for {submittedBy} to approve</p>
+                  <p className="text-sm text-muted-foreground">Waiting for {submittedBy} to approve</p>
                 ))}
               <PresenceBar />
             </div>

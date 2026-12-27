@@ -1,3 +1,5 @@
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
@@ -8,7 +10,6 @@ import { requireAuth } from "~/lib/auth";
 import { loadDomainLeadDashboard } from "~/hiring/lib/domain-lead-dashboard.server";
 import { DOMAIN_LEAD_ACTIONS, resolveLeadDomain } from "~/hiring/lib/domain-lead-actions.server";
 import { useToast } from "~/components/ui/toast";
-import { useOsChrome } from "~/components/os-chrome";
 import { DomainPanel } from "~/hiring/components/domain-lead/DomainPanel";
 import { DomainTitle } from "~/hiring/components/domain-lead/DomainTitle";
 
@@ -43,7 +44,6 @@ export default function DomainLeadDashboard() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>() as { notice?: string; error?: string } | undefined;
   const toast = useToast();
-  const os = useOsChrome();
   const domainData = data.domainData;
   const [searchParams] = useSearchParams();
 
@@ -55,9 +55,12 @@ export default function DomainLeadDashboard() {
 
   if (domainData.length === 0) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <p className={os.bodyText}>You don't lead a domain yet.</p>
-      </div>
+      <>
+        <PageTitle hidden>Domain</PageTitle>
+        <EmptyState art="application-stack" title="You don't lead a domain yet">
+          Core picks domain leads. Your domain's applications show up here once you are one.
+        </EmptyState>
+      </>
     );
   }
 

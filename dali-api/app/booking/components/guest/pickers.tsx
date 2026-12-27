@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Globe } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "~/lib/cn";
+import { buttonClasses } from "~/components/ui/Button";
 import { Select } from "~/components/ui/floating";
 import {
   dayParts,
@@ -14,9 +15,9 @@ import {
 } from "~/booking/lib/guest-time";
 import type { Slot } from "~/booking/lib/types";
 
-const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-export const eyebrow = "font-os text-[11px] font-extrabold uppercase leading-[14px] tracking-[0.08em] text-os-muted";
+export const guestLink = "text-sm font-semibold text-os-accent-ink hover:underline";
 
 export function MonthGrid({
   month,
@@ -36,9 +37,8 @@ export function MonthGrid({
   const canGoBack = `${month.year}-${String(month.month).padStart(2, "0")}` > today.slice(0, 7);
   return (
     <div className="flex w-full flex-col gap-4 md:w-[332px] md:shrink-0">
-      <div className={eyebrow}>Available days</div>
       <div className="flex items-center justify-between">
-        <div className="font-heading text-[22px] font-bold leading-7 text-guest-ink" aria-live="polite">
+        <div className="text-base font-bold text-foreground" aria-live="polite">
           {monthTitle(month)}
         </div>
         <div className="flex gap-1">
@@ -47,23 +47,23 @@ export function MonthGrid({
             aria-label="Previous month"
             disabled={!canGoBack}
             onClick={() => onMonth(shiftMonth(month, -1))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-os-muted hover:bg-brand-off disabled:opacity-40"
+            className={buttonClasses("secondary", "md", "w-8 !px-0")}
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="size-icon" />
           </button>
           <button
             type="button"
             aria-label="Next month"
             onClick={() => onMonth(shiftMonth(month, 1))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-off text-os-fg hover:bg-os-well"
+            className={buttonClasses("secondary", "md", "w-8 !px-0")}
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="size-icon" />
           </button>
         </div>
       </div>
       <div className="grid grid-cols-7 justify-items-center">
         {WEEKDAYS.map((d) => (
-          <div key={d} className={cn(eyebrow, "w-11 text-center")}>
+          <div key={d} className={"w-11 text-center text-xs font-semibold text-muted-foreground"}>
             {d}
           </div>
         ))}
@@ -85,12 +85,12 @@ export function MonthGrid({
                     aria-label={`${monthTitle(month).split(" ")[0]} ${day}${open ? ", times available" : ""}`}
                     onClick={() => onSelect(ymd)}
                     className={cn(
-                      "flex h-11 w-11 items-center justify-center font-os text-[15px] leading-5",
+                      "flex h-11 w-11 items-center justify-center rounded-lg text-base transition-colors",
                       isSelected
-                        ? "rounded-[6px] rounded-br-[22px] bg-guest-pick font-extrabold text-guest-on-pick"
+                        ? "guest-day guest-day--picked"
                         : open
-                          ? "rounded-[6px] bg-guest-open font-extrabold text-guest-open-ink hover:bg-guest-open-hover"
-                          : "rounded-full text-os-muted",
+                          ? "guest-day"
+                          : "text-muted-foreground",
                     )}
                   >
                     {day}
@@ -128,12 +128,12 @@ export function DayStrip({
             aria-pressed={isSelected}
             onClick={() => onSelect(ymd)}
             className={cn(
-              "flex h-[60px] w-[68px] shrink-0 flex-col items-center justify-center rounded-lg font-os",
-              isSelected ? "rounded-br-[22px] bg-guest-pick text-guest-on-pick" : "bg-guest-open text-guest-open-ink",
+              "guest-day flex h-[60px] w-[68px] shrink-0 flex-col items-center justify-center rounded-lg transition-colors",
+              isSelected && "guest-day--picked",
             )}
           >
-            <span className="text-[11px] font-extrabold leading-[14px] tracking-[0.04em]">{weekday}</span>
-            <span className="text-lg font-extrabold leading-6">{day}</span>
+            <span className="text-xs font-normal">{weekday}</span>
+            <span className="text-lg font-bold leading-6">{day}</span>
           </button>
         );
       })}
@@ -169,7 +169,7 @@ export function TimezoneBar({
             }}
           />
         </div>
-        <button type="button" onClick={() => setEditing(false)} className="font-os text-[13px] font-bold text-guest-link">
+        <button type="button" onClick={() => setEditing(false)} className={guestLink}>
           Done
         </button>
       </div>
@@ -177,19 +177,19 @@ export function TimezoneBar({
   }
   if (compact) {
     return (
-      <div className="font-os text-[13px] text-os-grey">
+      <div className="text-sm text-muted-foreground">
         {now ? zoneName(now, timezone) : ""} ·{" "}
-        <button type="button" onClick={() => setEditing(true)} className="font-bold text-guest-link">
+        <button type="button" onClick={() => setEditing(true)} className={guestLink}>
           Change
         </button>
       </div>
     );
   }
   return (
-    <div className="flex h-[38px] items-center gap-2 rounded-lg bg-os-card px-3">
-      <Globe className="h-4 w-4 shrink-0 text-guest-link" aria-hidden="true" />
-      <span className="flex-1 font-os text-[13px] leading-4 text-os-fg">{label}</span>
-      <button type="button" onClick={() => setEditing(true)} className="font-os text-[13px] font-bold leading-4 text-guest-link">
+    <div className="flex min-h-[38px] items-center gap-2 rounded-lg bg-background px-3 dark:bg-card">
+      <Globe className="size-icon shrink-0 text-os-accent-ink" aria-hidden="true" />
+      <span className="flex-1 text-sm text-foreground">{label}</span>
+      <button type="button" onClick={() => setEditing(true)} className={guestLink}>
         Change
       </button>
     </div>
@@ -221,10 +221,10 @@ export function SlotRow({
     return (
       <div
         aria-disabled="true"
-        className="flex h-[46px] items-center justify-between rounded-lg border border-dashed border-os-container bg-os-card px-4 font-os"
+        className="flex h-11 items-center justify-between rounded-lg border border-border bg-background px-4 dark:bg-card"
       >
-        <span className="text-[15px] font-bold text-os-muted">{guestTime}</span>
-        <span className="text-[13px] text-os-muted">Full</span>
+        <span className="text-base font-semibold text-muted-foreground">{guestTime}</span>
+        <span className="text-sm text-muted-foreground">Full</span>
       </div>
     );
   }
@@ -237,21 +237,18 @@ export function SlotRow({
         aria-pressed={selected}
         onClick={() => onSelect(slot)}
         className={cn(
-          "flex h-[46px] min-w-0 flex-1 items-center justify-between rounded-lg border px-4 font-os",
-          selected ? "border-guest-pick bg-guest-pick text-guest-on-pick" : "border-os-container text-guest-ink hover:border-os-container-hi",
+          "flex h-11 min-w-0 flex-1 items-center justify-between rounded-lg px-4 transition-colors",
+          selected ? "guest-day guest-day--picked" : "border border-border text-os-accent-ink hover:border-os-container-hi hover:bg-os-card-hover",
         )}
       >
-        <span className="text-[15px] font-bold leading-5">{guestTime}</span>
+        <span className="text-base font-semibold">{guestTime}</span>
         {selected ? (
-          <span className="text-[13px] leading-4 text-guest-on-pick/75 md:hidden">{hostLine}</span>
+          <span className="text-sm md:hidden">{hostLine}</span>
         ) : (
-          <span className="text-[13px] leading-4 text-os-grey">{hostLine + seats}</span>
+          <span className="text-sm text-muted-foreground">{hostLine + seats}</span>
         )}
       </button>
       {selected ? action : null}
     </div>
   );
 }
-
-export const yellowButton =
-  "inline-flex h-[46px] shrink-0 items-center justify-center rounded-lg rounded-br-[23px] bg-accent-yellow px-6 font-os text-[15px] font-extrabold leading-5 text-navy-deep disabled:opacity-50";

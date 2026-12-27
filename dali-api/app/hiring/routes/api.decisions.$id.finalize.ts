@@ -1,7 +1,7 @@
 import type { Route } from "./+types/api.decisions.$id.finalize";
 import { prisma } from "~/lib/db.server";
 import { requireCoreOrDomainLead, requireLabMemberSession } from "~/lib/auth";
-import { AlreadyFinalizedError, finalizeDecision } from "~/hiring/lib/decisions.server";
+import { AlreadyFinalizedError, closedToDecisionsReason, DecisionReplacedError, finalizeDecision } from "~/hiring/lib/decisions.server";
 import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 
@@ -19,7 +19,20 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const decision = await prisma.decision.findUnique({
     where: { id: params.id },
-    include: { domainApplication: { select: { domainId: true, application: { select: { applicationCycleId: true } } } } },
+    include: {
+      domainApplication: {
+        select: {
+          domainId: true,
+          closureReason: true,
+          application: {
+            select: {
+              applicationCycleId: true,
+              statusUpdates: { select: { newStatus: true, createdAt: true } },
+            },
+          },
+        },
+      },
+    },
   });
   if (!decision) {
     return Response.json({ error: "Decision not found" }, { status: 404 });
@@ -34,6 +47,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (decision.stage !== "Draft") {
     return Response.json({ error: "Only Draft decisions can be finalized" }, { status: 409 });
   }
+  const closed = closedToDecisionsReason(decision.domainApplication);
+  if (closed) return Response.json({ error: closed }, { status: 409 });
 
   const gate = await requireApiSignedOrForbidden(
     auth.user.sub,
@@ -52,9 +67,12 @@ export async function action({ request, params }: Route.ActionArgs) {
   } catch (err) {
     if (err instanceof AlreadyFinalizedError) {
       return Response.json(
-        { error: "This decision has already been finalized." },
+        { error: "This decision has already been finalized.", alreadyFinalized: true },
         { status: 409 },
       );
+    }
+    if (err instanceof DecisionReplacedError) {
+      return Response.json({ error: err.message }, { status: 409 });
     }
     throw err;
   }

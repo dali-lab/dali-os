@@ -4,6 +4,7 @@ import {
   isSessionPast,
   isSessionUpcoming,
   summarizeAttendance,
+  summarizeAttended,
   attendanceCopy,
 } from "../session-time";
 
@@ -67,6 +68,24 @@ describe("summarizeAttendance", () => {
       held: 2,
       total: 3,
     });
+  });
+});
+
+describe("summarizeAttended", () => {
+  it("counts past sessions with no mark, where Absent is a mark", () => {
+    const now = new Date("2026-01-15T00:00:00Z");
+    const sessions = [
+      { id: "s1", endsAt: "2026-01-01T00:00:00Z" },
+      { id: "s2", endsAt: "2026-01-02T00:00:00Z" },
+      { id: "s3", endsAt: "2026-02-01T00:00:00Z" },
+    ];
+    expect(summarizeAttended(sessions, [{ sessionId: "s1", status: "Absent" }], "Miniseries", now)).toEqual({
+      attended: 0,
+      held: 2,
+      unmarked: 1,
+      total: 3,
+    });
+    expect(summarizeAttended(sessions, [{ sessionId: "s3", status: "Present" }], "Miniseries", now).unmarked).toBe(2);
   });
 });
 

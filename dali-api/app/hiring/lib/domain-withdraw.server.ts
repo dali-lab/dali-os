@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
+import { applicationState } from "~/hiring/lib/application-pipeline-filter";
 import { getActiveCycleById } from "~/hiring/lib/cycles";
 import { withdrawApplication } from "~/hiring/lib/application-status.server";
 
@@ -25,7 +26,7 @@ export async function withdrawDomainApplication(args: {
           id: true,
           userId: true,
           applicationCycleId: true,
-          statusUpdates: { select: { newStatus: true } },
+          statusUpdates: { select: { newStatus: true, createdAt: true } },
           domainApplications: {
             where: { selected: true, id: { not: args.domainApplicationId } },
             select: { closureReason: true },
@@ -37,11 +38,11 @@ export async function withdrawDomainApplication(args: {
   if (!da || da.application.userId !== args.userId || !da.selected) {
     return { ok: false, status: 404, error: "We couldn't find that domain on your application." };
   }
-  const statuses = da.application.statusUpdates.map((u) => u.newStatus);
-  if (statuses.includes("Withdrawn")) {
+  const state = applicationState(da.application.statusUpdates);
+  if (state === "Withdrawn") {
     return { ok: false, status: 409, error: "Your application is already withdrawn." };
   }
-  if (!statuses.includes("Submitted") || !da.submittedAt) {
+  if (state !== "Submitted" || !da.submittedAt) {
     return { ok: false, status: 400, error: "You can only withdraw from a domain you've submitted." };
   }
   if (da.closureReason) {

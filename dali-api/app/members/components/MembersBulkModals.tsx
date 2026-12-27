@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
 import { Select } from "~/components/ui/floating";
 import { Field } from "~/components/ui/modal-fields";
@@ -100,11 +100,9 @@ function Shell({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy || submitDisabled}>
-            {busy ? "Working…" : submitLabel}
+          <ModalCancel onCancel={onClose} />
+          <Button type="submit" pending={busy} disabled={submitDisabled}>
+            {submitLabel}
           </Button>
         </div>
       </form>

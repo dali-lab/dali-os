@@ -31,7 +31,7 @@ function Where() {
   return createElement("output", null, useLocation().search);
 }
 
-async function mount(d: unknown, entry = "/forms/edit/f1?view=results&version=2", tracker: unknown = null, totalCount?: number) {
+async function mount(d: unknown, entry = "/forms/edit/f1?tab=summary&version=2", tracker: unknown = null, totalCount?: number) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -42,7 +42,7 @@ async function mount(d: unknown, entry = "/forms/edit/f1?view=results&version=2"
         element: createElement(
           "div",
           null,
-          createElement(VersionSummary, { formId: "f1", versionNumber: 2, data: d as never, tracker: tracker as never, lead: null, totalCount }),
+          createElement(VersionSummary, { formId: "f1", versionNumber: 2, data: d as never, tracker: tracker as never, totalCount }),
           createElement(Where),
         ),
       },
@@ -98,7 +98,7 @@ describe("VersionSummary", () => {
     expect(container.textContent).toContain("Other");
     const fills = [...container.querySelectorAll<HTMLElement>("[data-bar]")];
     expect(fills.map((f) => f.style.width)).toEqual(["100%", "0%", "33.33333333333333%"]);
-    expect(fills[2].className).toContain("bg-os-grey/30");
+    expect(fills[2].className).toContain("bg-muted-foreground/30");
     expect(fills[0].className).toContain("bg-os-accent/30");
   });
 
@@ -169,12 +169,11 @@ describe("VersionSummary", () => {
   });
 
   it("links text questions to the Responses table", async () => {
-    await mount(data([{ kind: "text", key: "t", number: 1, label: "Why", ...base }]), "/forms/edit/f1?view=results&version=2&slot=Tue");
+    await mount(data([{ kind: "text", key: "t", number: 1, label: "Why", ...base }]), "/forms/edit/f1?tab=summary&version=2&slot=Tue");
     expect(button("Read 12 answers")).toBeTruthy();
     await click(button("Read 12 answers"));
     const search = container.querySelector("output")!.textContent!;
-    expect(search).toContain("show=responses");
-    expect(search).toContain("view=results");
+    expect(search).toContain("tab=responses");
     expect(search).toContain("slot=Tue");
   });
 
@@ -198,7 +197,7 @@ describe("VersionSummary", () => {
   });
 
   it("counts against the whole version when filters narrow the summary", async () => {
-    await mount(data([], { summary: { total: 12, questions: [] }, slotOptions: ["Tue 3pm"] }), "/forms/edit/f1?view=results&version=2&slot=Tue%203pm", null, 40);
+    await mount(data([], { summary: { total: 12, questions: [] }, slotOptions: ["Tue 3pm"] }), "/forms/edit/f1?tab=summary&version=2&slot=Tue%203pm", null, 40);
     expect(container.textContent).toContain("12 of 40 responses");
     expect([...container.querySelectorAll("a")].some((a) => a.textContent === "Export 12")).toBe(true);
   });

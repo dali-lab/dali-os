@@ -8,7 +8,7 @@ export const handle = {
   breadcrumbTrail: () => [
     { label: "Calendar", to: "/calendar" },
     { label: "Booking links", to: "/calendar/booking-links" },
-    { label: "New link" },
+    { label: "New booking link" },
   ],
 };
 

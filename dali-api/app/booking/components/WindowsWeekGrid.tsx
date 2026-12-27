@@ -76,7 +76,7 @@ export function WindowsWeekGrid({
   };
 
   return (
-    <div ref={scrollRef} className="max-h-[26rem] overflow-y-auto rounded-lg border border-os-container" data-testid="windows-week-grid">
+    <div ref={scrollRef} className="max-h-[26rem] overflow-y-auto rounded-lg border border-border" data-testid="windows-week-grid">
       <WeekGrid
         days={days}
         eventsByDay={{}}
@@ -97,7 +97,7 @@ export function WindowsWeekGrid({
             <div
               key={i}
               data-busy
-              className="pointer-events-none absolute left-0.5 right-0.5 z-[2] overflow-hidden rounded-md border border-os-container-hi px-1.5 py-0.5 text-[11px] text-os-grey"
+              className="pointer-events-none absolute left-0.5 right-0.5 z-[2] overflow-hidden rounded-md border border-os-container-hi px-1.5 py-0.5 text-[11px] text-muted-foreground"
               style={{ top: b.startHour * HOUR_PX, height: b.duration * HOUR_PX, ...BUSY_STYLE }}
             >
               Busy
@@ -113,7 +113,7 @@ export function WindowsWeekGrid({
                 aria-label={`${DAY_NAMES[w.dayOfWeek]}, ${formatHourMinute(w.startMinute / 60)} to ${formatHourMinute(w.endMinute / 60)}`}
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => setSelected(i)}
-                className="absolute left-0.5 right-0.5 z-[1] flex items-start overflow-hidden rounded-md border-l-[3px] border-os-accent bg-os-accent/20 px-1.5 py-1 text-left text-[11px] font-semibold leading-tight text-foreground"
+                className="absolute left-0.5 right-0.5 z-[1] flex items-start overflow-hidden rounded-md border-l-[3px] border-os-accent-ink bg-os-accent-ink/20 px-1.5 py-1 text-left text-[11px] font-semibold leading-tight text-foreground"
                 style={{ top: (w.startMinute / 60) * HOUR_PX, height: ((w.endMinute - w.startMinute) / 60) * HOUR_PX }}
               >
                 {shortRange(w)}
@@ -133,7 +133,7 @@ export function WindowsWeekGrid({
             <div className={`${OS_SURFACE_CLASS} flex w-56 flex-col gap-3 p-3`} role="dialog" aria-label="Open window">
               <div>
                 <p className="text-sm font-semibold text-foreground">{DAY_NAMES[current.dayOfWeek]}</p>
-                <p className="text-sm text-os-grey">
+                <p className="text-sm text-muted-foreground">
                   {formatHourMinute(current.startMinute / 60)} to {formatHourMinute(current.endMinute / 60)}
                 </p>
               </div>
@@ -153,7 +153,7 @@ export function WindowsWeekGrid({
                   )}
                 </div>
               ) : (
-                <button type="button" onClick={() => setCopying(true)} className="self-start text-sm font-semibold text-os-accent hover:underline">
+                <button type="button" onClick={() => setCopying(true)} className="self-start text-sm font-semibold text-os-accent-ink hover:underline">
                   Copy to other days
                 </button>
               )}

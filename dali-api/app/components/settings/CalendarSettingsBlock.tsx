@@ -1,28 +1,27 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
-import { buttonClasses } from "~/components/ui/Button";
+import { buttonClasses, Button } from "~/components/ui/Button";
 import { useFetcher } from "react-router";
-import { AlertTriangle, ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import type { CalendarLinkDTO } from "~/lib/settings-page.server";
 import { cn } from "~/lib/cn";
 import { useConfirmSubmit } from "~/components/ui/dialog";
-import { useOsChrome } from "~/components/os-chrome";
 import { Pill } from "~/components/ui/Pill";
 import { pendingForm, useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { CALENDAR_CONNECT_URL, describeCalendarSyncError } from "~/calendar/lib/sync-error";
 import {
   SettingsEmptyRow,
-  settingsDangerBtn,
   settingsList,
 } from "~/components/settings/SettingsSection";
 
 const CALENDAR_ACTION = "/settings/calendar";
 
-/** The section's "+ Google account" control. Google's sign-in can't render in
+/** The section's "+ Add Google account" control. Google's sign-in can't render in
  *  the workspace iframe, so it opens in the top window. */
 export function AddGoogleAccountButton() {
   return (
-    <a href={CALENDAR_CONNECT_URL} target="_top" rel="noopener" className="os-add-btn">
-      <Plus className="h-4 w-4" strokeWidth={3} aria-hidden /> Google account
+    <a href={CALENDAR_CONNECT_URL} target="_top" rel="noopener" className={buttonClasses("secondary")}>
+      <Plus className="size-icon" aria-hidden /> Add Google account
     </a>
   );
 }
@@ -39,7 +38,6 @@ export function CalendarSettingsBlock({ calendarLinks }: { calendarLinks: Calend
 }
 
 function LinkedAccountRow({ link }: { link: CalendarLinkDTO }) {
-  const { actionBtn } = useOsChrome();
   const removeFetcher = useFetcher<{ error?: string } | null>();
   useFetcherErrorToast(removeFetcher);
   const confirmSubmit = useConfirmSubmit();
@@ -53,28 +51,28 @@ function LinkedAccountRow({ link }: { link: CalendarLinkDTO }) {
     <li>
       <div className="flex flex-wrap items-center gap-4 px-6 py-4">
         <ProviderMark provider={link.provider} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-48">
           <p className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
             {link.displayName ?? link.externalEmail}
-            {syncError ? <Pill dot="warning">Not syncing</Pill> : <Pill dot="success">Syncing</Pill>}
+            {syncError ? <Pill dot="waiting">Not syncing</Pill> : <Pill dot="done">Syncing</Pill>}
           </p>
-          <p className="truncate text-sm text-os-grey">{link.externalEmail}</p>
+          <p className="truncate text-sm text-muted-foreground">{link.externalEmail}</p>
         </div>
         {syncError?.needsReconnect ? (
-          <a href={CALENDAR_CONNECT_URL} target="_top" rel="noopener" className={buttonClasses("primary", "sm")}>
+          <a href={CALENDAR_CONNECT_URL} target="_top" rel="noopener" className={buttonClasses("primary")}>
             Reconnect
           </a>
         ) : (
           calendars.length > 0 && (
             <button
               type="button"
-              className={actionBtn()}
+              className={buttonClasses("secondary")}
               aria-expanded={open}
               onClick={() => setOpen((o) => !o)}
             >
               {calendars.length} {calendars.length === 1 ? "calendar" : "calendars"}
               <ChevronDown
-                className={cn("h-4 w-4 transition-transform duration-200 ease-out", open && "rotate-180")}
+                className={cn("size-icon transition-transform duration-open", open && "rotate-180")}
                 aria-hidden
               />
             </button>
@@ -92,25 +90,22 @@ function LinkedAccountRow({ link }: { link: CalendarLinkDTO }) {
         >
           <input type="hidden" name="intent" value="remove-calendar-link" />
           <input type="hidden" name="linkId" value={link.id} />
-          <button type="submit" className={settingsDangerBtn}>
+          <Button type="submit" variant="secondary" tone="danger" size="sm">
             Disconnect
-          </button>
+          </Button>
         </removeFetcher.Form>
       </div>
       {syncError && (
-        <p
-          className="mx-6 mb-4 flex items-center gap-2 rounded-lg bg-os-amber/10 px-3 py-2 text-sm text-os-amber"
-          title={syncError.raw}
-        >
-          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden /> {syncError.message}
-        </p>
+        <Notice tone="warning" title={syncError.raw} className="mx-6 mb-4">
+          {syncError.message}
+        </Notice>
       )}
       {open && (
         <ul className="mx-6 mb-4 flex flex-wrap gap-2">
           {calendars.map((c) => (
             <li
               key={c.id}
-              className="flex items-center gap-2 rounded-full bg-os-well px-3 py-1 text-sm text-os-grey"
+              className="flex items-center gap-2 rounded-full bg-os-well px-3 py-1 text-sm text-muted-foreground"
             >
               <span
                 className="h-2 w-2 rounded-full"

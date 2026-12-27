@@ -1,27 +1,10 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-} from 'react'
+import { IconButton } from "~/components/ui/IconButton";
+import { useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { TOGGLE_SIDEBAR_SHORTCUT } from '~/lib/shortcuts'
-import {
-  Bell,
-  Calendar,
-  Check,
-  ChevronsUpDown,
-  LogOut,
-  Mail,
-  PanelLeft,
-  Search,
-  type LucideIcon,
-} from 'lucide-react'
-import { Tooltip } from '~/components/ui/floating'
+import { Bell, Calendar, ChevronsUpDown, LogOut, Mail, PanelLeft, Search, type LucideIcon } from 'lucide-react';
+import { Menu, Tooltip } from '~/components/ui/floating'
 import { cn } from '~/lib/cn'
 import { FavoritesBar } from '~/components/FavoritesBar'
-import { osMenuClass, osMenuItemClass, useAccountMenuStyle } from '~/components/os-shell-chrome'
 import { AreaTile } from '~/components/shell/AreaTile'
 import { AccountAvatar } from '~/components/shell/AccountMenu'
 import { activeQuickItem, badgeLabel, orderRailAreas, type UserMenuEntry } from '~/components/shell/rail-model'
@@ -36,12 +19,17 @@ import { pixelEnterProps } from '~/components/pixel-transition/PixelTransition'
 type TabClickProps = (req: OpenTabRequest) => Record<string, unknown>
 
 
+export type RailRow = SubTab & { emoji?: string | null }
+
 export type RailProps = {
   userName: string
+  /** A second line under the name, such as a partner's organization. */
+  subtitle?: string | null
   initials: string
   photoUrl?: string | null
   path: string
   navFlags: Partial<FeatureFlagMap>
+  /** One flat list of rows: no quick items and no section switcher. */
   hasAlumniView: boolean
   isNewMember?: boolean
   home: SubTab
@@ -61,7 +49,7 @@ export type RailProps = {
   upcoming?: UpcomingMeeting[]
   areas: NavArea[]
   activeArea: NavArea | undefined
-  activeSubtabs: SubTab[]
+  activeSubtabs: RailRow[]
   activeHref: string | undefined
   subtabCounts?: Partial<Record<string, number>>
   onSelectArea: (area: NavArea, e: ReactMouseEvent) => void
@@ -70,8 +58,8 @@ export type RailProps = {
 }
 
 const ICON_BUTTON =
-  'group relative flex shrink-0 items-center justify-center rounded-md text-os-grey outline-none transition-[background-color,color,transform] duration-75 ease-out hover:bg-os-hover hover:text-foreground active:scale-95 focus-visible:ring-2 focus-visible:ring-os-focus'
-const ICON_MOTION = 'transition-transform duration-75 ease-out'
+  'group relative flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-[background-color,color,transform] hover:bg-os-hover hover:text-foreground motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring'
+const ICON_MOTION = 'transition-transform'
 
 function QuickItem({
   label,
@@ -96,13 +84,13 @@ function QuickItem({
       aria-label={label}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'group relative flex shrink-0 items-center rounded-lg outline-none transition-[background-color,color,transform] duration-75 ease-out active:scale-95 focus-visible:ring-2 focus-visible:ring-os-focus',
+        'group relative flex shrink-0 items-center rounded-lg outline-none transition-[background-color,color,transform] motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring',
         'h-8 px-[9px]',
-        active ? 'bg-os-hover-strong text-sm font-medium text-foreground' : 'text-os-grey hover:bg-os-hover hover:text-foreground',
+        active ? 'bg-os-hover-strong text-sm font-medium text-foreground' : 'text-muted-foreground hover:bg-os-hover hover:text-foreground',
       )}
     >
-      <span className={cn('relative flex shrink-0', ICON_MOTION, 'group-hover:scale-110')}>
-        <Icon strokeWidth={1.5} className="h-[18px] w-[18px]" aria-hidden />
+      <span className={cn('relative flex shrink-0', ICON_MOTION, 'motion-safe:group-hover:scale-110')}>
+        <Icon className="size-icon-lg" aria-hidden />
         {dot && (
           <span className="absolute -right-0.5 -top-0.5 h-[7px] w-[7px] rounded-full bg-os-accent ring-2 ring-os-nav" aria-hidden />
         )}
@@ -113,7 +101,7 @@ function QuickItem({
       <span
         aria-hidden
         className={cn(
-          'grid transition-[grid-template-columns,margin,opacity] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+          'grid transition-[grid-template-columns,margin,opacity] duration-slide motion-reduce:transition-none',
           showLabel ? 'ml-2 grid-cols-[1fr] opacity-100' : 'ml-0 grid-cols-[0fr] opacity-0',
         )}
       >
@@ -131,11 +119,12 @@ function QuickItem({
 }
 
 function RailDivider() {
-  return <div className="h-px shrink-0 bg-os-container" role="separator" />
+  return <div className="h-px shrink-0 bg-muted" role="separator" />
 }
 
 export function Rail({
   userName,
+  subtitle = null,
   initials,
   photoUrl,
   path,
@@ -174,63 +163,7 @@ export function Rail({
   const singleArea = areas.length === 1
   const orderedAreas = orderRailAreas(areas)
 
-  const [areaMenuOpen, setAreaMenuOpen] = useState(false)
-  const [userMenuOpen, setUserMenuOpen] = useState(false)
-  const areaMenuRef = useRef<HTMLDivElement | null>(null)
-  const areaTriggerRef = useRef<HTMLButtonElement | null>(null)
-  const userMenuRef = useRef<HTMLDivElement | null>(null)
-  const userMenuStyle = useAccountMenuStyle(userMenuRef, userMenuOpen)
-  const [areaMenuRect, setAreaMenuRect] = useState<{ top: number; left: number; width: number } | null>(null)
-
-  useEffect(() => {
-    setAreaMenuOpen(false)
-    setUserMenuOpen(false)
-  }, [path])
-
-  // The menus are fixed-position inside the rail's scroller, so a plain
-  // overlay would cover them and swallow option clicks.
-  useEffect(() => {
-    if (!areaMenuOpen && !userMenuOpen) return
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as Node
-      if (areaMenuRef.current && !areaMenuRef.current.contains(t)) setAreaMenuOpen(false)
-      if (userMenuRef.current && !userMenuRef.current.contains(t)) setUserMenuOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      setAreaMenuOpen(false)
-      setUserMenuOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [areaMenuOpen, userMenuOpen])
-
-  const measureAreaMenu = useCallback(() => {
-    const rect = areaTriggerRef.current?.getBoundingClientRect()
-    if (!rect) return
-    setAreaMenuRect({ top: rect.bottom + 6, left: rect.left, width: rect.width })
-  }, [])
-
-  const toggleAreaMenu = useCallback(() => {
-    setAreaMenuOpen((v) => {
-      if (!v) measureAreaMenu()
-      return !v
-    })
-  }, [measureAreaMenu])
-
-  useEffect(() => {
-    if (!areaMenuOpen) return
-    window.addEventListener('resize', measureAreaMenu)
-    window.addEventListener('scroll', measureAreaMenu, true)
-    return () => {
-      window.removeEventListener('resize', measureAreaMenu)
-      window.removeEventListener('scroll', measureAreaMenu, true)
-    }
-  }, [areaMenuOpen, measureAreaMenu])
+  const logoutRef = useRef<HTMLFormElement | null>(null)
 
   // The active row's fill is one element shared by the list, positioned over
   // the active row, so a change of page slides it there instead of repainting.
@@ -247,7 +180,7 @@ export function Rail({
       return
     }
     setPill({ top: row.offsetTop, height: row.offsetHeight })
-  }, [activeHref, areaKey, activeSubtabs, areaMenuOpen])
+  }, [activeHref, areaKey, activeSubtabs])
 
   // Entrance animations replay on a section change, never on first paint: the
   // rows carry the animation class only once the shown area differs from the
@@ -264,13 +197,13 @@ export function Rail({
       aria-label="DALI OS home"
       className={cn(
         // The wordmark wears the active section's color (--area), so entering
-        // Education turns it yellow, Core coral, and so on.
-        'group flex h-9 shrink-0 items-center rounded-lg font-os-logo text-xl font-semibold text-[var(--area,var(--color-os-accent))] transition-colors duration-75 hover:text-[color-mix(in_srgb,var(--area,var(--color-os-accent))_80%,white)] focus:outline-none',
+        // Education turns it yellow, Core pink, and so on.
+        'group flex h-9 shrink-0 items-center rounded-lg font-os-logo text-lg font-semibold text-[var(--area,var(--color-os-accent))] transition-colors hover:text-[color-mix(in_srgb,var(--area,var(--color-os-accent))_80%,white)] focus:outline-none',
         'pl-1.5 pr-2',
       )}
     >
       dali
-      <span className={cn('inline-block', ICON_MOTION, 'group-hover:-translate-y-1')}>.</span>
+      <span className={cn('inline-block', ICON_MOTION, 'motion-safe:group-hover:-translate-y-1')}>.</span>
       os
     </button>
   )
@@ -285,9 +218,9 @@ export function Rail({
         aria-label={bellLabel}
         className={cn(ICON_BUTTON, 'h-[30px] w-[30px]')}
       >
-        <Bell strokeWidth={1.5} className={cn('h-[18px] w-[18px]', ICON_MOTION, 'group-hover:scale-110')} />
+        <Bell className={cn('size-icon-lg', ICON_MOTION, 'motion-safe:group-hover:scale-110')} />
         {taskCount > 0 && (
-          <span className="absolute right-px top-0.5 flex h-[14px] min-w-[14px] items-center justify-center rounded-full bg-os-red px-[3px] text-[9px] font-extrabold leading-none text-os-bg">
+          <span className="absolute right-px top-0.5 flex h-[14px] min-w-[14px] items-center justify-center rounded-full bg-destructive px-[3px] text-[10px] font-bold leading-none text-background">
             {badgeLabel(taskCount)}
           </span>
         )}
@@ -296,16 +229,7 @@ export function Rail({
   )
 
   const toggleButton = onHideRail ? (
-    <Tooltip content={`Hide sidebar · ${TOGGLE_SIDEBAR_SHORTCUT}`} placement="top">
-      <button
-        type="button"
-        onClick={onHideRail}
-        aria-label="Hide sidebar"
-        className={cn(ICON_BUTTON, 'h-7 w-7')}
-      >
-        <PanelLeft strokeWidth={1.5} className="h-[18px] w-[18px]" />
-      </button>
-    </Tooltip>
+    <IconButton label="Hide sidebar" tooltip={`Hide sidebar · ${TOGGLE_SIDEBAR_SHORTCUT}`} icon={PanelLeft} iconClassName="size-icon-lg" tooltipSide="top" onClick={onHideRail} />
   ) : null
 
   return (
@@ -326,17 +250,17 @@ export function Rail({
           type="button"
           onClick={onOpenSearch}
           aria-label="Search"
-          className="group flex h-9 w-full shrink-0 items-center gap-2.5 rounded-lg border border-os-container bg-os-card pl-[13px] pr-1.5 text-sm text-os-grey outline-none transition-[background-color,border-color,color,transform] duration-75 ease-out hover:border-os-container-hi hover:bg-os-card-hover hover:text-foreground active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-focus"
+          className="group flex h-9 w-full shrink-0 items-center gap-2.5 rounded-lg border border-border bg-card pl-[13px] pr-1.5 text-sm text-muted-foreground outline-none transition-[background-color,border-color,color,transform] hover:border-os-container-hi hover:bg-os-card-hover hover:text-foreground motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Search className={cn('h-4 w-4 shrink-0', ICON_MOTION, 'group-hover:scale-110')} aria-hidden />
+          <Search className={cn('size-icon shrink-0', ICON_MOTION, 'motion-safe:group-hover:scale-110')} aria-hidden />
           <span className="whitespace-nowrap">Search</span>
-          <kbd className="ml-auto rounded-[5px] bg-os-hover-strong px-1.5 py-0.5 font-sans text-xs font-bold text-os-grey touch:hidden">
+          <kbd className="ml-auto rounded-md bg-os-hover-strong px-1.5 py-0.5 font-sans text-xs font-bold text-muted-foreground touch:hidden">
             ⌘K
           </kbd>
         </button>
 
         {/* No Home quick item: the wordmark is the home button. */}
-        <div className="flex shrink-0 gap-1">
+        <div className="flex shrink-0 gap-1 empty:hidden">
           {!hasAlumniView && (
             <QuickItem
               label="Calendar"
@@ -386,77 +310,53 @@ export function Rail({
             {!hasAlumniView && <RailDivider />}
             <div className="flex min-h-0 flex-col gap-2">
               {/* Alumni get one flat list, no section header. */}
-              <div ref={areaMenuRef} className={cn('shrink-0', hasAlumniView && 'hidden')}>
+              <div className={cn('shrink-0', hasAlumniView && 'hidden')}>
                 {singleArea ? (
-                  <p className="flex h-9 items-center pl-[13px] text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <p className="flex h-9 items-center pl-[13px] text-xs font-semibold text-muted-foreground">
                     {activeArea.label}
                   </p>
                 ) : (
+                  <Menu
+                    ariaLabel="Sections"
+                    matchWidth
+                    trigger={
                   <button
                     type="button"
-                    onClick={toggleAreaMenu}
-                    aria-haspopup="listbox"
-                    aria-expanded={areaMenuOpen}
                     aria-label={`Section: ${activeArea.label}. Switch section`}
-                    ref={areaTriggerRef}
                     className={cn(
-                      'group flex h-9 shrink-0 items-center rounded-lg border text-left text-sm font-semibold text-foreground outline-none transition-[background-color,border-color,transform] duration-75 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-focus',
+                      'group flex h-9 shrink-0 items-center rounded-lg border text-left text-sm font-semibold text-foreground outline-none transition-[background-color,border-color,transform] motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring',
                       'w-full gap-2.5 pl-[9px] pr-2',
                       'bg-[color-mix(in_srgb,var(--area)_var(--os-area-wash-mix,9%),var(--color-os-card))] hover:bg-[color-mix(in_srgb,var(--area)_var(--os-area-wash-mix-hover,15%),var(--color-os-card))]',
-                      'border-[var(--area)]',
+                      'border-os-container-hi',
                     )}
                   >
-                    <span className={cn('flex shrink-0', ICON_MOTION, 'group-hover:scale-105')}>
+                    <span className={cn('flex shrink-0', ICON_MOTION, 'motion-safe:group-hover:scale-105')}>
                       <AreaTile areaKey={activeArea.key} size={22} icon={activeArea.icon} />
                     </span>
                     <span className="truncate">{activeArea.label}</span>
                     <ChevronsUpDown
-                      className="ml-auto h-3.5 w-3.5 shrink-0 text-os-muted transition-colors duration-75 group-hover:text-foreground"
+                      className="ml-auto size-icon-sm shrink-0 text-os-muted transition-colors group-hover:text-foreground"
                       aria-hidden
                     />
                   </button>
-                )}
-                {areaMenuOpen && areaMenuRect && (
-                  <div
-                    role="listbox"
-                    style={{
-                      top: areaMenuRect.top,
-                      left: areaMenuRect.left,
-                      width: areaMenuRect.width,
-                      maxHeight: `calc(100dvh - ${Math.round(areaMenuRect.top) + 16}px)`,
-                    }}
-                    className={cn('fixed z-40 overflow-y-auto motion-safe:animate-area-menu', osMenuClass)}
+                    }
                   >
-                    {orderedAreas.map((a) => {
-                      const selected = a.key === activeArea.key
-                      return (
-                        <button
-                          key={a.key}
-                          type="button"
-                          role="option"
-                          aria-selected={selected}
-                          onClick={(e) => {
-                            setAreaMenuOpen(false)
-                            onSelectArea(a, e)
-                          }}
-                          className={cn(
-                            'group flex h-10 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm text-foreground transition-colors hover:bg-os-container',
-                            selected && 'font-semibold',
-                          )}
-                        >
-                          <span className={cn('flex shrink-0', ICON_MOTION, 'group-hover:scale-105')}>
-                            <AreaTile areaKey={a.key} size={24} icon={a.icon} />
-                          </span>
-                          <span className="min-w-0 truncate">{a.label}</span>
-                          {selected && <Check className="ml-auto h-3.5 w-3.5 flex-shrink-0 text-os-accent" />}
-                        </button>
-                      )
-                    })}
-                  </div>
+                    {orderedAreas.map((a) => (
+                      <Menu.Item
+                        key={a.key}
+                        selected={a.key === activeArea.key}
+                        icon={<AreaTile areaKey={a.key} size={20} icon={a.icon} />}
+                        label={a.label}
+                        itemProps={{ onClick: (e) => onSelectArea(a, e) }}
+                      >
+                        {a.label}
+                      </Menu.Item>
+                    ))}
+                  </Menu>
                 )}
               </div>
 
-              {!areaMenuOpen && activeSubtabs.length > 0 && (
+              {activeSubtabs.length > 0 && (
                 <div
                   key={areaKey}
                   ref={subtabListRef}
@@ -478,7 +378,7 @@ export function Rail({
                         'absolute rounded-lg bg-[color-mix(in_srgb,var(--area-tint)_var(--os-rail-pill-mix,16%),transparent)]',
                         'left-0 right-1.5',
                         animated &&
-                          'transition-[top,height] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+                          'transition-[top,height] duration-slide motion-reduce:transition-none',
                       )}
                     />
                   )}
@@ -492,32 +392,37 @@ export function Rail({
                         aria-current={active ? 'page' : undefined}
                         style={staggered ? { animationDelay: `${i * 30}ms` } : undefined}
                         className={cn(
-                          'group relative flex shrink-0 items-center rounded-lg text-left text-sm outline-none transition-[color,transform] duration-75 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-focus',
+                          'group relative flex shrink-0 items-center rounded-lg text-left text-sm outline-none transition-[color,transform] motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring',
                           'h-8 w-full gap-2.5 pl-[13px] pr-2',
                           staggered && 'motion-safe:animate-rail-stagger',
-                          active ? 'font-semibold text-foreground' : 'text-os-grey hover:text-foreground',
+                          active ? 'font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground',
                         )}
                       >
                         {!active && (
                           <span
-                            className="absolute inset-0 rounded-lg bg-os-hover opacity-0 transition-opacity duration-75 group-hover:opacity-100"
+                            className="absolute inset-0 rounded-lg bg-os-hover opacity-0 transition-opacity group-hover:opacity-100"
                             aria-hidden
                           />
                         )}
-                        <t.icon
-                          strokeWidth={1.5}
-                          className={cn(
-                            'relative h-[18px] w-[18px] shrink-0 transition-[transform,color] duration-75 ease-out',
-                            active ? 'text-[var(--area)]' : 'group-hover:text-[var(--area)]',
-                            !active && 'group-hover:translate-x-0.5',
-                          )}
-                          aria-hidden
-                        />
+                        {t.emoji ? (
+                          <span className="relative flex size-icon-lg shrink-0 items-center justify-center text-base leading-none" aria-hidden>
+                            {t.emoji}
+                          </span>
+                        ) : (
+                          <t.icon
+                            className={cn(
+                              'relative size-icon-lg shrink-0 transition-[transform,color]',
+                              active ? 'text-[var(--area)]' : 'group-hover:text-[var(--area)]',
+                              !active && 'motion-safe:group-hover:translate-x-0.5',
+                            )}
+                            aria-hidden
+                          />
+                        )}
                         <span className={cn('relative truncate whitespace-nowrap', animated && 'motion-safe:animate-rail-label')}>
                           {t.label}
                         </span>
                         {(subtabCounts[t.href] ?? 0) > 0 && (
-                          <span className="relative ml-auto rounded-full bg-[var(--area,var(--color-os-accent))] px-1.5 text-[11px] font-bold leading-[18px] text-os-bg">
+                          <span className="relative ml-auto rounded-full bg-[var(--area,var(--color-os-accent))] px-1.5 text-xs font-bold leading-[18px] text-background">
                             {badgeLabel(subtabCounts[t.href]!)}
                           </span>
                         )}
@@ -542,51 +447,51 @@ export function Rail({
       </div>
 
       <div className="flex shrink-0 flex-col gap-2 pt-2">
-        <div className="h-px bg-os-container" role="separator" />
-        <div ref={userMenuRef} className="relative min-w-0">
-          {userMenuStyle && (
-            <div role="menu" style={userMenuStyle} className={cn('fixed z-40 motion-safe:animate-area-menu', osMenuClass)}>
-              {userMenuItems.map((item) => (
-                <button
-                  key={item.url}
-                  type="button"
-                  role="menuitem"
-                  {...tabClickProps({ url: item.url, label: item.label })}
-                  className={osMenuItemClass}
-                >
-                  <item.icon className="h-4 w-4 flex-shrink-0 text-os-grey" />
-                  {item.label}
-                </button>
-              ))}
-              <form method="post" action="/logout" className="contents">
-                <button type="submit" role="menuitem" className={osMenuItemClass}>
-                  <LogOut className="h-4 w-4 flex-shrink-0 text-os-grey" />
-                  Log out
-                </button>
-              </form>
-            </div>
-          )}
+        <div className="h-px bg-muted" role="separator" />
+        <div className="relative min-w-0">
+          <form ref={logoutRef} method="post" action="/logout" hidden />
+          <Menu
+            ariaLabel="Account"
+            side="top"
+            matchWidth
+            trigger={(open) => (
           <button
             type="button"
-            onClick={() => setUserMenuOpen((v) => !v)}
-            aria-haspopup="menu"
-            aria-expanded={userMenuOpen}
             aria-label={`Account: ${userName}`}
             className={cn(
-              'group flex shrink-0 items-center rounded-lg text-left outline-none transition-[background-color,transform] duration-75 ease-out hover:bg-os-hover active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-focus',
-              'h-9 w-full gap-2.5 pl-[10px] pr-2',
-              userMenuOpen && 'bg-os-hover',
+              'group flex shrink-0 items-center rounded-lg text-left outline-none transition-[background-color,transform] hover:bg-os-hover motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring',
+              'min-h-9 w-full gap-2.5 py-1 pl-[10px] pr-2',
+              open && 'bg-os-hover',
             )}
           >
-            <span className={cn('relative flex shrink-0', ICON_MOTION, 'group-hover:scale-105')}>
+            <span className={cn('relative flex shrink-0', ICON_MOTION, 'motion-safe:group-hover:scale-105')}>
               <AccountAvatar photoUrl={photoUrl} initials={initials} />
             </span>
-            <span className="truncate text-sm font-semibold text-foreground">{userName}</span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold text-foreground">{userName}</span>
+              {subtitle && <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>}
+            </span>
             <ChevronsUpDown
-              className="ml-auto h-3.5 w-3.5 shrink-0 text-os-muted transition-colors duration-75 group-hover:text-foreground"
+              className="ml-auto size-icon-sm shrink-0 text-os-muted transition-colors group-hover:text-foreground"
               aria-hidden
             />
           </button>
+            )}
+          >
+            {userMenuItems.map((item) => (
+              <Menu.Item
+                key={item.url}
+                icon={<item.icon aria-hidden />}
+                itemProps={tabClickProps({ url: item.url, label: item.label })}
+              >
+                {item.label}
+              </Menu.Item>
+            ))}
+            <Menu.Separator />
+            <Menu.Item icon={<LogOut aria-hidden />} onSelect={() => logoutRef.current?.requestSubmit()}>
+              Log out
+            </Menu.Item>
+          </Menu>
         </div>
       </div>
     </div>

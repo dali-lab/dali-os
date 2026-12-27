@@ -10,7 +10,8 @@ export function useGonePosts(core: boolean) {
     const ids = fetchers.flatMap((f) => {
       const intent = f.formData?.get("intent");
       const postId = f.formData?.get("postId");
-      const leaves = intent === "delete" || (intent === "report" && !core);
+      const landed = f.state !== "submitting" && (f.data as { ok?: boolean } | undefined)?.ok === true;
+      const leaves = landed && (intent === "delete" || (intent === "report" && !core));
       return leaves && typeof postId === "string" ? [postId] : [];
     });
     if (ids.some((id) => !gone.has(id))) setGone(new Set([...gone, ...ids]));

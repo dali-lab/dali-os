@@ -1,6 +1,10 @@
+import { formatDay as formatDayIn } from "~/lib/display";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { z } from "zod";
 import { getZonedYMD, APPLICATION_TZ } from "~/lib/timezone";
-import type { PillTone } from "~/components/ui/Pill";
+
+export const LISTSERV_PATH = "/core/communications/listserv";
+export const LISTSERV_SETTINGS_PATH = `${LISTSERV_PATH}?tab=settings`;
 
 // Client-safe: the listserv page and its server module share these.
 
@@ -58,13 +62,7 @@ function dayNumber(iso: string): number {
 
 /** "yyyy-MM-dd" → "Tue, Oct 20". Read as a calendar day, never shifted by timezone. */
 export function formatDay(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y!, m! - 1, d!)).toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+  return formatDayIn(`${iso}T12:00:00Z`, "UTC");
 }
 
 export function daysAgo(iso: string, today: string): string {
@@ -85,7 +83,7 @@ export function urgency(sendBy: string, today: string): Urgency {
 export const URGENCY_TEXT: Record<Urgency, string> = {
   overdue: "text-destructive",
   soon: "text-os-amber",
-  later: "text-os-grey",
+  later: "text-muted-foreground",
 };
 
 export function sendByLabel(sendBy: string, today: string): string {
@@ -99,21 +97,21 @@ export function bySendBy(a: { sendBy: string | null }, b: { sendBy: string | nul
   return (a.sendBy ?? "9999").localeCompare(b.sendBy ?? "9999");
 }
 
-export const STATUS_DOT: Record<ListservStatus, PillTone> = {
-  Submitted: "accent",
-  ChangesRequested: "warning",
-  Approved: "success",
-  Sent: "neutral",
+export const STATUS_DOT: Record<ListservStatus, StatusMeaning> = {
+  Submitted: "waiting",
+  ChangesRequested: "waiting",
+  Approved: "active",
+  Sent: "done",
 };
 
-export function statusLabel(status: ListservStatus, isLead: boolean): string {
+export function statusLabel(status: ListservStatus): string {
   switch (status) {
     case "Submitted":
-      return isLead ? "Needs review" : "In review";
+      return "In review";
     case "ChangesRequested":
-      return "Changes requested";
+      return "Needs changes";
     case "Approved":
-      return isLead ? "Ready to send" : "Approved";
+      return "Ready to send";
     default:
       return "Sent";
   }

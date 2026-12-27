@@ -1,14 +1,21 @@
+import { Bell, KeyRound, Plug, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import type { OsTab } from "~/components/os-section";
 
 export type SettingsTabKey = "general" | "notifications" | "connections" | "developer" | "security";
 
 export const SETTINGS_TABS: (OsTab & { key: SettingsTabKey })[] = [
-  { key: "general", label: "General", to: "/settings/general" },
-  { key: "notifications", label: "Notifications", to: "/settings/notifications" },
-  { key: "connections", label: "Connections", to: "/settings/connections" },
-  { key: "developer", label: "API keys & webhooks", to: "/settings/developer" },
-  { key: "security", label: "Sign-in & security", to: "/settings/security" },
+  { key: "general", label: "General", to: "/settings/general", icon: SlidersHorizontal },
+  { key: "notifications", label: "Notifications", to: "/settings/notifications", icon: Bell },
+  { key: "connections", label: "Connections", to: "/settings/connections", icon: Plug },
+  { key: "developer", label: "API keys & webhooks", to: "/settings/developer", icon: KeyRound },
+  { key: "security", label: "Sign-in & security", to: "/settings/security", icon: ShieldCheck },
 ];
+
+/** The settings page's `handle`: Settings, then the open tab by the name it wears. */
+export function settingsHandle(key: SettingsTabKey) {
+  const tab = SETTINGS_TABS.find((t) => t.key === key)!;
+  return { breadcrumbTrail: [{ label: "Settings", to: "/settings" }, { label: tab.label }] };
+}
 
 export function visibleSettingsTabs(canUseDeveloper: boolean) {
   return SETTINGS_TABS.filter((t) => t.key !== "developer" || canUseDeveloper);

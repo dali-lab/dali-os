@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
+vi.setSystemTime(new Date("2026-12-20T16:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const toast = { success: vi.fn(), error: vi.fn() };
@@ -58,7 +60,7 @@ describe("RejectedView feedback request", () => {
       method: "POST",
       credentials: "include",
     });
-    expect(host.textContent).toContain("Feedback requested on Dec 10, 2026");
+    expect(host.textContent).toContain("Feedback requested on Dec 10");
     expect(button()).toBeUndefined();
     expect(toast.success).toHaveBeenCalled();
   });
@@ -74,13 +76,13 @@ describe("RejectedView feedback request", () => {
 
   it("shows an earlier request instead of the button", async () => {
     await mount({ requestedAt: "2026-12-01T15:00:00.000Z", answeredAt: null });
-    expect(host.textContent).toContain("Feedback requested on Dec 1, 2026");
+    expect(host.textContent).toContain("Feedback requested on Dec 1");
     expect(button()).toBeUndefined();
   });
 
   it("shows when a lead answered", async () => {
     await mount({ requestedAt: "2026-12-01T15:00:00.000Z", answeredAt: "2026-12-05T15:00:00.000Z" });
-    expect(host.textContent).toContain("Answered on Dec 5, 2026");
+    expect(host.textContent).toContain("Answered on Dec 5");
     expect(host.textContent).not.toContain("Feedback requested on");
   });
 });

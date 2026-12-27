@@ -57,7 +57,6 @@ describe("Drawer", () => {
     );
     const title = container.querySelector("h2")!;
     for (const cls of MODAL_TITLE_CLASS.split(" ")) expect(title.classList.contains(cls)).toBe(true);
-    expect(title.className).not.toContain("font-bold");
     unmount();
   });
 
@@ -142,4 +141,12 @@ describe("Drawer", () => {
     expect(left.container.querySelector(".border-l")).toBeNull();
     left.unmount();
   });
+});
+
+it("scrolls a body taller than the window", () => {
+  const { container, unmount } = mount(
+    createElement(Drawer, { open: true, onClose: () => {}, title: "Edit history", children: createElement("ol", { id: "versions" }) }),
+  );
+  expect(container.querySelector("#versions")!.parentElement!.className.split(" ")).toContain("overflow-y-auto");
+  unmount();
 });

@@ -178,7 +178,7 @@ function SetupStep({
 
   return (
     <AuthShellV2 title="One last thing" error={actionError} stepKey="setup">
-      <p className="mb-6 -mt-2 text-sm text-os-grey">
+      <p className="mb-6 -mt-2 text-sm text-muted-foreground">
         You're signed in as <span className="font-medium text-foreground">{email}</span>.
       </p>
 
@@ -204,7 +204,7 @@ function SetupStep({
         {/* Continue → the passkey offer. Passkeys are the only credential; there
             is no password to set here. */}
         <div className="flex flex-col gap-2 mt-2">
-          <AuthButton type="submit" loading={submitting} loadingLabel="Saving…" disabled={submitting}>
+          <AuthButton type="submit" loading={submitting} disabled={submitting}>
             Continue
           </AuthButton>
         </div>
@@ -256,12 +256,12 @@ function PasskeyStep({ destination }: { destination: string }) {
 
   return (
     <AuthShellV2 title="Sign in faster next time" error={error} stepKey="passkey">
-      <p className="mb-6 -mt-2 text-sm text-os-grey">
+      <p className="mb-6 -mt-2 text-sm text-muted-foreground">
         Set up a passkey and next time you can sign in with Face ID, Touch ID, or
-        your device — no code or password to type.
+        your device. No code or password to type.
       </p>
       <div className="flex flex-col gap-2">
-        <AuthButton type="button" onClick={() => void setUpPasskey()} loading={busy} loadingLabel="Waiting for passkey…" disabled={busy}>
+        <AuthButton type="button" onClick={() => void setUpPasskey()} loading={busy} disabled={busy}>
           Set up a passkey
         </AuthButton>
         <Form method="post">

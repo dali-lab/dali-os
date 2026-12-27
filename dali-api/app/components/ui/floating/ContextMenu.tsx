@@ -21,11 +21,12 @@ import {
   useInteractions,
   useListNavigation,
   useRole,
+  useTypeahead,
   FloatingFocusManager,
   FloatingList,
   FloatingPortal,
 } from "@floating-ui/react";
-import { MenuContext, outsidePressExceptSubmenus } from "./Menu";
+import { MenuContext, menuKeyDown, outsidePressExceptSubmenus } from "./Menu";
 import { usePanelClass } from "./os-styles";
 
 export const LONG_PRESS_MS = 500;
@@ -82,7 +83,8 @@ export function ContextMenu({
     onNavigate: setActiveIndex,
     loop: true,
   });
-  const { getFloatingProps, getItemProps } = useInteractions([dismiss, role, listNav]);
+  const typeahead = useTypeahead(context, { listRef: labelsRef, activeIndex, onMatch: setActiveIndex });
+  const { getFloatingProps, getItemProps } = useInteractions([dismiss, role, listNav, typeahead]);
 
   const close = useCallback(() => setOpen(false), []);
   const menuValue = useMemo(
@@ -183,7 +185,7 @@ export function ContextMenu({
               style={floatingStyles}
               aria-label={ariaLabel}
               className={`${panelClass} min-w-[10rem]`}
-              {...getFloatingProps()}
+              {...getFloatingProps({ onKeyDown: menuKeyDown(close) })}
             >
               <MenuContext.Provider value={menuValue}>
                 <FloatingList elementsRef={listRef} labelsRef={labelsRef}>

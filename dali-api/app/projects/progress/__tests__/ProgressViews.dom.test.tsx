@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
+import { filterColumns } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoardKind, ProgressTimelineData } from "../types";
 import { boardData, byLabel, cleanup, click, defaultOptions, mockFetch, q, render } from "./harness";
 import { DISPLAY_STORAGE_PREFIX } from "../state";
-import { clearCreateRequest } from "../timeline/planning";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -51,7 +51,6 @@ beforeEach(() => window.localStorage.clear());
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
-  clearCreateRequest();
   vi.unstubAllGlobals();
 });
 
@@ -125,7 +124,7 @@ describe("toolbar order", () => {
     await mount(url);
     const toolbar = q("[role=toolbar]")!;
     const period = toolbar.querySelector("[aria-label=Sprint], [data-timeline-controls]")!;
-    const order = [byLabel("Progress area"), period, byLabel("Layout"), button("Filter"), button("Display"), button("New task")];
+    const order = [byLabel("Progress area"), period, button("Filter"), button("Display"), byLabel("Layout"), button("New task")];
     for (const el of order) expect(el).not.toBeNull();
     for (let i = 1; i < order.length; i++) {
       expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -134,8 +133,7 @@ describe("toolbar order", () => {
 
   it("opens Filter and Display on the Timeline", async () => {
     await mount("/?view=timeline");
-    await click(button("Filter"));
-    expect(q('[aria-label="Owner"]')).not.toBeNull();
+    expect(await filterColumns()).toContain("Owner");
     await click(button("Display"));
     expect(document.body.textContent).toContain("Show stories expanded");
     expect(document.body.textContent).toContain("Show milestones");
@@ -217,25 +215,6 @@ describe("New task menu", () => {
     await mount("/", { kind: "CoreBoard" });
     expect(q("[data-new-split]")).toBeNull();
     expect(button("New task")).not.toBeNull();
-  });
-
-  it("opens Plan in its last layout from Tasks and asks for the inline row", async () => {
-    window.localStorage.setItem(`${DISPLAY_STORAGE_PREFIX}p1`, JSON.stringify({ layouts: { tasks: "board", plan: "outline" } }));
-    const { router } = await mount();
-    await click(byLabel("More to create"));
-    await click([...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((m) => m.textContent?.startsWith("Epic"))!);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(router.state.location.search).toBe("?view=outline");
-    expect(q('[data-view="outline"] input[aria-label="Epic name"]')).not.toBeNull();
-  });
-
-  it("adds inline in the Timeline from Plan", async () => {
-    const { router } = await mount("/?view=timeline");
-    await click(byLabel("More to create"));
-    await click([...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((m) => m.textContent?.startsWith("Epic"))!);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(router.state.location.search).toBe("?view=timeline");
-    expect(byLabel("New epic")).not.toBeNull();
   });
 });
 

@@ -26,7 +26,7 @@ describe("referralStatus", () => {
   });
   it("has a plain label for each status", () => {
     expect(REFERRAL_STATUS_LABEL).toEqual({
-      Sent: "Sent",
+      Sent: "New",
       DaliCalled: "DALI called",
       Applied: "Applied",
       Project: "Now a project",

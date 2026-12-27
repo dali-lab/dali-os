@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router";
+import { RouterProvider, createMemoryRouter } from "react-router";
 import AskPanel, { composerPlaceholder, footerNote, resetTime, sourceMeta } from "../components/AskPanel";
 import { linkCitations } from "../components/AskAnswer";
 import { newTurn, type AskThread, type AskThreadState, type AskTurn } from "../thread";
@@ -46,13 +46,9 @@ function mount(state: AskThreadState, opts: { path?: string; index?: StarterInde
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  act(() =>
-    root.render(
-      <MemoryRouter initialEntries={[opts.path ?? "/nowhere"]}>
-        <AskPanel panel={ASK_PANEL} onClose={() => {}} thread={thread} starterIndex={opts.index === undefined ? INDEX : opts.index} />
-      </MemoryRouter>,
-    ),
-  );
+  const panel = <AskPanel panel={ASK_PANEL} onClose={() => {}} thread={thread} starterIndex={opts.index === undefined ? INDEX : opts.index} />;
+  const router = createMemoryRouter([{ path: "*", element: panel }], { initialEntries: [opts.path ?? "/nowhere"] });
+  act(() => root.render(<RouterProvider router={router} />));
   return thread;
 }
 
@@ -235,9 +231,14 @@ describe("footerNote", () => {
 
 describe("sourceMeta", () => {
   it("labels the kind, with a due date for tasks", () => {
-    expect(sourceMeta({ kind: "document", date: null })).toBe("Document");
-    expect(sourceMeta({ kind: "transcript", date: "2026-10-30T12:00:00Z" })).toMatch(/^Transcript · /);
-    expect(sourceMeta({ kind: "task", date: "2026-11-21T12:00:00Z" })).toMatch(/^Task · due /);
+    expect(sourceMeta({ kind: "document", date: null }, "America/New_York")).toBe("Document");
+    expect(sourceMeta({ kind: "transcript", date: "2026-10-30T12:00:00Z" }, "America/New_York")).toMatch(/^Transcript · /);
+    expect(sourceMeta({ kind: "task", date: "2026-11-21T00:00:00Z" }, "America/New_York")).toMatch(/^Task · due Nov 21/);
+  });
+
+  it("dates a meeting in the reader's time zone", () => {
+    expect(sourceMeta({ kind: "meeting", date: "2026-12-28T00:30:00Z" }, "Asia/Seoul")).toMatch(/^Meeting · Dec 28/);
+    expect(sourceMeta({ kind: "meeting", date: "2026-12-28T00:30:00Z" }, "America/New_York")).toMatch(/^Meeting · Dec 27/);
   });
 });
 

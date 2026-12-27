@@ -25,7 +25,7 @@ const reviewProps = (over: Partial<ApplyReviewModalProps> = {}): ApplyReviewModa
   startTermId: null,
   selectedDomainIds: ["dev", "design"],
   domains,
-  closedDomainIds: new Set(["design"]),
+  lockedDomains: { design: "inReview" },
   formQuestions: [q("why", "Why DALI?")],
   answers: { why: "To build" },
   domainAnswers: { dev: { devq: "Dev answer" }, design: { desq: "Design answer" }, pm: { pmq: "Product answer" } },
@@ -50,6 +50,19 @@ describe("ApplyReviewModal", () => {
   it("says closed domains are not resubmitted", () => {
     renderDom(createElement(ApplyReviewModal, reviewProps()));
     expect(text()).toContain("Submitting now: Development. Design is closed and under review, not resubmitted.");
+  });
+
+  it("doesn't say a domain that closed unsent is under review", () => {
+    renderDom(createElement(ApplyReviewModal, reviewProps({ lockedDomains: { design: "unsent" } })));
+    expect(text()).not.toContain("under review");
+    expect(text()).toContain("Design closed before you submitted it, so it won't be reviewed.");
+    expect(text()).not.toContain("Design answer");
+  });
+
+  it("says a sent, closed domain comes back with a reopened application", () => {
+    renderDom(createElement(ApplyReviewModal, reviewProps({ selectedDomainIds: ["design"], lockedDomains: { design: "returning" } })));
+    expect(text()).toContain("Design goes back into review as you sent it.");
+    expect(text()).not.toContain("not resubmitted");
   });
 
   it("shows the general answers and 'None selected' without domains", () => {
@@ -82,7 +95,7 @@ describe("ApplyReviewModal", () => {
     expect(props.onClose).toHaveBeenCalledTimes(1);
     view.unmount();
     renderDom(createElement(ApplyReviewModal, reviewProps({ submitting: true })));
-    expect(getButton(document.body, "Submitting...").disabled).toBe(true);
+    expect(getButton(document.body, "Confirm submission").disabled).toBe(true);
     expect(getButton(document.body, "Go back and edit").disabled).toBe(true);
   });
 

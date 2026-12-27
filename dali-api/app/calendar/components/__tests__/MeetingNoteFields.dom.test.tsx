@@ -120,7 +120,6 @@ function Harness({
   return createElement(MeetingNoteFields, {
     note,
     surface,
-    fieldClass: "",
     labelClass: "",
     meetingTitle,
     meetingId,

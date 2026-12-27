@@ -262,7 +262,7 @@ export function TranscriptChipHoverLayer({
             onMouseEnter={clearTimer}
             onMouseLeave={scheduleClose}
             style={{ position: "fixed", top: card.top, left: card.left, width: CARD_WIDTH }}
-            className={cn("p-3 text-[13.5px] leading-5 text-foreground", OS_SURFACE_CLASS, Z.popover)}
+            className={cn("p-3 text-sm leading-5 text-foreground", OS_SURFACE_CLASS, Z.popover)}
           >
             {card.state === "loading" && <Spinner label="Loading" />}
             {card.state === "unavailable" && (
@@ -284,7 +284,7 @@ export function TranscriptChipHoverLayer({
             <button
               type="button"
               onClick={() => openInTranscript(card)}
-              className="mt-2 block text-xs font-bold text-os-accent hover:underline"
+              className="mt-2 block text-xs font-bold text-os-accent-ink hover:underline"
             >
               Open in transcript
             </button>

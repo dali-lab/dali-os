@@ -98,7 +98,7 @@ function columnItems(editor: DocEditorInstance): KeyedItem[] {
     ...item,
     key: i === 0 ? "two_columns" : "three_columns",
     group,
-    icon: <Columns2 size={18} aria-hidden />,
+    icon: <Columns2 className="size-icon-lg" aria-hidden />,
   }));
 }
 
@@ -109,7 +109,7 @@ function embedItem(editor: DocEditorInstance): KeyedItem {
     subtext: "Link card with the page's domain",
     aliases: ["bookmark", "embed", "link", "url", "web"],
     group: (editor.dictionary.slash_menu.paragraph as { group: string }).group,
-    icon: <Globe size={18} aria-hidden />,
+    icon: <Globe className="size-icon-lg" aria-hidden />,
     onItemClick: () => {
       insertOrUpdateBlockForSlashMenu(editor, { type: "embed" });
     },
@@ -123,7 +123,7 @@ function taskItem(editor: DocEditorInstance, onOpen: () => void): KeyedItem {
     subtext: "Add a task to the project board",
     aliases: ["task", "todo", "action", "assign"],
     group: (editor.dictionary.slash_menu.paragraph as { group: string }).group,
-    icon: <ListChecks size={18} aria-hidden />,
+    icon: <ListChecks className="size-icon-lg" aria-hidden />,
     onItemClick: onOpen,
   };
 }
@@ -189,7 +189,7 @@ export function getDocSlashMenuItems(
     // generic parameters don't overlap with DocEditorInstance's narrow schema.
     const pbItems = getPageBreakSlashMenuItems(editor as unknown as Parameters<typeof getPageBreakSlashMenuItems>[0]);
     for (const pb of pbItems) {
-      const withIcon = { ...(pb as unknown as DefaultReactSuggestionItem), icon: <Scissors size={18} aria-hidden /> };
+      const withIcon = { ...(pb as unknown as DefaultReactSuggestionItem), icon: <Scissors className="size-icon-lg" aria-hidden /> };
       items = insertItemIntoGroup(items, withIcon);
     }
   }

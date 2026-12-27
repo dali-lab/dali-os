@@ -6,6 +6,9 @@
 // cohorts, so the generic /sign/:bindingId route would always redirect them
 // away (see partner-contract.server.ts's header comment).
 
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
+import { buttonClasses } from "~/components/ui/Button";
 import { redirect, Link, useLoaderData, useActionData } from "react-router";
 import { ShieldCheck, Download } from "lucide-react";
 import type { Route } from "./+types/partner.applications.$id.sign-contract";
@@ -22,6 +25,17 @@ import {
 import { partnerApplicationScope } from "~/partners/lib/partner-application-view.server";
 import { CONTRACT_SIGNER_SELECT, pickContractSigner } from "~/partners/lib/partner-contract";
 import { SigningFillView } from "~/signing/components/SigningFillView";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => {
+    const d = data as { applicationId?: string; title?: string };
+    return [
+      LISTS.partnerHome,
+      { label: d.title ?? "Application", to: d.applicationId && `/partner/applications/${d.applicationId}` },
+      { label: "Sign contract" },
+    ];
+  },
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const title = (data as { title?: string } | undefined)?.title;
@@ -123,10 +137,10 @@ export default function SignPartnerContract() {
 
   if (data.signed) {
     return (
-      <div className="max-w-3xl mx-auto py-10 space-y-6">
+      <div className="max-w-reading space-y-6">
         <div className="flex items-center gap-3">
-          <ShieldCheck className="h-6 w-6 text-accent-teal" />
-          <h1 className="text-2xl font-bold text-foreground">You signed the contract for {data.title}</h1>
+          <ShieldCheck className="size-icon-xl text-os-green" />
+          <PageTitle>You signed the contract for {data.title}</PageTitle>
         </div>
         <p className="text-sm text-muted-foreground">
           Thanks for signing. A copy has been emailed to you and is available to download below.
@@ -134,13 +148,13 @@ export default function SignPartnerContract() {
         <div className="flex items-center gap-3">
           <a
             href={`/sign/${data.bindingId}/pdf`}
-            className="inline-flex items-center gap-1 px-4 py-2 text-sm font-medium rounded-md text-foreground bg-card border border-border hover:bg-muted/50"
+            className={buttonClasses("secondary")}
           >
-            <Download className="h-4 w-4" /> Download PDF
+            <Download className="size-icon" /> Download PDF
           </a>
           <Link
             to={`/partner/applications/${data.applicationId}`}
-            className="text-sm text-accent-coral hover:underline"
+            className="text-sm text-os-accent-ink hover:underline"
           >
             Back to your application
           </Link>
@@ -150,8 +164,8 @@ export default function SignPartnerContract() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto py-10 space-y-6">
-      <h1 className="text-2xl font-bold text-foreground">{data.title}</h1>
+    <div className="max-w-reading space-y-6">
+      <PageTitle>{data.title}</PageTitle>
       <p className="text-sm text-muted-foreground">
         Please read the contract below and complete your fields to sign.
       </p>

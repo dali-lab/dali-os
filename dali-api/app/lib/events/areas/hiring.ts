@@ -433,6 +433,14 @@ export const HIRING_EVENTS = {
     visibility: "hiring-core",
     audit: { action: "rubric.create" },
   },
+  "hiring.rubric.renamed": {
+    label: "Rubric renamed",
+    area: "hiring",
+    entity: "Rubric",
+    data: z.object({}),
+    visibility: "hiring-core",
+    audit: { action: "rubric.rename" },
+  },
   "hiring.rubric.version_created": {
     label: "Rubric version created",
     area: "hiring",

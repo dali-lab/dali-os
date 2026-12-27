@@ -253,10 +253,10 @@
     :host { all: initial; }
     * { box-sizing: border-box; }
     .dali {
-      --bg: #e9eef3; --card: #ffffff; --card-hover: #eaf3f8; --well: #eaeff5;
+      --bg: #f1f4f8; --card: #ffffff; --card-hover: #f6f8fb; --well: #e3e9f0;
       --container: #ccd7e2; --container-hi: #a9b9c9;
       --accent: #0f6e7d; --accent-hover: #0b5964; --accent-tint: #dcecf0;
-      --grey: #4d5c69; --muted: #78899a; --fg: #13293a;
+      --grey: #4d5c69; --muted: #586a7b; --fg: #13293a;
       --green: #0f7a4d; --amber: #8f5400; --danger: #c0362f;
       --shadow: 0 12px 40px rgba(19, 41, 58, 0.18), 0 2px 6px rgba(19, 41, 58, 0.10);
       --r-card: 24px; --r-item: 12px;

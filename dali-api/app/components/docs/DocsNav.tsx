@@ -12,7 +12,7 @@ function PageLink({ page }: { page: NavLink }) {
       aria-current={page.active ? "page" : undefined}
       className={cn(
         "rounded-lg px-2.5 py-1.5 text-sm",
-        page.active ? "bg-os-hover-strong font-medium text-foreground" : "text-os-grey hover:bg-os-hover hover:text-os-fg",
+        page.active ? "bg-os-hover-strong font-medium text-foreground" : "text-muted-foreground hover:bg-os-hover hover:text-foreground",
       )}
     >
       {page.title}
@@ -29,9 +29,9 @@ function Section({ section }: { section: NavSection }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm font-semibold text-os-fg hover:bg-os-hover"
+        className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm font-semibold text-foreground hover:bg-os-hover"
       >
-        <Chevron size={14} aria-hidden className="shrink-0 text-os-grey" />
+        <Chevron size={14} aria-hidden className="shrink-0 text-muted-foreground" />
         {section.title}
       </button>
       {open ? (
@@ -39,7 +39,7 @@ function Section({ section }: { section: NavSection }) {
           {section.groups.map((group) => (
             <div key={group.title} className="flex flex-col gap-px">
               {group.title ? (
-                <div className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">
+                <div className="px-2.5 pb-1.5 text-xs font-semibold text-os-muted">
                   {group.title}
                 </div>
               ) : null}
@@ -68,9 +68,9 @@ function SearchRow() {
       type="button"
       data-docs-search
       onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH_EVENT))}
-      className="mb-1.5 flex items-center gap-2 rounded-lg border border-os-container px-2.5 py-1.5 text-left text-sm text-os-grey hover:bg-os-hover hover:text-os-fg"
+      className="mb-1.5 flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 text-left text-sm text-muted-foreground hover:bg-os-hover hover:text-foreground"
     >
-      <Search size={14} aria-hidden className="shrink-0" />
+      <Search  aria-hidden className="size-icon-sm shrink-0" />
       <span className="flex-1">Search help</span>
       <kbd className="text-xs text-os-muted">⌘K</kbd>
     </button>
@@ -109,8 +109,8 @@ export function DocsNav({
         .filter((group) => group.sections.length > 0)
         .map((group) => (
           <div key={group.heading} className="flex flex-col gap-1.5">
-            <hr className="mx-2.5 my-2 border-os-container" />
-            <div className="px-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">{group.heading}</div>
+            <hr className="mx-2.5 my-2 border-border" />
+            <div className="px-2.5 text-xs font-semibold text-os-muted">{group.heading}</div>
             {group.sections.map((section) => (
               <Section key={section.key} section={section} />
             ))}

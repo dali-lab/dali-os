@@ -5,7 +5,7 @@ import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boardData, byLabel, click, cleanup, defaultOptions, flush, mockFetch, pick, q, render, task, type, type FetchCall } from "../../__tests__/harness";
 import { NEW_TASK_ANYWHERE_EVENT, requestNewTask } from "../events";
-import { CREATE_MORE_KEY } from "../NewTaskDialog";
+import { createMoreKey } from "../CreateDialog";
 import { NewTaskAnywhere, hrefForChoice, pickerOptions } from "../NewTaskAnywhere";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -81,7 +81,7 @@ describe("New task dialog", () => {
     expect(byLabel("Status")!.textContent).toBe("To do");
     expect(byLabel("Status")!.querySelector("svg")).toBeNull();
     expect(q("[role=dialog] [aria-label=Sprint]")!.textContent).toMatch(/^Sprint \d+$/);
-    expect(byLabel("Assignee")!.textContent).toBe("AL" + "Ada (you)");
+    expect(byLabel("Assignee")!.textContent).toBe("A" + "Ada (you)");
     expect(byLabel("Part of")!.textContent).toBe("Part of");
     expect(byLabel("Part of")!.querySelector("svg")).toBeNull();
     expect(dialog()!.textContent).toContain("Create task");
@@ -113,14 +113,14 @@ describe("New task dialog", () => {
     await openDialog();
     await click(byLabel("Assignee"));
     const option = [...document.querySelectorAll("[role=option]")].find((o) => o.textContent?.includes("Ada Lovelace (you)"));
-    expect(option!.querySelector("[aria-label='Ada Lovelace']")!.textContent).toBe("AL");
+    expect(option!.querySelector("[aria-label='Ada Lovelace']")!.textContent).toBe("A");
   });
 
   it("keeps the title and description free of the global field background", async () => {
     await render({});
     await openDialog();
     expect(title().className).toContain("os-input--bare");
-    expect(byLabel("Description")!.className).toContain("bg-transparent");
+    expect(byLabel("Description")!.className).toContain("os-input--bare");
   });
 
   it("claims the shortcut on a board so the project picker stays closed", async () => {
@@ -195,7 +195,7 @@ describe("New task dialog", () => {
     await openDialog();
     const toggle = q<HTMLInputElement>("[role=dialog] input[role=switch]")!;
     await click(toggle);
-    expect(window.localStorage.getItem(CREATE_MORE_KEY)).toBe("1");
+    expect(window.localStorage.getItem(createMoreKey("task"))).toBe("1");
     await pick(byLabel("Status"), "In progress");
     await type(title(), "One");
     await press(title(), { key: "Enter" });
@@ -207,7 +207,7 @@ describe("New task dialog", () => {
   });
 
   it("remembers Create more tasks for the next time", async () => {
-    window.localStorage.setItem(CREATE_MORE_KEY, "1");
+    window.localStorage.setItem(createMoreKey("task"), "1");
     await render({});
     await openDialog();
     expect(q<HTMLInputElement>("[role=dialog] input[role=switch]")!.checked).toBe(true);
@@ -218,7 +218,7 @@ describe("New task dialog", () => {
     await openDialog();
     await type(title(), "Unsaved");
     await press(dialog()!.parentElement ?? document.body, { key: "Escape" });
-    expect(document.body.textContent).toContain("Discard this task?");
+    expect(document.body.textContent).toContain("Discard “Unsaved”?");
   });
 
   it("sends no deadline and a null sprint for Backlog", async () => {

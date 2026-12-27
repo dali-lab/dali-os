@@ -59,6 +59,8 @@ vi.mock("~/projects/progress/ProgressTab", async () => {
 });
 
 import { renderDom, click } from "~/test-utils/render";
+import { OverflowMenu } from "~/components/shell/OverflowMenu";
+import { PageBarSlotProvider } from "~/components/shell/page-bar-slot";
 import ProjectDetail from "../projects.$id";
 
 function loaderData(over: Record<string, unknown> = {}) {
@@ -81,16 +83,20 @@ function mount(search: string, over: Record<string, unknown> = {}, flags: Record
   return renderDom(
     <FeatureFlagsProvider flags={flags}>
       <MemoryRouter initialEntries={[`/projects/p1${search}`]}>
-        <Page loaderData={loaderData(over)} />
+        <PageBarSlotProvider>
+          <OverflowMenu />
+          <Page loaderData={loaderData(over)} />
+        </PageBarSlotProvider>
       </MemoryRouter>
     </FeatureFlagsProvider>,
   );
 }
 
-const tabs = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[role="tab"]')];
+const tabs = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[data-slot="tabs"] a')];
+const settingsTab = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-slot="settings"] a[aria-label="Settings"]');
 const selected = (c: HTMLElement) =>
   tabs(c)
-    .filter((t) => t.getAttribute("aria-selected") === "true")
+    .filter((t) => t.getAttribute("aria-current") === "page")
     .map((t) => t.textContent);
 
 describe("project page tabs", () => {
@@ -155,30 +161,31 @@ describe("project page tabs", () => {
     expect(container.querySelector('[data-testid="mentorship"]')).toBeNull();
   });
 
-  it("shows settings with no tab selected for ?tab=settings", () => {
+  it("ends the row with an icon-only settings tab, and ?tab=settings opens it", () => {
     const { container } = mount("?tab=settings");
     expect(selected(container)).toEqual([]);
+    expect(settingsTab(container)!.getAttribute("aria-current")).toBe("page");
     expect(container.querySelector('[data-testid="settings-view"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="progress-tab"]')).toBeNull();
-    const gear = container.querySelector<HTMLElement>('button[aria-label="Settings"]')!;
-    expect(gear.getAttribute("aria-pressed")).toBe("true");
-  });
-
-  it("puts the gear outside the tablist, and opens settings from it", () => {
-    const { container } = mount("");
-    const gear = container.querySelector<HTMLElement>('button[aria-label="Settings"]')!;
-    expect(gear.closest('[role="tablist"]')).toBeNull();
-    click(gear);
-    expect(container.querySelector('[data-testid="settings-view"]')).not.toBeNull();
-    expect(selected(container)).toEqual([]);
     click(tabs(container).find((t) => t.textContent === "Drive")!);
     expect(container.querySelector('[data-testid="settings-view"]')).toBeNull();
     expect(selected(container)).toEqual(["Drive"]);
+    expect(settingsTab(container)!.hasAttribute("aria-current")).toBe(false);
+    click(settingsTab(container)!);
+    expect(container.querySelector('[data-testid="settings-view"]')).not.toBeNull();
   });
 
-  it("hides the gear and ignores ?tab=settings for viewers who cannot see settings", () => {
+  it("opens the Settings tab from the page menu", () => {
+    const { container } = mount("");
+    click(container.querySelector('button[aria-label="More actions"]')!);
+    click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((r) => r.textContent === "Settings")!);
+    expect(settingsTab(container)!.getAttribute("aria-current")).toBe("page");
+  });
+
+  it("has no settings tab or row, and ignores ?tab=settings, for viewers who cannot see settings", () => {
     const { container } = mount("?tab=settings", { canViewScope: false });
-    expect(container.querySelector('button[aria-label="Settings"]')).toBeNull();
+    expect(settingsTab(container)).toBeNull();
+    expect(container.querySelector('button[aria-label="More actions"]')).toBeNull();
     expect(container.querySelector('[data-testid="settings-view"]')).toBeNull();
     expect(selected(container)).toEqual(["Progress"]);
   });

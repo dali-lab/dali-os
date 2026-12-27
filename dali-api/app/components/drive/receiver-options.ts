@@ -5,6 +5,7 @@ import {
   type ReceiverProcessType,
 } from "~/drive/lib/drive-receivers";
 
+import { isProjectsSpace } from "~/drive/lib/drive-spaces";
 import { pickDrives, type PickerRows } from "~/components/drive/picker-rows";
 
 export type SlotChoice = {
@@ -41,7 +42,7 @@ export function eligibleSlotsFor(
 ): SlotChoice[] {
   const spaceProcess = SPACE_PROCESS[scopeId];
   if (spaceProcess) return isCore ? slotsOf(spaceProcess, null) : [];
-  if (projectId && (scopeId === "projects" || scopeId.startsWith("project:"))) {
+  if (projectId && (isProjectsSpace(scopeId) || scopeId.startsWith("project:"))) {
     return isCore || isProjectMember ? slotsOf("Project", projectId) : [];
   }
   return [];
@@ -53,7 +54,7 @@ type TreeItem = { id: string; parentFolderId: string | null; title?: string };
  *  synthetic top-level folder at the end of the parent chain. */
 export function projectIdFor(scopeId: string, items: TreeItem[], folderId: string): string | null {
   if (scopeId.startsWith("project:")) return scopeId.slice("project:".length);
-  if (scopeId !== "projects") return null;
+  if (!isProjectsSpace(scopeId)) return null;
   const byId = new Map(items.map((i) => [i.id, i]));
   const seen = new Set<string>();
   let cur = byId.get(folderId);

@@ -385,7 +385,7 @@ describe("reviewLabListing", () => {
 describe("deleteNote", () => {
   it("refuses a folder that still has children", async () => {
     m.page.count.mockResolvedValue(1);
-    await expect(deleteNote("n1", OWNER)).rejects.toThrow("move or delete them first");
+    await expect(deleteNote("n1", OWNER)).rejects.toThrow("This folder still holds 1 note. Move or delete them first");
     expect(purgePage).not.toHaveBeenCalled();
   });
 

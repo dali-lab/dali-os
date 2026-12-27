@@ -268,7 +268,7 @@ describe("CreateEventModal after the create", () => {
     await mount({ groups: [atlas], initialGroupIds: ["g-atlas"] });
     await click(submitButton());
     const submit = document.body.querySelector<HTMLButtonElement>("button[type='submit']")!;
-    expect(submit.textContent).toBe("Creating…");
+    expect(submit.textContent).toBe("Create meeting");
     expect(submit.disabled).toBe(true);
   });
 

@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   autoUpdate,
@@ -14,6 +15,7 @@ import {
 } from "@floating-ui/react";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { fieldTriggerClass } from "../field-styles";
 import { usePanelClass } from "./os-styles";
 import type { SelectOption } from "./Select";
 import { matchesQuery } from "./search";
@@ -38,6 +40,8 @@ export function Combobox<T extends string = string>({
   placeholder,
   align = "left",
   className,
+  size: fieldSize = "md",
+  bare = false,
   /** Rendered inside the trigger, left of the text (a filter's icon). */
   icon,
   /** Shown in place of the list when nothing matches what was typed. */
@@ -68,7 +72,12 @@ export function Combobox<T extends string = string>({
   ariaLabel?: string;
   placeholder?: string;
   align?: "left" | "right";
+  /** Layout only, unless `bare`. */
   className?: string;
+  /** "sm" is the 32px toolbar height; "md" is 34px in forms. */
+  size?: "sm" | "md";
+  /** Drops the field box, so className is the whole look. */
+  bare?: boolean;
   icon?: ReactNode;
   emptyLabel?: string;
   allowCustom?: (query: string) => SelectOption<T> | null;
@@ -163,7 +172,8 @@ export function Combobox<T extends string = string>({
       <div
         ref={refs.setReference}
         className={cn(
-          "relative inline-flex items-center gap-2 focus-within:border-os-accent",
+          "relative inline-flex items-center gap-2",
+          !bare && fieldTriggerClass(fieldSize),
           className,
         )}
       >
@@ -197,6 +207,7 @@ export function Combobox<T extends string = string>({
               onQueryChange?.(next);
             },
             onKeyDown: (e) => {
+              if (isComposing(e)) return;
               if (e.key === "Enter") {
                 const pick = activeIndex !== null ? filtered[activeIndex] : undefined;
                 if (open && pick && !pick.disabled) {
@@ -214,7 +225,7 @@ export function Combobox<T extends string = string>({
         />
         <ChevronDown
           className={cn(
-            "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform",
+            "size-icon-sm shrink-0 text-muted-foreground transition-transform",
             open && "rotate-180",
           )}
           aria-hidden
@@ -262,8 +273,8 @@ export function Combobox<T extends string = string>({
                     >
                       <Check
                         className={cn(
-                          "mt-0.5 h-3.5 w-3.5 shrink-0",
-                          isSelected ? "text-os-accent" : "opacity-0",
+                          "mt-0.5 size-icon-sm shrink-0",
+                          isSelected ? "text-os-accent-ink" : "opacity-0",
                         )}
                       />
                       <span className="flex min-w-0 flex-1 flex-col">

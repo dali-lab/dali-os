@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { ArrowLeft, ArrowRight, Check, FlaskConical, ListChecks } from "lucide-react";
 import { DocEditor } from "~/components/doc";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { LESSON_FEATURES } from "~/journeys/lib/doc-features";
 import { hasLab, richDocIsEmpty } from "~/journeys/lib/journey";
 import type { JourneyModule } from "~/journeys/lib/types";
@@ -40,15 +40,15 @@ export function LessonView({
   let finalAction;
   if (hasLab(mod)) {
     finalAction = (
-      <button type="button" onClick={onOpenLab} className={buttonClasses("primary", "md")}>
-        <FlaskConical className="h-4 w-4" aria-hidden />
+      <button type="button" onClick={onOpenLab} className={buttonClasses("primary")}>
+        <FlaskConical className="size-icon" aria-hidden />
         Open the lab
       </button>
     );
   } else if (mod.quiz) {
     finalAction = (
-      <button type="button" onClick={onOpenQuiz} className={buttonClasses("primary", "md")}>
-        <ListChecks className="h-4 w-4" aria-hidden />
+      <button type="button" onClick={onOpenQuiz} className={buttonClasses("primary")}>
+        <ListChecks className="size-icon" aria-hidden />
         Take the quiz
       </button>
     );
@@ -56,21 +56,21 @@ export function LessonView({
     finalAction = (
       <span className="inline-flex items-center gap-2">
         <CoinBadge reason="journey_step" />
-        <button type="button" onClick={onComplete} disabled={completing} className={buttonClasses("primary", "md")}>
-          <Check className="h-4 w-4" aria-hidden />
+        <Button onClick={onComplete} pending={completing}>
+          <Check className="size-icon" aria-hidden />
           Mark module complete
-        </button>
+        </Button>
       </span>
     );
   } else {
     finalAction = (
-      <Link to={backHref} className={buttonClasses("secondary", "md")}>
+      <Link to={backHref} className={buttonClasses("secondary")}>
         Back to journey
       </Link>
     );
   }
 
-  if (!page) return <p className="p-6 text-os-grey">This module doesn't have any pages yet.</p>;
+  if (!page) return <p className="p-6 text-muted-foreground">This module doesn't have any pages yet.</p>;
 
   return (
     <div ref={scrollRef} className="min-h-0 overflow-y-auto">
@@ -78,18 +78,18 @@ export function LessonView({
         <p className="text-sm tabular-nums text-os-muted">
           Page {pageIndex + 1} of {mod.pages.length}
         </p>
-        <h2 className="mt-2 font-heading text-3xl font-semibold">{page.title}</h2>
+        <h2 className="mt-2 text-2xl font-bold">{page.title}</h2>
         <div className="mt-8">
           {richDocIsEmpty(page.content) ? (
             <p className="text-os-muted">This page doesn't have any content yet.</p>
           ) : (
-            <DocEditor key={page.id} editable={false} features={LESSON_FEATURES} initialContent={page.content} />
+            <DocEditor key={page.id} editable={false} features={LESSON_FEATURES} initialContent={page.content} className="[&_.bn-editor]:!px-0" />
           )}
         </div>
-        <footer className="mt-14 flex items-center justify-between gap-4 border-t border-os-container pt-6">
+        <footer className="mt-14 flex items-center justify-between gap-4 border-t border-border pt-6">
           {pageIndex > 0 ? (
-            <button type="button" onClick={() => onPageChange(pageIndex - 1)} className={buttonClasses("ghost", "md")}>
-              <ArrowLeft className="h-4 w-4" aria-hidden />
+            <button type="button" onClick={() => onPageChange(pageIndex - 1)} className={buttonClasses("ghost")}>
+              <ArrowLeft className="size-icon" aria-hidden />
               Previous
             </button>
           ) : (
@@ -98,9 +98,9 @@ export function LessonView({
           {isLast ? (
             finalAction
           ) : (
-            <button type="button" onClick={() => onPageChange(pageIndex + 1)} className={buttonClasses("secondary", "md")}>
+            <button type="button" onClick={() => onPageChange(pageIndex + 1)} className={buttonClasses("secondary")}>
               Next page
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <ArrowRight className="size-icon" aria-hidden />
             </button>
           )}
         </footer>

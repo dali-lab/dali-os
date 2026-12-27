@@ -1,3 +1,6 @@
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useEffect, useMemo, useState } from "react";
 import {
   redirect,
@@ -31,12 +34,9 @@ import { TemplatesModal } from "../components/TemplatesModal";
 import { NudgeModal } from "../components/NudgeModal";
 import { MentorGridTable } from "../components/MentorGrid";
 import { MentorshipGridEmpty } from "~/mentorship/components/MentorshipEmptyStates";
-import { BackLink } from "../components/BackLink";
-import { Tooltip } from "~/components/ui/floating";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { browseTermId } from "../lib/browse-term";
 import { ALL_TERMS, type TermOption } from "~/lib/terms.shared";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { buildGrid, type MentorGridResult } from "../lib/mentor-grid.server";
@@ -53,6 +53,10 @@ import { isTermFormRole, type TermForms } from "../lib/term-forms";
 import { loadTermForms, setTermForm } from "../lib/term-forms.server";
 import { LinkFormsModal } from "../components/TermFormStatus";
 import { listSelectableForms } from "~/projects/lib/form-slots";
+
+export const handle = {
+  breadcrumbTrail: [LISTS.mentorship, LISTS.mentorshipNotes],
+};
 
 export const meta: Route.MetaFunction = () => [
   { title: "Notes · DALI OS" },
@@ -432,7 +436,7 @@ export default function MentorshipBrowse() {
         sentInEnv: boolean;
       };
       if (!d.sentInEnv) {
-        toast("Slack DMs are prod-only — nothing was sent in this environment.", {
+        toast("Slack messages only go out in production. Nothing was sent in this environment.", {
           variant: "info",
         });
       } else if (d.skippedNoSlack.length) {
@@ -450,55 +454,7 @@ export default function MentorshipBrowse() {
 
   return (
     <main className="flex flex-col gap-6">
-      <BackLink to="/mentorship">Back to Mentorship</BackLink>
-      <header className="flex items-center justify-between gap-3 flex-wrap">
-        <h1 className="sr-only">Mentorship notes</h1>
-        <div className="flex items-center gap-2 ml-auto">
-          {data.termForms && (
-            <Tooltip content={data.filters.termId ? null : "Pick a term first."}>
-              <span>
-                <button
-                  type="button"
-                  onClick={() => setLinkFormsOpen(true)}
-                  disabled={!data.filters.termId}
-                  className="os-edit-btn disabled:opacity-50"
-                >
-                  <Link2 className="w-4 h-4 text-os-grey" aria-hidden />
-                  Link forms
-                </button>
-              </span>
-            </Tooltip>
-          )}
-          {canNudge && (
-            <button
-              type="button"
-              onClick={() => setNudgeOpen(true)}
-              className="os-edit-btn"
-            >
-              <Send className={cn("w-4 h-4", "text-os-grey")} aria-hidden />
-              Message unfilled
-            </button>
-          )}
-          {data.isCore && (
-            <button
-              type="button"
-              onClick={() => setTemplatesOpen(true)}
-              className="os-edit-btn"
-            >
-              <LayoutTemplate
-                className={cn("w-4 h-4", "text-os-grey")}
-                aria-hidden
-              />
-              Templates
-            </button>
-          )}
-          <TermFilter
-            terms={data.options.terms}
-            selected={data.filters.termId || ALL_TERMS}
-            clearOnChange={["termId"]}
-          />
-        </div>
-      </header>
+      <PageTitle hidden>Mentorship notes</PageTitle>
 
       {data.isCore && (
         <TemplatesModal
@@ -523,25 +479,59 @@ export default function MentorshipBrowse() {
         />
       )}
 
-      <div className="flex items-center gap-3 flex-wrap">
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search mentors and mentees…"
-          aria-label="Search mentors and mentees"
-          containerClassName="flex-1 min-w-[200px] max-w-[420px]"
-        />
-        <div className="min-w-[220px] flex-1">
-          <ColumnFilters
-            columns={FILTER_COLUMNS}
-            rows={allRows}
-            filters={columnFilters.filters}
-            onChange={columnFilters.setFilters}
-            shownCount={shownCount}
-            noun={["pair", "pairs"]}
+      <ColumnFilters
+        lead={
+          <TermPicker
+            terms={data.options.terms}
+            selected={data.filters.termId || ALL_TERMS}
+            clearOnChange={["termId"]}
           />
-        </div>
-      </div>
+        }
+        search={{ value: query, onChange: setQuery, placeholder: "Search mentors and mentees" }}
+        end={
+          <>
+          {data.termForms && (
+            <Button
+              variant="secondary"
+              onClick={() => setLinkFormsOpen(true)}
+              disabledReason={!data.filters.termId && "Pick a term first."}
+            >
+              <Link2 className="size-icon text-muted-foreground" aria-hidden />
+              Link forms
+            </Button>
+          )}
+          {canNudge && (
+            <button
+              type="button"
+              onClick={() => setNudgeOpen(true)}
+              className={buttonClasses("secondary")}
+            >
+              <Send className={cn("size-icon", "text-muted-foreground")} aria-hidden />
+              Message unfilled
+            </button>
+          )}
+          {data.isCore && (
+            <button
+              type="button"
+              onClick={() => setTemplatesOpen(true)}
+              className={buttonClasses("secondary")}
+            >
+              <LayoutTemplate
+                className={cn("size-icon", "text-muted-foreground")}
+                aria-hidden
+              />
+              Templates
+            </button>
+          )}
+          </>
+        }
+        columns={FILTER_COLUMNS}
+        rows={allRows}
+        filters={columnFilters.filters}
+        onChange={columnFilters.setFilters}
+        shownCount={shownCount}
+        noun={["pair", "pairs"]}
+      />
 
       {linkFormsOpen && data.termForms && data.filters.termId && (
         <LinkFormsModal
@@ -560,6 +550,10 @@ export default function MentorshipBrowse() {
           termSelected={data.grid.termSelected}
           hasMentors={data.grid.mentors.length > 0}
           query={query}
+          onClear={() => {
+            setQuery("");
+            columnFilters.setFilters([]);
+          }}
         />
       ) : (
         <MentorGridTable

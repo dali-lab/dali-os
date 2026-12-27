@@ -233,8 +233,6 @@ export async function updateReferralCoreNotes(opts: {
   });
 }
 
-// Toggle the "we've reached out" marker. Stamping clears when `reached` is
-// false so Core can undo a misclick; the actor id goes along for the audit.
 export async function setReferralReachedOut(opts: {
   id: string;
   reached: boolean;
@@ -254,5 +252,30 @@ export async function setReferralReachedOut(opts: {
       actor: memberActor(opts.actorUserId),
       data: { reachedOut: opts.reached },
     });
+  });
+}
+
+export async function restoreReferralReachedOut(opts: {
+  id: string;
+  reachedOutAt: Date;
+  reachedOutByUserId: string | null;
+  actorUserId: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  return withEvents(async (tx) => {
+    const person = opts.reachedOutByUserId
+      ? await tx.user.findUnique({ where: { id: opts.reachedOutByUserId }, select: { id: true } })
+      : null;
+    const { count } = await tx.partnerReferral.updateMany({
+      where: { id: opts.id, reachedOutAt: null },
+      data: { reachedOutAt: opts.reachedOutAt, reachedOutByUserId: person?.id ?? null },
+    });
+    if (count === 0) return { ok: false, error: "This referral has changed since. Reload to see it." };
+    await emit(tx, {
+      type: "partner.referral.updated",
+      entityId: opts.id,
+      actor: memberActor(opts.actorUserId),
+      data: { reachedOut: true },
+    });
+    return { ok: true };
   });
 }

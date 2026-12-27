@@ -57,17 +57,17 @@ export function Breadcrumb({
             e.stopPropagation();
             onNavigate(null, null);
           }}
-          className={`inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 hover:bg-muted/50 ${
+          className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 hover:bg-muted/50 ${
             currentScope ? "text-muted-foreground hover:text-foreground" : "font-medium text-foreground"
           }`}
         >
-          <HardDrive className="w-4 h-4 text-os-accent" />
+          <HardDrive className="size-icon text-os-accent-ink" />
           Drive
         </button>
       )}
       {parentCrumb && (
         <>
-          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+          <ChevronRight className="size-icon-sm text-muted-foreground shrink-0" />
           <button
             type="button"
             data-testid="drive-crumb-parent"
@@ -99,7 +99,7 @@ export function Breadcrumb({
       )}
       {collapse && (
         <>
-          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+          <ChevronRight className="size-icon-sm text-muted-foreground shrink-0" />
           <Menu
             align="left"
             ariaLabel="Hidden path segments"
@@ -107,10 +107,10 @@ export function Breadcrumb({
               <button
                 type="button"
                 aria-label="Show hidden path segments"
-                className="rounded px-1 py-0.5 text-muted-foreground hover:bg-muted/50"
+                className="rounded-md px-1 py-0.5 text-muted-foreground hover:bg-muted/50"
                 onClick={(e) => e.stopPropagation()}
               >
-                <MoreHorizontal className="w-4 h-4" />
+                <MoreHorizontal className="size-icon" />
               </button>
             }
           >
@@ -166,7 +166,7 @@ export function Crumb({
   });
   return (
     <>
-      {!first && <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />}
+      {!first && <ChevronRight className="size-icon-sm text-muted-foreground shrink-0" />}
       <button
         type="button"
         ref={drop.setNodeRef}
@@ -177,7 +177,7 @@ export function Crumb({
         }}
         className={`inline-flex items-center rounded-md px-1.5 py-0.5 truncate max-w-[12rem] ${
           drop.isOver
-            ? `${DROP_RING} text-os-accent`
+            ? `${DROP_RING} text-os-accent-ink`
             : current
               ? "font-medium text-foreground hover:bg-os-hover"
               : "text-muted-foreground hover:bg-os-hover hover:text-foreground"

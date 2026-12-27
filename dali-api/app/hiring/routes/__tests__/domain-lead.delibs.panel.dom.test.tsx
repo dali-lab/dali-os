@@ -13,6 +13,7 @@ vi.mock("react-router", async () => ({
   useFetcher: () => useFetcherMock(),
 }));
 vi.mock("~/lib/db.server");
+vi.stubGlobal("fetch", vi.fn());
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/user-pages.server", () => ({ recordRouteVisit: vi.fn() }));
@@ -26,8 +27,9 @@ vi.mock("~/hooks/useEventStream", () => ({ useEventStream: vi.fn() }));
 vi.mock("~/hiring/components/ApplicantEmailPanel", () => ({ ApplicantEngagementChip: () => null }));
 vi.mock("~/components/doc", () => ({ DocEditor: () => null }));
 vi.mock("~/components/board/KanbanBoard", () => ({
-  KanbanBoard: ({ columns, renderCard }: { columns: any[]; renderCard: (card: any, o: any) => ReactNode }) => (
+  KanbanBoard: ({ columns, renderCard, onDragEnd }: { columns: any[]; renderCard: (card: any, o: any) => ReactNode; onDragEnd: (e: any) => void }) => (
     <div>
+      <button type="button" data-drop onClick={() => onDragEnd({ active: { id: "da1" }, over: { id: "Advance" } })} />
       {columns.map((c) => (
         <section key={c.id} data-column={c.id}>
           {c.cards.map((card: any) => (
@@ -63,7 +65,7 @@ const loaderData = {
   domainApplications,
   collabToken: "tok",
   userName: "Lead",
-  round: { index: 0, label: "Round 1" },
+  round: { index: 0, label: "Round 1", columns, advanceColumn: "Advance" },
   columns,
 };
 
@@ -76,7 +78,10 @@ async function mount(url = "/") {
     [
       {
         path: "/",
-        loader: () => loaderData,
+        loader: ({ request }) =>
+          new URL(request.url).searchParams.has("other")
+            ? { ...loaderData, session: { ...loaderData.session, id: "s2", columnOrder: { Advance: ["da1", "da2", "da3", "da4"] } } }
+            : loaderData,
         element: (
           <ToastProvider>
             <DialogProvider>
@@ -121,7 +126,77 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+describe("domain lead delibs header", () => {
+  it("says a round is closed beside its title, with no Close button", async () => {
+    loaderData.session.status = "Closed";
+    await mount();
+    loaderData.session.status = "Active";
+    expect(container.querySelector("h1")!.parentElement!.textContent).toBe("Round 1 · EngineeringClosed");
+    expect(container.textContent).not.toContain("Close delibs");
+  });
+});
+
+describe("moving a card and closing delibs", () => {
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+  const column = (id: string) => container.querySelector(`[data-column="${id}"]`)!.textContent;
+  const drop = async () => {
+    await act(async () => container.querySelector<HTMLElement>("[data-drop]")!.click());
+    await settle();
+  };
+  const press = async (label: string, root: ParentNode = document) => {
+    await act(async () => [...root.querySelectorAll<HTMLElement>("button")].filter((b) => b.textContent === label).at(-1)!.click());
+    await settle();
+  };
+
+  it.each([
+    ["is refused", () => Promise.resolve(Response.json({ error: "These delibs are closed." }, { status: 409 })), "These delibs are closed."],
+    ["can't reach the server", () => Promise.reject(new TypeError("Failed to fetch")), "Couldn't reach the server."],
+  ])("puts the card back and says why when a move %s", async (_name, answer, message) => {
+    vi.mocked(fetch).mockImplementation(answer);
+    await mount();
+    await drop();
+    expect(column("No Decision")).toContain("Ada Lovelace");
+    expect(column("Advance")).not.toContain("Ada Lovelace");
+    expect(document.body.textContent).toContain(message);
+    expect(container.textContent).not.toContain("Saving");
+  });
+
+  it("keeps the card where the server saved it", async () => {
+    vi.mocked(fetch).mockResolvedValue(Response.json({ columnOrder: { "No Decision": ["da2"], Advance: ["da3", "da1"], Reject: ["da4"] } }));
+    await mount();
+    await drop();
+    expect(column("Advance")).toContain("Ada Lovelace");
+  });
+
+  it("stays on the board and says why when closing is refused", async () => {
+    vi.mocked(fetch).mockImplementation(() => Promise.resolve(Response.json({ error: "Someone moved a card." }, { status: 409 })));
+    await mount();
+    await press("Close delibs");
+    await press("Close", document.querySelector("[role=dialog], [role=alertdialog]")!);
+    expect(document.body.textContent).toContain("Someone moved a card.");
+    expect(router.state.location.pathname).toBe("/");
+  });
+
+  it("shows another board's own columns when you go straight to it", async () => {
+    await mount();
+    await act(async () => router.navigate("/?other=1"));
+    await settle();
+    expect(column("Advance")).toContain("Ada Lovelace");
+    expect(column("No Decision")).toBe("");
+  });
+});
+
 describe("domain lead delibs board applicant panel", () => {
+  it("lets a narrow card's badges wrap, so the average score stays in it", async () => {
+    const [first] = domainApplications as { reviews: unknown[] }[];
+    first.reviews = [{ id: "r1", submittedAt: null, isActive: true, reviewer: { firstName: "Mira", lastName: "Chen" } }];
+    await mount();
+    first.reviews = [];
+    const pill = [...card("Ada Lovelace").querySelectorAll("span")].find((s) => s.textContent === "1 of 1 review missing")!;
+    expect([...pill.classList]).toEqual(expect.arrayContaining(["max-w-full", "whitespace-normal!"]));
+    expect(pill.parentElement!.classList).toContain("flex-wrap");
+  });
+
   it("opens a side panel from a card, not a modal", async () => {
     await mount();
     await act(async () => card("Alan Turing").click());

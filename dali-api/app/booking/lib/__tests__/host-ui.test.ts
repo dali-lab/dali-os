@@ -151,6 +151,13 @@ describe("draft", () => {
     expect(changedCount({ ...base, slug: "meet" }, base)).toBe(1);
     expect(changedCount({ ...base, windows: [{ dayOfWeek: 1, startMinute: 0, endMinute: 60 }] }, base)).toBe(1);
   });
+  it("does not count an edit that saves as what is already there", () => {
+    const base = draftFromLink(link);
+    expect(changedCount({ ...base, title: `${base.title} ` }, base)).toBe(0);
+    expect(changedCount({ ...base, seats: 9 }, base)).toBe(0);
+    expect(changedCount({ ...base, locationText: "Room 3" }, base)).toBe(0);
+    expect(changedCount({ ...base, slug: "" }, base)).toBe(1);
+  });
   it("toggles lengths and keeps them sorted", () => {
     expect(toggleDuration([30], 15)).toEqual([15, 30]);
     expect(toggleDuration([15, 30], 15)).toEqual([30]);

@@ -105,6 +105,25 @@ describe("useDriveKeyboard", () => {
     expect(calls.openById).toHaveBeenCalledWith("apple");
   });
 
+  it.each(["Enter", " "])("leaves %j to the button that has focus, such as a row's menu", (pressed) => {
+    const { calls, key } = setup({ focusId: "pic.png", focusEntry: entry(items[4]!) });
+    const button = document.createElement("button");
+    button.append(document.createElement("svg"));
+    expect(key(pressed, {}, button)).not.toHaveBeenCalled();
+    expect(calls.openById).not.toHaveBeenCalled();
+    expect(calls.setPreviewItem).not.toHaveBeenCalled();
+  });
+
+  it("takes focus back to the list when the arrows move, so Enter opens that row", () => {
+    const pane = document.body.appendChild(document.createElement("div"));
+    pane.tabIndex = 0;
+    const button = pane.appendChild(document.createElement("button"));
+    button.focus();
+    setup({ focusId: "apple" }).key("ArrowDown", { currentTarget: pane } as never, button);
+    expect(document.activeElement).toBe(pane);
+    pane.remove();
+  });
+
   it("selects every row with cmd-A, but not where rows are not selectable", () => {
     const a = setup();
     a.key("a", { metaKey: true });

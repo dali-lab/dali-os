@@ -364,7 +364,7 @@ describe("loadProfilePage private data", () => {
     prisma.technigalaAssignment.findMany.mockResolvedValue([{ id: "t" }]);
     const data = await run();
     expect(data.roleLabels).toEqual([
-      "Core — Director",
+      "Core · Director",
       "Core",
       "Engineering Lead",
       "Instructor",

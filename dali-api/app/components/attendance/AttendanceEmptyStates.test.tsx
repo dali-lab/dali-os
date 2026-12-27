@@ -11,7 +11,7 @@ describe("attendance empty states", () => {
 
   it("draws the search art when a search matches nothing", () => {
     const html = renderToStaticMarkup(<NoAttendanceMatchState />);
-    expect(html).toContain('data-empty-state-art="search"');
-    expect(html).toContain("No events match this search");
+    expect(html).toContain("data-no-results");
+    expect(html).toContain("No events match");
   });
 });

@@ -11,12 +11,17 @@ vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
 vi.mock("~/lib/roles");
+vi.mock("~/hiring/lib/anonymization.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/hiring/lib/anonymization.server")>()),
+  domainApplicationBlindLabel: vi.fn(),
+}));
 
+import { domainApplicationBlindLabel } from "~/hiring/lib/anonymization.server";
 import { emit, emitMany } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore, isCoreCycle, isLeadOfDomain } from "~/lib/roles";
-import { action } from "~/hiring/routes/api.domain-applications.$id.reviews";
+import { getUserRoles, hasCycleAccess, isCore, isCoreCycle, isLeadOfDomain } from "~/lib/roles";
+import { action, loader } from "~/hiring/routes/api.domain-applications.$id.reviews";
 
 const mockPrisma = prisma as unknown as {
   domainApplication: { findUniqueOrThrow: ReturnType<typeof vi.fn> };
@@ -338,4 +343,51 @@ beforeEach(async () => {
   vi.mocked(roles.isCycleAdmin).mockImplementation(async (userId) => !!(await roles.isCore(userId)));
   vi.mocked(roles.isCoreCycle).mockResolvedValue(false);
   vi.mocked(roles.isLeadOfDomain).mockResolvedValue(false);
+});
+
+const anyPrisma = prisma as unknown as Record<string, any>;
+
+describe("GET /api/hiring/domain-applications/:id/reviews", () => {
+  const read = () =>
+    loader({ request: new Request(`http://localhost/api/hiring/domain-applications/${DA_ID}/reviews`), params: { id: DA_ID }, context: {} } as any) as Promise<Response>;
+
+  beforeEach(() => {
+    anyPrisma.domainApplication.findUnique = vi.fn().mockResolvedValue({ domainId: DOMAIN_ID, application: { applicationCycleId: "c1", userId: "applicant" } });
+    anyPrisma.cycleReviewer = { findFirst: vi.fn().mockResolvedValue({ id: "cr-1" }) };
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(isCoreCycle).mockResolvedValue(false);
+    vi.mocked(getUserRoles).mockResolvedValue({ isAdmin: false, isCore: false, isDomainLead: false } as any);
+    vi.mocked(domainApplicationBlindLabel).mockResolvedValue(null);
+    anyPrisma.applicationReview.findMany = vi.fn().mockResolvedValue([]);
+    anyPrisma.signingBinding = { findFirst: vi.fn().mockResolvedValue({ versionId: "v1" }) };
+    anyPrisma.signingSignature = { findFirst: vi.fn().mockResolvedValue({ versionId: "v1" }) };
+  });
+
+  it("refuses a reviewer of another domain", async () => {
+    anyPrisma.cycleReviewer.findFirst.mockResolvedValue(null);
+    expect((await read()).status).toBe(403);
+    expect(anyPrisma.cycleReviewer.findFirst.mock.calls[0][0].where).toEqual({ userId: USER_ID, applicationCycleId: "c1", domainId: DOMAIN_ID });
+  });
+
+  it("refuses someone outside the cycle", async () => {
+    vi.mocked(hasCycleAccess).mockResolvedValue(false);
+    expect((await read()).status).toBe(403);
+  });
+
+  const where = () => anyPrisma.applicationReview.findMany.mock.calls[0][0].where;
+
+  it("gives the domain's reviewer submitted reviews and their own", async () => {
+    expect((await read()).status).toBe(200);
+    expect(where()).toEqual({
+      domainApplicationId: DA_ID,
+      OR: [{ submittedAt: { not: null } }, { cycleReviewer: { userId: USER_ID } }],
+    });
+  });
+
+  it("gives a lead everything", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isAdmin: false, isCore: false, isDomainLead: true } as any);
+    anyPrisma.cycleReviewer.findFirst.mockResolvedValue(null);
+    expect((await read()).status).toBe(200);
+    expect(where()).toEqual({ domainApplicationId: DA_ID });
+  });
 });

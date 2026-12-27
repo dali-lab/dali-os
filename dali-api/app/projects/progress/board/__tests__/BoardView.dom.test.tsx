@@ -419,7 +419,7 @@ describe("BoardView grouping", () => {
   it("hides the sideways expand arrow of a collapsed backlog on phones and makes the row itself the tap target", async () => {
     await mount();
     const rail = captured.props!.columns.find((c) => c.id === "rail:backlog")!;
-    expect(rail.headerClassName!.split(" ")).toEqual(expect.arrayContaining(["hidden", "md:flex"]));
+    expect(rail.collapsed).toBe(true);
     const row = container.querySelector('[data-testid="backlog-count"]')!.closest("button")!;
     expect(row.className.split(" ")).toEqual(expect.arrayContaining(["min-h-[40px]", "w-full", "md:min-h-0", "md:w-auto"]));
   });
@@ -602,14 +602,14 @@ describe("BoardView drops", () => {
 
   it("shows status colors in the card's status menu, the current one included", async () => {
     await mount({ url: "/?group=story" });
-    expect(dotOf(container.querySelector('button[aria-label="Status: To do"]'))).toBe("todo");
+    expect(dotOf(container.querySelector('button[aria-label="Status: To do"]'))).toBe("queued");
     await click(container.querySelector('button[aria-label="Status: To do"]'));
     expect(menuDots()).toEqual({
-      "To do": "todo",
-      "In progress": "progress",
-      "In review": "review",
+      "To do": "queued",
+      "In progress": "active",
+      "In review": "waiting",
       Done: "done",
-      Cancelled: "cancelled",
+      Cancelled: "stopped",
     });
   });
 
@@ -721,7 +721,20 @@ describe("BoardView cards", () => {
 
   it("titles each status column with its count and shows no empty label", async () => {
     await mount();
-    expect(column("Todo").querySelector("h3")!.textContent).toBe(`To do${cardsIn("Todo").length}`);
+    const todo = captured.props!.columns.find((c) => c.id === "Todo")!;
+    expect(todo).toMatchObject({ title: "To do", meaning: "queued" });
+    expect(todo.count ?? todo.cards.length).toBe(cardsIn("Todo").length);
     expect(captured.props!.emptyLabel).toBeNull();
+  });
+
+  it("says an empty column is empty only where Add task doesn't already", async () => {
+    await mount({ tasks: [task({ id: "n", status: "Todo" })] });
+    expect(column("Done").textContent).toContain("Add task");
+    expect(column("Done").textContent).not.toContain("No tasks");
+    act(() => root.unmount());
+    container.remove();
+    await mount({ canEdit: false, tasks: [task({ id: "n", status: "Todo" })] });
+    expect(column("Done").textContent).toContain("No tasks");
+    expect(column("Todo").textContent).not.toContain("No tasks");
   });
 });

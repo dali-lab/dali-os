@@ -4,7 +4,7 @@ const m = vi.hoisted(() => {
   const fn = () => vi.fn();
   return {
     prisma: {
-      expense: { findUnique: fn(), findMany: fn(), create: fn(), updateMany: fn(), deleteMany: fn(), count: fn() },
+      expense: { findUnique: fn(), findMany: fn(), create: fn(), updateMany: fn(), deleteMany: fn(), count: fn(), groupBy: fn() },
       expenseReceipt: { findUnique: fn(), createMany: fn() },
       $transaction: fn(),
       adminMembership: { findMany: fn(), findFirst: fn() },
@@ -58,7 +58,7 @@ import {
   addReceipts,
   applyCardDefaultCategory,
   countAwaitingReview,
-  countExpenses,
+  countExpensesByStatus,
   createFromReceipts,
   createNoReceipt,
   decideExpense,
@@ -633,15 +633,17 @@ describe("matchCharge and unmatchCharge", () => {
   });
 });
 
-describe("countExpenses", () => {
-  it("counts with the same scope and filters as the list", async () => {
-    m.prisma.expense.count.mockResolvedValue(7);
-    expect(await countExpenses(core, "all", { cardId: "c1", limit: 50, offset: 100 })).toBe(7);
-    expect(m.prisma.expense.count).toHaveBeenCalledWith({ where: { AND: [{}, { cardId: "c1" }] } });
+describe("countExpensesByStatus", () => {
+  it("counts with the same scope and filters as the list, minus the status", async () => {
+    m.prisma.expense.groupBy.mockResolvedValue([{ status: "PAID", _count: { _all: 7 } }]);
+    expect(await countExpensesByStatus(core, "all", { cardId: "c1", status: ["PAID"], limit: 50, offset: 100 })).toEqual({
+      DRAFT: 0, SUBMITTED: 0, RETURNED: 0, APPROVED: 0, PAID: 7,
+    });
+    expect(m.prisma.expense.groupBy.mock.calls[0]![0].where).toEqual({ AND: [{}, { cardId: "c1" }] });
   });
   it("keeps the all scope away from plain members", async () => {
-    expect(await code(countExpenses(filer, "all"))).toBe("forbidden");
-    expect(m.prisma.expense.count).not.toHaveBeenCalled();
+    expect(await code(countExpensesByStatus(filer, "all"))).toBe("forbidden");
+    expect(m.prisma.expense.groupBy).not.toHaveBeenCalled();
   });
 });
 

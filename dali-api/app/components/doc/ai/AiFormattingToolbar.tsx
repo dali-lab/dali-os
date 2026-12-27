@@ -113,25 +113,25 @@ function TouchBlockActions({ editor }: { editor: DocEditorInstance }) {
       <Components.FormattingToolbar.Button
         mainTooltip="Move block up"
         label="Move block up"
-        icon={<ArrowUp size={14} />}
+        icon={<ArrowUp className="size-icon-sm" />}
         onClick={() => editor.moveBlocksUp()}
       />
       <Components.FormattingToolbar.Button
         mainTooltip="Move block down"
         label="Move block down"
-        icon={<ArrowDown size={14} />}
+        icon={<ArrowDown className="size-icon-sm" />}
         onClick={() => editor.moveBlocksDown()}
       />
       <Components.FormattingToolbar.Button
         mainTooltip="Duplicate block"
         label="Duplicate block"
-        icon={<Copy size={14} />}
+        icon={<Copy className="size-icon-sm" />}
         onClick={duplicate}
       />
       <Components.FormattingToolbar.Button
         mainTooltip="Delete block"
         label="Delete block"
-        icon={<Trash2 size={14} />}
+        icon={<Trash2 className="size-icon-sm" />}
         onClick={remove}
       />
     </>

@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
@@ -37,12 +38,12 @@ export function CreateWebhookDialog({
   }, [created, onCreated]);
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} placement="top" containerClassName={modalCardClass("max-w-[480px]")}>
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} placement="top" containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId={titleId} title="Add a webhook" subtitle="DALI OS calls this address when one of the events you pick happens." onClose={onClose} />
       {!configured && (
-        <p role="alert" className="mb-4 rounded-os-item bg-os-amber/15 px-3 py-2 text-sm text-os-amber">
+        <Notice tone="warning" role="alert" className="mb-4">
           Webhooks aren't set up on this server yet, so none can be added. Ask an admin to finish setup.
-        </p>
+        </Notice>
       )}
       <fetcher.Form method="post" action={action} className={cn(chrome.formClass, "flex flex-col gap-5")}>
         <input type="hidden" name="intent" value="create-webhook" />
@@ -63,7 +64,7 @@ export function CreateWebhookDialog({
             {error}
           </p>
         )}
-        <ModalFooter onCancel={onClose} cancelDisabled={busy} className="mt-1">
+        <ModalFooter onCancel={onClose} cancelDisabled={busy}>
           <Button type="submit" disabled={busy || !configured || events.length === 0}>
             Add webhook
           </Button>

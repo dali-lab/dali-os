@@ -163,6 +163,7 @@ describe("filters", () => {
     expect(hasActiveFilters({ ...NO_FILTERS, owners: ["u1"] })).toBe(true);
     expect(hasActiveFilters({ ...NO_FILTERS, epic: "e1" })).toBe(true);
     expect(hasActiveFilters({ ...NO_FILTERS, query: "x" })).toBe(true);
+    expect(hasActiveFilters({ ...NO_FILTERS, query: "  " })).toBe(false);
     expect(hasActiveFilters({ ...NO_FILTERS, initiative: "e1" })).toBe(true);
   });
 
@@ -387,7 +388,7 @@ describe("display prefs", () => {
 describe("outreach filters", () => {
   it("reads initiative and search only on the outreach board", () => {
     const p = params("initiative=e1&q=%20ada%20&owner=a");
-    expect(parseFilters(p, "AlumniOutreach")).toMatchObject({ initiative: "e1", query: "ada", owners: ["a"] });
+    expect(parseFilters(p, "AlumniOutreach")).toMatchObject({ initiative: "e1", query: " ada ", owners: ["a"] });
     expect(parseFilters(p, "Standard")).toMatchObject({ initiative: null, query: "" });
   });
 
@@ -401,6 +402,12 @@ describe("outreach filters", () => {
     expect(p.has("q")).toBe(false);
   });
 
+  it("keeps a space at the end of a search, so the next word can follow it", () => {
+    const p = params("");
+    applyFiltersToParams(p, { ...NO_FILTERS, query: "Jane " });
+    expect(parseFilters(p, "AlumniOutreach").query).toBe("Jane ");
+  });
+
   it("narrows tasks to one initiative and to a title search", () => {
     const tasks = [
       task({ id: "a", epicId: "e1", title: "Ada Lovelace · Panelist" }),
@@ -409,6 +416,8 @@ describe("outreach filters", () => {
     const today = Date.UTC(2026, 10, 10);
     expect(applyFilters(tasks, { ...NO_FILTERS, initiative: "e2" }, today).map((t) => t.id)).toEqual(["b"]);
     expect(applyFilters(tasks, { ...NO_FILTERS, query: "LOVE" }, today).map((t) => t.id)).toEqual(["a"]);
+    expect(applyFilters(tasks, { ...NO_FILTERS, query: " love " }, today).map((t) => t.id)).toEqual(["a"]);
+    expect(applyFilters(tasks, { ...NO_FILTERS, query: " " }, today)).toHaveLength(tasks.length);
   });
 });
 

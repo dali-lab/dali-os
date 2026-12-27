@@ -95,7 +95,7 @@ describe("CE compliance modals", () => {
     expect(overlay).not.toBeNull();
     expect(overlay!.className).toContain("fixed");
     expect(overlay!.className).toContain("inset-0");
-    expect(overlay!.firstElementChild!.className).toContain("max-w-lg");
+    expect(overlay!.firstElementChild!.className).toContain("max-w-[480px]");
   });
 
   it("opens the reflection modal as a floating overlay", async () => {

@@ -109,11 +109,11 @@ describe("no initiatives", () => {
 });
 
 describe("empty status columns", () => {
-  it("renders all four status columns with a placeholder card in each empty one", async () => {
+  it("renders all four status columns and says each empty one is empty", async () => {
     await mount("/", [initiative]);
     expect(container.querySelectorAll("[data-testid=board-column]")).toHaveLength(4);
     expect(container.querySelectorAll("[data-empty-column]")).toHaveLength(3);
-    expect(container.textContent).not.toContain("No alumni");
+    for (const el of container.querySelectorAll("[data-empty-column]")) expect(el.textContent).toBe("No alumni");
   });
 
   it("keeps all four columns on a board with no cards when Show empty groups is off", async () => {
@@ -123,31 +123,25 @@ describe("empty status columns", () => {
 });
 
 describe("search and filters match nobody", () => {
-  it("names the query and clears it with Clear search", async () => {
-    await mount("/?q=zzz", [initiative]);
-    expect(container.textContent).toContain("No alumni match “zzz”");
-    expect(container.querySelector("[data-empty-state-art=search]")).not.toBeNull();
+  it.each([
+    ["?q=zzz", "No alumni match “zzz”"],
+    ["?q=zzz%20", "No alumni match “zzz”"],
+    ["?initiative=missing", "No alumni match these filters"],
+    ["?q=zzz&initiative=missing", "No alumni match “zzz”"],
+  ])("clears %s and shows the board again", async (search, title) => {
+    await mount(`/${search}`, [initiative]);
+    expect(container.textContent).toContain(title);
+    expect(container.querySelector("[data-no-results]")).not.toBeNull();
     expect(container.querySelector("[data-view=board]")).toBeNull();
-    expect(buttonByText("Clear filters")).toBeUndefined();
-    await click(buttonByText("Clear search")!);
-    expect(params().get("q")).toBeNull();
-    expect(container.querySelector("[data-view=board]")).not.toBeNull();
-  });
-
-  it("uses the filters title with only Clear filters when no query is set", async () => {
-    await mount("/?initiative=missing", [initiative]);
-    expect(container.textContent).toContain("No alumni match these filters");
-    expect(buttonByText("Clear search")).toBeUndefined();
     await click(buttonByText("Clear filters")!);
+    expect(params().get("q")).toBeNull();
     expect(params().get("initiative")).toBeNull();
     expect(container.querySelector("[data-view=board]")).not.toBeNull();
   });
 
-  it("offers both actions when a query and a filter are on, and shows the list the same way", async () => {
+  it("shows in the list view too", async () => {
     await mount("/?view=list&q=zzz&initiative=missing", [initiative]);
-    expect(container.textContent).toContain("No alumni match “zzz”");
-    expect(buttonByText("Clear search")).toBeDefined();
-    expect(buttonByText("Clear filters")).toBeDefined();
+    expect(container.querySelector("[data-no-results]")).not.toBeNull();
     expect(container.querySelector("[data-view=list]")).toBeNull();
   });
 
@@ -163,11 +157,11 @@ describe("grouped by initiative or owner with no alumni yet", () => {
   const bare: OutreachInitiative = { ...initiative, id: "e3", title: "Boston weekend", roles: [] };
   const columns = () => [...container.querySelectorAll("[data-testid=board-column]")];
 
-  it("keeps a column per initiative, with open roles, placeholders and No roles yet", async () => {
+  it("keeps a column per initiative, with open roles, No alumni and No roles yet", async () => {
     await mount("/?group=initiative", [initiative, open, bare], []);
     expect(columns()).toHaveLength(3);
     expect(container.textContent).toContain("Mentor · 6 open");
-    expect(container.querySelectorAll("[data-empty-column]")).toHaveLength(2);
+    expect(container.querySelectorAll("[data-empty-column]")).toHaveLength(1);
     expect(container.querySelectorAll("[data-no-roles]")).toHaveLength(1);
     expect(columns().find((c) => c.textContent?.includes("Boston weekend"))!.textContent).toContain("No roles yet");
   });
@@ -185,7 +179,7 @@ describe("grouped by initiative or owner with no alumni yet", () => {
     expect(columns()[0]!.textContent).toContain("Mentor · 6 open");
   });
 
-  it("shows No owner as a placeholder when every role is filled", async () => {
+  it("says No owner is empty when every role is filled", async () => {
     await mount("/?group=owner", [initiative], []);
     expect(columns()).toHaveLength(1);
     expect(container.querySelectorAll("[data-empty-column]")).toHaveLength(1);

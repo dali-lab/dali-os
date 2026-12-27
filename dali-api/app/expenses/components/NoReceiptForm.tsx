@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ModalCancel } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { FormField } from "~/components/ui/FormField";
@@ -91,9 +92,9 @@ export function NoReceiptForm({
   return (
     <div className="os-form flex flex-col gap-4">
       {charge && (
-        <div className="flex flex-col gap-0.5 rounded-os-card bg-os-well p-4">
+        <div className="flex flex-col gap-0.5 rounded-os-card bg-popover p-4 border border-border">
           <p className="font-mono text-sm text-foreground">{charge.merchant}</p>
-          <p className="text-xs text-os-grey">
+          <p className="text-xs text-muted-foreground">
             {formatDay(charge.postedAt)} · {formatCents(charge.amountCents)} · {charge.cardNickname}
             {charge.cardLast4 ? ` ··${charge.cardLast4}` : ""}
           </p>
@@ -102,7 +103,7 @@ export function NoReceiptForm({
 
       <div className="flex flex-col gap-2 rounded-os-card border border-dashed border-os-container-hi p-4 opacity-70">
         <p className="text-sm font-medium text-foreground">Found it after all?</p>
-        <p className="text-xs text-os-grey">Add the receipt and the details fill in automatically.</p>
+        <p className="text-xs text-muted-foreground">Add the receipt and the details fill in automatically.</p>
         <input
           ref={picker}
           type="file"
@@ -117,7 +118,7 @@ export function NoReceiptForm({
           }}
         />
         <div>
-          <Button variant="secondary" size="sm" onClick={() => picker.current?.click()}>
+          <Button variant="secondary" onClick={() => picker.current?.click()}>
             Choose files
           </Button>
         </div>
@@ -167,7 +168,7 @@ export function NoReceiptForm({
         </p>
       )}
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
+        <ModalCancel onCancel={onCancel} />
         <Button
           disabled={busy || !noReceipt}
           onClick={() => {

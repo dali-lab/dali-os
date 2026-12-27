@@ -47,6 +47,8 @@ import { getUserRoles } from "~/lib/roles";
 import { latestRecordingFor } from "~/calendar/lib/meeting-recording.server";
 import { loader } from "../documents.$pageId";
 
+vi.setSystemTime(new Date("2026-10-15T16:00:00Z"));
+
 const db = prisma as any;
 const LOCATION = {
   scopeId: "projects",
@@ -125,7 +127,7 @@ describe("documents.$pageId loader location line", () => {
     db.page.findUnique.mockResolvedValue(page({ title: "" }));
     vi.mocked(getPageAccess).mockResolvedValue(access(true) as any);
 
-    expect((await call()).noteLocation.tabLabel).toBe("Oct 14, 2026");
+    expect((await call()).noteLocation.tabLabel).toBe("Oct 14");
   });
 
   it("labels a tab that is not a meeting note with its title", async () => {

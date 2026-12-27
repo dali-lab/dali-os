@@ -1,3 +1,6 @@
+import { PageTitle } from "~/components/PageTitle";
+import { Users } from "lucide-react";
+import { FilterBar, choiceFilter } from "~/components/FilterBar";
 import { data, useFetcher, useLoaderData, useSearchParams } from "react-router";
 import { Plus, Trash2 } from "lucide-react";
 import type { Route } from "./+types/feedback";
@@ -34,7 +37,6 @@ import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Pill } from "~/components/ui/Pill";
-import { Segmented } from "~/components/ui/Segmented";
 import { IconButton } from "~/components/ui/IconButton";
 import { PostComments } from "~/components/PostComments";
 import { ReactionBar, useReactionToggle } from "~/components/ReactionBar";
@@ -176,11 +178,11 @@ function Byline({
     <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
       <span className="font-semibold text-foreground">{name}</span>
       {alum && (
-        <Pill size="xs" tone="accent">
+        <Pill dot="active">
           Alum
         </Pill>
       )}
-      <span className="text-xs text-os-grey" suppressHydrationWarning>
+      <span className="text-xs text-muted-foreground" suppressHydrationWarning>
         {relativeTime(at)}
       </span>
       {pagePath && <span className="truncate text-xs text-os-muted">on {pagePath}</span>}
@@ -218,7 +220,7 @@ function PostCard({ post, tagAlumni }: { post: Post; tagAlumni: boolean }) {
             pagePath={post.pagePath}
             alum={tagAlumni && post.alumni}
           />
-          <p className="mt-1 whitespace-pre-wrap break-words text-[15px] text-foreground">
+          <p className="mt-1 whitespace-pre-wrap break-words text-base text-foreground">
             {post.body}
           </p>
         </div>
@@ -231,7 +233,7 @@ function PostCard({ post, tagAlumni }: { post: Post; tagAlumni: boolean }) {
           href={post.screenshotUrl}
           target="_blank"
           rel="noreferrer"
-          className="block overflow-hidden rounded-os-item border border-os-container bg-os-well"
+          className="block overflow-hidden rounded-os-item border border-border bg-os-well"
         >
           <img
             src={post.screenshotUrl}
@@ -247,12 +249,6 @@ function PostCard({ post, tagAlumni }: { post: Post; tagAlumni: boolean }) {
   );
 }
 
-const SOURCE_OPTIONS: { value: FeedbackSource; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "members", label: "Members" },
-  { value: "alumni", label: "Alumni" },
-];
-
 export default function FeedbackFeed() {
   const { items, nextCursor, alumniView, source } = useLoaderData<typeof loader>();
   const [, setParams] = useSearchParams();
@@ -260,22 +256,33 @@ export default function FeedbackFeed() {
   const composer = useFeedbackComposer({ pagePath: "", fetcherKey: "os-feedback-create-page" });
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex max-w-3xl items-center justify-end gap-4">
-        <h1 className="sr-only">Feature requests</h1>
-        <div className="flex shrink-0 items-center gap-3">
-          {!alumniView && (
-            <Segmented
-              ariaLabel="Show requests from"
-              value={source}
-              onChange={(next) => setParams(next === "all" ? {} : { from: next }, { replace: true })}
-              options={SOURCE_OPTIONS}
-            />
-          )}
-          <Button onClick={composer.compose} className="shrink-0">
-            <Plus className="h-4 w-4" aria-hidden />
-            New request
-          </Button>
-        </div>
+      <PageTitle hidden>Feature requests</PageTitle>
+      <div className="max-w-reading">
+        <FilterBar
+          columns={
+            alumniView
+              ? []
+              : [
+                  choiceFilter({
+                    key: "from",
+                    label: "From",
+                    icon: Users,
+                    value: source === "all" ? null : source,
+                    options: [
+                      { value: "members", label: "Members" },
+                      { value: "alumni", label: "Alumni" },
+                    ],
+                    onChange: (next) => setParams(next ? { from: next } : {}, { replace: true }),
+                  }),
+                ]
+          }
+          end={
+            <Button onClick={composer.compose}>
+              <Plus className="size-icon" aria-hidden />
+              New request
+            </Button>
+          }
+        />
       </div>
       <Feed key={source} items={items} nextCursor={nextCursor} source={source} tagAlumni={!alumniView} />
       {composer.ui}
@@ -309,7 +316,7 @@ function Feed({
     );
   }
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex max-w-reading flex-col gap-4">
       {posts.map((post) => (
         <PostCard key={post.id} post={post} tagAlumni={tagAlumni} />
       ))}

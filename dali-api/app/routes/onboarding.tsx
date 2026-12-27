@@ -60,7 +60,7 @@ export default function OnboardingPage() {
   useOsShellRoot(true);
   const { form, userId } = useLoaderData<typeof loader>();
   return (
-    <div className="os-shell min-h-screen bg-os-bg text-foreground">
+    <div className="os-shell min-h-screen bg-background text-foreground">
       <MemberFormShell>
         {form ? (
           <MemberFormFillView data={form} saveProgress progressUserId={userId} />

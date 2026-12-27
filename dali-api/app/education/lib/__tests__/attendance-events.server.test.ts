@@ -110,7 +110,7 @@ describe("setSessionCheckInOpen", () => {
   const args = { offeringId: "off-1", sessionId: "s1", open: true, actorId: "ins-1" };
 
   it("emits session.updated for the check-in field", async () => {
-    m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1" });
+    m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1", endsAt: new Date(Date.now() + 3_600_000) });
     expect(await setSessionCheckInOpen({ ...args, request })).toEqual({ ok: true });
     expect(m.educationSession.update.mock.calls[0][0].data.checkInOpenAt).toBeInstanceOf(Date);
     expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
@@ -122,8 +122,19 @@ describe("setSessionCheckInOpen", () => {
     });
   });
 
+  it("won't open once the session is over and its grace has run out, but can still close", async () => {
+    const endsAt = new Date(Date.now() - 31 * 60_000);
+    m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1", endsAt });
+    expect(await setSessionCheckInOpen(args)).toEqual({ error: "This session has ended.", status: 400 });
+    expect(m.educationSession.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+    expect(await setSessionCheckInOpen({ ...args, open: false })).toEqual({ ok: true });
+    m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1", endsAt: new Date(Date.now() - 29 * 60_000) });
+    expect(await setSessionCheckInOpen(args)).toEqual({ ok: true });
+  });
+
   it("closing clears the timestamp, and refuses non-managers or a foreign session without emitting", async () => {
-    m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1" });
+    m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1", endsAt: new Date(Date.now() + 3_600_000) });
     await setSessionCheckInOpen({ ...args, open: false });
     expect(m.educationSession.update.mock.calls[0][0].data).toEqual({ checkInOpenAt: null });
     vi.mocked(emit).mockClear();
@@ -136,7 +147,7 @@ describe("setSessionCheckInOpen", () => {
   });
 
   it("emits nothing when the update throws", async () => {
-    m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1" });
+    m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1", endsAt: new Date(Date.now() + 3_600_000) });
     m.educationSession.update.mockRejectedValueOnce(new Error("db"));
     await expect(setSessionCheckInOpen(args)).rejects.toThrow("db");
     expect(emit).not.toHaveBeenCalled();
@@ -175,6 +186,8 @@ describe("getAttendanceMatrix", () => {
       { applicationId: "app-1", sessionId: "s3", status: "Present" },
     ]);
     const out = await getAttendanceMatrix("off-1");
-    expect(out.students[0]).toMatchObject({ applicationId: "app-1", attended: 2 });
+    expect(out.students[0]).toMatchObject({ applicationId: "app-1", attended: 2, unmarked: 0 });
+    m.educationAttendance.findMany.mockResolvedValue([{ applicationId: "app-1", sessionId: "s1", status: "Absent" }]);
+    expect((await getAttendanceMatrix("off-1")).students[0]).toMatchObject({ attended: 0, unmarked: 1 });
   });
 });

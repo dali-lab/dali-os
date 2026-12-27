@@ -76,6 +76,6 @@ describe("PartnerSurveyForm", () => {
     render({ serverError: "This survey was already submitted." });
     const alert = container.querySelector('[role="alert"]')!;
     expect(alert.textContent).toBe("This survey was already submitted.");
-    expect(alert.className).toContain("text-destructive");
+    expect(alert.getAttribute("data-notice")).toBe("danger");
   });
 });

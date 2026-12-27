@@ -301,7 +301,7 @@ export async function handleInternalCyclePortalAction(
                 ? "Every domain you picked has closed. Pick an open domain to submit."
                 : showDomainPicker
                   ? "Select at least one target domain before submitting."
-                  : "This cycle is not configured — no target to apply to.",
+                  : "This cycle isn't set up yet, so there is nothing to apply to.",
           },
           { status: 400 },
         );
@@ -332,6 +332,15 @@ export async function handleInternalCyclePortalAction(
     });
 
     if (intent === "submit") {
+      await prisma.domainApplication.updateMany({
+        where: {
+          applicationId: application.id,
+          selected: true,
+          domainId: { in: selectedDomainIds },
+          submittedAt: null,
+        },
+        data: { submittedAt: new Date() },
+      });
       await submitApplication({
         applicationId: application.id,
         cycleId: active.id,

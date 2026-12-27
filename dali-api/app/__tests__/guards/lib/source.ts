@@ -35,6 +35,16 @@ export function readAppFile(appPath: string): string {
   return text;
 }
 
+export type AppFile = { f: string; src: string };
+
+let appFiles: AppFile[] | undefined;
+
+/** The app's `.ts` and `.tsx` sources with their text, read once per test file. */
+export function appFilesWithText(ext = /\.tsx?$/, skip = /^$/): AppFile[] {
+  appFiles ??= appSourceFiles().map((f) => ({ f, src: readAppFile(f) }));
+  return appFiles.filter(({ f }) => ext.test(f) && !skip.test(f));
+}
+
 const astCache = new Map<string, ts.SourceFile>();
 
 export function parseAppFile(appPath: string): ts.SourceFile {

@@ -108,7 +108,7 @@ describe("PaperworkPage term rows on a phone", () => {
     const row = section(c, "This term")!.querySelector("li")!;
     expect(classes(row)).toEqual(expect.arrayContaining(["flex-wrap", "sm:flex-nowrap"]));
     const title = Array.from(row.children).find((el) => el.textContent === "Week 5 developer feedback form")!;
-    expect(classes(title)).toEqual(expect.arrayContaining(["basis-[calc(100%-2rem)]", "sm:basis-auto", "truncate"]));
+    expect(classes(title)).toEqual(expect.arrayContaining(["basis-[calc(100%-3rem)]", "sm:basis-auto", "truncate"]));
     const status = Array.from(row.children).find((el) => el.textContent === "To do")!;
     const action = link(row, "Open form")!;
     for (const el of [status, action]) {

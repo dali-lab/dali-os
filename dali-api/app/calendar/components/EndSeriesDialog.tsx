@@ -1,3 +1,4 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { useEffect, useState } from "react";
 import { useRevalidator } from "react-router";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
@@ -70,7 +71,7 @@ export function EndSeriesDialog({ meetingId, onClose }: { meetingId: string; onC
         onClose={onClose}
       />
       {!preview ? (
-        <p className="text-sm text-muted-foreground">{error ?? "Loading…"}</p>
+        error ? <p className="text-sm text-destructive">{error}</p> : <SkeletonText lines={3} label="Loading series" />
       ) : (
         <div className="flex flex-col gap-3">
           {preview.termCode && (
@@ -107,8 +108,8 @@ export function EndSeriesDialog({ meetingId, onClose }: { meetingId: string; onC
         </div>
       )}
       <ModalFooter onCancel={onClose}>
-        <Button disabled={!canSubmit} onClick={() => void submit()}>
-          {saving ? "Ending…" : "End series"}
+        <Button pending={saving} disabled={!canSubmit} onClick={() => void submit()}>
+          End series
         </Button>
       </ModalFooter>
     </Modal>

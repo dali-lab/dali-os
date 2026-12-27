@@ -2,8 +2,10 @@
 // declares which flags exist; the FeatureFlag row is authoritative for
 // targeting once saved.
 
+import { FilterBar, filterCountText } from "~/components/FilterBar";
 import { ToggleChip } from "~/components/ui/ToggleChip";
 import { redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { useDialog } from "~/components/ui/dialog";
@@ -17,11 +19,10 @@ import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin, currentTermMemberWhere } from "~/lib/roles";
 import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
-import { fullName } from "~/lib/display";
+import { fullName, formatDateShort } from "~/lib/display";
 import { cn } from "~/lib/cn";
 import { ROLE_TARGETS, type RoleTarget } from "~/lib/feature-flags";
 import { listFlagsForAdmin, type AdminFlagView } from "~/lib/feature-flags.server";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { Toggle } from "~/components/ui/Toggle";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Radio } from "~/components/ui/Radio";
@@ -108,7 +109,7 @@ export function matchesFlagQuery(
 
 function formatUpdated(iso: string | undefined): string {
   if (!iso) return "Default";
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return formatDateShort(iso);
 }
 
 const sameSet = (a: readonly string[], b: readonly string[]) =>
@@ -207,7 +208,7 @@ function FlagRow({
   const panelId = `flag-${flag.key}-editor`;
 
   return (
-    <li className={cn(!first && "border-t border-os-container/70")}>
+    <li className={cn(!first && "border-t border-border")}>
       <div className="flex items-center gap-4 px-6 py-4">
         <button
           type="button"
@@ -218,7 +219,7 @@ function FlagRow({
         >
           <ChevronDown
             className={cn(
-              "mt-0.5 h-4 w-4 shrink-0 text-os-muted transition-transform",
+              "mt-0.5 size-icon shrink-0 text-os-muted transition-transform",
               !open && "-rotate-90",
             )}
             aria-hidden
@@ -229,7 +230,7 @@ function FlagRow({
               <Pill tone={enabled ? "ok" : "idle"}>{flagTargetSummary({ ...flag, enabled })}</Pill>
               {variantLabel && <Pill>{variantLabel}</Pill>}
             </span>
-            <span className="mt-0.5 block text-sm text-os-grey">
+            <span className="mt-0.5 block text-sm text-muted-foreground">
               <span className="font-medium text-foreground">{flag.label}</span>
               {flag.description && <> · {flag.description}</>}
             </span>
@@ -251,7 +252,7 @@ function FlagRow({
       {open && (
         <div
           id={panelId}
-          className="flex flex-col gap-5 border-t border-os-container/70 px-6 py-5 sm:pl-13"
+          className="flex flex-col gap-5 border-t border-border px-6 py-5 sm:pl-13"
         >
           {!enabled && (
             <p className={bodyText}>
@@ -273,7 +274,7 @@ function FlagRow({
                     description={v.description}
                     className={cn(
                       "rounded-os-item border px-3 py-2.5",
-                      variant === v.value ? "border-os-accent bg-os-accent/5" : "border-os-container",
+                      variant === v.value ? "border-os-accent-ink bg-os-accent-ink/5" : "border-border",
                     )}
                   />
                 ))}
@@ -327,7 +328,7 @@ function FlagRow({
                 return (
                   <span
                     key={id}
-                    className="inline-flex items-center gap-1 rounded-full border border-os-container py-1 pl-3 pr-1 text-sm text-foreground"
+                    className="inline-flex items-center gap-1 rounded-full border border-border py-1 pl-3 pr-1 text-sm text-foreground"
                   >
                     {name}
                     <Tooltip content="Remove">
@@ -335,9 +336,9 @@ function FlagRow({
                         type="button"
                         onClick={() => setUserIds((prev) => prev.filter((x) => x !== id))}
                         aria-label={`Remove ${name}`}
-                        className="rounded-full p-0.5 text-os-muted transition-colors hover:bg-os-container hover:text-foreground"
+                        className="rounded-full p-0.5 text-os-muted transition-colors hover:bg-muted hover:text-foreground"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X className="size-icon-sm" />
                       </button>
                     </Tooltip>
                   </span>
@@ -356,11 +357,10 @@ function FlagRow({
           </div>
 
           <div className="flex items-center gap-3">
-            <Button variant="primary" size="sm" type="button"
+            <Button pending={save.fetcher.state !== "idle"} variant="primary" type="button"
               disabled={busy || !dirty}
-              onClick={saveDraft}
-              className="disabled:cursor-not-allowed disabled:opacity-50">
-              {save.fetcher.state !== "idle" ? "Saving…" : "Save"}
+              onClick={saveDraft}>
+              Save
             </Button>
             {error && <span className="text-xs text-destructive">{error}</span>}
             {justSaved && <span className="text-xs text-os-green">Saved</span>}
@@ -374,26 +374,20 @@ function FlagRow({
 export default function AdminFeatureFlags() {
   const { flags, members, updatedAt } = useLoaderData<typeof loader>();
   const { panel, bodyText } = useOsChrome();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const visible = flags.filter((f) => matchesFlagQuery(f, query));
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader section="platform" />
-      <div className="-mt-2 flex flex-col gap-4">
-        <p className={cn(bodyText, "max-w-3xl")}>
-          A flag is on for a user when its switch is on and any target matches: everyone, a listed role,
-          or a named person. Turn the switch off to turn it off for everyone at once. Open a flag to
-          choose who gets it.
-        </p>
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search flags"
-          aria-label="Search flags"
-          containerClassName="md:w-80"
+        <FilterBar
+          search={{ value: query, onChange: setQuery, placeholder: "Search flags" }}
+          columns={[]}
+          count={filterCountText(visible.length, flags.length, ["flag", "flags"])}
+          end={
+            <InfoTip content="A flag is on for someone when its switch is on and any target matches: everyone, a role they have, or their name. Turn the switch off to turn it off for everyone at once." />
+          }
         />
-      </div>
       <ul className={panel}>
         {visible.map((flag, i) => (
           <FlagRow
@@ -406,7 +400,7 @@ export default function AdminFeatureFlags() {
         ))}
         {visible.length === 0 && (
           <li>
-            <FeatureFlagsEmpty hasFlags={flags.length > 0} query={query} />
+            <FeatureFlagsEmpty hasFlags={flags.length > 0} query={query} onClear={() => setQuery("")} />
           </li>
         )}
       </ul>

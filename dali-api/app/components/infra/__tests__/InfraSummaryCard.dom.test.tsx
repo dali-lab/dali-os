@@ -29,7 +29,7 @@ describe("InfraSummaryCard", () => {
     expect(text()).toContain("$17.28 this month · $122.37 last month");
     expect(text()).toContain("Fly 5 of 6 · Vaultwarden 4 of 6 have access");
     expect(document.body.querySelector("a")?.getAttribute("href")).toBe("/projects/p1/infrastructure");
-    expect(document.body.querySelector("a")?.textContent).toBe("View →");
+    expect(document.body.querySelector("a")?.textContent).toBe("View");
   });
 
   it("leaves out the access line and cost a member or a database-only project doesn't have", async () => {

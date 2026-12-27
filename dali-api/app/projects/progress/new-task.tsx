@@ -10,21 +10,25 @@ export type NewTaskSeed = {
   offeringId?: string | null;
 };
 
-type NewTaskState = { open: boolean; seed: NewTaskSeed; nonce: number };
+export type CreateKind = "task" | "story" | "epic";
+
+type NewTaskState = { open: boolean; kind: CreateKind; seed: NewTaskSeed; nonce: number };
 
 type NewTaskContextValue = {
   state: NewTaskState;
   open: (seed?: NewTaskSeed) => void;
+  openPlan: (kind: "story" | "epic") => void;
   close: () => void;
 };
 
 const NewTaskContext = createContext<NewTaskContextValue | null>(null);
 
 export function NewTaskProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<NewTaskState>({ open: false, seed: {}, nonce: 0 });
-  const open = useCallback((seed: NewTaskSeed = {}) => setState((s) => ({ open: true, seed, nonce: s.nonce + 1 })), []);
+  const [state, setState] = useState<NewTaskState>({ open: false, kind: "task", seed: {}, nonce: 0 });
+  const open = useCallback((seed: NewTaskSeed = {}) => setState((s) => ({ open: true, kind: "task", seed, nonce: s.nonce + 1 })), []);
+  const openPlan = useCallback((kind: "story" | "epic") => setState((s) => ({ open: true, kind, seed: {}, nonce: s.nonce + 1 })), []);
   const close = useCallback(() => setState((s) => ({ ...s, open: false })), []);
-  const value = useMemo(() => ({ state, open, close }), [state, open, close]);
+  const value = useMemo(() => ({ state, open, openPlan, close }), [state, open, openPlan, close]);
   return <NewTaskContext.Provider value={value}>{children}</NewTaskContext.Provider>;
 }
 

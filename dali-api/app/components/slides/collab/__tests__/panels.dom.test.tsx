@@ -19,13 +19,13 @@ const h = vi.hoisted(() => ({
   stage: null as null | { freeform: { selection: string[]; editingId: string | null; onSelect: (ids: string[]) => void; onActivate: (id: string, p: { x: number; y: number }) => void; handlers: { format: (id: string) => void } } },
 }));
 
+vi.mock("~/components/drive/ItemMenu", () => ({ ItemMenu: () => null }));
 vi.mock("@blocknote/shadcn/style.css", () => ({}));
 vi.mock("~/components/doc/theme.css", () => ({}));
 vi.mock("../slide-editor.css", () => ({}));
 vi.mock("react-router", () => ({ useRevalidator: () => ({ revalidate: vi.fn() }) }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ info: vi.fn(), error: vi.fn() }) }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn(async () => true) }) }));
-vi.mock("../PdfMenuItems", () => ({ DeckPdfMenuItems: () => null }));
 vi.mock("~/components/shell/page-bar-slot", () => ({ pageBarTextButton: () => "", PageBarTitle: () => null, PageBarMenuItems: () => null, PageBarPortal: () => null }));
 vi.mock("~/components/ui/floating", () => ({ Menu: { Item: () => null } }));
 vi.mock("~/components/doc-chrome/PageTitleHeader", () => ({ PageTitleHeader: () => null }));

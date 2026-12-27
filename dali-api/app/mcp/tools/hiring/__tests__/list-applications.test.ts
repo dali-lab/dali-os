@@ -27,6 +27,12 @@ vi.mock("~/lib/roles", async (orig) => {
   return { ...real, getUserRoles: vi.fn(), hasCycleAccess: vi.fn() };
 });
 
+vi.mock("~/hiring/lib/confidentiality", async (orig) => ({
+  ...(await orig<typeof import("~/hiring/lib/confidentiality")>()),
+  getCycleConfidentialityState: vi.fn(),
+}));
+
+import { getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { prisma } from "~/lib/db.server";
 import { getUserRoles, hasCycleAccess } from "~/lib/roles";
 import { LIST_APPLICATIONS_TOOL, runListApplications } from "../list-applications";
@@ -66,6 +72,8 @@ const fakeApp = {
   domainId: "dom1",
   domain: { displayName: "Design", name: "design" },
   challengeVersion: null,
+  submittedAt: new Date("2026-09-15"),
+  closureReason: null,
   application: {
     id: "app1",
     user: { firstName: "Alice", lastName: "Smith" },
@@ -81,6 +89,8 @@ function makeApp(opts: { daId: string; appId: string; first: string; last: strin
     id: opts.daId,
     domainId: opts.domainId ?? "dom1",
     domain: { displayName: opts.domain ?? "Design", name: "design" },
+    submittedAt: new Date("2026-09-15") as Date | null,
+    closureReason: null as string | null,
     application: {
       id: opts.appId,
       user: { firstName: opts.first, lastName: opts.last },
@@ -90,7 +100,7 @@ function makeApp(opts: { daId: string; appId: string; first: string; last: strin
   };
 }
 
-type Row = { applicationId: string; applicantName: string | null; domain: string | null };
+type Row = { submittedAt?: string | null; applicationId: string; applicantName: string | null; domain: string | null };
 
 function setupBlindCycle(opts: {
   listed: ReturnType<typeof makeApp>[];
@@ -127,6 +137,7 @@ async function list(input: Parameters<typeof runListApplications>[1] = { cycleId
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getCycleConfidentialityState).mockResolvedValue({ status: "signed", activeVersionId: "v1", exempt: false });
   mockPrisma.domainApplication.findMany.mockReset().mockResolvedValue([]);
   mockPrisma.applicationCycle.findUniqueOrThrow.mockReset().mockResolvedValue(namedCycle);
   mockPrisma.application.findMany.mockReset().mockResolvedValue([]);
@@ -178,6 +189,19 @@ describe("list_applications", () => {
     await expect(
       runListApplications("u1", { cycleId: "cy1" }),
     ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it.each([
+    { status: "unsigned", activeVersionId: "v1", exempt: false },
+    { status: "no_agreement", activeVersionId: null, exempt: false },
+  ] as const)("refuses a reviewer whose agreement is $status, without reading applications", async (state) => {
+    mockPrisma.applicationCycle.findUnique.mockResolvedValue({ id: "cy1" });
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(getUserRoles).mockResolvedValue(reviewerRoles);
+    vi.mocked(getCycleConfidentialityState).mockResolvedValue(state);
+    await expect(runListApplications("u1", { cycleId: "cy1" })).rejects.toMatchObject({ status: 403 });
+    expect(getCycleConfidentialityState).toHaveBeenCalledWith("u1", "cy1");
+    expect(mockPrisma.domainApplication.findMany).not.toHaveBeenCalled();
   });
 
   it("returns all apps for a Core user", async () => {
@@ -410,6 +434,34 @@ describe("list_applications paging", () => {
     expect(first.applications.map((r) => r.applicantName)).toEqual(["Applicant 1"]);
     const second = await run({ limit: 1, cursor: first.page.nextCursor! });
     expect(second.applications.map((r) => r.applicantName)).toEqual(["Applicant 2"]);
+  });
+
+  it("reads each domain's own state, so an unsent one is a draft and a withdrawn one is withdrawn", async () => {
+    const row = (daId: string, over: object) => ({ ...makeApp({ daId, appId: "app1", first: "Ada", last: "Test" }), ...over });
+    mockPrisma.domainApplication.findMany.mockResolvedValue([
+      row("da1", { submittedAt: new Date("2026-09-20") }),
+      row("da2", { submittedAt: null }),
+      row("da3", { closureReason: "WithdrawnByApplicant" }),
+    ]);
+    const all = (await run({})).applications as unknown as { domainApplicationId: string; status: string; submittedAt: string | null }[];
+    expect(all.map((r) => [r.domainApplicationId, r.status, r.submittedAt])).toEqual([
+      ["da1", "Submitted", "2026-09-20T00:00:00.000Z"],
+      ["da2", "Draft", null],
+      ["da3", "Withdrawn", "2026-09-15T00:00:00.000Z"],
+    ]);
+    const only = (await run({ status: "Submitted" })).applications as unknown as { domainApplicationId: string }[];
+    expect(only.map((r) => r.domainApplicationId)).toEqual(["da1"]);
+  });
+
+  it("gives no submitted date for a reopened application until it is sent again", async () => {
+    const reopened = makeApp({ daId: "da1", appId: "app1", first: "Ada", last: "Test" });
+    reopened.application.statusUpdates = ["Submitted", "Withdrawn", "Draft"].map((newStatus, i) => ({
+      newStatus,
+      createdAt: new Date(Date.UTC(2026, 8, i + 1)),
+    })).reverse();
+    mockPrisma.domainApplication.findMany.mockResolvedValue([reopened]);
+    const out = await run({});
+    expect(out.applications[0].submittedAt).toBeNull();
   });
 
   it("counts only the reviewer's scoped and status-filtered rows in total", async () => {

@@ -8,15 +8,29 @@ const dialog = { confirm };
 vi.mock("react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
   useRevalidator: () => ({ revalidate: vi.fn(), state: "idle" }),
-  useSearchParams: () => [new URLSearchParams(), vi.fn()],
 }));
+vi.mock("~/hooks/useQueuedSearchParams", () => ({ useQueuedSearchParams: () => [new URLSearchParams(), vi.fn()] }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => dialog }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 vi.mock("~/hooks/useEventStream", () => ({ useEventStream: () => {} }));
 vi.mock("~/components/side-panel/use-side-panel", () => ({ useRecordPanel: () => ({ open: vi.fn() }) }));
 vi.mock("../BidSidePanel", () => ({ BidSidePanel: () => null }));
-vi.mock("../AddMemberFlow", () => ({ AddMemberFlow: () => null }));
-vi.mock("../StaffingFilters", () => ({ StaffingFilters: () => null }));
+const addFlow = vi.hoisted(() => ({
+  props: null as null | { members: { userId: string }[]; onStaffToProject: (userId: string, projectId: string) => void },
+}));
+vi.mock("../AddMemberFlow", () => ({
+  AddMemberFlow: (props: NonNullable<typeof addFlow.props>) => {
+    addFlow.props = props;
+    return null;
+  },
+}));
+const filters = vi.hoisted(() => ({ props: null as null | { search: { onChange: (v: string) => void } } }));
+vi.mock("../StaffingFilters", () => ({
+  StaffingFilters: (props: { search: { onChange: (v: string) => void }; end: React.ReactNode }) => {
+    filters.props = props;
+    return props.end;
+  },
+}));
 vi.mock("../TermSetup", () => ({ TermSetup: () => null }));
 vi.mock("../FinalizeModal", () => ({ FinalizeModal: () => null }));
 vi.mock("../FinalizeAllModal", () => ({ FinalizeAllModal: () => null }));
@@ -45,7 +59,7 @@ const row = (userId: string, projectId: string, status: Assignment["status"]): A
 });
 const members = [member("u1", "Ada", "Lovelace"), member("u2", "Alan", "Turing")];
 
-function Board({ assignments, canManage = true }: { assignments: Assignment[]; canManage?: boolean }) {
+function Board({ assignments, canManage = true, outsideDomain }: { assignments: Assignment[]; canManage?: boolean; outsideDomain?: MemberInput[] }) {
   return (
     <StaffingBoard
       cycleId="c1"
@@ -58,6 +72,7 @@ function Board({ assignments, canManage = true }: { assignments: Assignment[]; c
         { id: "p2", name: "Beacon", status: "Active" },
       ]}
       members={members}
+      outsideDomain={outsideDomain}
       initialAssignments={assignments}
       cardOrder={NO_ORDER}
       projectNames={{ p1: "Atlas", p2: "Beacon" }}
@@ -192,11 +207,34 @@ describe("StaffingBoard columns", () => {
     expect(column("Beacon").textContent).toContain("No one placed yet.");
   });
 
+  it("says no one matches in a column and, when no column has anyone, offers to clear", async () => {
+    await mount([row("u1", "p1", "Confirmed"), row("u2", "p2", "Confirmed")]);
+    act(() => filters.props!.search.onChange("ada"));
+    expect(column("Beacon").textContent).toContain("No one here matches.");
+    act(() => filters.props!.search.onChange("zzz"));
+    expect(document.body.querySelector("[data-no-results]")!.textContent).toContain("No one matches");
+    act(() => [...document.body.querySelectorAll("button")].find((b) => b.textContent === "Clear filters")!.click());
+    expect(document.body.querySelector("[data-no-results]")).toBeNull();
+    expect(column("Atlas").textContent).toContain("Ada Lovelace");
+  });
+
   it("gives read-only viewers no controls", async () => {
     await act(async () => {
       renderDom(<Board assignments={[row("u1", "p1", "Proposed")]} canManage={false} />);
     });
     expect(column("Atlas").querySelectorAll("button")).toHaveLength(0);
     expect(document.body.textContent).not.toContain("Finalize projects");
+  });
+});
+
+describe("Add member while a domain filter is on", () => {
+  it("finds and places someone the filter hides, without a card for them", async () => {
+    const hidden = { ...member("u3", "Mary", "Jackson"), domainLevels: [{ domainId: "d2", domainName: "Design", level: "P2" as const }] };
+    await act(async () => void renderDom(<Board assignments={[]} outsideDomain={[hidden]} />));
+    expect(addFlow.props!.members.map((m) => m.userId)).toEqual(["u1", "u2", "u3"]);
+    expect(document.body.textContent).not.toContain("Mary Jackson");
+    await act(async () => addFlow.props!.onStaffToProject("u3", "p1"));
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(saves[0].body).toMatchObject({ userId: "u3", projectId: "p1" });
   });
 });

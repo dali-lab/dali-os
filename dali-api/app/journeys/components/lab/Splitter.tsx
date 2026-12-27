@@ -116,7 +116,7 @@ export function Splitter({
         onPointerCancel={onPointerUp}
         onKeyDown={onKeyDown}
         className={cn(
-          "relative shrink-0 touch-none bg-os-container transition-colors hover:bg-os-accent/70 focus-visible:bg-os-accent focus-visible:outline-none",
+          "relative shrink-0 touch-none bg-muted transition-colors hover:bg-os-accent/70 focus-visible:bg-os-accent focus-visible:outline-none",
           dragging && "bg-os-accent",
           horizontal ? "w-px cursor-col-resize" : "h-px cursor-row-resize",
         )}

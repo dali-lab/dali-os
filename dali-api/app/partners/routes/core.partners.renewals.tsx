@@ -1,3 +1,8 @@
+import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
+import { useMemo } from "react";
+import { UserRound } from "lucide-react";
+import { FilterBar, filterCountText, listFilter } from "~/components/FilterBar";
+import { matchesRenewal, NO_PI } from "../lib/partner-renewals";
 import { redirect, useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
@@ -6,9 +11,7 @@ import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, currentTerm } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
-import { TermFilter } from "~/components/TermFilter";
-import { PageRowControls } from "~/components/os-page";
-import { CalendarRange } from "lucide-react";
+import { TermPicker } from "~/components/TermPicker";
 import { RenewalsBoard } from "../components/RenewalsBoard";
 import {
   isMaintenancePlan,
@@ -28,7 +31,7 @@ import {
   setTermPi,
 } from "../lib/partner-renewals.server";
 
-export const handle = { hideBreadcrumbs: true, areaSubnav: true };
+export const handle = { ...partnerTabHandle("/core/partners/renewals"), areaSubnav: true };
 
 export const meta: Route.MetaFunction = () => [{ title: "Partner renewals · DALI OS" }];
 
@@ -165,33 +168,40 @@ export async function action({ request }: Route.ActionArgs) {
 export default function PartnersRenewals() {
   const data = useLoaderData<typeof loader>();
   const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
+  const [piParam, setPiParam] = useSearchParamState("pi");
+  const pis = useMemo(() => piParam.split(",").filter(Boolean), [piParam]);
   const { terms, termOptions, picked, decisionTerm, cards, domains, coreMembers, maintenancePrices } = data;
 
   return (
     <div className="flex flex-col gap-4">
-      <PageRowControls
-        controls={[
-          { kind: "search", key: "search", label: "Search renewals", value: query, onChange: setQuery },
-          ...(picked
-            ? [
-                {
-                  kind: "custom" as const,
-                  key: "term",
-                  label: "Term",
-                  icon: CalendarRange,
-                  render: () => (
-                    <TermFilter
-                      terms={termOptions}
-                      selected={picked.id}
-                      includeAll={false}
-                      replace
-                      formatLabel={(label) => `Active in ${label}`}
-                    />
-                  ),
-                },
-              ]
-            : []),
+      <FilterBar
+        lead={
+          picked && (
+            <TermPicker
+              terms={termOptions}
+              selected={picked.id}
+              includeAll={false}
+              replace
+            />
+          )
+        }
+        search={{ value: query, onChange: setQuery, placeholder: "Search projects" }}
+        columns={[
+          listFilter({
+            key: "pi",
+            label: "PI",
+            icon: UserRound,
+            values: pis,
+            options: [
+              ...[...new Map(cards.flatMap((c) => (c.piUserId ? [[c.piUserId, c.piName ?? "Unknown"] as const] : [])))]
+                .map(([value, label]) => ({ value, label }))
+                .sort((a, b) => a.label.localeCompare(b.label)),
+              { value: NO_PI, label: "No PI" },
+            ],
+            onChange: (next) => setPiParam(next.join(",")),
+          }),
         ]}
+        count={cards.length > 0 && filterCountText(cards.filter((c) => matchesRenewal(c, query, pis)).length, cards.length, ["project", "projects"])}
       />
       {!picked || !decisionTerm ? (
         <p className="text-sm text-muted-foreground">
@@ -204,6 +214,11 @@ export default function PartnersRenewals() {
           key={picked.id}
           cards={cards}
           query={query}
+          pis={pis}
+          onClearSearch={() => {
+            setQuery("");
+            setPiParam("");
+          }}
           lastTermCode={picked.code}
           decisionTerm={decisionTerm}
           termOptions={terms.filter((t) => t.sortKey >= decisionTerm.sortKey).map((t) => ({ id: t.id, code: t.code }))}

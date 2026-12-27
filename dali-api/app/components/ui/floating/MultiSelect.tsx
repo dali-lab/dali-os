@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { useId, useRef, useState, type ReactNode } from "react";
 import {
   autoUpdate,
@@ -19,8 +20,9 @@ import { Check, ChevronDown, X } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 import { SearchInput } from "~/components/ui/SearchInput";
-import { usePanelClass, useSelectTriggerClass } from "./os-styles";
-import type { SelectOption } from "./Select";
+import { fieldTriggerClass } from "../field-styles";
+import { usePanelClass } from "./os-styles";
+import { EDGE_CLASS, type SelectOption } from "./Select";
 import { SEARCH_THRESHOLD, matchesQuery } from "./search";
 
 // Select's plural: the same panel and the same option rows, but a pick toggles
@@ -65,19 +67,20 @@ function OptionRow<T extends string>({
         disabled={option.disabled}
         ref={rowRef}
         className={cn(
-          "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm transition-[background-color,transform] duration-150 active:scale-[0.98] disabled:opacity-50",
+          "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm transition-[background-color,transform] motion-safe:active:scale-[0.98] disabled:opacity-50",
           active ? "bg-os-container" : "hover:bg-os-container",
         )}
         {...itemProps}
       >
         <Check
           className={cn(
-            "mt-0.5 h-3.5 w-3.5 shrink-0",
-            selected ? "text-os-accent" : "opacity-0",
+            "mt-0.5 size-icon-sm shrink-0",
+            selected ? "text-os-accent-ink" : "opacity-0",
           )}
         />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground">
+            {option.edge && <span aria-hidden className={cn("h-3.5 w-[3px] shrink-0 rounded-full", EDGE_CLASS[option.edge])} />}
             {option.icon}
             <span className="truncate">{option.label}</span>
           </span>
@@ -99,7 +102,7 @@ function ClearRow({ label, onClear }: { label: string; onClear: () => void }) {
         onClick={onClear}
         className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-os-container hover:text-foreground"
       >
-        <X className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <X className="size-icon-sm shrink-0" aria-hidden />
         {label}
       </button>
     </div>
@@ -151,7 +154,7 @@ export function MultiSelectList<T extends string = string>({
 
   return (
     <>
-      <div className="sticky top-0 z-10 bg-os-card pb-1.5 pt-1.5">
+      <div className="sticky top-0 z-10 bg-os-raised pb-1.5 pt-1.5">
         <SearchInput
           size="sm"
           autoFocus={autoFocus}
@@ -168,6 +171,7 @@ export function MultiSelectList<T extends string = string>({
             setActiveIndex(null);
           }}
           onKeyDown={(e) => {
+            if (isComposing(e)) return;
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
               moveActive(e.key === "ArrowDown" ? 1 : -1);
@@ -220,6 +224,8 @@ export function MultiSelect<T extends string = string>({
   placeholder = "None",
   align = "left",
   buttonClassName,
+  size: fieldSize = "md",
+  bare = false,
   emptyLabel = "Nothing to choose from",
   searchable,
   searchPlaceholder = "Search",
@@ -239,7 +245,12 @@ export function MultiSelect<T extends string = string>({
   /** Shown on the trigger when nothing is selected. */
   placeholder?: string;
   align?: "left" | "right";
+  /** Layout only, unless `bare`. */
   buttonClassName?: string;
+  /** "sm" is the 32px toolbar height; "md" is 34px in forms. */
+  size?: "sm" | "md";
+  /** Drops the field box, so buttonClassName is the whole look. */
+  bare?: boolean;
   /** Shown in place of the list when there are no options at all. */
   emptyLabel?: string;
   /** Defaults to on once the list is longer than SEARCH_THRESHOLD. */
@@ -256,7 +267,6 @@ export function MultiSelect<T extends string = string>({
   insideEditor?: boolean;
 }) {
   const panelClass = usePanelClass();
-  const triggerClass = useSelectTriggerClass();
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const listId = useId();
@@ -335,8 +345,9 @@ export function MultiSelect<T extends string = string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         className={cn(
-          "inline-flex items-center justify-between gap-1 disabled:opacity-60",
-          buttonClassName ?? triggerClass,
+          "inline-flex items-center justify-between gap-1.5",
+          !bare && fieldTriggerClass(fieldSize),
+          buttonClassName,
         )}
         {...getReferenceProps()}
       >
@@ -356,7 +367,7 @@ export function MultiSelect<T extends string = string>({
                   : placeholder
                 : `${chosen.length} selected`}
             </span>
-            <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${open ? "rotate-180" : ""}`} />
+            <ChevronDown className={`size-icon-sm shrink-0 text-muted-foreground transition-transform duration-open  ${open ? "rotate-180" : ""}`} />
           </>
         )}
       </button>
@@ -375,7 +386,7 @@ export function MultiSelect<T extends string = string>({
                   aria-label={`Remove ${o.label}`}
                   className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-os-grey transition-colors hover:bg-os-container hover:text-foreground", TOUCH_HIT_AREA)}
                 >
-                  <X className="h-3 w-3" aria-hidden />
+                  <X className="size-icon-sm" aria-hidden />
                 </button>
               </span>
             </li>

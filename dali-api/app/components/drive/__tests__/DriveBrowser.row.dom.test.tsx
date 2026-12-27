@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, createElement, useState, type ReactNode } from "react";
+import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
-import { Download } from "lucide-react";
 import { DriveBrowser, type DriveBrowserProps } from "~/components/drive/DriveBrowser";
-import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
+import { typeInto } from "~/test-utils/render";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
@@ -24,38 +23,26 @@ const scope: DriveTreeScope = {
 let container: HTMLDivElement;
 let root: Root;
 const onSearchChange = vi.fn();
-const onUpload = vi.fn();
 
-async function mount(opts: { inRow: boolean; search?: string }) {
-  const rowControls: DriveBrowserProps["rowControls"] = ({ search, view }) => [
-    search,
-    ...(view ? [view] : []),
-    { key: "upload", label: "Upload", icon: Download, primary: true, onClick: onUpload },
-  ];
-  function Harness() {
-    const [loc] = useState<string | null>("lab");
-    const browser = createElement(DriveBrowser, {
-      scopes: [scope],
-      currentScopeId: loc,
-      currentFolderId: null,
-      typeFilter: "all",
-      search: opts.search ?? "",
-      onSearchChange,
-      onNavigate: vi.fn(),
-      onOpenItem: vi.fn(),
-      onMove: vi.fn(),
-      getScopeActions: () => ({ onRename: vi.fn(), onRequestMove: vi.fn(), onDelete: vi.fn() }),
-      embeddedScopeId: "lab",
-      rowControls,
-      newMenu: opts.inRow ? undefined : createElement("button", { type: "button", "data-testid": "standalone-new" }, "New"),
-    });
-    const wrap = (children: ReactNode) =>
-      opts.inRow
-        ? createElement(PageRowControlsScope, null, createElement(PageTabRow, { label: "Sections", tabs: [{ label: "Drive", icon: Download, active: true, onClick: () => {} }] }), children)
-        : children;
-    return createElement(ToastProvider, null, createElement(DialogProvider, null, wrap(browser)));
-  }
-  const Stub = createRoutesStub([{ path: "/", Component: Harness }]);
+async function mount(props: Partial<DriveBrowserProps> = {}) {
+  const browser = createElement(DriveBrowser, {
+    scopes: [scope],
+    currentScopeId: "lab",
+    currentFolderId: null,
+    typeFilter: "all",
+    search: "",
+    onSearchChange,
+    onNavigate: vi.fn(),
+    onOpenItem: vi.fn(),
+    onMove: vi.fn(),
+    getScopeActions: () => ({ onRename: vi.fn(), onRequestMove: vi.fn(), onDelete: vi.fn() }),
+    embeddedScopeId: "lab",
+    newMenu: createElement("button", { type: "button", "data-testid": "the-new-menu" }, "New"),
+    ...props,
+  });
+  const Stub = createRoutesStub([
+    { path: "/", Component: () => createElement(ToastProvider, null, createElement(DialogProvider, null, browser)) },
+  ]);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -67,8 +54,7 @@ async function mount(opts: { inRow: boolean; search?: string }) {
   });
 }
 
-const rowEl = () => container.querySelector('[data-density]')!;
-const listing = () => container.querySelector('[data-testid="drive-browser"]')!;
+const q = (sel: string) => container.querySelector<HTMLElement>(sel);
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = () => {};
@@ -81,48 +67,47 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("DriveBrowser controls", () => {
-  it("hands search, the view toggle and the primary to the page row, and drops them from the listing header", async () => {
-    await mount({ inRow: true });
-    expect(rowEl().querySelector('[data-testid="drive-search"]')).not.toBeNull();
-    expect(rowEl().querySelector('[data-testid="drive-view-list"]')).not.toBeNull();
-    expect([...rowEl().querySelectorAll("button")].some((b) => b.textContent === "Upload")).toBe(true);
-    expect(listing().querySelector('[data-testid="drive-search"]')).toBeNull();
-    expect(listing().querySelector('[data-testid="drive-view-list"]')).toBeNull();
-    expect(listing().querySelector('[data-testid="standalone-new"]')).toBeNull();
+describe("DriveBrowser toolbar", () => {
+  it("puts the search first in the row, then the view switch and New after it", async () => {
+    await mount();
+    const row = q("[data-slot='filter-bar']")!;
+    const order = [...row.querySelectorAll("[data-testid]")].map((el) => el.getAttribute("data-testid"));
+    expect(order).toEqual(["drive-search", "drive-view-columns", "drive-view-list", "drive-view-grid", "the-new-menu"]);
+    expect(container.querySelectorAll("input")).toHaveLength(1);
   });
 
   it("changes the view and the search from the row", async () => {
-    await mount({ inRow: true });
-    await act(async () => {
-      rowEl().querySelector<HTMLElement>('[data-testid="drive-view-list"]')!.click();
-    });
-    expect(rowEl().querySelector('[data-testid="drive-view-list"]')!.getAttribute("aria-pressed")).toBe("true");
-    expect(container.querySelector('[data-testid="drive-columns"]')).toBeNull();
-    const input = rowEl().querySelector<HTMLInputElement>('[data-testid="drive-search"]')!;
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-    await act(async () => {
-      setter.call(input, "plan");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await mount();
+    await act(async () => q('[data-testid="drive-view-list"]')!.click());
+    expect(q('[data-testid="drive-view-list"]')!.getAttribute("aria-checked")).toBe("true");
+    expect(q('[data-testid="drive-columns"]')).toBeNull();
+    typeInto(q('[data-testid="drive-search"]') as HTMLInputElement, "plan");
     expect(onSearchChange).toHaveBeenCalledWith("plan");
-    await act(async () => {
-      rowEl().querySelector<HTMLElement>('button[aria-label="Upload"], button')!;
-      [...rowEl().querySelectorAll("button")].find((b) => b.textContent === "Upload")!.click();
-    });
-    expect(onUpload).toHaveBeenCalledOnce();
   });
 
-  it("leaves the view toggle out of the row while a search is showing results", async () => {
-    await mount({ inRow: true, search: "plan" });
-    expect(rowEl().querySelector('[data-testid="drive-view-list"]')).toBeNull();
-    expect(rowEl().querySelector('[data-testid="drive-search"]')).not.toBeNull();
+  it("leaves the view switch out while a search is showing results", async () => {
+    await mount({ search: "plan" });
+    expect(q('[data-testid="drive-view-list"]')).toBeNull();
+    expect(q('[data-testid="drive-search"]')).not.toBeNull();
+    expect(container.textContent).toContain("No files match");
   });
 
-  it("keeps the standalone toolbar when there is no page row", async () => {
-    await mount({ inRow: false });
-    expect(listing().querySelector('[data-testid="drive-search"]')).not.toBeNull();
-    expect(listing().querySelector('[data-testid="drive-view-list"]')).not.toBeNull();
-    expect(listing().querySelector('[data-testid="standalone-new"]')).not.toBeNull();
+  it("hands the same parts to a page that draws its own row", async () => {
+    await mount({ filterControl: ({ search, end }) => createElement("div", { "data-testid": "own-row" }, search.placeholder, end) });
+    expect(q('[data-testid="own-row"]')!.textContent).toContain("Search files");
+    expect(q('[data-testid="own-row"] [data-testid="the-new-menu"]')).not.toBeNull();
+    expect(q("[data-slot='filter-bar']")).toBeNull();
+  });
+
+  it("says who a space is for in place of the trail, and shows the trail again in a search", async () => {
+    const placeLine = createElement("span", { "data-testid": "line" }, "Everyone in the lab");
+    await mount({ placeLine });
+    expect(q('[data-testid="line"]')).not.toBeNull();
+    expect(q('[data-testid="drive-breadcrumb"]')).toBeNull();
+    act(() => root.unmount());
+    container.remove();
+    await mount({ placeLine, search: "plan" });
+    expect(q('[data-testid="line"]')).toBeNull();
+    expect(q('[data-testid="drive-breadcrumb"]')).not.toBeNull();
   });
 });

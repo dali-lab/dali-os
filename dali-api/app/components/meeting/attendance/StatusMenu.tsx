@@ -33,11 +33,11 @@ export function StatusMenu({
       ariaLabel={`Attendance for ${name}`}
       trigger={trigger ?? <IconButton label={`Change attendance for ${name}`} icon={MoreHorizontal} disabled={disabled} />}
     >
-      <MenuItem icon={<UserCheck className="h-4 w-4" />} checked={status === "Here" && !late ? true : undefined} onSelect={() => onPick("here")}>
+      <MenuItem icon={<UserCheck className="size-icon" />} checked={status === "Here" && !late ? true : undefined} onSelect={() => onPick("here")}>
         Here
       </MenuItem>
       <MenuItem
-        icon={<Clock className="h-4 w-4" />}
+        icon={<Clock className="size-icon" />}
         label="Here, late"
         checked={status === "Here" && late ? true : undefined}
         shortcut={afterMeeting ? undefined : "Arrived now"}
@@ -45,14 +45,14 @@ export function StatusMenu({
       >
         Here, late
       </MenuItem>
-      <MenuItem icon={<Ban className="h-4 w-4" />} checked={status === "Absent" ? true : undefined} onSelect={() => onPick("absent")}>
+      <MenuItem icon={<Ban className="size-icon" />} checked={status === "Absent" ? true : undefined} onSelect={() => onPick("absent")}>
         Absent
       </MenuItem>
-      <MenuItem icon={<Pencil className="h-4 w-4" />} checked={status === "Excused" ? true : undefined} onSelect={() => onPick("excused")}>
+      <MenuItem icon={<Pencil className="size-icon" />} checked={status === "Excused" ? true : undefined} onSelect={() => onPick("excused")}>
         Excused
       </MenuItem>
       <MenuSeparator />
-      <MenuItem icon={<MessageSquare className="h-4 w-4" />} onSelect={() => onPick("reason")}>
+      <MenuItem icon={<MessageSquare className="size-icon" />} onSelect={() => onPick("reason")}>
         {reason ? "Edit reason" : "Add reason"}
       </MenuItem>
     </Menu>

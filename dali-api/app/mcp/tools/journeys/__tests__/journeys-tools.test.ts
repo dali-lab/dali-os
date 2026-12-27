@@ -83,6 +83,33 @@ describe("list_journeys", () => {
   });
 });
 
+describe("list_journeys versions", () => {
+  const listed = async (over: Record<string, unknown>) => {
+    const live = { title: "New", description: "", modules: [mod("a"), mod("b"), mod("c"), mod("d")] };
+    const pinned = { title: "Old", description: "", modules: [mod("a"), mod("b"), mod("c")] };
+    server.listViewerJourneys.mockResolvedValue([
+      { id: "j", domain: { slug: "fullstack" }, role: null, draft: null, published: live, pinned, completed: ["a", "b", "c"], ...over },
+    ]);
+    return ((await call("list_journeys", {})) as { journeys: Record<string, unknown>[] }).journeys[0];
+  };
+
+  it("describes the version a learner is on, the one their progress counts", async () => {
+    expect(await listed({})).toMatchObject({ title: "Old", modules: 3, progress: { done: 3, total: 3 } });
+  });
+
+  it("describes the live version to an editor", async () => {
+    expect(await listed({ role: "owner", draft: state.draft })).toMatchObject({ title: "New", modules: 4 });
+  });
+
+  it("ignores the published copy of a Drive deck when it looks for unpublished changes", async () => {
+    const withDeck = (deck: object, title = "J") => ({ title, description: "", modules: [mod("a", [], { deck: deck as never })] });
+    const published = withDeck({ pageId: "p", title: "Deck", copy: { themeId: "x", slides: [] } });
+    const own = { role: "owner", published, pinned: null };
+    expect(await listed({ ...own, draft: withDeck({ pageId: "p", title: "Deck" }) })).toMatchObject({ hasUnpublishedChanges: false });
+    expect(await listed({ ...own, draft: withDeck({ pageId: "p", title: "Deck" }, "Renamed") })).toMatchObject({ hasUnpublishedChanges: true });
+  });
+});
+
 describe("get_journey", () => {
   const editorJourney = () => ({
     id: "j",

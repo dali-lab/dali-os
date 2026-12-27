@@ -1,5 +1,4 @@
 import { Select, type SelectOption } from "~/components/ui/floating";
-import { useOsChrome } from "~/components/os-chrome";
 import {
   PREFILL_FIELDS,
   fillersNoun,
@@ -21,7 +20,6 @@ export function PrefillPicker({
   fillers: FillerKind[];
   onChange: (prefill: string | undefined) => void;
 }) {
-  const { formTrigger } = useOsChrome();
   const fits = prefillFieldsFor(question);
   if (fits.length === 0) return null;
 
@@ -56,7 +54,7 @@ export function PrefillPicker({
         value={current ?? NONE}
         onChange={(v) => onChange(v === NONE ? undefined : v)}
         options={options}
-        buttonClassName={formTrigger}
+        buttonClassName="w-full"
       />
       {currentReach?.reach === "none" ? (
         <p className="text-xs text-os-amber">

@@ -3,7 +3,7 @@ import { personOption } from "~/components/ui/PersonPicker";
 import { useFetcher } from "react-router";
 import { UserMinus } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { IconButton } from "~/components/ui/IconButton";
 import { Combobox, Select } from "~/components/ui/floating";
@@ -26,12 +26,12 @@ export function JourneyAccessDetail({ entry, people, viewerId }: { entry: Access
   return (
     <div>
       <p className="text-sm text-os-muted">
-        {entry.domain.name} · {entry.isPublished ? "Published" : "Draft, not published yet"}
+        {entry.domain.name} · {entry.isPublished ? "Live" : "Draft"}
         {entry.creator && ` · Created by ${entry.creator}`}
       </p>
       <div className="mt-1 min-w-0">
-        <h2 className="font-heading text-2xl font-semibold">{entry.title.trim() || "Untitled journey"}</h2>
-        <p className="mt-1 text-sm text-os-grey">
+        <h2 className="text-2xl font-semibold">{entry.title.trim() || "Untitled journey"}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           {entry.role === "owner" ? "You can manage access" : entry.role === "editor" ? "You can edit this journey" : "You don't have edit access"}
         </p>
       </div>
@@ -40,7 +40,7 @@ export function JourneyAccessDetail({ entry, people, viewerId }: { entry: Access
         {canManage ? (
           <AddPeopleForm journeyId={entry.id} people={people.filter((p) => !entry.people.some((c) => c.id === p.id))} />
         ) : (
-          <p className="os-glass-well rounded-os-item px-4 py-3 text-sm leading-6 text-os-grey">
+          <p className="border border-border bg-os-well rounded-os-item px-4 py-3 text-sm leading-6 text-muted-foreground">
             {entry.role === "editor" ? "Only owners can change who has access." : "Ask one of its owners below to add you."}
           </p>
         )}
@@ -51,9 +51,9 @@ export function JourneyAccessDetail({ entry, people, viewerId }: { entry: Access
           People with access <span className="tabular-nums">{entry.people.length}</span>
         </h3>
         {entry.people.length === 0 ? (
-          <p className="mt-3 text-sm text-os-muted">Nobody is listed yet. Core can manage it in the meantime.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Nobody is listed yet. Core can manage it in the meantime.</p>
         ) : (
-          <ul className="mt-1 divide-y divide-os-container">
+          <ul className="mt-1 divide-y divide-border">
             {entry.people.map((p) => (
               <CollaboratorRow
                 key={p.id}
@@ -94,9 +94,9 @@ function AddPeopleForm({ journeyId, people }: { journeyId: string; people: Journ
         <div className="w-32">
           <Select ariaLabel="Access for the new person" value={role} options={ROLE_OPTIONS} onChange={setRole} />
         </div>
-        <button type="button" onClick={add} disabled={!userId || fetcher.state !== "idle"} className={buttonClasses("primary", "md")}>
+        <Button onClick={add} pending={fetcher.state !== "idle"} disabledReason={!userId && "Pick a lab member first."}>
           Add
-        </button>
+        </Button>
       </div>
       {fetcher.data && !fetcher.data.ok && <p className="mt-2 text-sm text-destructive">{fetcher.data.error}</p>}
     </div>
@@ -141,10 +141,11 @@ function CollaboratorRow({
           {isSelf && <span className="text-os-muted"> (you)</span>}
         </p>
         <p className="truncate text-xs text-os-muted">{person.email}</p>
+        {canManage && lockedReason && <p className="text-xs text-os-muted">{lockedReason}</p>}
         {fetcher.data && !fetcher.data.ok && <p className="mt-1 text-xs text-destructive">{fetcher.data.error}</p>}
       </div>
       {canManage ? (
-        <div className="flex shrink-0 items-center gap-1" title={lockedReason}>
+        <div className="flex shrink-0 items-center gap-1">
           <div className="os-form w-32">
             <Select
               ariaLabel={`Access for ${person.name}`}
@@ -155,7 +156,7 @@ function CollaboratorRow({
             />
           </div>
           <IconButton
-            label={lockedReason ?? (isSelf ? "Leave journey" : `Remove ${person.name}`)}
+            label={isSelf ? "Leave journey" : `Remove ${person.name}`}
             icon={UserMinus}
             tone="destructive"
             disabled={Boolean(lockedReason)}
@@ -163,7 +164,7 @@ function CollaboratorRow({
           />
         </div>
       ) : (
-        <span className="shrink-0 text-sm text-os-grey">{roleLabel(person.role)}</span>
+        <span className="shrink-0 text-sm text-muted-foreground">{roleLabel(person.role)}</span>
       )}
     </li>
   );

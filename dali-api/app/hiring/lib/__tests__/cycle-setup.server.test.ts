@@ -332,6 +332,9 @@ describe("loadPhaseStatusByDomain", () => {
 
     expect(db.applicationReview.findMany.mock.calls[0][0].where).toEqual({
       domainApplication: {
+        selected: true,
+        submittedAt: { not: null },
+        closureReason: null,
         application: {
           applicationCycleId: "c1",
           statusUpdates: { some: { newStatus: "Submitted" } },

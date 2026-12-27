@@ -1,25 +1,26 @@
+import { formatDateShort } from "~/lib/display";
 import { useState } from "react";
 import { Form, Link } from "react-router";
 import { ArrowRightLeft, Mail, Plus, Star, UserMinus, X } from "lucide-react";
 import { Select, Combobox } from "~/components/ui/floating";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { ContactAvatar } from "../contact/ContactAvatar";
-import { DotPill } from "./OrgStatusPill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { memberName } from "./org-tabs";
 import type { PartnerOrgLoaderData } from "../../routes/core.partners.orgs.$orgId";
-import { TextInput } from "~/components/ui/TextInput";
+import { FormDialog } from "~/components/ui/FormDialog";
+import { FormField } from "~/components/ui/FormField";
 
 type Props = Pick<PartnerOrgLoaderData, "org" | "pendingInvites" | "otherOrgs" | "allContacts" | "canEdit">;
 
 export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEdit }: Props) {
   const confirmSubmit = useConfirmSubmit();
   const os = useOsChrome();
-  const [inviting, setInviting] = useState(false);
-  const [addingContact, setAddingContact] = useState(false);
+  const [adding, setAdding] = useState<"contact" | "invite" | null>(null);
   const [addContactId, setAddContactId] = useState("");
   const [movingId, setMovingId] = useState<string | null>(null);
 
@@ -33,82 +34,66 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
         <h2 className={os.sectionTitle}>{org.isIndividual ? "Contact" : "Members"}</h2>
         {!org.isIndividual && canEdit && (
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setAddingContact((v) => !v)} className={os.quietBtn}>
-              <Plus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+            <button type="button" onClick={() => setAdding("contact")} className={buttonClasses("secondary", "sm")}>
+              <Plus className="size-icon-sm" aria-hidden />
               Add existing contact
             </button>
-            <button type="button" onClick={() => setInviting((v) => !v)} className={os.quietBtn}>
-              <Plus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+            <button type="button" onClick={() => setAdding("invite")} className={buttonClasses("secondary", "sm")}>
+              <Plus className="size-icon-sm" aria-hidden />
               Invite member
             </button>
           </div>
         )}
       </div>
 
-      <div className="rounded-os-card bg-os-card px-5">
-        {addingContact && canEdit && !org.isIndividual && (
-          <Form
-            method="post"
-            onSubmit={() => {
-              setAddingContact(false);
-              setAddContactId("");
-            }}
-            className={cn(
-              os.formClass,
-              "flex flex-wrap items-end gap-3 border-b border-os-container py-4",
-            )}
-          >
-            <input type="hidden" name="intent" value="member-add" />
-            <input type="hidden" name="contactId" value={addContactId} />
-            <label className={cn(os.fieldLabel, "min-w-[240px] flex-1")}>
-              <span>Contact</span>
-              <Combobox
-                value={addContactId}
-                onChange={setAddContactId}
-                ariaLabel="Add existing contact"
-                placeholder="Search contacts…"
-                options={addContactCandidates.map((c) => ({
-                  value: c.id,
-                  label: c.name || c.email || c.id,
-                  description: c.email ?? undefined,
-                }))}
-                className={cn(os.formTrigger, "flex border-os-container")}
-              />
-            </label>
-            <Button type="submit" variant="primary" disabled={!addContactId}>
-              Add
-            </Button>
-          </Form>
-        )}
+      {adding === "contact" && (
+        <FormDialog
+          title="Add existing contact"
+          intent="member-add"
+          submitLabel="Add"
+          submitDisabled={!addContactId}
+          onClose={() => {
+            setAdding(null);
+            setAddContactId("");
+          }}
+        >
+          <input type="hidden" name="contactId" value={addContactId} />
+          <label className={os.fieldLabel}>
+            <span>Contact</span>
+            <Combobox
+              value={addContactId}
+              onChange={setAddContactId}
+              ariaLabel="Add existing contact"
+              placeholder="Search contacts"
+              options={addContactCandidates.map((c) => ({
+                value: c.id,
+                label: c.name || c.email || c.id,
+                description: c.email ?? undefined,
+              }))}
+              className="flex w-full"
+            />
+          </label>
+        </FormDialog>
+      )}
 
-        {inviting && canEdit && !org.isIndividual && (
-          <Form
-            method="post"
-            onSubmit={confirmSubmit({
-              title: "Send partner invite?",
-              description: "This emails a join link to the address you entered.",
-              confirmLabel: "Send invite",
-            })}
-            className={cn(
-              os.formClass,
-              "flex flex-wrap items-end gap-3 border-b border-os-container py-4",
-            )}
-          >
-            <input type="hidden" name="intent" value="invite" />
-            <label className={cn(os.fieldLabel, "min-w-[200px] flex-1")}>
-              <span>Email</span>
-              <TextInput name="email" type="email" required />
-            </label>
-            <label className={cn(os.fieldLabel, "min-w-[160px] flex-1")}>
-              <span>Role (optional)</span>
-              <TextInput name="displayRole" type="text" placeholder="e.g. CTO" />
-            </label>
-            <Button type="submit" variant="primary">
-              Send invite
-            </Button>
-          </Form>
-        )}
+      {adding === "invite" && (
+        <FormDialog
+          title="Invite member"
+          intent="invite"
+          submitLabel="Send invite"
+          onSubmit={confirmSubmit({
+            title: "Send partner invite?",
+            description: "This emails a join link to the address you entered.",
+            confirmLabel: "Send",
+          })}
+          onClose={() => setAdding(null)}
+        >
+          <FormField label="Email" name="email" type="email" required autoFocus />
+          <FormField label="Role" optional name="displayRole" placeholder="CTO" />
+        </FormDialog>
+      )}
 
+      <div className="rounded-os-card bg-card px-5 border border-border">
         {org.isIndividual ? (
           soleContact ? (
             <div className="flex items-center gap-3 py-4">
@@ -116,11 +101,11 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                 <div className="text-sm font-medium text-foreground">
                   {memberName(soleContact)}
                 </div>
-                <div className="text-xs text-os-grey">{soleContact.email ?? "no email"}</div>
+                <div className="text-xs text-muted-foreground">{soleContact.email ?? "no email"}</div>
               </div>
-              <DotPill dot={soleContact.userId ? "bg-os-green" : "bg-os-muted"}>
+              <Pill dot={soleContact.userId ? "active" : "unset"}>
                 {soleContact.userId ? "Active" : "Hasn't signed in"}
-              </DotPill>
+              </Pill>
               {canEdit && (
                 <Form
                   method="post"
@@ -128,23 +113,23 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                     title: `Send a sign-in link to ${soleContact.email}?`,
                     description:
                       "This emails them a one-time link to sign in to the partner portal.",
-                    confirmLabel: "Send link",
+                    confirmLabel: "Send",
                   })}
                 >
                   <input type="hidden" name="intent" value="send-signin-link" />
-                  <button type="submit" className={os.actionBtn()}>
+                  <button type="submit" className={buttonClasses("secondary")}>
                     {soleContact.userId ? "Resend sign-in link" : "Send sign-in link"}
                   </button>
                 </Form>
               )}
             </div>
           ) : (
-            <p className="py-6 text-sm text-os-grey">
+            <p className="py-6 text-sm text-muted-foreground">
               Add this person's email in Settings to set up their portal access.
             </p>
           )
         ) : org.memberships.length === 0 && pendingInvites.length === 0 ? (
-          <p className="py-6 text-sm text-os-grey">
+          <p className="py-6 text-sm text-muted-foreground">
             No members yet{canEdit ? ". Invite the first contact." : "."}
           </p>
         ) : (
@@ -152,7 +137,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
             {org.memberships.map((m) => (
               <li
                 key={m.id}
-                className="flex flex-col gap-2 border-b border-os-container py-3 last:border-0"
+                className="flex flex-col gap-2 border-b border-border py-3 last:border-0"
               >
                 <div className="flex items-center gap-3">
                   <ContactAvatar contact={m.contact} />
@@ -165,10 +150,10 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                         {memberName(m.contact)}
                       </Link>
                       {org.primaryContactId === m.id && (
-                        <DotPill dot="bg-os-accent">Primary</DotPill>
+                        <Pill>Primary</Pill>
                       )}
                     </span>
-                    <div className="text-xs text-os-grey">
+                    <div className="text-xs text-muted-foreground">
                       {m.contact.email ?? "no email"}
                       {m.contact.title ? ` · ${m.contact.title}` : ""}
                       {m.role ? ` · ${m.role}` : ""}
@@ -212,7 +197,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                 {canEdit && movingId === m.id && (
                   <Form
                     method="post"
-                    className="flex items-center gap-2 rounded-os-item bg-os-well p-3"
+                    className="flex items-center gap-2 rounded-os-item bg-popover p-3 border border-border"
                     onSubmit={confirmSubmit({
                       title: `Move ${memberName(m.contact)} to the selected organization?`,
                       description: "Their portal access switches immediately.",
@@ -227,15 +212,14 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                       defaultValue=""
                       placeholder="Move to…"
                       options={otherOrgs.map((o) => ({ value: o.id, label: o.name }))}
-                      buttonClassName={cn(os.formTrigger, "flex-1 border-os-container")}
+                      buttonClassName="flex-1"
                     />
-                    <Button type="submit" variant="primary" size="sm">
+                    <Button type="submit" variant="primary">
                       Move
                     </Button>
                     <Button
                       type="button"
-                      variant="secondary"
-                      size="sm"
+                      variant="ghost"
                       onClick={() => setMovingId(null)}
                     >
                       Cancel
@@ -247,16 +231,16 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
             {pendingInvites.map((inv) => (
               <li
                 key={inv.id}
-                className="flex items-center gap-3 border-b border-os-container py-3 last:border-0"
+                className="flex items-center gap-3 border-b border-border py-3 last:border-0"
               >
-                <Mail className="h-4 w-4 flex-shrink-0 text-os-grey" aria-hidden />
+                <Mail className="size-icon flex-shrink-0 text-muted-foreground" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="text-sm text-foreground">{inv.email}</span>
-                    <DotPill dot="bg-os-amber">Invited</DotPill>
+                    <StatusTag word="Invited" />
                   </span>
-                  <div className="text-xs text-os-grey">
-                    Expires {new Date(inv.expiresAt).toLocaleDateString()}
+                  <div className="text-xs text-muted-foreground">
+                    Expires {formatDateShort(inv.expiresAt)}
                     {inv.displayRole ? ` · ${inv.displayRole}` : ""}
                   </div>
                 </div>

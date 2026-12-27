@@ -141,7 +141,7 @@ export function HostEventModal({
           <div className="flex flex-wrap items-center gap-2">
             <DateField mode="date" value={form.date} onChange={(v) => set("date", v)} ariaLabel="Date" />
             <TimeField value={form.startTime} onChange={(v) => set("startTime", v)} ariaLabel="Start time" />
-            <span className="text-sm text-os-grey">to</span>
+            <span className="text-sm text-muted-foreground">to</span>
             <TimeField value={form.endTime} onChange={(v) => set("endTime", v)} ariaLabel="End time" />
           </div>
         </div>
@@ -209,14 +209,14 @@ export function HostEventModal({
         />
 
         {error && (
-          <p role="alert" className="text-sm text-os-red">
+          <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
         )}
 
         <p className="text-xs text-os-muted">It goes on the map when you post. You can edit or cancel it anytime.</p>
 
-        <ModalFooter onCancel={onClose} cancelDisabled={busy} className="mt-2">
+        <ModalFooter onCancel={onClose} cancelDisabled={busy}>
           <Button type="submit" disabled={busy}>
             {event ? "Save changes" : "Post event"}
           </Button>

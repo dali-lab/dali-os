@@ -1,6 +1,5 @@
-import { Modal } from "~/components/Modal";
-import { Button } from "~/components/ui/Button";
-import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
+import { formatDateShort } from "~/lib/display";
+import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Pill } from "~/components/ui/Pill";
 import type { WaitlistedApplicationOption } from "~/hiring/lib/continued-interest.server";
 
@@ -21,13 +20,12 @@ export function WaitlistedModal({ open, onClose, reusing, options, continuedFrom
       labelledBy="waitlisted-modal-title"
       disableEscape={reusing}
     >
-      <h3 id="waitlisted-modal-title" className="font-heading text-base font-bold text-foreground mb-1">
-        Use a waitlisted application
-      </h3>
-      <p className="text-sm text-muted-foreground mb-4">
-        Pick one to apply with it again. It uses that domain's answers here, fills in any general
-        answers you haven't written yet, and you fill out a short continued interest form.
-      </p>
+      <ModalHeader
+        titleId="waitlisted-modal-title"
+        title="Use a waitlisted application"
+        subtitle="Pick one to apply with again. It brings that domain's answers here, fills in general answers you haven't written yet, and asks a few continued interest questions."
+        onClose={onClose}
+      />
       <ul className="flex flex-col gap-2">
         {options.map(option => {
           const inUse = !!continuedFrom[option.domainId];
@@ -37,7 +35,7 @@ export function WaitlistedModal({ open, onClose, reusing, options, continuedFrom
                 type="button"
                 disabled={reusing || inUse}
                 onClick={() => onReuse(option)}
-                className="flex w-full items-center justify-between gap-4 rounded-os-item bg-os-well px-4 py-3 text-left transition-colors hover:bg-os-card-hover disabled:opacity-60 disabled:hover:bg-os-well"
+                className="flex w-full items-center justify-between gap-4 rounded-os-item bg-popover px-4 py-3 text-left transition-colors hover:bg-os-card-hover disabled:opacity-60 disabled:hover:bg-os-well border border-border"
               >
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-foreground">
@@ -45,24 +43,18 @@ export function WaitlistedModal({ open, onClose, reusing, options, continuedFrom
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {option.cycleName} · Waitlisted{" "}
-                    {formatInTimeZone(option.waitlistedAt, APPLICATION_TZ, {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
+                    {formatDateShort(option.waitlistedAt)}
                   </span>
                 </span>
-                {inUse && <Pill outline>In use</Pill>}
+                {inUse && <Pill>In use</Pill>}
               </button>
             </li>
           );
         })}
       </ul>
-      <div className="flex justify-end pt-5">
-        <Button type="button" variant="secondary" onClick={onClose} disabled={reusing}>
-          Cancel
-        </Button>
-      </div>
+      <ModalFooter onCancel={onClose} cancelDisabled={reusing}>
+        {null}
+      </ModalFooter>
     </Modal>
   );
 }

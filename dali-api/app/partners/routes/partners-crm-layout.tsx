@@ -1,53 +1,31 @@
-import { Outlet, useLocation, useSearchParams } from "react-router";
+import { Settings } from "lucide-react";
+import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
+import { PageTitle } from "~/components/PageTitle";
 import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
-import { useOsChrome } from "~/components/os-chrome";
-import { PartnerSettingsModal } from "../components/PartnerSettingsModal";
-import { partnerCrmTabs } from "../components/PartnerCrmNav";
-import { boardPrefsFromParams, writeBoardPrefsParams } from "../lib/partner-board";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { PARTNER_SETTINGS_PATH, partnerCrmTabs } from "../components/PartnerCrmNav";
 
 export default function PartnersCrmLayout() {
-  const os = useOsChrome();
   const { pathname } = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const settingsOpen = searchParams.get("settings") === "1";
+  const [searchParams] = useSearchParams();
 
-  const setSettings = (open: boolean) =>
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (open) next.set("settings", "1");
-        else next.delete("settings");
-        return next;
-      },
-      { replace: true, preventScrollReset: true },
-    );
-
-  const board =
-    pathname === "/core/partners"
-      ? {
-          prefs: boardPrefsFromParams(searchParams),
-          onChange: (next: ReturnType<typeof boardPrefsFromParams>) =>
-            setSearchParams((prev) => writeBoardPrefsParams(prev, next), {
-              replace: true,
-              preventScrollReset: true,
-            }),
-        }
-      : undefined;
+  // Links saved from when settings opened over the page.
+  if (searchParams.get("settings") === "1") return <Navigate to={PARTNER_SETTINGS_PATH} replace />;
 
   return (
     <PageRowControlsScope>
-      <div className="flex min-h-0 flex-1 flex-col gap-4">
-        <header className="flex flex-col gap-1">
-          <h1 className="sr-only">Partners</h1>
-        </header>
+      <PageBarMenuItems
+        items={[
+          { group: "contents", key: "settings", label: "Settings", icon: Settings, to: PARTNER_SETTINGS_PATH },
+        ]}
+      />
+      <div className="flex min-h-0 flex-1 flex-col gap-6">
+        <PageTitle hidden>Partners</PageTitle>
         <PageTabRow
           label="Partners"
           tabs={partnerCrmTabs(pathname)}
-          onSettings={() => setSettings(true)}
-          settingsLabel="Partner settings"
-          settingsActive={settingsOpen}
+          settings={{ href: PARTNER_SETTINGS_PATH, active: pathname.startsWith(PARTNER_SETTINGS_PATH) }}
         />
-        {settingsOpen && <PartnerSettingsModal onClose={() => setSettings(false)} board={board} />}
         <Outlet />
       </div>
     </PageRowControlsScope>

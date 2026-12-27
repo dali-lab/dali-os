@@ -13,7 +13,7 @@
 // per-term status column) the manager uses the role-specific "+ Add" button.
 // Slot-parameterised via SLOT_ROLES, so adding a slot is a registry change,
 // not a component change.
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, useId, type ReactNode } from "react";
 import { mappingSaveStatus, sameDraftCols } from "~/projects/lib/slot-mapper-state";
 import { defaultStatusMap } from "~/projects/lib/intent-form-interpreter";
 import {
@@ -23,6 +23,7 @@ import {
   type IntentStatusValue,
 } from "~/projects/lib/intent-status";
 import { useFetcher } from "react-router";
+import { TriangleAlert } from "lucide-react";
 import {
   DndContext,
   MouseSensor,
@@ -38,7 +39,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Select, Tooltip } from "~/components/ui/floating";
 import { TextInput } from "~/components/ui/TextInput";
@@ -260,6 +261,7 @@ export function SlotColumnMapper({
     });
   }
 
+  const dndId = useId();
   const dragSensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -401,7 +403,7 @@ export function SlotColumnMapper({
       <div className="flex items-center justify-between gap-2">
         <div className="text-sm font-medium text-foreground">Columns</div>
         {cols.length === 0 && (
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             No columns yet
           </span>
         )}
@@ -413,6 +415,7 @@ export function SlotColumnMapper({
       </p>
 
       <DndContext
+        id={dndId}
         sensors={dragSensors}
         collisionDetection={closestCenter}
         onDragEnd={handleDragEnd}
@@ -488,13 +491,13 @@ export function SlotColumnMapper({
                       })
                     }
                     options={[
-                      { value: "", label: "— Pick a question —" },
+                      { value: "", label: "Pick a question" },
                       ...questions.map((q) => ({
                         value: q.key,
                         label: `${q.label} (${q.type})`,
                       })),
                     ]}
-                    buttonClassName="min-w-0 w-full px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
+                    buttonClassName="min-w-0 w-full"
                   />
                 ) : (
                   <Tooltip
@@ -530,7 +533,7 @@ export function SlotColumnMapper({
                       aria-label={`Remove ${c.label}`}
                       onClick={() => remove(c.uid)}
                       disabled={saving}
-                      className="px-2 py-1 text-xs border border-border rounded-md text-destructive disabled:opacity-40"
+                      className={buttonClasses("secondary", "sm", undefined, false, "danger")}
                     >
                       Remove
                     </button>
@@ -574,7 +577,7 @@ export function SlotColumnMapper({
                 }
                 disabled={saving}
                 title="Fills whichever term this cycle is for, so the same form can be re-bound each round without re-mapping."
-                className="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-60"
+                className={buttonClasses("secondary")}
               >
                 + {opt.def.defaultLabel} (this cycle's term)
               </button>
@@ -584,7 +587,7 @@ export function SlotColumnMapper({
                 type="button"
                 onClick={() => addRoleColumn(opt.def, opt.termId)}
                 disabled={saving}
-                className="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-60"
+                className={buttonClasses("secondary")}
               >
                 + {opt.def.defaultLabel} ({opt.termCode})
               </button>
@@ -594,7 +597,7 @@ export function SlotColumnMapper({
                 type="button"
                 onClick={() => addRoleColumn(opt.def)}
                 disabled={saving}
-                className="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-60"
+                className={buttonClasses("secondary")}
               >
                 + {opt.def.defaultLabel}
               </button>
@@ -606,7 +609,7 @@ export function SlotColumnMapper({
               type="button"
               onClick={() => addBuiltin(name)}
               disabled={saving}
-              className="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-60"
+              className={buttonClasses("secondary")}
             >
               + {def.defaultLabel}
             </button>
@@ -615,7 +618,7 @@ export function SlotColumnMapper({
             type="button"
             onClick={addDisplayColumn}
             disabled={saving || questions.length === 0}
-            className="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-60"
+            className={buttonClasses("secondary")}
           >
             + Extra column
           </button>
@@ -623,22 +626,18 @@ export function SlotColumnMapper({
             {saveStatus && (
               <span
                 role="status"
-                className={
-                  saveStatus.tone === "warn"
-                    ? "text-xs text-os-amber"
-                    : "text-xs text-muted-foreground"
-                }
+                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
               >
+                {saveStatus.tone === "warn" && <TriangleAlert className="size-icon-sm shrink-0 text-os-amber" aria-hidden />}
                 {saveStatus.text}
               </span>
             )}
           <Button
             variant="primary"
-            size="sm"
             onClick={save}
-            disabled={saving || missing.length > 0}
+            pending={saving} disabled={missing.length > 0}
           >
-            {saving ? "Saving…" : "Save columns"}
+            Save columns
           </Button>
           </span>
         </div>
@@ -721,7 +720,7 @@ export function StatusAnswerMap({
     onChange(next);
   };
   return (
-    <div className="lg:col-span-full flex flex-col gap-1.5 rounded-md bg-muted/40 px-3 py-2">
+    <div className="lg:col-span-full flex flex-col gap-1.5 rounded-lg bg-os-well px-3 py-2">
       <div className="text-xs text-muted-foreground">What each answer means</div>
       {options.map((o) => (
         <div key={o} className="grid grid-cols-[minmax(0,1fr)_11rem] items-center gap-2">
@@ -736,7 +735,7 @@ export function StatusAnswerMap({
                 { value: "", label: "Pick a status" },
                 ...INTENT_STATUSES.map((st) => ({ value: st, label: INTENT_STATUS_LABELS[st] })),
               ]}
-              buttonClassName="min-w-0 w-full px-2 py-1 text-sm border border-border rounded-md bg-background text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
+              buttonClassName="min-w-0 w-full"
             />
           ) : (
             <span className="text-sm text-muted-foreground">

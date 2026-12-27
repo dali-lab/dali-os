@@ -45,9 +45,9 @@ export function BirthdayField({
     inputRef.current?.setCustomValidity(text && !iso ? "A full date is needed, as MM/DD/YYYY." : "");
   }, [text, iso]);
 
-  function update(raw: string) {
+  function update(raw: string, atEnd: boolean) {
     const parsed = birthdayTextToIso(raw);
-    const next = parsed ? isoToBirthdayText(parsed) : formatBirthdayDigits(raw);
+    const next = !atEnd ? raw : parsed ? isoToBirthdayText(parsed) : formatBirthdayDigits(raw);
     setText(next);
     onChange?.(birthdayTextToIso(next) ?? "");
     onInvalidChange?.(next !== "" && !birthdayTextToIso(next));
@@ -59,7 +59,8 @@ export function BirthdayField({
         ref={inputRef}
         id={id}
         value={text}
-        onChange={(e) => update(e.target.value)}
+        onChange={(e) => update(e.target.value, e.target.selectionStart === e.target.value.length)}
+        onBlur={() => iso && setText(isoToBirthdayText(iso))}
         inputMode="numeric"
         autoComplete="bday"
         placeholder="MM/DD/YYYY"
@@ -71,9 +72,9 @@ export function BirthdayField({
         disabled={disabled}
       />
       {name && <input type="hidden" name={name} value={iso ?? ""} />}
-      {iso && <p className="text-[13px] text-os-grey">{birthdayLongLabel(iso)}</p>}
+      {iso && <p className="text-sm text-muted-foreground">{birthdayLongLabel(iso)}</p>}
       {invalid && (
-        <p role="alert" className="text-[13px] text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {error ?? "Not a valid date."}
         </p>
       )}

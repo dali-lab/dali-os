@@ -83,6 +83,9 @@ export async function action({ request, params }: Route.ActionArgs) {
       actorId: auth.user.sub,
       request,
     });
+    if (!updated) {
+      return Response.json({ error: "Cannot edit a submitted review. Unsubmit first." }, { status: 409 });
+    }
 
     return Response.json(updated);
   }

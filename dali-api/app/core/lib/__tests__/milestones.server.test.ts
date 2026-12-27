@@ -177,7 +177,7 @@ const prisma = {
     }),
   },
   page: {
-    findMany: vi.fn(async () => s.pages),
+    findMany: vi.fn(async (_args?: unknown) => s.pages),
   },
   groupDefinition: {
     findMany: vi.fn(async ({ where }: { where?: { id?: { in: string[] } } } = {}) =>
@@ -386,6 +386,17 @@ describe("updateMilestone", () => {
       MilestoneError,
     );
     await expect(updateMilestone({ id: "nope", title: "x" }, actor)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("keeps an owner and a project the item already has after they leave, but adds no new ones", async () => {
+    seed("t26F", 2, "Milestone", ["a"], ["gone"]);
+    const id = "t26F-2-Milestone-a";
+    s.rows[0].projects = ["pLeft"];
+    await updateMilestone({ id, ownerIds: ["gone", "ada"], projectIds: ["pLeft"] }, actor);
+    expect(s.rows[0]).toMatchObject({ owners: ["gone", "ada"], projects: ["pLeft"] });
+    await expect(updateMilestone({ id, ownerIds: ["gone", "stranger"] }, actor)).rejects.toThrow("Owners must be current Core members");
+    await expect(updateMilestone({ id, projectIds: ["pLeft", "pOther"] }, actor)).rejects.toThrow("Projects must run this term");
+    expect(s.rows[0]).toMatchObject({ owners: ["gone", "ada"], projects: ["pLeft"] });
   });
 
   it("replaces owners, and an empty list means the whole lab", async () => {
@@ -1007,6 +1018,23 @@ describe("listCoreMeetingNotes", () => {
         }),
       }),
     );
+  });
+
+  it("puts an evening meeting in the week of the day it was held, up to the last evening", async () => {
+    const at = (id: string, iso: string) => ({ id, title: id, meetingOccurrenceStart: new Date(iso), meetingNote: { title: id } });
+    s.pages = [
+      at("sunday evening", "2026-11-23T00:30:00Z"),
+      at("monday", "2026-11-23T19:00:00Z"),
+    ];
+    const [sunday, monday] = await listCoreMeetingNotes(span);
+    expect(monday!.week).toBe(sunday!.week + 1);
+    const { where } = prisma.page.findMany.mock.lastCall![0] as unknown as { where: { meetingOccurrenceStart: { lt: Date } } };
+    const last = where.meetingOccurrenceStart.lt.getTime() - 2 * 86_400_000;
+    s.pages = [
+      at("last evening", new Date(last + 25.5 * 3_600_000).toISOString()),
+      at("the day after", new Date(last + 43 * 3_600_000).toISOString()),
+    ];
+    expect((await listCoreMeetingNotes(span)).map((n) => [n.id, n.week])).toEqual([["last evening", 10]]);
   });
 
   it("tags each note with its lab week and drops ones outside the weeks", async () => {

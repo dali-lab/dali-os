@@ -1,9 +1,13 @@
+import { ProgressBar } from "~/components/ui/ProgressBar";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateTime } from "~/lib/display";
+import { Table } from "~/components/ui/Table";
 import { redirect, useLoaderData, useNavigate } from "react-router";
 import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import type { Route } from "./+types/admin.analytics";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { Figure, MiniBar, adminTable } from "~/admin/components/console-ui";
+import { Figure } from "~/admin/components/console-ui";
 import { AnalyticsEmpty } from "~/admin/components/AdminEmptyStates";
 import { RangeSegmented } from "~/admin/components/RangeSegmented";
 import { ALL_TIME, resolveWindow, wantsAllTime } from "~/admin/lib/insights-range";
@@ -231,7 +235,7 @@ function ErrorBars({ series }: { series: { day: string; count: number }[] }) {
       {series.map((d) => (
         <div
           key={d.day}
-          className="min-w-px flex-1 rounded-sm bg-os-amber/60 hover:bg-os-amber"
+          className="min-w-px flex-1 rounded-md bg-os-amber/60 hover:bg-os-amber"
           style={{ height: `${Math.max(4, Math.round((d.count / max) * 100))}%` }}
           title={`${shortDay(d.day)}: ${d.count}`}
         />
@@ -265,28 +269,29 @@ function CountTable({
   countHeader: string;
 }) {
   return (
-    <table className="w-full">
+    <Table dense card={false}>
       <thead>
         <tr>
-          <th className={cn(adminTable.th, "w-[65%]")}>{nameHeader}</th>
-          <th className={cn(adminTable.th, "text-right")}>Users</th>
-          <th className={cn(adminTable.th, "text-right")}>{countHeader}</th>
+          <th className="w-[65%]">{nameHeader}</th>
+          <th className="text-right">Users</th>
+          <th className="text-right">{countHeader}</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((r) => (
-          <tr key={r.key} className={adminTable.row}>
-            <td className={cn(adminTable.td, "max-w-0 truncate")}>{r.name}</td>
-            <td className={cn(adminTable.td, "text-right tabular-nums text-os-grey")}>{r.users}</td>
-            <td className={cn(adminTable.td, "text-right tabular-nums text-foreground")}>{r.count}</td>
+          <tr key={r.key}>
+            <td className="max-w-0 truncate">{r.name}</td>
+            <td className="text-right text-muted-foreground">{r.users}</td>
+            <td className="text-right text-foreground">{r.count}</td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   );
 }
 
 export default function AdminConsoleAnalytics() {
+  const tz = useUserTimeZone();
   const {
     rangeKey,
     rangeLabel,
@@ -316,12 +321,12 @@ export default function AdminConsoleAnalytics() {
   );
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader section="insights" />
 
       <section className={cn(panel, "p-6")} aria-labelledby="traffic-title">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
+          <div className="flex flex-wrap items-start gap-x-10 gap-y-4">
             <Figure
               size="lg"
               label={<span id="traffic-title">Pageviews · {rangeLabel}</span>}
@@ -361,47 +366,47 @@ export default function AdminConsoleAnalytics() {
         <h2 id="pages-title" className={sectionTitle}>
           Top pages · {rangeLabel}
         </h2>
-        <div className={cn(adminTable.wrap, "os-scroll")}>
+        <div className="overflow-hidden rounded-os-card border border-border bg-card">
           {topRoutes.length === 0 ? (
             <AnalyticsEmpty title="No pageviews in this range">Visits show up here once members open the app.</AnalyticsEmpty>
           ) : (
-            <table className="w-full min-w-[720px]">
+            <Table dense card={false} minWidth={720}>
               <thead>
                 <tr>
-                  <th className={adminTable.th}>Page</th>
-                  <th className={cn(adminTable.th, "text-right")}>Users</th>
-                  <th className={cn(adminTable.th, "text-right")}>Median time</th>
-                  <th className={cn(adminTable.th, "w-[28%]")}>Views</th>
+                  <th>Page</th>
+                  <th className="text-right">Users</th>
+                  <th className="text-right">Median time</th>
+                  <th className="w-[28%]">Views</th>
                   {rangeKey !== ALL_TIME.key && (
-                    <th className={cn(adminTable.th, "text-right")}>vs. prior {rangeDays} days</th>
+                    <th className="text-right">vs. prior {rangeDays} days</th>
                   )}
                 </tr>
               </thead>
               <tbody>
                 {topRoutes.map((r) => (
-                  <tr key={r.path} className={adminTable.row}>
-                    <td className={adminTable.td}>{pathCell(r.path)}</td>
-                    <td className={cn(adminTable.td, "text-right tabular-nums text-os-grey")}>{r.users}</td>
-                    <td className={cn(adminTable.td, "text-right tabular-nums text-os-grey")}>
+                  <tr key={r.path}>
+                    <td>{pathCell(r.path)}</td>
+                    <td className="text-right text-muted-foreground">{r.users}</td>
+                    <td className="text-right text-muted-foreground">
                       {formatDuration(r.medianMs)}
                     </td>
-                    <td className={adminTable.td}>
+                    <td>
                       <div className="flex items-center gap-3">
-                        <MiniBar fraction={r.views / maxTopViews} className="h-1.5 flex-1" />
-                        <span className="w-14 text-right tabular-nums text-foreground">
+                        <ProgressBar pct={(r.views / maxTopViews) * 100} label="Views beside the most viewed page" className="flex-1" />
+                        <span className="w-14 text-right text-foreground">
                           {r.views.toLocaleString()}
                         </span>
                       </div>
                     </td>
                     {rangeKey !== ALL_TIME.key && (
-                      <td className={cn(adminTable.td, "text-right tabular-nums")}>
+                      <td className="text-right">
                         <Change value={r.change} />
                       </td>
                     )}
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           )}
         </div>
       </section>
@@ -411,7 +416,7 @@ export default function AdminConsoleAnalytics() {
           <h2 id="rare-title" className={sectionTitle}>
             Rarely used pages
           </h2>
-          <div className={adminTable.wrap}>
+          <div className="overflow-hidden rounded-os-card border border-border bg-card">
             {bottomRoutes.length === 0 ? (
               <AnalyticsEmpty title="Nothing looks unused">Every visited page saw at least 5 views.</AnalyticsEmpty>
             ) : (
@@ -433,7 +438,7 @@ export default function AdminConsoleAnalytics() {
           <h2 id="apps-title" className={sectionTitle}>
             By app
           </h2>
-          <div className={adminTable.wrap}>
+          <div className="overflow-hidden rounded-os-card border border-border bg-card">
             {clientRows.length === 0 ? (
               <AnalyticsEmpty title="No pageviews in this range">Visits show up here once members open the app.</AnalyticsEmpty>
             ) : (
@@ -465,11 +470,11 @@ export default function AdminConsoleAnalytics() {
             {mcpTotals.calls.toLocaleString()} calls · {mcpTotals.users} users
           </span>
         </div>
-        <div className={adminTable.wrap}>
+        <div className="overflow-hidden rounded-os-card border border-border bg-card">
           {mcpTotals.calls === 0 ? (
             <AnalyticsEmpty title={`No MCP tool calls in ${rangePhrase}`}>Calls from connected clients show up here.</AnalyticsEmpty>
           ) : (
-            <div className="grid divide-y divide-os-container/70 md:grid-cols-2 md:divide-x md:divide-y-0">
+            <div className="grid divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
               {[
                 { title: "Tool", rows: mcpTools },
                 { title: "Client", rows: mcpClients },
@@ -494,46 +499,46 @@ export default function AdminConsoleAnalytics() {
       <section className="flex flex-col gap-3" aria-labelledby="errors-title">
         <div className="flex items-baseline justify-between gap-4">
           <h2 id="errors-title" className={cn(sectionTitle, "inline-flex items-center gap-2")}>
-            <AlertTriangle className="h-4 w-4 text-os-amber" />
+            <AlertTriangle className="size-icon text-os-amber" />
             Client errors
           </h2>
           <span className="text-sm tabular-nums text-os-muted">
             {totalErrors} in {rangeDays} days · {errors.length} distinct
           </span>
         </div>
-        <div className={cn(adminTable.wrap, "os-scroll")}>
+        <div className="overflow-hidden rounded-os-card border border-border bg-card">
           <div className="px-6 pb-4 pt-5">
             <ErrorBars series={errorTrend} />
           </div>
           {errors.length === 0 ? (
             <AnalyticsEmpty title={`No client errors in ${rangePhrase}`}>Errors from members' browsers show up here.</AnalyticsEmpty>
           ) : (
-            <table className="w-full min-w-[560px]">
+            <Table dense card={false} minWidth={560}>
               <thead>
                 <tr>
-                  <th className={adminTable.th}>Message</th>
-                  <th className={cn(adminTable.th, "text-right")}>Count</th>
-                  <th className={cn(adminTable.th, "text-right")}>Users</th>
-                  <th className={cn(adminTable.th, "text-right")}>Last seen</th>
+                  <th>Message</th>
+                  <th className="text-right">Count</th>
+                  <th className="text-right">Users</th>
+                  <th className="text-right">Last seen</th>
                 </tr>
               </thead>
               <tbody>
                 {errors.map((e) => (
-                  <tr key={e.message} className={adminTable.row}>
-                    <td className={cn(adminTable.td, "max-w-md")}>
+                  <tr key={e.message}>
+                    <td className="max-w-md">
                       <Tooltip content={e.message} variant="rich" placement="bottom">
                         <code className="block truncate font-mono text-xs text-foreground">{e.message}</code>
                       </Tooltip>
                     </td>
-                    <td className={cn(adminTable.td, "text-right tabular-nums text-foreground")}>{e.count}</td>
-                    <td className={cn(adminTable.td, "text-right tabular-nums text-os-grey")}>{e.users}</td>
-                    <td className={cn(adminTable.td, "whitespace-nowrap text-right text-os-grey")}>
-                      {new Date(e.lastSeen).toLocaleString()}
+                    <td className="text-right text-foreground">{e.count}</td>
+                    <td className="text-right text-muted-foreground">{e.users}</td>
+                    <td className="whitespace-nowrap text-right text-muted-foreground">
+                      {formatDateTime(e.lastSeen, tz)}
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           )}
         </div>
       </section>

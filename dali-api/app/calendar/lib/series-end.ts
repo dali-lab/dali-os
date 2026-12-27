@@ -1,3 +1,4 @@
+import { formatDateShort, formatDay as formatDayIn } from "~/lib/display";
 import { buildRule } from "~/calendar/lib/meeting-occurrences";
 import {
   APPLICATION_TZ,
@@ -13,12 +14,8 @@ export const termYmd = (v: string | Date): string =>
   typeof v === "string" ? v.slice(0, 10) : v.toISOString().slice(0, 10);
 
 export function formatDay(ymd: string, withWeekday = true): string {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
-    ...(withWeekday ? { weekday: "short" } : {}),
-    month: "short",
-    day: "numeric",
-  }).format(new Date(`${ymd}T12:00:00Z`));
+  const noon = `${ymd}T12:00:00Z`;
+  return withWeekday ? formatDayIn(noon, "UTC") : formatDateShort(noon, "UTC");
 }
 
 const dayEnd = (ymd: string): Date => {

@@ -9,6 +9,7 @@
 // Also here: type filter, search, drag-and-drop internal move, drag-to-upload,
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
+import { Spinner } from "~/components/ui/Spinner";
 import { useEffect, useState } from "react";
 import { X, FolderOpen } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
@@ -17,6 +18,7 @@ import { Modal } from "~/components/Modal";
 import { Z } from "~/components/ui/z";
 import { isPreviewable, kindLabel } from "./browser-items";
 import { itemIcon } from "./item-icons";
+import { IconButton } from "~/components/ui/IconButton";
 
 type Signed = { state: "loading" } | { state: "failed" } | { state: "ready"; url: string; kind: "image" | "pdf" };
 
@@ -52,7 +54,7 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
       onClose={onClose}
       labelledBy="drive-quick-preview-title"
       layer={Z.top}
-      containerClassName="relative flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-os-card border border-os-container bg-os-card shadow-xl outline-none"
+      containerClassName="relative flex max-h-full w-full max-w-[960px] flex-col overflow-hidden os-surface outline-none"
     >
       <div data-testid="drive-quick-preview" className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
@@ -64,28 +66,21 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
             {item.href && (
               <a
                 href={item.href}
-                className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-sm text-foreground hover:bg-muted/60"
+                className={buttonClasses("secondary")}
               >
-                <FolderOpen className="h-3.5 w-3.5" /> Open
+                <FolderOpen className="size-icon-sm" /> Open
               </a>
             )}
-            <button
-              type="button"
-              aria-label="Close preview"
-              onClick={onClose}
-              className="rounded p-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <IconButton label="Close preview" icon={X} onClick={onClose} />
           </div>
         </div>
         <div className="flex min-h-[50vh] flex-1 items-center justify-center overflow-auto bg-muted/30 p-4">
           {signed.state === "loading" ? (
-            <p className="text-sm text-muted-foreground" data-testid="drive-quick-preview-loading">Loading preview</p>
+            <span data-testid="drive-quick-preview-loading"><Spinner label="Loading the preview" size="lg" /></span>
           ) : signed.state === "ready" && signed.kind === "image" ? (
             <img src={signed.url} alt={item.title || "Preview"} className="max-h-[70vh] max-w-full object-contain" />
           ) : signed.state === "ready" ? (
-            <iframe src={signed.url} title={item.title || "Preview"} className="h-[70vh] w-full rounded border border-border bg-card" />
+            <iframe src={signed.url} title={item.title || "Preview"} className="h-[70vh] w-full rounded-md border border-border bg-card" />
           ) : (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
               <span className="scale-[2.5]">{itemIcon(item)}</span>
@@ -95,9 +90,9 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
               {item.href && (
                 <a
                   href={item.href}
-                  className={buttonClasses("primary", "sm")}
+                  className={buttonClasses("primary")}
                 >
-                  <FolderOpen className="h-3.5 w-3.5" /> Open
+                  <FolderOpen className="size-icon-sm" /> Open
                 </a>
               )}
             </div>

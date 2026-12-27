@@ -865,7 +865,7 @@ function DocView(
           open
           onClose={() => setAiSession(null)}
           labelledBy={aiPanelTitleId}
-          containerClassName={modalCardClass("max-w-2xl")}
+          containerClassName={modalCardClass("large")}
         >
           <AiBar
             key={aiSession.cursorBlockId ?? "toolbar"}

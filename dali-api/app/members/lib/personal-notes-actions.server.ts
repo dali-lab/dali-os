@@ -200,7 +200,7 @@ export async function proposeLabListing(
   });
   if (!page) throw new NoteNotFoundError();
   if (page.kind === "Folder") {
-    throw new NoteForbiddenError("Folders can't be listed — propose a note instead");
+    throw new NoteForbiddenError("Folders can't be listed. Propose a note instead");
   }
   if (!page.profileVisible) {
     throw new NoteForbiddenError("Make the note public before proposing it for the lab");
@@ -272,7 +272,7 @@ export async function deleteNote(pageId: string, ownerId: string, request?: Requ
   const children = await prisma.page.count({ where: { parentPageId: pageId } });
   if (children > 0) {
     throw new NoteForbiddenError(
-      `This folder still holds ${children} note(s) — move or delete them first`,
+      `This folder still holds ${children} ${children === 1 ? "note" : "notes"}. Move or delete them first`,
     );
   }
   await purgePage({ pageId, actorId: ownerId, request, personalNote: true });

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ findMany: vi.fn(), aggregate: vi.fn(), task: vi.fn(), owner: vi.fn() }));
+const h = vi.hoisted(() => ({ findMany: vi.fn(), aggregate: vi.fn(), task: vi.fn(), owner: vi.fn(), redact: vi.fn() }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: { event: { findMany: h.findMany, aggregate: h.aggregate } } }));
-vi.mock("../visibility.server", () => ({ VISIBILITY: { task: h.task, "owner-only": h.owner } }));
+vi.mock("../visibility.server", () => ({ VISIBILITY: { task: h.task, "owner-only": h.owner }, REDACTION: { task: h.redact } }));
 
 import { EventsInputError, listEvents, MAX_LIST_LIMIT, VISIBILITY_CONCURRENCY } from "../list.server";
 
@@ -26,6 +26,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.task.mockResolvedValue(true);
   h.owner.mockResolvedValue(true);
+  h.redact.mockImplementation(async (e: unknown) => e);
   h.findMany.mockResolvedValue([]);
   h.aggregate.mockResolvedValue({ _max: { position: 7n } });
 });
@@ -127,6 +128,18 @@ describe("listEvents robustness", () => {
     expect(out.next).toBe("3");
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining('"task"'), expect.any(Error));
     expect(vi.mocked(console.error).mock.calls[0]![0]).toContain("e2");
+  });
+
+  it("sends each viewer the redacted event, and drops one it couldn't redact", async () => {
+    h.findMany.mockResolvedValue([row(1), row(2)]);
+    h.redact.mockImplementation(async (e: { entityId: string }) => {
+      if (e.entityId === "t2") throw new Error("db down");
+      return { ...e, actorId: null };
+    });
+    const out = await listEvents({ viewer, request, after: "0" });
+    expect(h.redact).toHaveBeenCalledWith(expect.objectContaining({ entityId: "t1" }), viewer, request);
+    expect(out.events.map((e) => [e.position, e.actor.id])).toEqual([["1", null]]);
+    expect(out.next).toBe("2");
   });
 
   it("treats a rule that throws synchronously the same way", async () => {

@@ -10,7 +10,10 @@ import { BannerInputSchema, validateForPublish } from "~/core/lib/banners";
 import { createBanner, deleteBanner, getBanner, untilFormError, updateBanner } from "~/core/lib/banners.server";
 import { BannerEditor } from "~/core/components/banners/BannerEditor";
 
-export const handle = coreHandle("communications");
+export const handle = coreHandle(
+  "banners",
+  (data) => (data as { banner?: { name?: string } | null } | undefined)?.banner?.name || "New banner",
+);
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${data?.banner?.name ?? "New banner"} · Banners · Core · DALI OS` },

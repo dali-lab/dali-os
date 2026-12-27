@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { Flag, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useDialog } from "~/components/ui/dialog";
@@ -177,7 +178,7 @@ export function TimelineEditor({
                         closeFan();
                       }}
                     >
-                      <Flag size={10} strokeWidth={1.75} aria-hidden />
+                      <Flag className="size-icon-sm" aria-hidden />
                     </button>
                   </div>
                 )}
@@ -201,7 +202,7 @@ export function TimelineEditor({
                   onClick={async () => {
                     setFanOpen(null);
                     const ok = await dialog.confirm({
-                      title: "Delete this step?",
+                      title: `Delete ${quoted(it.label, `step ${n}`)}?`,
                       description: it.label ? `Step ${n}, “${it.label}”, will be removed.` : `Step ${n} will be removed.`,
                       confirmLabel: "Delete",
                       tone: "destructive",
@@ -210,7 +211,7 @@ export function TimelineEditor({
                     requestAnimationFrame(() => nameRefs.current[ok ? Math.min(i, draft.items.length - 2) : i]?.focus());
                   }}
                 >
-                  <Trash2 className="dali-cmp-ico" size={12} strokeWidth={1.5} aria-hidden />
+                  <Trash2 className="dali-cmp-ico" size={12} aria-hidden />
                 </button>
               </div>
               <textarea
@@ -248,7 +249,7 @@ export function TimelineEditor({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className={buttonClasses("primary", "sm", "dali-cmp-done")} onClick={() => onSave(followCurrent(draft, draft.items.filter((it) => (it.label ?? "").trim() || (it.details ?? "").trim())))}>
+        <button type="button" className={buttonClasses("primary", "md", "dali-cmp-done")} onClick={() => onSave(followCurrent(draft, draft.items.filter((it) => (it.label ?? "").trim() || (it.details ?? "").trim())))}>
           Done
         </button>
       </div>

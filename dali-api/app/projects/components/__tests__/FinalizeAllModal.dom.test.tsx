@@ -13,7 +13,7 @@ import { FinalizeAllModal } from "../FinalizeAllModal";
 
 const status = (over: Partial<FinalizeStatus>): FinalizeStatus => ({
   label: "Not finalized",
-  dot: "neutral",
+  dot: "unset",
   blocked: null,
   due: true,
   finalized: false,
@@ -21,9 +21,9 @@ const status = (over: Partial<FinalizeStatus>): FinalizeStatus => ({
 });
 const projects = [
   { id: "p1", name: "Atlas", status: status({}) },
-  { id: "p2", name: "Beacon", status: status({ label: "1 change to finalize", dot: "warning" }) },
+  { id: "p2", name: "Beacon", status: status({ label: "1 change to finalize", dot: "waiting" }) },
   { id: "p3", name: "Comet", status: status({ due: false, blocked: "Accept or remove Ada Lovelace to finalize" }) },
-  { id: "p4", name: "Delta", status: status({ label: "Finalized", dot: "success", due: false, finalized: true }) },
+  { id: "p4", name: "Delta", status: status({ label: "Finalized", dot: "done", due: false, finalized: true }) },
 ];
 
 const ok = (message = "1 confirmed") => ({ status: "ok", message });

@@ -707,10 +707,10 @@ describe("assignInterviewers", () => {
       expect(mockPrisma.$transaction).toHaveBeenCalledTimes(3);
     });
 
-    it("gives up after four conflicting attempts", async () => {
+    it("gives up once every attempt conflicts", async () => {
       mockPrisma.$transaction.mockRejectedValue(conflict);
       await expect(book()).rejects.toBe(conflict);
-      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(4);
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(20);
     });
 
     it("does not retry other errors", async () => {

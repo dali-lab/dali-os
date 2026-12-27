@@ -82,6 +82,19 @@ export const MOVE_SLOP = 3;
 export const inEditable = (target: EventTarget | null) =>
   Boolean((target as HTMLElement | null)?.closest?.("[contenteditable='true'], input, textarea, select"));
 
+const SLIDE_KEYS_SKIP = "[role=menu], [role=listbox], [role=slider], [role=tablist], [role=radiogroup], [role=dialog]";
+
+export const skipsSlideKeys = (target: EventTarget | null) =>
+  inEditable(target) || Boolean((target as HTMLElement | null)?.closest?.(SLIDE_KEYS_SKIP));
+
+export const inModal = (target: EventTarget | null) =>
+  Boolean((target as HTMLElement | null)?.closest?.("[role=dialog][aria-modal=true]"));
+
+export const takesEnter = (target: EventTarget | null) => {
+  const el = target as HTMLElement | null;
+  return Boolean(el?.closest?.("button, a[href], [role=button]")) && !el?.closest?.("[data-freeform-layer]");
+};
+
 /** Whether a pointer has travelled far enough from where it went down to count as a drag, not a click. */
 export function isDrag(downPx: { x: number; y: number }, nowPx: { x: number; y: number }): boolean {
   return Math.hypot(nowPx.x - downPx.x, nowPx.y - downPx.y) > MOVE_SLOP;

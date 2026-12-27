@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
+vi.setSystemTime(new Date("2026-12-20T16:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const toast = { success: vi.fn(), error: vi.fn() };
@@ -78,14 +80,14 @@ describe("FeedbackRequestsPanel", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/api/hiring/cycles/c1/feedback-requests");
     expect(host.textContent).toContain("Ada Lovelace · Fullstack Development");
     expect(host.textContent).toContain("ada@dartmouth.edu");
-    expect(host.textContent).toContain("Requested Dec 10, 2026");
+    expect(host.textContent).toContain("Requested Dec 10");
     expect(host.textContent).toContain("1 open");
 
     fetchMock.mockReturnValueOnce(json({ answeredAt: "2026-12-12T15:00:00.000Z", answeredByName: "Grace Hopper" }));
     await act(async () => markButton()!.click());
 
     expect(fetchMock.mock.calls[1]).toEqual(["/api/hiring/feedback-requests/fr1/answer", { method: "POST", credentials: "include" }]);
-    expect(host.textContent).toContain("Answered Dec 12, 2026 by Grace Hopper");
+    expect(host.textContent).toContain("Answered Dec 12 by Grace Hopper");
     expect(markButton()).toBeUndefined();
     expect(host.textContent).not.toContain("1 open");
   });

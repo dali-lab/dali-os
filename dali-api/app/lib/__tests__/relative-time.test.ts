@@ -42,6 +42,11 @@ describe("relativeTime", () => {
     expect(relativeTime(at(31 * DAY))).toBe("Nov 13");
   });
 
+  it("names the day it was in Hanover, whatever zone the machine is in", () => {
+    vi.setSystemTime(new Date("2026-12-26T12:00:00Z"));
+    expect(relativeTime("2026-10-02T01:00:00Z")).toBe("Oct 1");
+  });
+
   it("adds the year to a date outside this one", () => {
     expect(relativeTime(at(-400 * DAY))).toBe("Sep 8, 2025");
     expect(relativeTime("2020-03-03T12:00:00Z")).toBe("Mar 3, 2020");

@@ -115,8 +115,13 @@ async function applyOpenDate(cycleId: string, raw: string | null, by: By): Promi
   return openDate;
 }
 
-/** Returns the notice to show. */
-async function applyCloseDate(cycleId: string, by: By, raw: string | null): Promise<string> {
+type CloseDateSnapshot = {
+  closeDate: Date | null;
+  originalCloseDate: Date | null;
+  statusUpdates: { newStatus: string }[];
+};
+
+function closeDateChange(cycle: CloseDateSnapshot | null, raw: string | null) {
   let parsedClose: Date | null = null;
   if (raw) {
     // Deadline is 11:59:59 PM Eastern on the selected date so applicants get
@@ -124,36 +129,38 @@ async function applyCloseDate(cycleId: string, by: By, raw: string | null): Prom
     const [y, m, d] = raw.split("-").map(Number);
     parsedClose = zonedDayEndUtc(y, m, d, APPLICATION_TZ);
   }
-  const cycle = await prisma.applicationCycle.findUnique({
-    where: { id: cycleId },
-    include: { statusUpdates: { orderBy: { createdAt: "desc" }, take: 1 } },
-  });
   // The picker represents the lead's intended/original close date. If an
   // extension is currently active, preserve the extension delta so the
   // effective close moves with the picker. If not, the picker just becomes
   // the close date.
-  let nextClose: Date | null = parsedClose;
-  let nextOriginal: Date | null = null;
+  let closeDate: Date | null = parsedClose;
+  let originalCloseDate: Date | null = null;
   if (parsedClose && cycle?.originalCloseDate && cycle?.closeDate) {
     const deltaMs = cycle.closeDate.getTime() - cycle.originalCloseDate.getTime();
-    nextClose = new Date(parsedClose.getTime() + deltaMs);
-    nextOriginal = parsedClose;
+    closeDate = new Date(parsedClose.getTime() + deltaMs);
+    originalCloseDate = parsedClose;
   }
   // A past close on an Open cycle would flip it to UnderReview on the next
   // loader hit (autoCloseIfExpired). That's almost never what a lead means
   // when editing a live cycle; closing early is the status control's job.
-  if (
-    nextClose &&
-    nextClose.getTime() < Date.now() &&
-    cycle?.statusUpdates[0]?.newStatus === "Open"
-  ) {
-    return "deadline-past";
-  }
-  const reopened = await withEvents(async (tx) => {
-    await updateCycle({ cycleId, data: { closeDate: nextClose, originalCloseDate: nextOriginal }, ...by }, tx);
-    return await reopenIfNeeded(tx, cycleId, cycle, nextClose, by.actorId);
+  const past =
+    !!closeDate && closeDate.getTime() < Date.now() && cycle?.statusUpdates[0]?.newStatus === "Open";
+  return { closeDate, originalCloseDate, past };
+}
+
+/** Returns the notice to show. */
+async function applyCloseDate(cycleId: string, by: By, raw: string | null): Promise<string> {
+  const cycle = await prisma.applicationCycle.findUnique({
+    where: { id: cycleId },
+    include: { statusUpdates: { orderBy: { createdAt: "desc" }, take: 1 } },
   });
-  return parsedClose ? (reopened ? "deadline-set-reopened" : "deadline-set") : "deadline-cleared";
+  const { closeDate, originalCloseDate, past } = closeDateChange(cycle, raw);
+  if (past) return "deadline-past";
+  const reopened = await withEvents(async (tx) => {
+    await updateCycle({ cycleId, data: { closeDate, originalCloseDate }, ...by }, tx);
+    return await reopenIfNeeded(tx, cycleId, cycle, closeDate, by.actorId);
+  });
+  return closeDate ? (reopened ? "deadline-set-reopened" : "deadline-set") : "deadline-cleared";
 }
 
 
@@ -205,6 +212,14 @@ const saveTermDatesAction: LeadCycleActionHandler = async ({ request, formData, 
     const { year, month, day } = getZonedYMD(d, APPLICATION_TZ);
     return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   };
+  const closeChanged =
+    closeRaw !== ymd(before.originalCloseDate ?? before.closeDate) && !!(openRaw || closeRaw || before.closeDate);
+  if (closeChanged && closeDateChange(before, closeRaw).past) {
+    return Response.json(
+      { error: "That close date has passed. Pick a future date, or use Close applications at the top." },
+      { status: 400 },
+    );
+  }
   // A fresh term with no dates picked yet gets the default window; dates
   // entered in the same save win over it.
   const by = { actorId, request };
@@ -234,11 +249,10 @@ const saveTermDatesAction: LeadCycleActionHandler = async ({ request, formData, 
   if (Object.keys(respondBy).length > 0) {
     await updateCycle({ cycleId, data: respondBy, ...by });
   }
-  if (closeRaw !== ymd(before.originalCloseDate ?? before.closeDate) && (openRaw || closeRaw || before.closeDate)) {
-    const notice = await applyCloseDate(cycleId, by, closeRaw);
-    if (notice === "deadline-past") return cycleRedirect(request, cycleId, { notice });
-  }
-  return cycleRedirect(request, cycleId, { notice: "term-dates-saved" });
+  const closeNotice = closeChanged ? await applyCloseDate(cycleId, by, closeRaw) : null;
+  return cycleRedirect(request, cycleId, {
+    notice: closeNotice === "deadline-set-reopened" ? closeNotice : "term-dates-saved",
+  });
 };
 
 const setApplicantsAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId, applicants }) => {

@@ -15,7 +15,7 @@ export function NoCertificateTemplatesState({ uploading, onUpload }: { uploading
       art="certificate"
       title="No certificate templates yet"
       actions={
-        <Button type="button" size="sm" disabled={uploading} onClick={onUpload}>
+        <Button type="button" disabled={uploading} onClick={onUpload}>
           Upload background
         </Button>
       }

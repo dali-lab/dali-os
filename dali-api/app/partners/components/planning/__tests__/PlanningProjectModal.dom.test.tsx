@@ -3,8 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
+import { DialogProvider } from "~/components/ui/dialog";
 import { PlanningProjectModal, sameSpots } from "../PlanningProjectModal";
 import type { PlanningProjectInfo } from "~/partners/lib/planning-gap.server";
+
+vi.setSystemTime(new Date("2026-12-20T16:00:00Z"));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -30,7 +33,7 @@ let container: HTMLDivElement;
 let root: Root;
 let posted: FormData[];
 
-async function mount(canEdit = true, projectInfo: PlanningProjectInfo = info) {
+async function mount(canEdit = true, projectInfo: PlanningProjectInfo = info, onClose = () => {}) {
   posted = [];
   const Page = () =>
     createElement(PlanningProjectModal, {
@@ -40,7 +43,7 @@ async function mount(canEdit = true, projectInfo: PlanningProjectInfo = info) {
       domains,
       currentTermId: "t26s",
       canEdit,
-      onClose: () => {},
+      onClose,
     });
   const Stub = createRoutesStub([
     { path: "/", Component: Page, loader: () => null },
@@ -55,7 +58,7 @@ async function mount(canEdit = true, projectInfo: PlanningProjectInfo = info) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  await act(async () => root.render(createElement(Stub, { initialEntries: ["/"] })));
+  await act(async () => root.render(createElement(DialogProvider, null, createElement(Stub, { initialEntries: ["/"] }))));
   await act(async () => {});
 }
 
@@ -141,7 +144,7 @@ describe("PlanningProjectModal planning notes", () => {
     await mount();
     const textarea = document.body.querySelector<HTMLTextAreaElement>("textarea[aria-label='Planning notes']")!;
     expect(textarea.value).toBe("Waiting on budget");
-    expect(document.body.textContent).toContain("Last edited by Ada Lovelace on Nov 5, 2026");
+    expect(document.body.textContent).toContain("Last edited by Ada Lovelace on Nov 5");
     expect(document.body.textContent).toContain("Only shown here on Planning, not on the project page.");
   });
 
@@ -220,5 +223,29 @@ describe("PlanningProjectModal for an undecided renewal", () => {
         .click(),
     );
     expect(Object.fromEntries(posted[0])).toEqual({ intent: "pi", projectId: "p1", termId: "t26w", piUserId: "" });
+  });
+});
+
+describe("closing PlanningProjectModal", () => {
+  const ways: [string, () => Promise<unknown>][] = [
+    ["Escape", () => act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))],
+    ["the X", () => click("Close project info")],
+    ["Close", () => click("Close")],
+  ];
+
+  it.each(ways)("asks before %s drops typed notes", async (_name, close) => {
+    const onClose = vi.fn();
+    await mount(true, info, onClose);
+    await typeInto("Planning notes", "Call them on Monday");
+    await close();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("Discard");
+  });
+
+  it.each(ways)("closes at once with %s when nothing was typed", async (_name, close) => {
+    const onClose = vi.fn();
+    await mount(true, info, onClose);
+    await close();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

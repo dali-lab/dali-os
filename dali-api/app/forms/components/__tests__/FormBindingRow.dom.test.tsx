@@ -86,7 +86,7 @@ describe("FormBindingRow", () => {
     await act(async () => button("Use form").click());
     await settle();
     expect(document.body.textContent).toContain("This form is already used by 27W Project Bids.");
-    await act(async () => button("Move it here").click());
+    await act(async () => button("Move").click());
     await settle();
     expect(posted.map((p) => p.allowMove ?? null)).toEqual([null, "1"]);
     expect(posted[1]).toMatchObject({ intent: "bind", formId: "f1", scope: "a" });

@@ -7,7 +7,7 @@ import {
   collapsedByDefault,
   countTasks,
   epicOwner,
-  epicSprints,
+  plannedSprints,
   sprintRange,
   storyOwner,
   type PlanTask,
@@ -82,23 +82,23 @@ describe("sprintRange", () => {
   });
 });
 
-describe("epicSprints", () => {
+describe("plannedSprints", () => {
   const iso = (ms: number) => new Date(ms).toISOString();
 
   it("labels the epic's stored dates with the board's sprint numbers", () => {
-    expect(epicSprints({ startsAt: iso(WEEK), endsAt: iso(3 * WEEK + 2 * 86_400_000) }, [], sprints)).toBe("Sprints 4 – 6");
-    expect(epicSprints({ startsAt: null, endsAt: iso(2 * WEEK) }, [], sprints)).toBe("Sprint 5");
+    expect(plannedSprints({ startsAt: iso(WEEK), endsAt: iso(3 * WEEK + 2 * 86_400_000) }, [], sprints)).toBe("Sprints 4 – 6");
+    expect(plannedSprints({ startsAt: null, endsAt: iso(2 * WEEK) }, [], sprints)).toBe("Sprint 5");
   });
 
   it("prefers stored dates over where its tasks sit", () => {
-    expect(epicSprints({ startsAt: iso(0), endsAt: iso(86_400_000) }, [task({ id: "a", sprintStartsOn: 5 * WEEK })], sprints)).toBe("Sprint 3");
+    expect(plannedSprints({ startsAt: iso(0), endsAt: iso(86_400_000) }, [task({ id: "a", sprintStartsOn: 5 * WEEK })], sprints)).toBe("Sprint 3");
   });
 
   it("falls back to its tasks' sprints without stored dates", () => {
-    expect(epicSprints({}, [task({ id: "a", sprintStartsOn: 5 * WEEK }), task({ id: "b", sprintStartsOn: 2 * WEEK })], sprints)).toBe(
+    expect(plannedSprints({}, [task({ id: "a", sprintStartsOn: 5 * WEEK }), task({ id: "b", sprintStartsOn: 2 * WEEK })], sprints)).toBe(
       "Sprints 5 – 8",
     );
-    expect(epicSprints({ startsAt: null, endsAt: null }, [], sprints)).toBeNull();
+    expect(plannedSprints({ startsAt: null, endsAt: null }, [], sprints)).toBeNull();
   });
 });
 
@@ -210,6 +210,20 @@ describe("buildPlanRows", () => {
     expect(s1).toMatchObject({ status: "InProgress", owner: null });
     expect(s2).toMatchObject({ status: null, owner: { label: "Ada L.", derived: true } });
     expect(rows[0]!.status).toBe("Todo");
+  });
+
+  it("shows a story's own sprints, and its tasks' sprints only when it has none", () => {
+    const iso = (ms: number) => new Date(ms).toISOString();
+    const [planned, undated] = build({
+      epics,
+      stories: [{ ...stories[0]!, startsAt: iso(WEEK), endsAt: iso(3 * WEEK) }, { id: "s2", title: "Reset password", epicId: "e1", startsAt: null, endsAt: null }],
+      tasks: [
+        task({ id: "a", epicId: "e1", storyId: "s1", sprintStartsOn: 5 * WEEK }),
+        task({ id: "b", epicId: "e1", storyId: "s2", sprintStartsOn: 5 * WEEK }),
+      ],
+    })[0]!.stories;
+    expect(planned!.sprints).toBe("Sprints 4 – 6");
+    expect(undated!.sprints).toBe("Sprint 8");
   });
 
   it("starts done and backlog epics collapsed unless the member chose otherwise", () => {

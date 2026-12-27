@@ -14,7 +14,7 @@ export function CoinBadge({ reason }: { reason: EarnReason }) {
       <span
         tabIndex={0}
         aria-label={tip}
-        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-os-container bg-os-card px-2 py-0.5 text-xs font-semibold text-os-amber"
+        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-xs font-semibold text-os-amber"
       >
         <img src={coinArt} alt="" className="h-3.5 w-3.5 [image-rendering:pixelated]" />+{rule.coins}
       </span>

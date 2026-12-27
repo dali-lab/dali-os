@@ -17,7 +17,7 @@ vi.mock("~/components/os-chrome", () => ({
 }));
 vi.mock("~/components/ui/DateField", () => ({ DateField: () => null }));
 vi.mock("~/components/ui/floating", () => ({ Select: () => null }));
-vi.mock("~/calendar/components/WeekGrid", () => ({ EventDetailBody: () => null }));
+vi.mock("~/calendar/components/WeekGrid", () => ({ EventDetailBody: ({ timeRange }: { timeRange: string }) => timeRange }));
 
 let settleConfirm: (ok: boolean) => void = () => {};
 const confirm = vi.fn(
@@ -49,7 +49,7 @@ let container: HTMLDivElement;
 let root: Root;
 const onClose = vi.fn();
 
-function mount(over: Partial<TimeEntryDTO> = {}) {
+function mount(over: Partial<TimeEntryDTO> = {}, linkedEvent: unknown = null) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -61,6 +61,7 @@ function mount(over: Partial<TimeEntryDTO> = {}) {
         endLocal: "2026-10-12T10:00",
         myRoles: [],
         timezone: "America/New_York",
+        linkedEvent: linkedEvent as never,
         onClose,
       }),
     ),
@@ -164,5 +165,13 @@ describe("TimesheetEditPopover save", () => {
       note: "Standup",
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("TimesheetEditPopover linked event", () => {
+  it("names an all-day event's own day", () => {
+    mount({}, { title: "Retreat", allDay: true, startIso: "2026-12-25T00:00:00.000Z", endIso: "2026-12-26T00:00:00.000Z" });
+    expect(container.textContent).toContain("Dec 25");
+    expect(container.textContent).not.toContain("Dec 24");
   });
 });

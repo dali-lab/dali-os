@@ -74,7 +74,7 @@ export function PresenceBar({ className, max }: PresenceBarProps) {
 
   const bar = (
     <div
-      className={`inline-flex items-center gap-2 text-xs text-muted-foreground/70 ${className ?? ""}`}
+      className={`inline-flex items-center gap-2 text-xs text-os-muted ${className ?? ""}`}
     >
       {!ctx.connected && (
         <Tooltip
@@ -87,7 +87,7 @@ export function PresenceBar({ className, max }: PresenceBarProps) {
           />
         </Tooltip>
       )}
-      <div className="flex items-center -space-x-1.5">
+      <div className="flex items-center -space-x-1">
         {shown.map((p) => (
           <PresenceChip
             key={p.clientId}
@@ -101,7 +101,7 @@ export function PresenceBar({ className, max }: PresenceBarProps) {
             <span
               className={
                 inPageBar
-                  ? "relative inline-flex h-[26px] items-center justify-center rounded-full bg-os-bg pl-2.5 text-[13px] font-semibold text-os-grey"
+                  ? "relative inline-flex h-[26px] items-center justify-center rounded-full bg-popover pl-2.5 text-sm font-semibold text-muted-foreground"
                   : "relative inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-semibold text-muted-foreground bg-muted ring-2 ring-white"
               }
             >
@@ -130,7 +130,7 @@ function ChipAvatar({ peer }: { peer: Peer }) {
   }
   return (
     <span
-      className="w-full h-full rounded-full flex items-center justify-center text-white text-[10px] font-semibold"
+      className="w-full h-full rounded-full flex items-center justify-center text-white text-xs font-semibold"
       style={{ backgroundColor: peer.color }}
     >
       {initialsFromName(peer.name)}
@@ -152,7 +152,7 @@ function PresenceChip({
   const idleClass = peer.idle ? "opacity-50" : "opacity-100";
   const interactiveClass =
     linkable || peer.isMe
-      ? "cursor-pointer hover:z-10 hover:scale-110"
+      ? "cursor-pointer hover:z-10 motion-safe:hover:scale-110"
       : "cursor-default";
 
   // The hover card is driven by explicit pointer state on the chip and the
@@ -182,7 +182,7 @@ function PresenceChip({
   const chipInner = (
     <span
       className={`relative inline-flex items-center justify-center rounded-full overflow-hidden ring-2 transition-transform ${
-        inPageBar ? "h-[26px] w-[26px] ring-os-bg" : "h-6 w-6 ring-white"
+        inPageBar ? "h-[26px] w-[26px] ring-background" : "h-6 w-6 ring-white"
       } ${interactiveClass} ${idleClass}`}
       onPointerEnter={show}
       onPointerLeave={hideSoon}
@@ -281,7 +281,7 @@ function HoverCard({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      <div className="min-w-[12rem] max-w-[16rem] rounded-md border border-border bg-popover text-popover-foreground shadow-lg p-2.5 text-left">
+      <div className="min-w-[12rem] max-w-[16rem] rounded-lg border border-border bg-popover text-popover-foreground shadow-lg p-2.5 text-left">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 shrink-0 rounded-full overflow-hidden">
             <ChipAvatar peer={peer} />
@@ -295,7 +295,7 @@ function HoverCard({
               </span>
             </div>
             {peer.subtitle && (
-              <div className="text-[11px] text-muted-foreground truncate">
+              <div className="text-xs text-muted-foreground truncate">
                 {peer.subtitle}
               </div>
             )}
@@ -306,7 +306,7 @@ function HoverCard({
             {peer.userId && (
               <Link
                 to={`/members/${peer.userId}`}
-                className="text-[11px] text-foreground underline-offset-2 hover:underline"
+                className="text-xs text-foreground underline-offset-2 hover:underline"
               >
                 View profile →
               </Link>
@@ -315,7 +315,7 @@ function HoverCard({
               <button
                 type="button"
                 onClick={() => onFollow(peer.clientId)}
-                className="text-[11px] text-foreground underline-offset-2 hover:underline"
+                className="text-xs text-foreground underline-offset-2 hover:underline"
               >
                 Jump to cursor
               </button>

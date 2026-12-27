@@ -62,6 +62,7 @@ describe("usage registry", () => {
       ["education-application:o1", true, true],
       ["education-feedback:o1:session-feedback", false, true],
     ]);
+    expect(usages.map((u) => u.href)).toEqual(["/education/o1?as=manage", "/education/o1?as=manage"]);
     expect(usages.map((u) => u.label).join("|")).not.toContain("—");
   });
 

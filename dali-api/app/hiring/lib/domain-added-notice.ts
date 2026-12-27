@@ -7,6 +7,7 @@
 
 import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
+import { notWithdrawnWhere } from "./application-pipeline.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { getFrontendUrl } from "~/lib/app-env";
 import { APPLICATION_TZ, APPLICATION_TZ_LABEL } from "~/lib/timezone";
@@ -33,14 +34,10 @@ interface Recipient {
   firstName: string;
 }
 
-// Everyone still in the applicant pool: never Withdrawn and not yet hired (a
-// Released Accepted decision). Draft and Submitted both count, since a domain
-// opening after the fact is relevant whether or not they already submitted.
 async function getRecipients(cycleId: string): Promise<Recipient[]> {
   const applications = await prisma.application.findMany({
     where: {
-      applicationCycleId: cycleId,
-      statusUpdates: { none: { newStatus: "Withdrawn" } },
+      ...(await notWithdrawnWhere({ applicationCycleId: cycleId })),
       NOT: {
         domainApplications: {
           some: { selected: true, decisions: { some: { type: "Accepted", stage: "Released" } } },

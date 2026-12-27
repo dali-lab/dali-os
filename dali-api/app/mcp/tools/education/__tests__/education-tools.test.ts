@@ -759,6 +759,24 @@ describe("manage_education_offering", () => {
     expect(fd.get("requiresReview")).toBe("false");
   });
 
+  it("refuses a sign-up date it can't read whole and keeps the time of one written with a space", async () => {
+    vi.mocked(isOfferingManager).mockResolvedValue(true);
+    vi.mocked(runOfferingAction).mockResolvedValue({ ok: true, id: "o1" });
+    mockPrisma.educationOffering.findUnique.mockResolvedValue({
+      title: "T",
+      capacity: 12,
+      registrationOpensAt: new Date("2026-01-05T14:00:00Z"),
+      registrationClosesAt: new Date("2026-01-20T04:59:00Z"),
+      requiresReview: true,
+      calendarEmail: null,
+    });
+    const closes = (registrationClosesAt: string) => runManageEducationOffering(ctx(), { action: "update", offeringId: "o1", registrationClosesAt });
+    await expect(closes("2026-01-19T11:59 PM")).rejects.toMatchObject({ name: "McpInvalidError" });
+    expect(runOfferingAction).not.toHaveBeenCalled();
+    await closes("2026-01-19 23:59");
+    expect(vi.mocked(runOfferingAction).mock.calls[0]![0].get("registrationClosesAt")).toBe("2026-01-19T23:59");
+  });
+
   it("update of a missing offering is not found", async () => {
     vi.mocked(isOfferingManager).mockResolvedValue(true);
     mockPrisma.educationOffering.findUnique.mockResolvedValue(null);
@@ -859,6 +877,19 @@ describe("manage_education_session", () => {
       location: "Sudikoff 115",
     });
     expect(result.id).toBe("s-new");
+  });
+
+  it("keeps the time of a date written with a space, and refuses one it can't read whole", async () => {
+    vi.mocked(isOfferingManager).mockResolvedValue(true);
+    vi.mocked(runOfferingAction).mockResolvedValue({ ok: true, id: "s-new" });
+    const create = (datetime: string, endsAt: string) =>
+      runManageEducationSession(ctx(), { action: "create", offeringId: "o1", datetime, endsAt });
+    await create("2026-03-01 18:00", "2026-03-01 19:00:00 -05:00");
+    const fd = vi.mocked(runOfferingAction).mock.calls[0]![0];
+    expect([fd.get("datetime"), fd.get("endsAt")]).toEqual(["2026-03-01T18:00", "2026-03-01T19:00:00-05:00"]);
+    await expect(create("2026-03-01T06:00 PM", "2026-03-01T19:00")).rejects.toMatchObject({ name: "McpInvalidError" });
+    await expect(create("2026-03-01T18:00", "2026-03-01 later")).rejects.toMatchObject({ name: "McpInvalidError" });
+    expect(runOfferingAction).toHaveBeenCalledTimes(1);
   });
 
   it("requires an end time to create a session", async () => {
@@ -1062,6 +1093,30 @@ describe("manage_education_assignment", () => {
     );
   });
 
+  it.each([
+    ["2026-04-01T23:59", "2026-04-02T03:59:00.000Z"],
+    ["2026-04-01T23:59:00Z", "2026-04-01T23:59:00.000Z"],
+    ["2026-04-01 23:59", "2026-04-02T03:59:00.000Z"],
+    ["2026-04-01 23:59:00-04:00", "2026-04-02T03:59:00.000Z"],
+    ["2026-04-01 23:59:00 -04:00", "2026-04-02T03:59:00.000Z"],
+    ["2026-04-01", "2026-04-01T04:00:00.000Z"],
+  ])("reads dueAt %s as Eastern unless it names an offset", async (dueAt, stored) => {
+    vi.mocked(isOfferingManager).mockResolvedValue(true);
+    vi.mocked(createAssignment).mockResolvedValue({ ok: true, id: "a1" });
+    await runManageEducationAssignment(ctx(), {
+      action: "create", offeringId: "o1", title: "HW", submissionType: "Text", dueAt,
+    });
+    expect(vi.mocked(createAssignment).mock.lastCall![0].dueAt!.toISOString()).toBe(stored);
+  });
+
+  it.each(["2026-04-01T11:59 PM", "2026-04-01 garbage", "2026-04-01T23:59 tomorrow"])("refuses dueAt %s", async (dueAt) => {
+    vi.mocked(isOfferingManager).mockResolvedValue(true);
+    await expect(
+      runManageEducationAssignment(ctx(), { action: "create", offeringId: "o1", title: "HW", submissionType: "Text", dueAt }),
+    ).rejects.toMatchObject({ name: "McpInvalidError" });
+    expect(createAssignment).not.toHaveBeenCalled();
+  });
+
   it("rejects an unparseable dueAt on create and update", async () => {
     vi.mocked(isOfferingManager).mockResolvedValue(true);
     mockPrisma.educationAssignment.findUnique.mockResolvedValue({
@@ -1177,6 +1232,7 @@ describe("close_out_education_offering", () => {
     vi.mocked(previewCloseOut).mockResolvedValue({
       eligible: ["Alice Smith", "Bob Jones"],
       belowThreshold: ["Charlie Brown"],
+      issuedTo: ["Dana Fox"],
       alreadyIssued: 1,
     });
     const result = await runCloseOutEducationOffering(ctx(), {

@@ -28,6 +28,9 @@ function mount(data: {
   phase: "in-term" | "break" | "no-terms";
   termId: string | null;
   behindCount: number;
+  nextTermStartIso?: string;
+  nextTermCode?: string;
+  breakLabel?: string;
 }) {
   const Stub = createRoutesStub([
     {
@@ -106,5 +109,15 @@ describe("mentorship hub notes link", () => {
 
     expect(container.querySelector('[data-empty-state-art="pairs"]')).not.toBeNull();
     expect(container.textContent).toContain("No mentees this term");
+  });
+
+  it("names the day next term starts, not the evening before", async () => {
+    mount({
+      isCore: false, phase: "break", termId: null, behindCount: 0,
+      breakLabel: "Winter break", nextTermCode: "27W", nextTermStartIso: "2027-01-04T00:00:00.000Z",
+    });
+    await act(async () => {});
+
+    expect(container.textContent).toContain("Jan 4");
   });
 });

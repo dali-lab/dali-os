@@ -252,7 +252,7 @@ describe("tasks bar visibility", () => {
   it("offers Enhance again in its menu", () => {
     const rec = recWith();
     const { unmount } = mount(rec);
-    click(document.querySelector('button[aria-label="More"]')!);
+    click(document.querySelector('button[aria-label="Actions for these notes"]')!);
     click([...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent?.includes("Enhance again"))!);
     expect(rec.enhanceNow).toHaveBeenCalled();
     unmount();
@@ -623,7 +623,7 @@ describe("bar menu for non-editors", () => {
   it("shows no tasks bar and no More menu to a viewer who cannot edit", () => {
     const { unmount } = mount(recWith(ITEMS, { canEdit: false }));
     expect(bar()).toBeNull();
-    expect(document.querySelector('[aria-label="More"]')).toBeNull();
+    expect(document.querySelector('[aria-label="Actions for these notes"]')).toBeNull();
     unmount();
   });
 });

@@ -1,3 +1,5 @@
+import { LoaderCircle } from "lucide-react";
+import { buttonClasses } from "~/components/ui/Button";
 import { useEffect, useState, type ChangeEvent } from "react";
 import { Upload, X } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
@@ -79,8 +81,8 @@ export function MediaField({
         {value ? (
           <IconButton label="Remove" icon={X} onClick={() => onChange(null)} />
         ) : (
-          <label className={cn(os.actionBtn(), "cursor-pointer", uploading && "pointer-events-none opacity-50")}>
-            <Upload className={os.actionIcon} /> {uploading ? "Uploading…" : "Upload"}
+          <label className={cn(buttonClasses("secondary"), "cursor-pointer", uploading && "pointer-events-none")}>
+            {uploading ? <LoaderCircle className="dali-btn-spinner" aria-hidden /> : <Upload className={os.actionIcon} />} Upload
             <input type="file" accept={accept} className="sr-only" onChange={onFile} />
           </label>
         )}

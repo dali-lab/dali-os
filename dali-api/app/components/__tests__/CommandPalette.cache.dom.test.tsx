@@ -113,7 +113,7 @@ describe("CommandPalette search cache", () => {
     await type("ada");
     await advance(200);
     const active = () =>
-      document.body.querySelector('[data-idx][class~="bg-os-accent/15"]')?.getAttribute("data-idx");
+      document.body.querySelector('[data-idx][class~="bg-os-accent-ink/15"]')?.getAttribute("data-idx");
     const input = document.body.querySelector<HTMLInputElement>("input")!;
     await act(async () => {
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));

@@ -1,10 +1,11 @@
+import { RowLink } from "~/components/ui/RowLink";
+import { Table } from "~/components/ui/Table";
 import { type ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronRight } from "lucide-react";
 import { LoadMore } from "~/components/ui/Pager";
 import { SortableTh } from "~/components/ui/SortableTh";
 import { useClientSlice } from "~/hooks/useClientSlice";
-import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
 import { ContactAvatar } from "./contact/ContactAvatar";
 import { OrgAvatar } from "./org/OrgAvatar";
@@ -19,19 +20,6 @@ import {
 } from "../lib/partner-directory";
 import { PARTNER_ORG_TYPE_LABELS } from "../lib/partner-org";
 
-const TH = "whitespace-nowrap px-4 py-2.5 text-left text-xs font-semibold text-os-muted first:pl-6 last:pr-6";
-const TD = "px-4 py-3 text-sm first:pl-6 last:pr-6";
-
-function RowLink({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <Link
-      to={to}
-      className="flex min-w-0 items-center gap-3 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-os-accent"
-    >
-      {children}
-    </Link>
-  );
-}
 
 function rowSubtitle(row: PartnerDirectoryRow): string | null {
   if (row.kind === "person") return row.title;
@@ -54,17 +42,16 @@ export function DirectoryTable({
   const dash = <span aria-hidden>—</span>;
   return (
     <>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm">
+      <Table card={false} minWidth={760}>
           <thead>
             <tr>
-              <SortableTh className={TH} label="Name" sortKey="name" sort={sort} onSort={onSort} />
-              <th className={TH}>Kind</th>
-              <th className={TH}>Organization</th>
-              <th className={TH}>Status</th>
-              <th className={TH}>Active projects</th>
-              <SortableTh className={TH} label="Last activity" sortKey="activity" sort={sort} onSort={onSort} />
-              <th className={cn(TH, "w-10")} aria-label="Open" />
+              <SortableTh label="Name" sortKey="name" sort={sort} onSort={onSort} />
+              <th>Kind</th>
+              <th>Organization</th>
+              <th>Status</th>
+              <th>Active projects</th>
+              <SortableTh label="Last activity" sortKey="activity" sort={sort} onSort={onSort} />
+              <th className="w-10" aria-label="Open" />
             </tr>
           </thead>
           <tbody>
@@ -72,7 +59,7 @@ export function DirectoryTable({
               const subtitle = rowSubtitle(r);
               return (
                 <tr key={`${r.kind}-${r.id}`} className={DIRECTORY_ROW_CLASS}>
-                  <td className={TD}>
+                  <td>
                     <RowLink to={directoryRowHref(r)}>
                       {r.kind === "person" ? (
                         <ContactAvatar contact={r} />
@@ -89,24 +76,24 @@ export function DirectoryTable({
                       </span>
                     </RowLink>
                   </td>
-                  <td className={cn(TD, "whitespace-nowrap text-muted-foreground")}>
+                  <td className="whitespace-nowrap text-muted-foreground">
                     {r.kind === "org" && r.type
                       ? PARTNER_ORG_TYPE_LABELS[r.type]
                       : DIRECTORY_KIND_LABELS[r.kind]}
                   </td>
-                  <td className={cn(TD, "max-w-[220px] truncate text-muted-foreground")}>
+                  <td className="max-w-[220px] truncate text-muted-foreground">
                     {r.orgNames.length > 0 ? r.orgNames.join(", ") : dash}
                   </td>
-                  <td className={TD}>{r.status ? <OrgStatusPill status={r.status} /> : dash}</td>
-                  <td className={cn(TD, "tabular-nums text-muted-foreground")}>
+                  <td>{r.status ? <OrgStatusPill status={r.status} /> : dash}</td>
+                  <td className="tabular-nums text-muted-foreground">
                     {r.activeProjectCount ?? dash}
                   </td>
-                  <td className={cn(TD, "whitespace-nowrap text-muted-foreground")}>
+                  <td className="whitespace-nowrap text-muted-foreground">
                     {r.lastActivityAt ? relativeTime(r.lastActivityAt) : dash}
                   </td>
-                  <td className={cn(TD, "w-10 text-right text-muted-foreground")}>
+                  <td className="w-10 text-right text-muted-foreground">
                     <ChevronRight
-                      className="ml-auto h-4 w-4 opacity-60 group-hover:opacity-100"
+                      className="ml-auto size-icon opacity-60 group-hover:opacity-100"
                       aria-hidden
                     />
                   </td>
@@ -114,8 +101,7 @@ export function DirectoryTable({
               );
             })}
           </tbody>
-        </table>
-      </div>
+        </Table>
       <LoadMore {...pager} />
     </>
   );

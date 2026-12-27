@@ -7,7 +7,6 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
 import { PageBarMenuItems, usePageBarSlot } from "~/components/shell/page-bar-slot";
-import { Menu } from "~/components/ui/floating";
 import type { Route } from "./+types/documents.$pageId";
 import { prisma } from "~/lib/db.server";
 import { ensureOccurrenceRoster, resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
@@ -62,7 +61,7 @@ import { NotebookRail, NotebookRailToggle, NoteLocationLine, type NotebookView }
 import { useNotebookRailState } from "~/components/notebooks/use-rail-collapsed";
 import { itemTrail, noteTabLabel, openingTab, noteTrail, tabWeekLabels, withLeafEmoji } from "~/components/notebooks/note-trail";
 import { termWindows } from "~/lib/terms";
-import { APPLICATION_TZ, getZonedYMD } from "~/lib/timezone";
+import { APPLICATION_TZ, getZonedYMD, ymdDayStartUtc } from "~/lib/timezone";
 import { EmptyNotebook } from "~/components/notebooks/EmptyNotebook";
 import { redirectToLogin } from "~/lib/login-next";
 import { walletTokensConfigured } from "~/wallet/lib/wallet-token.server";
@@ -101,6 +100,15 @@ type NotebookPage = {
   parentPageId: string | null;
   templatePage?: { id: string } | null;
 };
+
+// A tab without a meeting can carry a bare date, stored as midnight UTC. A
+// meeting's start can fall on midnight UTC too, and is a real time.
+function noteDay(tab: { meetingNoteId: string | null; meetingOccurrenceStart: Date | null }): Date | null {
+  const start = tab.meetingOccurrenceStart;
+  const iso = start?.toISOString();
+  if (!iso || tab.meetingNoteId !== null || !iso.endsWith("T00:00:00.000Z")) return start;
+  return ymdDayStartUtc(iso.slice(0, 10), APPLICATION_TZ);
+}
 
 function notebookShell(
   nb: NotebookPage,
@@ -274,7 +282,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const mixed = new Set(visible.map((t) => t.meetingNote?.title)).size > 1;
     const canEditNotebook = notebookAccess.canEdit && !trashed;
     const weeks = tabWeekLabels(
-      visible.map((t) => t.meetingOccurrenceStart),
+      visible.map(noteDay),
       terms,
       APPLICATION_TZ,
     );
@@ -292,8 +300,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       ...(meetingInfo ? { meetingInfo } : {}),
       tabs: visible.map((t, i) => {
         let date: string | null = null;
-        if (t.meetingOccurrenceStart) {
-          const ymd = getZonedYMD(t.meetingOccurrenceStart, APPLICATION_TZ);
+        const day = noteDay(t);
+        if (day) {
+          const ymd = getZonedYMD(day, APPLICATION_TZ);
           date = `${ymd.year}-${String(ymd.month).padStart(2, "0")}-${String(ymd.day).padStart(2, "0")}`;
         }
         return {
@@ -621,12 +630,12 @@ function TrashedNoteBanner({ pageId, canRestore }: { pageId: string; canRestore:
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-os-card border border-border bg-muted px-4 py-3">
       <p className="flex items-center gap-2 text-sm text-foreground">
-        <Trash2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+        <Trash2 className="size-icon shrink-0 text-muted-foreground" aria-hidden />
         This note is in the trash, so it's read-only.
       </p>
       {canRestore && (
-        <Button size="sm" onClick={() => void restore()} disabled={restoring}>
-          {restoring ? "Restoring…" : "Restore"}
+        <Button onClick={() => void restore()} pending={restoring}>
+          Restore
         </Button>
       )}
     </div>
@@ -638,15 +647,11 @@ function WhiteboardLink({ pageId }: { pageId: string }) {
   const to = `/whiteboard/${pageId}`;
   if (usePageBarSlot()) {
     return (
-      <PageBarMenuItems>
-        <Menu.LinkItem to={to} icon={<Shapes className="h-3.5 w-3.5" />}>
-          Whiteboard
-        </Menu.LinkItem>
-      </PageBarMenuItems>
+      <PageBarMenuItems items={[{ group: "overflow", key: "whiteboard", label: "Whiteboard", icon: Shapes, to }]} />
     );
   }
   return (
-    <Link to={to} aria-label="Whiteboard" className={buttonClasses("primary", "sm", "gap-1.5")}>
+    <Link to={to} aria-label="Whiteboard" className={buttonClasses("primary", "md")}>
       <Shapes className={actionIcon} />
       <span className="hidden sm:inline">Whiteboard</span>
     </Link>
@@ -935,6 +940,7 @@ function DocumentPage() {
               )}
               {attendance?.selfCheckIn && (
                 <CheckInPanel
+                  key={`${attendance.meetingId}:${attendance.panel.startIso}`}
                   meetingId={attendance.meetingId}
                   meetingLabel={attendance.meetingLabel}
                   viewerInvited={attendance.viewerInvited}

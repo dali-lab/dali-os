@@ -1,3 +1,4 @@
+import { applicationState } from "~/hiring/lib/application-pipeline-filter";
 import { prisma } from "~/lib/db.server";
 import { MIN_QUERY_LENGTH, PER_CATEGORY_CAP, rankResults, type Rankable, type SearchResult } from "~/lib/search";
 import { wordClauses } from "~/lib/search-words";
@@ -18,12 +19,6 @@ export async function runPortalSearch({ userId, q: raw }: PortalSearchOpts): Pro
     searchEnrolledCourseContent(userId, q),
   ]);
   return [...applications, ...offerings, ...courseContent];
-}
-
-function applicationStatus(updates: { newStatus: string; createdAt: Date }[]): string {
-  const latest = updates.slice().sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]?.newStatus;
-  if (latest === "Withdrawn") return "Withdrawn";
-  return updates.some((u) => u.newStatus === "Submitted") ? "Submitted" : "Draft";
 }
 
 async function searchMyApplications(userId: string, q: string): Promise<SearchResult[]> {
@@ -52,7 +47,7 @@ async function searchMyApplications(userId: string, q: string): Promise<SearchRe
   });
   const entries: Rankable[] = apps.map((a) => {
     const cycle = a.applicationCycle;
-    const status = applicationStatus(a.statusUpdates);
+    const status = applicationState(a.statusUpdates);
     const roles = a.domainApplications.map((d) => d.domain?.name).filter((n): n is string => !!n);
     const url =
       status === "Draft" && derivedCycleStatus(cycle) === "Open"

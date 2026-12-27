@@ -2,6 +2,7 @@ import type { ApplicationReview, Prisma } from "~/generated/prisma/client";
 import { afterCommit, emit, emitMany, MAX_EMIT_MANY, memberActor, withEvents } from "~/lib/events/emit.server";
 import { publishDelibsChange } from "~/hiring/lib/delibs-events.server";
 import { describeReviewChange } from "~/hiring/lib/review";
+import { isRecordNotFound } from "~/lib/prisma-errors";
 
 type ReviewSource = "manual" | "auto" | "opened";
 
@@ -86,10 +87,13 @@ export async function updateReview(args: {
   changed: Parameters<typeof describeReviewChange>[1];
   actorId: string;
   request?: Request;
-}): Promise<ApplicationReview> {
+}): Promise<ApplicationReview | null> {
   const change = describeReviewChange(args.review, args.changed);
   return withEvents(async (tx) => {
-    const updated = await tx.applicationReview.update({ where: { id: args.review.id }, data: args.data });
+    const updated = await tx.applicationReview.update({
+      where: { id: args.review.id, submittedAt: null },
+      data: args.data,
+    });
     if (change.fields.length > 0) {
       await emit(tx, {
         type: "hiring.review.updated",
@@ -109,6 +113,9 @@ export async function updateReview(args: {
       });
     }
     return updated;
+  }).catch((err) => {
+    if (isRecordNotFound(err)) return null;
+    throw err;
   });
 }
 

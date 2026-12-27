@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.hub";
 import { requireAuth } from "~/lib/auth";
@@ -10,6 +11,8 @@ import { isCoreCycleEligible } from "~/hiring/lib/core-hiring.server";
 import { loadCoreTaskboard } from "~/core/lib/taskboard.server";
 import { loadProgressBoardData } from "~/projects/lib/progress-board.server";
 import { ProgressTab } from "~/projects/progress/ProgressTab";
+
+export const meta: Route.MetaFunction = () => [{ title: "Taskboard · Core · DALI OS" }];
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
@@ -62,6 +65,7 @@ export default function CoreTaskboardPage() {
   const { tasks, options, thisWeek, progress, currentUserId, currentUserName } = useLoaderData<typeof loader>();
   return (
     <div className="flex flex-col gap-6">
+      <PageTitle hidden>Taskboard</PageTitle>
       <WeekBanner thisWeek={thisWeek} />
       {progress ? (
         <ProgressTab

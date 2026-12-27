@@ -132,7 +132,8 @@ test.describe('internal Organizations pages (Core)', () => {
 
       // Delete the empty org — lands back on the org list without it.
       await page.goto(`/core/partners/orgs/${emptyOrgId}?tab=settings`);
-      await page.getByRole('button', { name: 'Delete organization' }).click();
+      await page.getByRole('button', { name: 'More actions' }).click();
+      await page.getByRole('menuitem', { name: 'Delete organization' }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
       await expect(
         page.getByRole('heading', { name: 'Partners' }),

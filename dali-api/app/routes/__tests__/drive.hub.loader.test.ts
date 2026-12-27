@@ -96,6 +96,12 @@ describe("drive hub loader", () => {
     expect(loadItemTagIds).not.toHaveBeenCalled();
   });
 
+  it("sends an unknown drive to Drive Home", async () => {
+    const res = await thrown(run("http://localhost/drive?scope=me"));
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/drive");
+  });
+
   it("fills only the open drive, from the URL, and leaves the rest as the bare list", async () => {
     const data = await run("http://localhost/drive?scope=lab");
     expect(loadDriveScopeContents).toHaveBeenCalledTimes(1);
@@ -120,10 +126,10 @@ describe("drive hub loader", () => {
     expect(data.driveScopes.find((s: any) => s.id === "mine").items).toEqual([]);
   });
 
-  it("ignores a drive the viewer does not have", async () => {
-    const data = await run("http://localhost/drive?scope=core");
+  it("sends a drive the viewer does not have to Drive Home, loading nothing from it", async () => {
+    const res = await thrown(run("http://localhost/drive?scope=core"));
+    expect(res.headers.get("Location")).toBe("/drive");
     expect(loadDriveScopeContents).not.toHaveBeenCalled();
-    expect(data.driveScopes).toEqual(DRIVES);
   });
 
   it("opens the Hiring folder in Core from the library route without a scope in the URL", async () => {
@@ -153,11 +159,31 @@ describe("drive hub loader", () => {
     expect(res.headers.get("Location")).toBe("/drive?scope=projects-all&folder=other-folder&select=x");
   });
 
+  it("sends it there too when the viewer has no project this term", async () => {
+    vi.mocked(loadDriveScopeList).mockResolvedValue(DRIVES.filter((d) => d.id !== "projects") as never);
+    vi.mocked(loadDriveScopeContents).mockImplementation(async (_a, ids) => ids.map((id) => filled(id, ["other-folder"])) as never);
+    const res = await thrown(run("http://localhost/drive?scope=projects&folder=other-folder&select=x"));
+    expect(res.headers.get("Location")).toBe("/drive?scope=projects-all&folder=other-folder&select=x");
+    const gone = await thrown(run("http://localhost/drive?scope=projects&folder=no-such-folder"));
+    expect(gone.headers.get("Location")).toBe("/drive");
+  });
+
   it("keeps a link to a folder in the viewer's own project where it is", async () => {
     vi.mocked(loadDriveScopeContents).mockResolvedValue([filled("projects", ["mine-folder"])] as never);
     const data = await run("http://localhost/drive?scope=projects&folder=mine-folder");
     expect(data.driveScopes.find((s: any) => s.id === "projects").items).toHaveLength(1);
     expect(loadDriveScopeContents).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["projects", "projects-all", "education"])("stays in %s when the picked term has nothing in it", async (scope) => {
+    vi.mocked(loadDriveScopeList).mockResolvedValue(DRIVES.filter((d) => d.id !== scope) as never);
+    const data = await run(`http://localhost/drive?scope=${scope}&term=t9`);
+    expect(data.driveScopes.map((s: any) => s.id)).not.toContain(scope);
+  });
+
+  it("still sends any other missing drive Home when a term is picked", async () => {
+    const res = await thrown(run("http://localhost/drive?scope=core&term=t9"));
+    expect(res.headers.get("Location")).toBe("/drive");
   });
 
   it("tells the client when the viewer is an alum", async () => {
@@ -214,5 +240,14 @@ describe("drive hub loader", () => {
     await vi.waitFor(() => expect(loadAllDocTags).toHaveBeenCalled());
     finishList();
     await pending;
+  });
+});
+
+describe("places that are not drives", () => {
+  it("lets Past and Trash load from their address, and sends an unknown one to Drive Home", async () => {
+    await expect(run("http://localhost/drive?scope=trash")).resolves.toBeDefined();
+    await expect(run("http://localhost/drive?scope=past")).resolves.toBeDefined();
+    const res = await thrown(run("http://localhost/drive?scope=me"));
+    expect(res.headers.get("Location")).toBe("/drive");
   });
 });

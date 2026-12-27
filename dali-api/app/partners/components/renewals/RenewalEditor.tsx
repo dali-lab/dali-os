@@ -1,6 +1,7 @@
 // The renewal decision fields, appended inside an expanded board card —
 // deciding happens on the card itself, not in a modal.
 
+import { termChoices } from "~/lib/terms.shared";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Select } from "~/components/ui/floating";
@@ -20,7 +21,7 @@ import {
   type RenewalRole,
 } from "../../lib/partner-renewals";
 import { TextInput } from "~/components/ui/TextInput";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export type TermOption = { id: string; code: string };
 export type DomainOption = { id: string; name: string };
@@ -128,7 +129,7 @@ export function RenewalEditorFields({
               ariaLabel="Term"
               value={termId}
               onChange={setTermId}
-              options={termOptions.map((t) => ({ value: t.id, label: t.code }))}
+              options={termChoices(termOptions, { includeAll: false })}
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -213,12 +214,12 @@ export function RenewalEditorFields({
       <div className="flex items-center gap-1.5 pt-0.5">
         <Link
           to={`/projects/${card.projectId}`}
-          className="text-xs text-os-accent hover:underline"
+          className="text-xs text-os-accent-ink hover:underline"
         >
           Open project
         </Link>
         <span className="flex-1" />
-        <button type="button" className="os-btn-ghost" onClick={onCancel}>
+        <button type="button" className={buttonClasses("ghost")} onClick={onCancel}>
           Cancel
         </button>
         <Button

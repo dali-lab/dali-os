@@ -41,6 +41,8 @@ import { hasOpenReturn } from "~/partners/lib/partner-returns.server";
 import { loadSurveyForm } from "~/partners/lib/partner-survey.server";
 import { loadPartnerProjectView, resolvePartnerProjectOrgId } from "../partner-project-view.server";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
 
 const PROJECT = {

@@ -96,6 +96,7 @@ export function SprintSettingsPopover({
             ariaLabel="Recurring meeting"
             value={draft.meetingId ?? ""}
             placeholder="Choose a recurring meeting"
+            emptyLabel="No repeating meetings here yet. Add one in the Calendar."
             disabled={!editable}
             options={data.meetingOptions.map((m) => ({ value: m.id, label: m.title }))}
             onChange={(meetingId) => setDraft((d) => ({ ...d, meetingId }))}
@@ -109,11 +110,11 @@ export function SprintSettingsPopover({
       </div>
       {editable && (
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={onClose}>
+          <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button size="sm" disabled={!canSave} onClick={save}>
-            {saving ? "Saving" : "Save"}
+          <Button pending={saving} disabled={!canSave} onClick={save}>
+            Save
           </Button>
         </div>
       )}

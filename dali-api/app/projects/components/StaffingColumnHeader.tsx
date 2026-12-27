@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { Menu } from "~/components/ui/floating";
 import { IconButton } from "~/components/ui/IconButton";
+import { ColumnTitle } from "~/components/board/column";
 import { Pill } from "~/components/ui/Pill";
 import type { FinalizeStatus } from "../lib/staffing-board";
 import { STAFFING_CONTROL, STAFFING_MENU_BUTTON } from "./staffing-controls";
@@ -18,7 +19,7 @@ export function StaffingColumnHeader({
   return (
     <div className="flex w-full min-w-0 flex-col gap-1">
       <div className="flex min-h-[26px] items-center justify-between gap-2">
-        <div className="min-w-0 truncate text-base font-medium text-foreground">{title}</div>
+        <ColumnTitle>{title}</ColumnTitle>
         {count}
       </div>
       {children}
@@ -39,7 +40,7 @@ export function ProjectFinalizeRow({
   return (
     <>
       <div className="flex min-h-[26px] items-center justify-between gap-2">
-        <Pill size="sm" dot={status.dot}>
+        <Pill dot={status.dot}>
           {status.label}
         </Pill>
         {onFinalize &&

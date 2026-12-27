@@ -10,11 +10,12 @@ Epics and stories are how a project team plans the term on the **Progress** tab.
 
 ## Add an epic or a story
 
-- Open the arrow next to **New task** and pick **Epic** or **Story**. On Plan the menu lists Epic, Story, Task, and on Tasks it lists Task, Story, Epic. Picking Epic or Story from Tasks opens Plan in the layout you used last and adds the row there. You can also press **Shift+E** for an epic or **Shift+S** for a story while the Progress tab is open. **C** still adds a task.
-- A new story goes under the epic you have open, or the epic of the story or task you have open. With nothing open, pick its epic next to the name. The epic menu has a search box, so you can type to find one. In the Outline, new epics and stories are added right there.
-- A new story's empty description suggests "As a …, I want … so that …" to get you started, and you are its owner if you are on the project team.
-- On the **Timeline**, select **New epic** at the bottom, type a name and press **Enter**. A new epic starts this sprint and runs for two sprints, and you are its owner if you are on the project team. Open it to change its sprints.
-- To add a story, hover an epic's row and select **+**, or pick **Add story** from the epic's **…** menu. Type a name and press **Enter**.
+There are two ways: the dialog, for filling in details as you go, and the rows on Plan, for adding several names quickly.
+
+- For the dialog, open the arrow next to **New task** and pick **Epic** or **Story**, or press **Shift+E** for an epic or **Shift+S** for a story while the Progress tab is open. **C** still adds a task. Type a name, add a description or outcome and sprints if you want, then select **Create**. Turn on **Create more** to keep the dialog open for the next one. After you create one, **Open** in the message takes you to it.
+- A new story's epic is filled in when you have an epic, story or task open, or when the project has one epic. Otherwise select **Pick an epic**. The epic menu has a search box. If the project has no epics yet, picking Story starts an epic instead.
+- On Plan, both the Timeline and the Outline have rows for this: select **Add story** under the last story of an open epic, or **New epic** under all the epics. Type a name and press **Enter**. The field stays open so you can type the next one, and **Esc** closes it. On the Timeline you can also hover an epic's row and select **+**, or pick **Add story** from its **…** menu, which is how you add the first story to an epic.
+- A new epic starts this sprint and runs for two sprints unless you pick other sprints. A new story has no sprints until you set them. You are the owner of what you add if you are on the project team.
 
 When a term has no epics yet, the Timeline shows **New epic** and **Bring over unfinished epics**.
 
@@ -32,12 +33,12 @@ Each epic and story on the Timeline has a **…** menu. You can also right-click
 Open an epic or story to see its panel.
 
 - **Status** is set from its stories or tasks. You can set it by hand.
-- **Sprints** sets an epic's weeks. Pick **This sprint**, **Next 2 sprints**, **Until** the next lab milestone or **Rest of term**, or under **Pick sprints** click the first sprint and then the last. You can also drag its bar on the Timeline.
+- **Sprints** sets an epic's weeks. Pick **This sprint**, **Next 2 sprints**, **Until** the next lab milestone or **Rest of term**, or under **Pick sprints** click the first sprint and then the last. Pick **No dates** to take the sprints off an epic or a story. You can also drag its bar on the Timeline.
 - **Owner** is one person who answers for it. You can pick anyone on the project team, the same people tasks can be assigned to.
 - **Outcome** says what the epic is for, and **Success metric** says how you'll know it worked. Stories have a success metric too. A story's **Done when** list holds its acceptance criteria. These fields only show once they have something in them. Until then, pick them from the **Add a field** row under the panel's details.
-- **Depends on** lists what it waits on: other epics for an epic, other stories in the same epic for a story. Choose **Add** to pick one, or the **×** on a chip to remove it. When something waits on it, a **Blocks** line lists those too.
+- **Blocked by** lists what it waits on: other epics for an epic, other stories in the same epic for a story. Click **Add blocker** to pick one. To add another or remove one, click the list and tick or untick it. When something waits on it, a **Blocks** line lists those too.
 - An epic's panel lists its stories with their owner and progress, its tasks without a story, and **Activity**, where the team can comment.
-- On a story, the **Epic** menu at the top moves it to another epic. Stories don't have a priority. Their order in the epic is their priority, so use **Move up** and **Move down**.
+- On a story, **Part of** shows its epic. Click it to move the story to another epic. Stories don't have a priority. Their order in the epic is their priority, so use **Move up** and **Move down**.
 
 ## Archive or delete
 

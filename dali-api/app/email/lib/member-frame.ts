@@ -2,14 +2,14 @@ import { escapeAttr } from "~/email/lib/escape";
 import { footerBlockIndex } from "~/email/lib/footer-blocks";
 
 export const MEMBER_COLORS = {
-  nav: "#eef1f5",
+  nav: "#f1f4f8",
   card: "#fffffe",
-  tint: "#f3f6f9",
-  well: "#eaeff5",
+  tint: "#f1f4f8",
+  well: "#e3e9f0",
   border: "#ccd7e2",
   fg: "#13293a",
   grey: "#4d5c69",
-  muted: "#78899a",
+  muted: "#586a7b",
   accent: "#2f5fb5",
   teal: "#00adab",
   buttonText: "#fffffe",
@@ -23,8 +23,8 @@ const WIDTH = 600;
 
 export const DEFAULT_SETTINGS_PATH = "/settings/notifications";
 
-export function smallCaps(text: string, color: string = C.muted, tag: "div" | "span" = "div"): string {
-  return `<${tag} class="mf-muted" style="font-family:${MEMBER_FONT};font-size:11px;line-height:16px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:${color};">${escapeAttr(text)}</${tag}>`;
+export function smallLabel(text: string, color: string = C.muted, tag: "div" | "span" = "div"): string {
+  return `<${tag} class="mf-muted" style="font-family:${MEMBER_FONT};font-size:13px;line-height:18px;font-weight:700;color:${color};">${escapeAttr(text)}</${tag}>`;
 }
 
 export function primaryButton(cta: { href: string; label: string }): string {
@@ -59,7 +59,7 @@ export function renderMemberFrame(args: MemberFrameArgs): string {
   const settingsCell =
     args.settingsLink === false
       ? ""
-      : `<td align="right" valign="middle"><a href="${settings}" style="font-family:${MEMBER_FONT};font-size:12px;line-height:18px;font-weight:700;color:${C.accent};text-decoration:none;">Notification settings</a></td>`;
+      : `<td align="right" valign="middle"><a href="${settings}" class="mf-accent" style="font-family:${MEMBER_FONT};font-size:12px;line-height:18px;font-weight:700;color:${C.accent};text-decoration:none;">Notification settings</a></td>`;
   const preheader = args.preheader
     ? `<div style="display:none;font-size:1px;color:${C.card};line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">${args.preheader}${"&zwnj;&nbsp;".repeat(30)}</div>`
     : "";
@@ -81,25 +81,25 @@ img { border:0; outline:none; text-decoration:none; }
 a { color:${C.accent}; }
 @media (prefers-color-scheme: dark) {
   .mf-accent:not([class^="x_"]) { color:#8fb6f2 !important; }
-  .mf-page:not([class^="x_"]) { background:#24242a !important; }
-  .mf-card:not([class^="x_"]) { background:#2b2b36 !important; border-color:#3f3f48 !important; }
-  .mf-tint:not([class^="x_"]) { background:#26262f !important; border-color:#3f3f48 !important; }
-  .mf-body:not([class^="x_"]) { color:#bababa !important; }
+  .mf-page:not([class^="x_"]) { background:#1c1f26 !important; }
+  .mf-card:not([class^="x_"]) { background:#272b34 !important; border-color:#3b404c !important; }
+  .mf-tint:not([class^="x_"]) { background:#22262e !important; border-color:#3b404c !important; }
+  .mf-body:not([class^="x_"]) { color:#b7bac2 !important; }
   .mf-body:not([class^="x_"]) p a, .mf-body:not([class^="x_"]) li a { color:#8fb6f2 !important; }
-  .mf-fg:not([class^="x_"]), .mf-fg:not([class^="x_"]) * { color:#f4f4f5 !important; }
-  .mf-grey:not([class^="x_"]), .mf-grey:not([class^="x_"]) * { color:#bababa !important; }
-  .mf-muted:not([class^="x_"]), .mf-muted:not([class^="x_"]) * { color:#a1a1aa !important; }
-  .mf-outline:not([class^="x_"]) { border-color:#3f3f48 !important; }
+  .mf-fg:not([class^="x_"]), .mf-fg:not([class^="x_"]) * { color:#ebecf1 !important; }
+  .mf-grey:not([class^="x_"]), .mf-grey:not([class^="x_"]) * { color:#b7bac2 !important; }
+  .mf-muted:not([class^="x_"]), .mf-muted:not([class^="x_"]) * { color:#9ca1ae !important; }
+  .mf-outline:not([class^="x_"]) { border-color:#3b404c !important; }
 }
 [data-ogsc] .mf-accent { color:#8fb6f2 !important; }
-[data-ogsc] .mf-page { background:#24242a !important; }
-[data-ogsc] .mf-card { background:#2b2b36 !important; }
-[data-ogsc] .mf-tint { background:#26262f !important; }
-[data-ogsc] .mf-body { color:#bababa !important; }
+[data-ogsc] .mf-page { background:#1c1f26 !important; }
+[data-ogsc] .mf-card { background:#272b34 !important; }
+[data-ogsc] .mf-tint { background:#22262e !important; }
+[data-ogsc] .mf-body { color:#b7bac2 !important; }
 [data-ogsc] .mf-body p a, [data-ogsc] .mf-body li a { color:#8fb6f2 !important; }
-[data-ogsc] .mf-fg, [data-ogsc] .mf-fg * { color:#f4f4f5 !important; }
-[data-ogsc] .mf-grey, [data-ogsc] .mf-grey * { color:#bababa !important; }
-[data-ogsc] .mf-muted, [data-ogsc] .mf-muted * { color:#a1a1aa !important; }
+[data-ogsc] .mf-fg, [data-ogsc] .mf-fg * { color:#ebecf1 !important; }
+[data-ogsc] .mf-grey, [data-ogsc] .mf-grey * { color:#b7bac2 !important; }
+[data-ogsc] .mf-muted, [data-ogsc] .mf-muted * { color:#9ca1ae !important; }
 @media only screen and (max-width: 620px) {
   .mf-pad { padding-left:20px !important; padding-right:20px !important; }
 }

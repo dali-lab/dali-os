@@ -49,7 +49,7 @@ function Cell({
       aria-selected={selected || undefined}
       className={cn(
         "block w-full overflow-hidden rounded-lg ring-2 transition-shadow",
-        active ? "ring-os-accent-ink" : selected ? "ring-os-accent-ink/50" : "ring-transparent hover:ring-os-container",
+        active ? "ring-os-accent-ink" : selected ? "ring-os-accent-ink/50" : "ring-border hover:ring-muted-foreground/40",
         slide.skipped && "opacity-50",
       )}
       {...(editable ? { ...attributes, ...listeners } : {})}
@@ -64,7 +64,7 @@ function Cell({
       style={{ transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined, transition }}
       className={cn("relative flex flex-col gap-1", isDragging && "z-10 opacity-70")}
     >
-      {slide.section && <span className="truncate text-xs font-medium text-os-grey">{slide.section}</span>}
+      {slide.section && <span className="truncate text-xs font-medium text-muted-foreground">{slide.section}</span>}
       {actions ? (
         <ContextMenu ariaLabel={`Slide ${index + 1}`} items={<ActionMenuItems actions={actions()} />}>
           {button}
@@ -74,7 +74,7 @@ function Cell({
       )}
       <span className="flex items-center gap-1 text-xs tabular-nums text-os-muted">
         {index + 1}
-        {slide.skipped && <EyeOff className="h-3 w-3" aria-label="Skipped" />}
+        {slide.skipped && <EyeOff className="size-icon-sm" aria-label="Skipped" />}
       </span>
     </li>
   );

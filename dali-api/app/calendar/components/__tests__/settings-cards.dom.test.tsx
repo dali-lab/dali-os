@@ -19,6 +19,8 @@ vi.mock("react-router", async () => {
     },
   };
 });
+const confirm = vi.fn();
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
 vi.mock("~/components/os-chrome", () => ({
   useOsChrome: () => ({ card: "", cardPad: "", heading: "", headingIcon: "" }),
 }));
@@ -34,6 +36,7 @@ const week = [0, 1, 2, 3, 4, 5, 6].map((d) => day(d, d >= 1 && d <= 5 ? [seg] : 
 
 beforeEach(async () => {
   submit.mockReset();
+  confirm.mockReset().mockResolvedValue(true);
   fetcherState = { state: "idle" };
   nextSlot = 0;
   container = document.createElement("div");
@@ -47,8 +50,19 @@ afterEach(() => {
 });
 
 describe("WorkingHoursCard day edits", () => {
+  it("says which days are on, and where each window is worked", async () => {
+    const box = (d: string) => container.querySelector<HTMLInputElement>(`input[aria-label='${d} enabled']`)!;
+    expect(box("Tue").checked).toBe(true);
+    expect(box("Sun").checked).toBe(false);
+    const place = container.querySelector("[aria-label='Tue segment 1 place']")!;
+    const remote = place.querySelector<HTMLElement>("[aria-label='Remote']")!;
+    await act(async () => remote.click());
+    expect(submit).toHaveBeenCalledOnce();
+    expect(JSON.parse(submit.mock.calls[0][0].segments)).toEqual([{ ...seg, location: "Remote" }]);
+  });
+
   it("saves only the day that changed", async () => {
-    const tuesday = container.querySelector<HTMLButtonElement>("button[aria-label='Tue enabled']")!;
+    const tuesday = container.querySelector<HTMLInputElement>("input[aria-label='Tue enabled']")!;
     await act(async () => tuesday.click());
     expect(submit).toHaveBeenCalledTimes(1);
     expect(submit).toHaveBeenCalledWith(
@@ -64,7 +78,7 @@ describe("WorkingHoursCard while the week is being seeded", () => {
     fd.set("intent", "seed-working-hours");
     fetcherState = { state: "submitting", formData: fd };
     await act(async () => root.render(createElement(WorkingHoursCard, { workingHours: week, hasPersisted: true })));
-    const tuesday = container.querySelector<HTMLButtonElement>("button[aria-label='Tue enabled']")!;
+    const tuesday = container.querySelector<HTMLInputElement>("input[aria-label='Tue enabled']")!;
     expect(tuesday.disabled).toBe(true);
     await act(async () => tuesday.click());
     expect(submit).not.toHaveBeenCalled();
@@ -73,7 +87,7 @@ describe("WorkingHoursCard while the week is being seeded", () => {
   it("edits again once the seed has landed", async () => {
     fetcherState = { state: "idle" };
     await act(async () => root.render(createElement(WorkingHoursCard, { workingHours: week, hasPersisted: true })));
-    const tuesday = container.querySelector<HTMLButtonElement>("button[aria-label='Tue enabled']")!;
+    const tuesday = container.querySelector<HTMLInputElement>("input[aria-label='Tue enabled']")!;
     expect(tuesday.disabled).toBe(false);
   });
 });
@@ -100,6 +114,29 @@ describe("WorkingHoursCard reset", () => {
     fetcherState = { state: "submitting", formData: fd };
     await render();
     expect(times()).toEqual(["09:00 AM"]);
+  });
+});
+
+describe("WorkingHoursCard losing custom hours", () => {
+  const press = (label: string) => act(async () => container.querySelector<HTMLElement>(`[aria-label="${label}"]`)!.click());
+
+  it.each([
+    ["Working hours enabled", "Turn off working hours?", "reset-working-hours"],
+    ["Reset working hours to defaults", "Reset working hours?", "seed-working-hours"],
+  ])("%s asks first", async (label, title, intent) => {
+    confirm.mockResolvedValueOnce(false);
+    await press(label);
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title }));
+    expect(submit).not.toHaveBeenCalled();
+    await press(label);
+    expect(submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ intent }), { method: "post" });
+  });
+
+  it("turns on without asking", async () => {
+    await act(async () => root.render(createElement(WorkingHoursCard, { workingHours: week, hasPersisted: false })));
+    await press("Working hours enabled");
+    expect(confirm).not.toHaveBeenCalled();
+    expect(submit).toHaveBeenCalledOnce();
   });
 });
 

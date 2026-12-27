@@ -59,14 +59,4 @@ describe("shared doc breadcrumb", () => {
       ["Brief", undefined, "📝"],
     ]);
   });
-
-  it("falls back to icons when no emoji is set", () => {
-    const trail = handle.breadcrumbTrail({
-      projectId: "p1",
-      projectName: "Atlas",
-      projectEmoji: null,
-      page: { title: "Brief", iconEmoji: null },
-    });
-    expect(trail.every((c) => c.emoji == null && c.icon)).toBe(true);
-  });
 });

@@ -3,7 +3,7 @@ import type { FormAnswerRow } from "~/forms/lib/answer-rows.server";
 
 export function ApplicationAnswers({ rows }: { rows: FormAnswerRow[] }) {
   if (rows.length === 0) {
-    return <p className="text-xs text-muted-foreground italic">No questions on this form.</p>;
+    return <p className="text-sm text-muted-foreground">No questions on this form.</p>;
   }
   return (
     <dl className="flex flex-col gap-3">

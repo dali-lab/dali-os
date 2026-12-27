@@ -5,7 +5,17 @@ import type { Slot } from "~/booking/lib/types";
 
 export type LoadSlots = (from: Date, to: Date) => Promise<SlotsResult>;
 
-export function useAvailability({ load, timezone, resetKey }: { load: LoadSlots; timezone: string; resetKey?: string | number }) {
+export function useAvailability({
+  load,
+  timezone,
+  maxDaysAhead,
+  resetKey,
+}: {
+  load: LoadSlots;
+  timezone: string;
+  maxDaysAhead: number;
+  resetKey?: string | number;
+}) {
   const [slots, setSlots] = useState<Map<string, Slot>>(new Map());
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -18,23 +28,26 @@ export function useAvailability({ load, timezone, resetKey }: { load: LoadSlots;
   const today = ymdIn(new Date(), timezone);
 
   const ensureMonth = useCallback(
-    async (m: Month) => {
+    async (m: Month): Promise<"found" | "none" | "failed"> => {
       const key = monthKey(m);
-      if (loaded.current.has(key)) return;
-      loaded.current.add(key);
+      const asked = loaded.current;
+      if (asked.has(key)) return "none";
+      asked.add(key);
       const range = monthRange(m, timezone, new Date());
-      if (!range) return;
+      if (!range) return "none";
       const result = await loadRef.current(range.from, range.to);
+      if (loaded.current !== asked) return "none";
       if ("slots" in result) {
         setSlots((prev) => {
           const next = new Map(prev);
           for (const slot of result.slots) next.set(slot.start, slot);
           return next;
         });
-      } else {
-        loaded.current.delete(key);
-        setFailed(true);
+        return result.slots.length > 0 ? "found" : "none";
       }
+      asked.delete(key);
+      setFailed(true);
+      return "failed";
     },
     [timezone],
   );
@@ -48,13 +61,20 @@ export function useAvailability({ load, timezone, resetKey }: { load: LoadSlots;
     setChosenDay(null);
     const current = monthOf(ymdIn(new Date(), timezone));
     let cancelled = false;
-    Promise.all([ensureMonth(current), ensureMonth(shiftMonth(current, 1))]).then(() => {
+    const last = monthKey(monthOf(ymdIn(new Date(Date.now() + maxDaysAhead * 86_400_000), timezone)));
+    void (async () => {
+      let next = shiftMonth(current, 1);
+      let results: string[] = await Promise.all([ensureMonth(current), ensureMonth(next)]);
+      while (!cancelled && results.every((r) => r === "none") && monthKey(next) < last) {
+        next = shiftMonth(next, 1);
+        results = [await ensureMonth(next)];
+      }
       if (!cancelled) setReady(true);
-    });
+    })();
     return () => {
       cancelled = true;
     };
-  }, [ensureMonth, timezone, resetKey]);
+  }, [ensureMonth, timezone, maxDaysAhead, resetKey]);
 
   const byDay = useMemo(() => groupSlotsByDay([...slots.values()], timezone), [slots, timezone]);
   const days = useMemo(() => [...byDay.keys()].filter((d) => d >= today), [byDay, today]);

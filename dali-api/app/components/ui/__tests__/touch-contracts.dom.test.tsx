@@ -1,37 +1,51 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Plus } from "lucide-react";
 import { renderDom } from "~/test-utils/render";
-import { IconButton } from "~/components/ui/IconButton";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton, iconButtonClass } from "~/components/ui/IconButton";
+import { Button } from "~/components/ui/Button";
 import { Segmented } from "~/components/ui/Segmented";
 import { SortableTh } from "~/components/ui/SortableTh";
-import { Tooltip } from "~/components/ui/floating/Tooltip";
+import { InfoTip, Tooltip } from "~/components/ui/floating/Tooltip";
+import { ToggleChip } from "~/components/ui/ToggleChip";
+import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 import { ModalFooter } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { PAGE_BAR_BUTTON } from "~/components/shell/PageBar";
-import { OVERFLOW_BUTTON } from "~/components/shell/OverflowMenu";
 
-const TOUCH_40 = ["touch:min-h-[40px]", "touch:min-w-[40px]"];
+const CSS = readFileSync(join(import.meta.dirname, "../../../app.css"), "utf8");
 
 describe("touch targets on hover-less devices", () => {
-  it("IconButton grows to 40px", () => {
+  it("every icon button grows to 40px, the page bar's included", () => {
+    expect(CSS).toMatch(/@media \(hover: none\) \{\s*\.os-icon-btn \{\s*min-width: 40px;\s*min-height: 40px;/);
     const { container } = renderDom(<IconButton label="Add" icon={Plus} />);
-    const classes = container.querySelector("button")!.className.split(" ");
-    for (const c of TOUCH_40) expect(classes).toContain(c);
+    expect(container.querySelector("button")!.classList.contains("os-icon-btn")).toBe(true);
+    expect(PAGE_BAR_BUTTON).toBe(iconButtonClass("md"));
   });
 
-  it("small and extra small Buttons are 40px tall; md keeps its own height", () => {
-    expect(buttonClasses("primary", "sm")).toContain("touch:min-h-[40px]");
-    expect(buttonClasses("primary", "xs")).toContain("touch:min-h-[40px]");
-    expect(buttonClasses("primary", "md")).not.toContain("touch:min-h-[40px]");
+  it("every field and select trigger is 40px tall", () => {
+    expect(CSS).toMatch(/@media \(hover: none\) \{\s*\.os-input:not\(\.os-input--bare, textarea\),\s*\.os-trigger \{\s*min-height: 40px;/);
+  });
+
+  it("an info tip and a toggle chip are easy to hit", () => {
+    const { container } = renderDom(
+      <>
+        <InfoTip content="Why" />
+        <ToggleChip on={false} onToggle={() => {}}>Mon</ToggleChip>
+      </>,
+    );
+    const [tip, chip] = container.querySelectorAll("button");
+    expect(tip.className).toContain(TOUCH_HIT_AREA);
+    expect(chip.className).toMatch(/touch:(min-)?h-\[40px\]/);
+  });
+
+  it("every Button is 40px tall", () => {
+    expect(CSS).toMatch(/@media \(hover: none\) \{\s*\.dali-btn \{\s*min-height: 40px;/);
     const { container } = renderDom(<Button size="sm">Save</Button>);
-    expect(container.querySelector("button")!.className).toContain("touch:min-h-[40px]");
-  });
-
-  it("page bar and overflow buttons grow to 40px", () => {
-    for (const cls of [PAGE_BAR_BUTTON, OVERFLOW_BUTTON]) for (const c of TOUCH_40) expect(cls).toContain(c);
+    expect(container.querySelector("button")!.classList.contains("dali-btn")).toBe(true);
   });
 
   it("an inactive sort arrow shows faintly on touch", () => {
@@ -45,6 +59,14 @@ describe("touch targets on hover-less devices", () => {
       </table>,
     );
     expect(container.querySelector("svg")!.getAttribute("class")).toContain("touch:opacity-40");
+    expect(container.querySelector("button")!.className).toContain(TOUCH_HIT_AREA);
+  });
+});
+
+describe("names in tables", () => {
+  it.each(["core/components/access/RolesDomainsPage.tsx", "forms/components/VersionResults.tsx"])("%s: are easy to hit", (file) => {
+    const src = readFileSync(join(import.meta.dirname, "../../..", file), "utf8");
+    expect(src).toMatch(/cn\("text-left [^"]*hover:underline", TOUCH_HIT_AREA\)/);
   });
 });
 

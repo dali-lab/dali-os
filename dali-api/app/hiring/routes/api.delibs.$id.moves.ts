@@ -61,6 +61,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   try {
     const updated = await prisma.$transaction(
       async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "DelibsSession" WHERE "id" = ${params.id} FOR UPDATE`;
         const session = await tx.delibsSession.findUnique({
           where: { id: params.id },
           include: { applicationCycle: { select: { timeline: true } } },
@@ -87,7 +88,6 @@ export async function action({ request, params }: Route.ActionArgs) {
         });
         return result;
       },
-      { isolationLevel: "Serializable" },
     );
 
     await logAuditEvent({

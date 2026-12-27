@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useLoaderData, Link } from "react-router";
 import { ChevronRight, CircleAlert, CircleCheck } from "lucide-react";
 import type { Route } from "./+types/education";
@@ -9,11 +10,13 @@ import { getStudentDashboard } from "~/education/lib/lms.server";
 import { myCreditStanding } from "~/education/lib/ce-credits.server";
 import { ceStandingLine } from "~/education/lib/ce-status";
 import { StudentDashboard } from "~/education/components/StudentDashboard";
+import { SectionHeading } from "~/components/SectionHeading";
 import { buttonClasses } from "~/components/ui/Button";
+import { ROWS_CLASS, ROW_CLASS } from "~/components/ui/Table";
+import { cn } from "~/lib/cn";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Pill } from "~/components/ui/Pill";
 import { applicationNotice } from "~/education/components/ApplicationStatusNotice";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 
 export const meta: Route.MetaFunction = () => [{ title: "Education · DALI OS" }];
 
@@ -34,7 +37,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export function StatusPill({ status }: { status: string }) {
   const notice = applicationNotice(status);
   return (
-    <Pill size="sm" dot={notice?.dot ?? "neutral"}>
+    <Pill dot={notice?.dot ?? "unset"}>
       {notice?.label ?? status}
     </Pill>
   );
@@ -42,45 +45,35 @@ export function StatusPill({ status }: { status: string }) {
 
 export default function EducationHub() {
   const { myApplications, ceStanding, dashboard } = useLoaderData<typeof loader>();
-  const tz = useUserTimeZone();
 
   return (
     <div className="flex flex-col gap-6">
-      {/* The CE standing belongs to the header, not to the page body — grouped
-          tightly so it reads as a line under the title rather than as the
-          first section. */}
       <div className="flex flex-col gap-3">
-        <header>
-          <h1 className="sr-only">Education</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your courses, work, and applications.
-          </p>
-        </header>
+        <PageTitle hidden>Education</PageTitle>
 
         {ceStanding && (
           <Link
             to="/education/ce-credit"
-            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border bg-card px-4 py-3 hover:bg-os-container/40"
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-os-card border border-border bg-card px-5 py-3 hover:bg-os-card-hover"
           >
             {ceStanding.compliant ? (
-              <CircleCheck className="h-4 w-4 shrink-0 text-os-green" />
+              <CircleCheck className="size-icon shrink-0 text-os-green" />
             ) : (
-              <CircleAlert className="h-4 w-4 shrink-0 text-os-amber" />
+              <CircleAlert className="size-icon shrink-0 text-os-amber" />
             )}
-            <span className="font-heading text-sm font-semibold text-foreground">CE credit</span>
+            <span className="text-sm font-semibold text-foreground">CE credit</span>
             <span className="text-sm text-muted-foreground">
               {ceStandingLine(ceStanding.state, ceStanding.termCode)}
             </span>
-            <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-os-grey" />
+            <ChevronRight className="ml-auto size-icon shrink-0 text-muted-foreground" />
           </Link>
         )}
       </div>
 
       <StudentDashboard
         dashboard={dashboard}
-        tz={tz}
         paths={{
-          course: (id) => `/education/${id}/hub`,
+          course: (id) => `/education/${id}`,
           checkIn: (sessionId) => `/education/check-in/${sessionId}`,
           assignment: (offeringId, assignmentId) =>
             `/education/${offeringId}/assignments/${assignmentId}`,
@@ -88,12 +81,12 @@ export default function EducationHub() {
       />
 
       {dashboard.myCourses.length === 0 && myApplications.length === 0 && (
-        <div className="rounded-os-card bg-card">
+        <div className="rounded-os-card bg-card border border-border">
           <EmptyState
             art="grad-cap"
             title="You're not in a course yet"
             actions={
-              <Link to="/education/offerings" className={buttonClasses("primary", "sm")}>
+              <Link to="/education/offerings" className={buttonClasses("primary")}>
                 Browse offerings
               </Link>
             }
@@ -104,17 +97,15 @@ export default function EducationHub() {
       )}
 
       {myApplications.length > 0 && (
-        <section>
-          <h2 className="mb-2 font-heading text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Your applications
-          </h2>
-          <ul className="divide-y divide-border rounded-os-card bg-card">
+        <section className="flex flex-col gap-3">
+          <SectionHeading title="Your applications" />
+          <ul className={ROWS_CLASS}>
             {myApplications.map((a) => (
-              <li key={a.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <li key={a.id} className={cn(ROW_CLASS, "flex items-center justify-between gap-3 px-5 py-3")}>
                 <div className="min-w-0">
                   <Link
                     to={`/education/${a.offeringId}`}
-                    className="truncate text-sm font-medium text-foreground hover:text-[color:var(--area,var(--color-os-accent))]"
+                    className="truncate text-sm font-medium text-foreground hover:underline"
                   >
                     {a.offeringTitle}
                   </Link>
@@ -124,7 +115,7 @@ export default function EducationHub() {
                   {a.certificateId && (
                     <Link
                       to={`/education/certificates/${a.certificateId}`}
-                      className="text-xs font-semibold text-os-accent hover:underline"
+                      className="text-xs font-semibold text-os-accent-ink hover:underline"
                     >
                       Certificate
                     </Link>

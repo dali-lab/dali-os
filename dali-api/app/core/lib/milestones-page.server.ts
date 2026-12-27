@@ -1,7 +1,8 @@
+import { termCodeLabel, termCodeOf } from "~/lib/display";
 import { prisma } from "~/lib/db.server";
 import { nextTermCode } from "~/lib/terms.shared";
 import { currentTerm } from "~/lib/roles";
-import { currentTermWeek, termLabel } from "~/core/lib/milestones";
+import { currentTermWeek } from "~/core/lib/milestones";
 import {
   getTermMilestones,
   listAudienceOptions,
@@ -32,17 +33,18 @@ export async function loadMilestonesPage(request: Request, todayUtcMs: number) {
     orderBy: { sortKey: "asc" },
     select: { id: true, code: true, year: true, season: true, startDate: true, endDate: true },
   });
+  const current = await currentTerm(request);
   const termList = terms.map((t) => ({
     id: t.id,
     code: t.code,
-    label: termLabel(t),
+    label: termCodeLabel(t.code),
     startMs: utcDay(t.startDate.getTime()),
     endMs: utcDay(t.endDate.getTime()),
+    isCurrent: t.id === current?.id,
   }));
 
   let term = codeParam ? terms.find((t) => t.code === codeParam) : undefined;
   if (!term && !codeParam) {
-    const current = await currentTerm(request);
     term = terms.find((t) => t.id === current?.id) ?? terms[terms.length - 1];
   }
   if (!term) {
@@ -52,12 +54,10 @@ export async function loadMilestonesPage(request: Request, todayUtcMs: number) {
     return {
       terms: termList,
       term: null,
-      missingLabel: fallback ? termLabel(fallback) : "That term",
-      prevCode: last?.code ?? null,
+      missingLabel: fallback ? termCodeLabel(termCodeOf(fallback)) : "That term",
     };
   }
 
-  const idx = terms.findIndex((t) => t.id === term.id);
   const startMs = utcDay(term.startDate.getTime());
   const span = { startMs, endMs: utcDay(term.endDate.getTime()) };
   const [{ items, previousTerm, previousTermItems }, members, audience, meetingNotes] = await Promise.all([
@@ -71,10 +71,7 @@ export async function loadMilestonesPage(request: Request, todayUtcMs: number) {
   const previousTermRow = previousTerm ? terms.find((t) => t.id === previousTerm.id) : null;
   return {
     terms: termList,
-    term: termList[idx],
-    prevCode: idx > 0 ? terms[idx - 1].code : null,
-    nextCode: idx < terms.length - 1 ? terms[idx + 1].code : nextTermCode(term.code) || null,
-    nextExists: idx < terms.length - 1,
+    term: termList.find((t) => t.id === term.id)!,
     items,
     members,
     groups: audience.groups,
@@ -82,7 +79,7 @@ export async function loadMilestonesPage(request: Request, todayUtcMs: number) {
     meetingNotes,
     currentWeek,
     selectedWeek: weekParam ?? currentWeek ?? 0,
-    previousTerm: previousTermRow ? { code: previousTermRow.code, label: termLabel(previousTermRow) } : null,
+    previousTerm: previousTermRow ? { code: previousTermRow.code, label: termCodeLabel(previousTermRow.code) } : null,
     previousTermItems,
     missingLabel: null,
   };

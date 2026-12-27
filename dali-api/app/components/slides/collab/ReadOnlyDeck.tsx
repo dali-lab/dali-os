@@ -46,15 +46,15 @@ export function ReadOnlyDeck({
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {notice && (
-        <p role="status" className="shrink-0 border-b border-os-container px-4 py-2 text-sm text-os-grey">
+        <p role="status" className="shrink-0 border-b border-border px-4 py-2 text-sm text-muted-foreground">
           {notice}
         </p>
       )}
       {!current ? (
-        <p className="p-6 text-os-grey">This deck doesn't have any slides yet.</p>
+        <p className="p-6 text-muted-foreground">This deck doesn't have any slides yet.</p>
       ) : (
         <div className="flex min-h-0 flex-1">
-          <nav aria-label="Slides" className="hidden w-44 shrink-0 overflow-y-auto md:block border-r border-os-container p-2">
+          <nav aria-label="Slides" className="hidden w-44 shrink-0 overflow-y-auto md:block border-r border-border p-2">
             <ol className="flex flex-col gap-2">
               {slides.map((slide, i) => (
                 <li key={slide.id} className="flex items-start gap-1.5">
@@ -66,7 +66,7 @@ export function ReadOnlyDeck({
                     aria-label={`Slide ${i + 1}`}
                     className={cn(
                       "block min-w-0 flex-1 overflow-hidden rounded-lg ring-2 transition-shadow",
-                      slide.id === current.id ? "ring-os-accent-ink" : "ring-transparent hover:ring-os-container",
+                      slide.id === current.id ? "ring-os-accent-ink" : "ring-border hover:ring-muted-foreground/40",
                     )}
                   >
                     <ScaledSlide slide={slide} theme={themeId} className="pointer-events-none" />
@@ -79,13 +79,13 @@ export function ReadOnlyDeck({
             <FitBox>
               {() => (
                 <CommentableStage slide={current} comments={comments}>
-                  <ReadOnlySlide className="rounded-os-card shadow-sm" slide={current} themeId={themeId} />
+                  <ReadOnlySlide className="rounded-os-card shadow-sm ring-1 ring-border" slide={current} themeId={themeId} />
                 </CommentableStage>
               )}
             </FitBox>
             <div className="flex shrink-0 items-center justify-center gap-3 pt-2 md:hidden">
               <IconButton label="Previous slide" icon={ChevronLeft} disabled={index <= 0} onClick={() => setIndex(index - 1)} className="touch:min-h-10 touch:min-w-10" />
-              <span className="text-sm tabular-nums text-os-grey">
+              <span className="text-sm tabular-nums text-muted-foreground">
                 {index + 1} of {slides.length}
               </span>
               <IconButton label="Next slide" icon={ChevronRight} disabled={index >= slides.length - 1} onClick={() => setIndex(index + 1)} className="touch:min-h-10 touch:min-w-10" />

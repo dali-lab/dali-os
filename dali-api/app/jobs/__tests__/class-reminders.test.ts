@@ -43,14 +43,14 @@ describe("reminderStepFor", () => {
 describe("reminderCopy", () => {
   it("writes plain copy for each step", () => {
     expect(reminderCopy(WINTER, "7d", 7)).toEqual({
-      title: "Add your 27W classes",
-      body: "Winter term starts Jan 5. Add your classes so nobody books over them.",
+      title: "Add your Winter 2027 classes",
+      body: "Winter 2027 starts Jan 5. Add your classes so nobody books over them.",
     });
-    expect(reminderCopy(WINTER, "3d", 3).body).toBe("Winter term starts in 3 days. Add your classes so nobody books over them.");
-    expect(reminderCopy(WINTER, "3d", 1).body).toBe("Winter term starts in 1 day. Add your classes so nobody books over them.");
+    expect(reminderCopy(WINTER, "3d", 3).body).toBe("Winter 2027 starts in 3 days. Add your classes so nobody books over them.");
+    expect(reminderCopy(WINTER, "3d", 1).body).toBe("Winter 2027 starts in 1 day. Add your classes so nobody books over them.");
     expect(reminderCopy(WINTER, "start", 0)).toEqual({
       title: "Classes start today",
-      body: "Add your 27W classes so nobody books over them.",
+      body: "Add your Winter 2027 classes so nobody books over them.",
     });
   });
 });
@@ -63,7 +63,7 @@ describe("runClassReminders", () => {
     expect(mockNotify.mock.calls[0][0]).toMatchObject({
       eventType: "class.add_reminder",
       message: {
-        title: "Add your 27W classes",
+        title: "Add your Winter 2027 classes",
         link: "/calendar?settings=classes",
         termId: "t-w",
         dedupKey: "class-add-reminder:t-w:7d",

@@ -24,8 +24,8 @@ export function SaveTemplateModal({ open, kind, slideCount, defaultTitle, canSav
   const valid = title.trim() !== "";
   const noun = kind === "Deck" ? "deck" : slideCount === 1 ? "slide" : "slides";
   return (
-    <Modal open={open} onClose={onClose} labelledBy="slide-template-title" containerClassName={modalCardClass("max-w-md")}>
-      <ModalHeader titleId="slide-template-title" title={kind === "Deck" ? "Save as template" : "Save to library"} onClose={onClose} className="mb-3" />
+    <Modal open={open} onClose={onClose} labelledBy="slide-template-title" containerClassName={modalCardClass("small")}>
+      <ModalHeader titleId="slide-template-title" title={kind === "Deck" ? "Save as template" : "Save to library"} onClose={onClose} />
       <form
         className="os-form"
         onSubmit={async (e) => {
@@ -50,12 +50,12 @@ export function SaveTemplateModal({ open, kind, slideCount, defaultTitle, canSav
           />
         )}
         {error && (
-          <p role="alert" className="text-sm text-os-red">
+          <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
         )}
         <ModalFooter onCancel={onClose}>
-          <Button type="submit" size="sm" disabled={!valid || busy}>
+          <Button type="submit" disabled={!valid || busy}>
             Save
           </Button>
         </ModalFooter>

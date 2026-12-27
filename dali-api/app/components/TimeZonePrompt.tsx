@@ -73,10 +73,10 @@ export function TimeZonePrompt({
 
   return (
     <div className={`fixed bottom-4 left-4 ${Z.modal} w-80 max-w-[calc(100vw-2rem)] pointer-events-auto`}>
-      <div className="cal-surface flex flex-col gap-3 rounded-os-card border border-os-container bg-os-card p-4">
+      <div className="flex flex-col gap-3 rounded-os-card border border-border bg-card p-4">
         <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 text-os-grey">
-            <Clock className="w-4 h-4" />
+          <span className="mt-0.5 text-muted-foreground">
+            <Clock className="size-icon" />
           </span>
           <div className="min-w-0">
             <p className="text-sm font-semibold text-foreground">
@@ -92,10 +92,10 @@ export function TimeZonePrompt({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" onClick={update} disabled={busy}>
+          <Button onClick={update} disabled={busy}>
             Update
           </Button>
-          <Button variant="secondary" size="sm" onClick={keep} disabled={busy}>
+          <Button variant="secondary" onClick={keep} disabled={busy}>
             Keep {formatZoneLabel(userTimeZone).split(" · ")[0]}
           </Button>
         </div>

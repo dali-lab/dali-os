@@ -1,5 +1,6 @@
+import { APPLICATION_TZ, formatDateShortInZone, formatDateTimeInZone } from "~/lib/timezone";
 import type { KnownBlock } from "@slack/web-api";
-import { formatDateTime, formatDateShort, formatTimeOnly } from "~/lib/display";
+import { formatTimeOnly } from "~/lib/display";
 
 const MAX_PART = 200;
 
@@ -26,8 +27,8 @@ const slackDate = (at: Date, format: string, fallback: string) =>
   `<!date^${Math.floor(at.getTime() / 1000)}^${format}|${fallback}>`;
 
 function timeText({ at, end, dayOnly }: CardTime): string {
-  if (dayOnly) return slackDate(at, "{date_short}", formatDateShort(at));
-  const start = slackDate(at, "{date_short} at {time}", formatDateTime(at));
+  if (dayOnly) return slackDate(at, "{date_short}", formatDateShortInZone(at, APPLICATION_TZ));
+  const start = slackDate(at, "{date_short} at {time}", formatDateTimeInZone(at, APPLICATION_TZ));
   return end ? `${start} – ${slackDate(end, "{time}", formatTimeOnly(end))}` : start;
 }
 

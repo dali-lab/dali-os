@@ -41,7 +41,7 @@ New notes start from the default note template, if Core has set one.
 
 On the Mentorship page, click **Weekly notes from every mentor in the lab**, or the arrow beside the notice that replaces it between terms or when Core is shown missing notes. You can also go straight to [Mentorship notes](/mentorship/browse). Every mentor and Core can read every note here.
 
-- Pick a term with the term filter at the top right. It starts on the current term.
+- Pick a term with the term picker, first in the row above the list. It starts on the current term.
 - Search by mentor or mentee name.
 - Use the filter bar to narrow by **Project**, **Domain** or **Status**. Status is the vibe (**Excellent**, **Room for improvement**, **Concerning**) or **Not filled in**.
 - Mentors are shown as collapsible cards, each with a row per mentee.
@@ -77,7 +77,7 @@ Core can also send one mentor a reminder with the **Nudge** button on their card
 
 ### Link forms
 
-**Link forms** connects a form to each domain for the term, so the form icons in the grid show who has responded. Pick a term first. Each response is recorded under the term the form was linked for when it was filled, so reusing a form in a later term keeps earlier answers with their term, and unlinking a form keeps its responses. The same form can be linked for several domains and sides in mentorship. A form can serve one feature at a time otherwise. If the form is used somewhere else, the picker says where, and **Move it here** takes it off that feature.
+**Link forms** connects a form to each domain for the term, so the form icons in the grid show who has responded. Pick a term first. Each response is recorded under the term the form was linked for when it was filled, so reusing a form in a later term keeps earlier answers with their term, and unlinking a form keeps its responses. The same form can be linked for several domains and sides in mentorship. A form can serve one feature at a time otherwise. If the form is used somewhere else, DALI OS says where and asks before moving it. **Move** takes it off that feature.
 
 ### Fix a pairing
 

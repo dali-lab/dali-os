@@ -178,7 +178,7 @@ describe("createPost", () => {
     });
   });
 
-  it("a student's top-level post notifies every instructor with a hub link", async () => {
+  it("a student's top-level post notifies every instructor with a course link", async () => {
     await createPost(base);
     const arg = vi.mocked(notify).mock.calls[0][0] as any;
     expect(arg.eventType).toBe("education.discussion");
@@ -188,9 +188,18 @@ describe("createPost", () => {
       vars: { contextName: "Intro", itemDetail: "Hello" },
     });
     expect(arg.recipients).toEqual([
-      { userId: "ins-1", link: "/edu/ins-1/off-1/hub?tab=discussions" },
-      { userId: "ins-2", link: "/edu/ins-2/off-1/hub?tab=discussions" },
+      { userId: "ins-1", link: "/education/off-1?tab=discussions" },
+      { userId: "ins-2", link: "/education/off-1?tab=discussions" },
     ]);
+  });
+
+  it.each([
+    ["ins-1", "/education/off-1?tab=discussions"],
+    ["st-2", "/edu/st-2/off-1?tab=discussions"],
+  ])("a reply to %s links to the page they can open", async (parentAuthor, link) => {
+    db.educationDiscussionPost.findUnique.mockResolvedValue({ offeringId: "off-1", parentId: null, authorId: parentAuthor });
+    await createPost({ ...base, parentId: "root" });
+    expect((vi.mocked(notify).mock.calls[0][0] as any).recipients).toEqual([{ userId: parentAuthor, link }]);
   });
 
   it("an instructor's top-level post notifies Approved enrollees, not themself", async () => {

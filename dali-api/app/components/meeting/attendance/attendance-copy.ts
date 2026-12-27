@@ -1,4 +1,5 @@
-import { APPLICATION_TZ } from "~/lib/timezone";
+import { formatDateShort, formatTimeOnly } from "~/lib/display";
+import { APPLICATION_TZ, getZonedParts, ymdFromDate, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 import type { AttendanceSource, AttendanceStatus } from "~/calendar/lib/attendance-summary";
 import type { PanelChange, PanelRow } from "./types";
 
@@ -17,11 +18,11 @@ export function statusWord(status: AttendanceStatus | null, late = false): strin
 }
 
 export function formatClock(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: APPLICATION_TZ });
+  return formatTimeOnly(iso);
 }
 
 export function formatDay(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: APPLICATION_TZ });
+  return formatDateShort(iso);
 }
 
 export function formatDayTime(iso: string): string {
@@ -154,19 +155,17 @@ export function deadlineLine(endsAtIso: string): string {
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-/** "HH:mm" in the viewer's clock, for a TimeField. */
+/** "HH:mm" in Eastern, the zone `formatClock` shows, for a TimeField. */
 export function clockValue(iso: string): string {
-  const d = new Date(iso);
-  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const { hour, minute } = getZonedParts(new Date(iso), APPLICATION_TZ);
+  return `${pad2(hour)}:${pad2(minute)}`;
 }
 
 /** The arrival instant for a picked "HH:mm" on the sitting's day. */
 export function arrivalIso(startIso: string, hhmm: string): string | null {
-  const m = /^(\d{2}):(\d{2})$/.exec(hhmm);
-  if (!m) return null;
-  const d = new Date(startIso);
-  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
-  return d.toISOString();
+  if (!/^\d{2}:\d{2}$/.test(hhmm)) return null;
+  const day = ymdFromDate(new Date(startIso), APPLICATION_TZ);
+  return zonedDateTimeLocalToUtc(`${day}T${hhmm}`, APPLICATION_TZ)?.toISOString() ?? null;
 }
 
 /** A reasonable first guess at a late arrival: the late cutoff, or the end if the sitting is shorter. */

@@ -55,7 +55,7 @@ describe("loadDaliScheduleEvents", () => {
     expect(where.datetime.lt).toEqual(WINDOW.end);
   });
 
-  it("draws a session as a read-only event linking to the portal course hub", async () => {
+  it("draws a session as a read-only event linking to the portal course page", async () => {
     prisma.educationSession.findMany.mockResolvedValue([session()]);
     const [s] = await loadDaliScheduleEvents("u1", WINDOW, { portal: true });
     expect(s.event).toEqual({
@@ -66,16 +66,16 @@ describe("loadDaliScheduleEvents", () => {
       writable: false,
       description: "Bring a laptop",
       location: "Sudikoff 045",
-      links: [{ label: "Open course", href: "/portal/education/off1/hub", kind: "source" }],
+      links: [{ label: "Open course", href: "/portal/education/off1", kind: "source" }],
     });
     expect(s.event.eventId).toBeUndefined();
     expect(s.event.linkId).toBeUndefined();
   });
 
-  it("links a member to the member course hub", async () => {
+  it("links a member to the member course page", async () => {
     prisma.educationSession.findMany.mockResolvedValue([session()]);
     const [s] = await loadDaliScheduleEvents("u1", WINDOW, { portal: false });
-    expect(s.event.links).toEqual([{ label: "Open course", href: "/education/off1/hub", kind: "source" }]);
+    expect(s.event.links).toEqual([{ label: "Open course", href: "/education/off1", kind: "source" }]);
   });
 
   it("drops a session that ended before the window", async () => {

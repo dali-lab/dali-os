@@ -1,12 +1,13 @@
+import { ServiceAccountsEmpty } from "~/admin/components/AdminEmptyStates";
+import { Table } from "~/components/ui/Table";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, data, redirect, useLoaderData } from "react-router";
 import { Bot } from "lucide-react";
 import type { Route } from "./+types/admin.service-accounts";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { ServiceAccountDialog } from "~/admin/components/ServiceAccountDialog";
-import { adminTable } from "~/admin/components/console-ui";
-import { Button } from "~/components/ui/Button";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { requireAuth } from "~/lib/auth";
 import { cn } from "~/lib/cn";
 import { isHttpError } from "~/lib/http-error";
@@ -61,23 +62,19 @@ export default function AdminServiceAccounts() {
   const { accounts, options } = useLoaderData<typeof loader>();
   const [creating, setCreating] = useState(false);
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader
         section="accounts"
-        actions={<Button onClick={() => setCreating(true)}>New service account</Button>}
+        controls={[{ key: "new", label: "New service account", icon: Plus, primary: true, onClick: () => setCreating(true) }]}
       />
       {accounts.length === 0 ? (
-        <div className="rounded-os-card bg-os-card px-6 py-9 text-center">
-          <p className="font-semibold text-foreground">No service accounts</p>
-          <p className="mt-1 text-sm text-os-muted">Add one for a kiosk, a website or a bot that should keep working when people graduate.</p>
-        </div>
+        <ServiceAccountsEmpty onNew={() => setCreating(true)} />
       ) : (
-        <div className={cn(adminTable.wrap, "os-scroll")}>
-          <table className="w-full min-w-[760px]">
+        <Table minWidth={760}>
             <thead>
               <tr>
                 {["Account", "Can act as", "Responsible", "Keys · webhooks", "Last active"].map((label, i) => (
-                  <th key={label} className={cn(adminTable.th, "uppercase tracking-wider", i === 4 && "text-right")}>
+                  <th key={label} className={cn(i === 4 && "text-right")}>
                     {label}
                   </th>
                 ))}
@@ -85,46 +82,43 @@ export default function AdminServiceAccounts() {
             </thead>
             <tbody>
               {accounts.map((a) => (
-                <tr key={a.id} className={adminTable.row}>
-                  <td className={adminTable.td}>
+                <tr key={a.id}>
+                  <td>
                     <Link to={`/admin/accounts/service-accounts/${a.id}`} className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-well text-os-grey" aria-hidden>
-                        <Bot className="h-4 w-4" />
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-well text-muted-foreground" aria-hidden>
+                        <Bot className="size-icon" />
                       </span>
                       <span className="min-w-0">
                         <span className="flex items-center gap-2 font-semibold text-foreground">
                           {a.name}
                           {a.disabled && (
-                            <Pill size="sm" dot="danger">
-                              Turned off
-                            </Pill>
+                            <StatusTag word="Turned off" />
                           )}
                         </span>
-                        <span className="block truncate text-xs text-os-grey">{a.description}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{a.description}</span>
                       </span>
                     </Link>
                   </td>
-                  <td className={adminTable.td}>
-                    <Pill size="sm">{policyLabel(a.policy, a.projectName)}</Pill>
+                  <td>
+                    <Pill>{policyLabel(a.policy, a.projectName)}</Pill>
                   </td>
-                  <td className={cn(adminTable.td, "text-foreground")}>{a.responsibleName}</td>
-                  <td className={cn(adminTable.td, "tabular-nums text-os-grey")}>
+                  <td className="text-foreground">{a.responsibleName}</td>
+                  <td className="tabular-nums text-muted-foreground">
                     {a.keyCount} · {a.webhookCount}
                   </td>
-                  <td className={cn(adminTable.td, "whitespace-nowrap text-right text-os-grey")}>
+                  <td className="whitespace-nowrap text-right text-muted-foreground">
                     {a.lastActiveAt ? relativeTime(a.lastActiveAt) : "Never"}
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </Table>
       )}
-      <section aria-labelledby="how-they-work" className="max-w-3xl">
-        <h2 id="how-they-work" className="mb-2 text-xs font-semibold uppercase tracking-widest text-os-muted">
+      <section aria-labelledby="how-they-work" className="max-w-reading">
+        <h2 id="how-they-work" className="mb-2 text-base font-semibold text-foreground">
           How they work
         </h2>
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           A service account acts on its own, not as a member, so it keeps working when people graduate. It shows in the audit log under its own name. Each one has a
           member responsible for it, who gets the expiry reminders and failed-delivery emails. Service accounts can't sign in to the site or hold Admin access.
         </p>

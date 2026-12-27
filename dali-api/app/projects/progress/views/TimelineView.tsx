@@ -4,8 +4,8 @@ import { usePersistedState } from "~/hooks/usePersistedState";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useEpicManagement, useProgress } from "../context";
-import { useBoardFilters, useDisplayPrefs, useProgressView, useSidePanel } from "../hooks";
-import { applyPlanFilters } from "../state";
+import { useBoardFilters, useDisplayPrefs, useSidePanel } from "../hooks";
+import { applyPlanFilters, hasActiveFilters } from "../state";
 import { useDependencyIndex } from "../dependencies";
 import { useNewTask } from "../new-task";
 import { flattenSprints, sprintSpanLabel } from "../sprints";
@@ -17,6 +17,7 @@ import {
   createEpic,
   createStory,
   deleteItem,
+  draggedDates,
   moveStoryToEpic,
   renameItem,
   reorderEpics,
@@ -26,7 +27,6 @@ import {
   setMilestoneCheck,
 } from "../timeline/actions";
 import { planEmptyBody, useCarryoverPreview } from "../timeline/carryover-preview";
-import { useCreateRequest } from "../timeline/planning";
 import { isWeekZoom } from "../timeline/layout";
 import { applyWeekToBoardParams } from "../timeline/params";
 import { useTimelineParams } from "../timeline/TimelineControls";
@@ -59,7 +59,6 @@ function usePlanning({ zoom, bringOverHere }: { zoom: string; bringOverHere: boo
 } {
   const { timeline, projectId, options, tasks } = useProgress();
   const enabled = useEpicManagement();
-  const [request, clearRequest] = useCreateRequest(projectId);
   const [bringOver, setBringOver] = useState(false);
   const [reloadPreview, setReloadPreview] = useState(0);
   const preview = useCarryoverPreview(projectId, enabled && bringOverHere, reloadPreview);
@@ -73,7 +72,7 @@ function usePlanning({ zoom, bringOverHere }: { zoom: string; bringOverHere: boo
   const fail = (fallback: string) => (e: unknown) => toast.error(e instanceof Error ? e.message : fallback);
   const run = (work: Promise<void>, fallback: string) =>
     work.then(() => revalidator.revalidate()).catch(fail(fallback));
-  const create = async (work: Promise<void>, fallback: string) => {
+  const create = async (work: Promise<unknown>, fallback: string) => {
     try {
       await work;
       await revalidator.revalidate();
@@ -90,8 +89,6 @@ function usePlanning({ zoom, bringOverHere }: { zoom: string; bringOverHere: boo
     tasks,
     emptyTitle: zoom === "term" ? "No epics this term" : "No epics yet",
     emptyBody: planEmptyBody(preview),
-    request,
-    onRequestHandled: clearRequest,
     onCreateEpic: (title) => create(createEpic(projectId, title), "The epic could not be added."),
     onCreateStory: (epicId, title) => create(createStory(epicId, title), "The story could not be added."),
     onRename: (kind, id, title) => run(renameItem(kind, id, title), "That name could not be saved."),
@@ -120,7 +117,7 @@ function usePlanning({ zoom, bringOverHere }: { zoom: string; bringOverHere: boo
     onDelete: async (row, note) => {
       const kind = row.kind === "epic" ? "epic" : "story";
       const ok = await dialog.confirm({
-        title: `Delete "${row.title}"?`,
+        title: `Delete “${row.title}”?`,
         description: `${note} This can't be undone.`,
         confirmLabel: "Delete",
         tone: "destructive",
@@ -144,10 +141,10 @@ function usePlanning({ zoom, bringOverHere }: { zoom: string; bringOverHere: boo
 }
 
 function PlanTimelineView(_props: TimelineViewProps) {
-  const { timeline, data, tasks, canEdit } = useProgress();
+  const { timeline, data, tasks, options, canEdit } = useProgress();
   const { panel, openEpic, openStory } = useSidePanel();
   const { zoom, termParam, write } = useTimelineParams();
-  const { filters } = useBoardFilters();
+  const { filters, clear: clearFilters } = useBoardFilters();
   const { prefs } = useDisplayPrefs();
   const dependencyIndex = useDependencyIndex();
   const [weekPx, setWeekPx] = usePersistedState<number | null>(`dali.progress.weekWidth.${data.projectId}`, null, isWeekZoom);
@@ -166,11 +163,11 @@ function PlanTimelineView(_props: TimelineViewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoom, terms.length, term?.code, data.todayMs, teamSizes]);
 
+  const scoped = useMemo(
+    () => (zoom === "term" ? epicsInTerm(timeline?.epics ?? [], term) : (timeline?.epics ?? [])),
+    [timeline, zoom, term],
+  );
   const allRows = useMemo(() => {
-    const scoped =
-      zoom === "term"
-        ? epicsInTerm(timeline?.epics ?? [], term)
-        : (timeline?.epics ?? []);
     const epics = applyPlanFilters(scoped, tasks, filters, data.todayMs);
     const mutedBeforeMs = zoom === "all" ? (columns.find((c) => c.current)?.startMs ?? null) : null;
     const built = buildEpicRows({
@@ -192,7 +189,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
       mutedBeforeMs,
     });
     return unscheduledLast(built);
-  }, [timeline, tasks, data.rollups, sprints, zoom, columns, term, filters, data.todayMs]);
+  }, [scoped, tasks, data.rollups, sprints, zoom, columns, filters, data.todayMs]);
   const rows = useMemo(
     () => filterRowsByDependencies(allRows, filters.dependencies, dependencyIndex),
     [allRows, filters.dependencies, dependencyIndex],
@@ -285,11 +282,11 @@ function PlanTimelineView(_props: TimelineViewProps) {
         if (c.week !== null && sprint) write((p) => applyWeekToBoardParams(p, sprint.startsOn, data.currentSprintStart));
       }}
       onToggleCheck={canEdit ? toggleCheck : undefined}
-      onReschedule={(id, span) => {
-        rescheduleEpic(id, span)
+      onReschedule={(id, span, edge) =>
+        rescheduleEpic(id, draggedDates(options.epics.find((e) => e.id === id) ?? {}, span, edge))
           .then(() => revalidator.revalidate())
-          .catch((e: unknown) => toast.error(e instanceof Error ? e.message : "The epic could not be rescheduled."));
-      }}
+          .catch((e: unknown) => void toast.error(e instanceof Error ? e.message : "The epic could not be rescheduled."))
+      }
       onAddStory={async (epicId) => {
         const title = await dialog.prompt({ title: "Add story", label: "Story name" });
         if (!title?.trim()) return;
@@ -300,6 +297,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
           toast.error(e instanceof Error ? e.message : "The story could not be added.");
         }
       }}
+      onClearFilters={scoped.length > 0 && hasActiveFilters(filters) ? clearFilters : undefined}
       emptyArt="timeline-bars"
       emptyText="Epics and their stories appear here once the team plans them."
       planning={planning.value}

@@ -1,6 +1,7 @@
 import { DateField } from "~/components/ui/DateField";
 import { Select, InfoTip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
+import { browserZone, zonedDayEndUtc } from "~/lib/timezone";
 import { TextInput } from "~/components/ui/TextInput";
 import { formatDay, termEndHint, termForStart, termYmd, type TermLite } from "~/calendar/lib/series-end";
 import { useEffect, useMemo } from "react";
@@ -135,10 +136,11 @@ export function weekdayOrdinalOf(localValue: string | undefined): number | null 
   return ord >= 5 ? -1 : ord;
 }
 
-// UNTIL is an instant, so an end DATE means "through the end of that local day".
-function untilStamp(date: string): string | null {
-  const end = new Date(`${date}T23:59:59`);
-  if (isNaN(end.getTime())) return null;
+// UNTIL is an instant, so an end DATE means "through the end of that day" in `timezone`.
+function untilStamp(date: string, timezone: string): string | null {
+  const [y, m, d] = date.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const end = zonedDayEndUtc(y, m, d, timezone);
   return `${end.toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`;
 }
 
@@ -146,8 +148,13 @@ function untilStamp(date: string): string | null {
  * Build the RRULE for a spec, or null when it doesn't repeat. `anchorLocal`
  * (the series start, "YYYY-MM-DD…") is only needed for monthly-by-weekday,
  * where the weekday and its ordinal come from the start date.
+ * `timezone` is the zone the form's times are read in.
  */
-export function repeatSpecToRRule(spec: RepeatSpec, anchorLocal?: string): string | null {
+export function repeatSpecToRRule(
+  spec: RepeatSpec,
+  anchorLocal?: string,
+  timezone: string = browserZone(),
+): string | null {
   if (spec.freq === "none") return null;
   const parts = [`FREQ=${spec.freq.toUpperCase()}`];
   const interval = clampInt(spec.interval, 1, 52);
@@ -165,7 +172,7 @@ export function repeatSpecToRRule(spec: RepeatSpec, anchorLocal?: string): strin
   if (spec.end.type === "after") {
     parts.push(`COUNT=${clampInt(spec.end.count, 1, MAX_REPEAT_COUNT)}`);
   } else if (spec.end.type === "on" || spec.end.type === "term") {
-    const until = untilStamp(spec.end.date);
+    const until = untilStamp(spec.end.date, timezone);
     if (until) parts.push(`UNTIL=${until}`);
   }
   return parts.join(";");
@@ -189,7 +196,8 @@ export function RepeatField({
   /** Lets Ends default to the term the series starts in. Omit for no term option. */
   terms?: TermLite[];
   labelClassName: string;
-  fieldClassName: string;
+  /** Replaces the field box, for a repeat that reads as plain text. */
+  fieldClassName?: string;
 }) {
   const [singular, plural] = value.freq === "none" ? ["", ""] : UNIT_LABEL[value.freq];
   const anchorDay = weekdayOf(anchorLocal);
@@ -279,14 +287,12 @@ export function RepeatField({
         onChange={(v) => pickFreq(v as RepeatFreq)}
         options={FREQ_OPTIONS}
         ariaLabel="Repeats"
-        buttonClassName={cn(
-          fieldClassName,
-          "inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40",
-        )}
+        bare={!!fieldClassName}
+        buttonClassName={fieldClassName ?? "w-full"}
       />
 
       {value.freq !== "none" && (
-        <div className="mt-2 rounded-md border border-border bg-muted/40 p-3">
+        <div className="mt-2 rounded-lg border border-border bg-os-well p-3">
           <div className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2 gap-y-2">
             <span className={RAIL_LABEL}>Every</span>
             <div className="flex items-center gap-2">
@@ -324,10 +330,10 @@ export function RepeatField({
                           aria-label={DAY_NAMES[day]}
                           onClick={() => toggleDay(day)}
                           className={cn(
-                            "flex aspect-square min-w-0 items-center justify-center rounded-full text-[11px] font-semibold transition-colors",
+                            "flex aspect-square min-w-0 items-center justify-center rounded-full text-xs font-semibold transition-colors",
                             on
                               ? "bg-os-accent text-os-on-accent"
-                              : "border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                              : "border border-border bg-os-field text-muted-foreground hover:bg-muted hover:text-foreground",
                           )}
                         >
                           {chip}
@@ -350,7 +356,7 @@ export function RepeatField({
                   onChange={(v) => onChange({ ...value, monthlyMode: v as MonthlyMode })}
                   options={monthlyOptions}
                   ariaLabel="Which day each month it repeats"
-                  buttonClassName="inline-flex h-8 w-full items-center justify-between gap-1 rounded-md border border-border bg-background px-2 text-sm text-foreground transition-colors hover:bg-muted/40"
+                  buttonClassName="w-full"
                 />
               </>
             )}
@@ -362,7 +368,7 @@ export function RepeatField({
                 onChange={(v) => pickEnd(v as RepeatEnd["type"])}
                 options={endOptions}
                 ariaLabel="When the repeat ends"
-                buttonClassName="inline-flex h-8 w-full items-center justify-between gap-1 rounded-md border border-border bg-background px-2 text-sm text-foreground transition-colors hover:bg-muted/40"
+                buttonClassName="w-full"
               />
 
               {hint && <p className={HINT}>{hint}</p>}

@@ -126,7 +126,7 @@ describe("EnhanceBar pending review", () => {
     const rec = pending({ canDiscard: true });
     const { unmount } = mountBar(rec);
     act(() => {
-      (document.querySelector('[aria-label="More"]') as HTMLElement).click();
+      (document.querySelector('[aria-label="Actions for these notes"]') as HTMLElement).click();
     });
     const items = [...document.querySelectorAll('[role="menuitem"]')];
     expect(items.map((i) => i.textContent)).toEqual([
@@ -143,7 +143,7 @@ describe("EnhanceBar pending review", () => {
   it("the menu hides Discard without the guard", () => {
     const { unmount } = mountBar(pending({ canDiscard: false }));
     act(() => {
-      (document.querySelector('[aria-label="More"]') as HTMLElement).click();
+      (document.querySelector('[aria-label="Actions for these notes"]') as HTMLElement).click();
     });
     expect([...document.querySelectorAll('[role="menuitem"]')]).toHaveLength(1);
     unmount();
@@ -154,7 +154,7 @@ describe("EnhanceBar pending review", () => {
     expect(container.textContent).toContain("2 suggestions from the transcript");
     expect(container.textContent).not.toContain("Keep all");
     expect(container.textContent).not.toContain("Edit any line");
-    expect(container.querySelector('[aria-label="More"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Actions for these notes"]')).toBeNull();
     unmount();
   });
 

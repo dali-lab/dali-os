@@ -53,7 +53,8 @@ describe("LoadMore", () => {
     mount(createElement(LoadMore, { hasMore: true, onLoadMore: vi.fn(), loading: true }));
     const button = container.querySelector("button")!;
     expect(button.disabled).toBe(true);
-    expect(button.textContent).toBe("Loading…");
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(button.textContent).toBe("Load more");
   });
 
   it("offers a retry after a failure", () => {

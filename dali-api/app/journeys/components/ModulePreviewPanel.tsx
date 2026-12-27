@@ -23,7 +23,7 @@ function OutlineItem({ href, icon, children }: { href: string | null; icon: Reac
     <Link to={href} className={cn(itemClass, "group text-foreground/85 transition-colors hover:bg-os-hover hover:text-foreground")}>
       {icon}
       <span className="flex-1">{children}</span>
-      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-os-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
+      <ArrowUpRight className="size-icon-sm shrink-0 text-os-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
     </Link>
   );
 }
@@ -42,7 +42,7 @@ export function ModuleContents({
 }) {
   const lab = getLabInfo(mod);
   const at = (query: string) => (locked ? null : `${basePath}/${mod.id}?${query}`);
-  const iconClass = (accent: boolean) => cn("h-4 w-4 shrink-0", accent && !locked ? "text-os-accent" : "text-os-muted");
+  const iconClass = (accent: boolean) => cn("size-icon shrink-0", accent && !locked ? "text-os-accent-ink" : "text-os-muted");
   return (
     <ol className={cn("-mx-2 space-y-0.5", className)}>
       {mod.pages.map((page, i) => (
@@ -51,7 +51,7 @@ export function ModuleContents({
             href={at(`page=${i}`)}
             icon={
               richDocHas(page.content, "video") ? (
-                <PlayCircle className="h-4 w-4 shrink-0 text-os-muted" aria-label="Includes video" />
+                <PlayCircle className="size-icon shrink-0 text-os-muted" aria-label="Includes video" />
               ) : (
                 <span className="grid h-4 w-4 shrink-0 place-items-center text-xs tabular-nums text-os-muted">{i + 1}</span>
               )
@@ -113,9 +113,9 @@ export function ModulePreviewPanel({
   const missing = prerequisites.filter((p) => !completed.has(p.id));
 
   const action = locked ? (
-    <p className="text-sm text-os-grey">Finish {missing.map(moduleTitle).join(" and ")} to unlock.</p>
+    <p className="text-sm text-muted-foreground">Finish {missing.map(moduleTitle).join(" and ")} to unlock.</p>
   ) : (
-    <Link to={moduleHref} className={buttonClasses(status === "completed" ? "secondary" : "primary", "md")}>
+    <Link to={moduleHref} className={buttonClasses(status === "completed" ? "secondary" : "primary")}>
       {status === "completed" ? "Review module" : "Start module"}
     </Link>
   );
@@ -123,15 +123,15 @@ export function ModulePreviewPanel({
   return (
     <aside
       aria-label={`${moduleTitle(mod)} details`}
-      className="os-glass rounded-os-card"
+      className="border border-border bg-card rounded-os-card"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-6 pt-5">
         <div className="min-w-0 max-w-2xl">
           <StatusChip status={status} />
-          <h2 className="mt-3 font-heading text-xl font-semibold">{moduleTitle(mod)}</h2>
-          {mod.summary && <p className="mt-2 text-sm leading-6 text-os-grey">{mod.summary}</p>}
+          <h2 className="mt-3 text-lg font-semibold">{moduleTitle(mod)}</h2>
+          {mod.summary && <p className="mt-2 text-sm leading-6 text-muted-foreground">{mod.summary}</p>}
           <p className="mt-3 flex items-center gap-1.5 text-sm text-os-muted">
-            <Clock className="h-4 w-4" aria-hidden />
+            <Clock className="size-icon" aria-hidden />
             {mod.duration}
           </p>
         </div>

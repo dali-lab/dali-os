@@ -9,7 +9,7 @@ import { Segmented } from "./Segmented";
 let container: HTMLDivElement;
 let root: Root;
 
-function mount(value: "a" | "b", onChange = vi.fn(), fullWidth?: boolean, size?: "sm" | "md", pill?: boolean) {
+function mount(value: "a" | "b", onChange = vi.fn(), fullWidth?: boolean) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -20,8 +20,6 @@ function mount(value: "a" | "b", onChange = vi.fn(), fullWidth?: boolean, size?:
         onChange,
         ariaLabel: "Pick one",
         fullWidth,
-        size,
-        pill,
         options: [
           { value: "a", label: "Alpha" },
           { value: "b", label: "Beta" },
@@ -77,37 +75,48 @@ describe("Segmented", () => {
     expect(radios().every((r) => r.className.includes("px-1.5") && r.className.includes("whitespace-nowrap"))).toBe(true);
   });
 
-  it("is square-cornered by default and fully rounded as a pill", () => {
+  it("is a grey box that never takes the section color", () => {
     mount("a");
-    expect(container.querySelector("[role='radiogroup']")!.className).toContain("rounded-lg");
-    expect(radios().every((r) => r.className.includes("rounded-md"))).toBe(true);
-    act(() => root.unmount());
-    container.remove();
-    mount("a", vi.fn(), false, undefined, true);
-    expect(container.querySelector("[role='radiogroup']")!.className).toContain("rounded-full");
-    expect(radios().every((r) => r.className.includes("rounded-full"))).toBe(true);
+    const group = container.querySelector("[role='radiogroup']")!;
+    expect(group.className.split(" ")).toEqual(expect.arrayContaining(["h-[28px]", "rounded-lg", "bg-os-well"]));
+    expect(radios()[0]!.className).toContain("bg-os-switch-thumb");
+    expect(radios()[1]!.className).not.toContain("bg-os-switch-thumb");
+    expect(group.outerHTML).not.toContain("os-accent");
   });
 
-  it("uses the small size by default and a larger one for md", () => {
-    mount("a");
-    expect(radios()[0]!.className).toContain("text-xs");
-    expect(radios()[0]!.className).toContain("h-6");
-    act(() => root.unmount());
-    container.remove();
-    mount("a", vi.fn(), false, "md");
-    expect(radios().every((r) => r.className.includes("text-sm") && r.className.includes("h-7"))).toBe(true);
+  it("slides its thumb only when motion is welcome", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(72);
+    try {
+      mount("a");
+      const thumb = container.querySelector("[aria-hidden=true]");
+      expect(thumb?.classList.contains("rounded-md")).toBe(true);
+      expect(thumb?.classList.contains("motion-reduce:transition-none")).toBe(true);
+    } finally {
+      width.mockRestore();
+    }
   });
 
-  it("grows both sizes to a fingertip-sized height on touch screens", () => {
+  it("grows to a fingertip-sized height on touch screens", () => {
     mount("a");
     expect(radios()[0]!.className.split(" ")).toEqual(expect.arrayContaining(["touch:h-[40px]", "touch:text-sm"]));
-    act(() => root.unmount());
-    container.remove();
-    mount("a", vi.fn(), false, "md");
-    expect(radios().every((r) => r.className.split(" ").includes("touch:h-[40px]"))).toBe(true);
+  });
+
+  it("names an icon-only option with its label", () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const Icon = () => createElement("svg");
+    act(() =>
+      root.render(
+        createElement(Segmented<"a">, { iconOnly: true, value: "a", ariaLabel: "View", options: [{ value: "a", label: "List view", icon: Icon, testId: "list" }] }),
+      ),
+    );
+    const radio = container.querySelector("[data-testid='list']")!;
+    expect(radio.textContent).toBe("");
+    expect(radio.getAttribute("aria-label")).toBe("List view");
+    expect(radio.getAttribute("title")).toBe("List view");
   });
 });
-
 
 describe("Segmented disabled option", () => {
   it("does not fire onChange for a disabled option and marks it disabled", () => {

@@ -6,7 +6,7 @@ export type MemberStaffingForm = {
   slot: Slot;
   slotLabel: string;
   formName: string;
-  fillLink: string; // /forms/fill/:token (same link as the My Tasks tile)
+  fillLink: string; // /forms/fill/:token (same link as the My tasks tile)
   submitted: boolean;
   submittedAt: string | null;
   closesAt?: string | null;

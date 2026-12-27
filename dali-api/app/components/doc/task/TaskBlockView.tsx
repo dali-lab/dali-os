@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import type { MouseEvent } from "react";
 import { StatusDot } from "~/projects/progress/PropertyChip";
 import { updateTaskCard, useFreshTaskCard, type CardTask } from "../schema/TaskMentionHoverCard";
@@ -5,25 +6,24 @@ import { useToast } from "~/components/ui/toast";
 import { TaskDueChip, TaskOwnerChip, TaskStatusChip } from "~/components/tasks/TaskFieldChips";
 import { Avatar } from "~/components/ui/Avatar";
 import { cn } from "~/lib/cn";
+import { easternToday } from "~/lib/lab-weeks.shared";
 import { taskHref } from "~/lib/task-href";
-import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+import { isTaskFinished, TASK_STATUS_LABELS } from "~/projects/lib/task-board";
+import { isOverdue } from "~/projects/progress/state";
 import { dueDateToIso, dueIsoToDate, moveTask, patchTask, useProjectTeam } from "./task-api";
 import { taskPlaceLabel } from "./task-composer-state";
 
 // Chips read as plain text until the row is hovered or a chip has focus.
 const QUIET_CHIP =
-  "h-7 rounded-lg border !border-transparent !bg-transparent px-2.5 text-[13px] font-semibold text-muted-foreground group-hover/task:!border-border group-hover/task:!bg-card group-hover/task:text-foreground focus-within:!border-os-accent [&_svg]:hidden";
-
-const SETTLED: TaskStatus[] = ["Done", "Cancelled"];
+  "h-7 rounded-lg border !border-transparent !bg-transparent px-2.5 text-sm font-semibold text-muted-foreground group-hover/task:!border-border group-hover/task:!bg-card group-hover/task:text-foreground focus-within:!border-os-accent-ink [&_svg]:hidden";
 
 /** "Nov 7", read in UTC because task dates are stored as UTC midnight. */
 export function formatTaskDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return formatDateShort(iso, "UTC");
 }
 
 export function isTaskOverdue(task: Pick<CardTask, "dueAt" | "status">, now: Date): boolean {
-  if (!task.dueAt || SETTLED.includes(task.status)) return false;
-  return task.dueAt.slice(0, 10) < now.toISOString().slice(0, 10);
+  return isOverdue(task, easternToday(now));
 }
 
 function ownerLabel(task: CardTask): string {
@@ -36,7 +36,7 @@ function StaticFields({ task, href }: { task: CardTask; href: string }) {
   return (
     <>
       {task.assignees[0] && (
-        <span className="flex w-32 shrink-0 items-center gap-1.5 pl-1 text-[13px] leading-6 text-muted-foreground">
+        <span className="flex w-32 shrink-0 items-center gap-1.5 pl-1 text-sm leading-6 text-muted-foreground">
           <Avatar name={task.assignees[0].name} size="xs" />
           {href ? (
             <a href={href} className="truncate hover:underline">
@@ -48,7 +48,7 @@ function StaticFields({ task, href }: { task: CardTask; href: string }) {
         </span>
       )}
       {task.dueAt && (
-        <span className={cn("w-20 shrink-0 text-right text-[13px] leading-6", overdue ? "font-semibold text-os-red" : "text-muted-foreground")}>
+        <span className={cn("w-20 shrink-0 text-right text-sm leading-6", overdue ? "font-semibold text-destructive" : "text-muted-foreground")}>
           {formatTaskDate(task.dueAt)}
         </span>
       )}
@@ -107,7 +107,7 @@ function EditableFields({ task, projectId }: { task: CardTask; projectId: string
         }}
         ariaLabel={`Due date of ${task.title}`}
         className="w-28 shrink-0"
-        buttonClassName={cn(QUIET_CHIP, "!justify-end", isTaskOverdue(task, new Date()) && "font-semibold text-os-red")}
+        buttonClassName={cn(QUIET_CHIP, "!justify-end", isTaskOverdue(task, new Date()) && "font-semibold text-destructive")}
       />
     </>
   );
@@ -117,7 +117,7 @@ function StatusField({ task, editable }: { task: CardTask; editable: boolean }) 
   const toast = useToast();
   if (!editable) {
     return (
-      <span className="flex w-[104px] shrink-0 items-center gap-1.5 pl-2.5 text-[13px] leading-6 text-muted-foreground">
+      <span className="flex w-[104px] shrink-0 items-center gap-1.5 pl-2.5 text-sm leading-6 text-muted-foreground">
         <StatusDot status={task.status} />
         {TASK_STATUS_LABELS[task.status]}
       </span>
@@ -176,12 +176,12 @@ export function TaskBlockView({
         <span className="flex h-6 w-[104px] shrink-0 items-center pl-2.5">
           <StatusDot status={null} />
         </span>
-        <span className="text-[15px] font-medium leading-6 text-muted-foreground">{title}</span>
+        <span className="text-base font-medium leading-6 text-muted-foreground">{title}</span>
       </div>
     );
   }
 
-  const settled = SETTLED.includes(task.status);
+  const settled = isTaskFinished(task);
   const href = cardHref({ ...task, id: taskId }, projectId);
   const place = taskPlaceLabel(task, docProjectId === projectId);
 
@@ -196,13 +196,13 @@ export function TaskBlockView({
       <a
         href={href}
         className={cn(
-          "min-w-0 flex-[1_1_12rem] py-0.5 text-[15px] font-medium leading-6 !no-underline hover:!underline",
+          "min-w-0 flex-[1_1_12rem] py-0.5 text-base font-medium leading-6 !no-underline hover:!underline",
           settled ? "!text-muted-foreground" : "!text-foreground",
         )}
       >
         {title}
       </a>
-      {place && <span className="shrink-0 py-0.5 text-[13px] leading-6 text-muted-foreground">{place}</span>}
+      {place && <span className="shrink-0 py-0.5 text-sm leading-6 text-muted-foreground">{place}</span>}
       <div className="ml-auto flex shrink-0 items-start gap-2.5">
         {editable ? <EditableFields task={task} projectId={projectId} /> : <StaticFields task={task} href={href} />}
       </div>

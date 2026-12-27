@@ -1,4 +1,5 @@
-import { redirect } from "react-router";
+import { LISTS } from "~/lib/page-trails";
+import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/confidentiality-agreements.$id";
 import { prisma } from "~/lib/db.server";
 import { HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
@@ -9,6 +10,13 @@ import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isDomainLead, isAdmin } from "~/lib/roles";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { ConfidentialityAgreementDetail } from "~/hiring/components/ConfidentialityAgreementDetail";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.hiringLibrary,
+    { label: (data as { agreement?: { name?: string } }).agreement?.name || "Confidentiality agreement" },
+  ],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const name = (data as any)?.agreement?.name;
@@ -123,4 +131,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   return null;
 }
 
-export default ConfidentialityAgreementDetail;
+export default function ConfidentialityAgreementPage() {
+  const { agreement } = useLoaderData<typeof loader>();
+  return <ConfidentialityAgreementDetail key={agreement.id} />;
+}

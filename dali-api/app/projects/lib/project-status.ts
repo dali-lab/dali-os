@@ -7,6 +7,8 @@
 
 import { currentSprintBand, TASK_STATUS_LABELS, type TaskStatus, type Priority } from "./task-board";
 import type { TimelineTermSpan } from "./timeline-days";
+import { DAY_MS, easternToday, utcDayMs } from "~/lib/lab-weeks.shared";
+import { isOverdue } from "~/projects/progress/state";
 
 export type ProjectWorkStatus = "Active" | "Paused" | "Archived";
 
@@ -14,11 +16,6 @@ import { DEFAULT_ATTENTION_SETTINGS } from "./attention";
 
 const STALE_DAYS = DEFAULT_ATTENTION_SETTINGS.inProgressQuietDays;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-// "Cancelled" work is dropped from the total (it isn't outstanding); "Done"
-// counts toward completion. Everything else is open work.
-const CLOSED: readonly TaskStatus[] = ["Done", "Cancelled"];
 // Work that is in motion and therefore expected to be dated (so it lands in a
 // sprint) — a Backlog task with no dates is intentional parking, not a planning
 // gap, so it's excluded from the "unscheduled" flag.
@@ -51,7 +48,7 @@ export interface ProjectStatusFacts {
   /** Outstanding + done, excluding Cancelled. */
   totalTasks: number;
   doneTasks: number;
-  /** Non-closed tasks whose dueAt is in the past. */
+  /** Non-closed tasks whose due day has ended in Eastern time. */
   overdue: number;
   /** In-motion tasks (Todo/InProgress/InReview) with no dates (unplanned). */
   unscheduled: number;
@@ -71,6 +68,10 @@ function ms(value: Date | string): number {
   return value instanceof Date ? value.getTime() : new Date(value).getTime();
 }
 
+function isTaskOverdue(t: StatusTaskInput, today: number): boolean {
+  return t.dueAt != null && isOverdue({ status: t.status, dueAt: new Date(t.dueAt).toISOString() }, today);
+}
+
 export function computeProjectStatus(
   input: {
     projectStatus: ProjectWorkStatus;
@@ -81,6 +82,7 @@ export function computeProjectStatus(
   now: Date,
 ): ProjectStatusFacts {
   const nowMs = now.getTime();
+  const today = easternToday(now);
   const staleBefore = nowMs - (input.staleDays ?? STALE_DAYS) * DAY_MS;
   const { tasks, terms } = input;
 
@@ -92,11 +94,10 @@ export function computeProjectStatus(
   const staleIds: string[] = [];
 
   for (const t of tasks) {
-    const closed = CLOSED.includes(t.status);
     if (t.status !== "Cancelled") totalTasks++;
     if (t.status === "Done") doneTasks++;
     if (t.status === "InReview") inReview++;
-    if (!closed && t.dueAt != null && ms(t.dueAt) < nowMs) overdueIds.push(t.id);
+    if (isTaskOverdue(t, today)) overdueIds.push(t.id);
     if (t.startsAt == null && t.dueAt == null && SCHEDULABLE.includes(t.status)) unscheduled++;
     if (t.status === "InProgress" && ms(t.activityAt) <= staleBefore) staleIds.push(t.id);
   }
@@ -171,6 +172,7 @@ export function computeStatusBreakdown(
   staleDays: number = STALE_DAYS,
 ): StatusBreakdown {
   const nowMs = now.getTime();
+  const today = easternToday(now);
   const staleBefore = nowMs - staleDays * DAY_MS;
 
   const counts = new Map<TaskStatus, number>();
@@ -181,12 +183,11 @@ export function computeStatusBreakdown(
 
   for (const t of tasks) {
     counts.set(t.status, (counts.get(t.status) ?? 0) + 1);
-    const closed = CLOSED.includes(t.status);
-    if (!closed && t.dueAt != null && ms(t.dueAt) < nowMs) {
+    if (t.dueAt != null && isTaskOverdue(t, today)) {
       overdue.push({
         title: t.title,
         priority: t.priority,
-        daysOver: Math.floor((nowMs - ms(t.dueAt)) / DAY_MS),
+        daysOver: (today - utcDayMs(ms(t.dueAt))) / DAY_MS,
       });
     }
     if (t.startsAt == null && t.dueAt == null && SCHEDULABLE.includes(t.status)) {

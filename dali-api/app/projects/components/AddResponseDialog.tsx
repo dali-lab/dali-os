@@ -1,3 +1,4 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { useEffect, useState } from "react";
 import { useRevalidator } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -85,7 +86,7 @@ export function AddResponseDialog({
   }
 
   return (
-    <Modal open onClose={close} labelledBy="add-response-title" containerClassName={modalCardClass("max-w-2xl")}>
+    <Modal open onClose={close} labelledBy="add-response-title" containerClassName={modalCardClass("large")}>
       <ModalHeader
         titleId="add-response-title"
         title={person ? `Add a response for ${person.name}` : `Add a ${slotLabel} response`}
@@ -110,7 +111,7 @@ export function AddResponseDialog({
               q.trim().length < 2 ? "Type two letters to search." : loading ? "Searching…" : "No members without a response match."
             }
           />
-          {person && !form && !error && <p className="text-xs text-muted-foreground">Loading the form…</p>}
+          {person && !form && !error && <SkeletonText lines={3} label="Loading the form" />}
           {error && <p className="text-xs text-destructive">{error}</p>}
         </div>
       ) : (
@@ -122,7 +123,7 @@ export function AddResponseDialog({
             doneContent={
               <div className="flex flex-col items-center gap-3">
                 <p className="text-sm text-muted-foreground">Saved as {person.name}'s response.</p>
-                <Button variant="primary" size="sm" onClick={close}>
+                <Button variant="primary" onClick={close}>
                   Done
                 </Button>
               </div>

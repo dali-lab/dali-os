@@ -11,7 +11,7 @@ import { prisma } from "~/lib/db.server";
 import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { memberLandingFor } from "~/lib/member-landing.server";
 import { getActiveCycles } from "~/hiring/lib/cycles";
-import { listCatalog } from "~/education/lib/offerings.server";
+import { listCatalog, registrationOpen } from "~/education/lib/offerings.server";
 import { upcomingPublicHiringEvents } from "~/hiring/lib/public-hiring-events.server";
 import { loader } from "~/routes/portal";
 
@@ -52,14 +52,25 @@ describe("portal home loader", () => {
     expect(((await run()) as { hasApplications: boolean }).hasApplications).toBe(true);
   });
 
-  it("counts open assignments once, across current courses", async () => {
+  it("lists current courses, then sign-ups waiting, then what is open", async () => {
+    const o = (id: string, over: Record<string, unknown>) => ({
+      id, title: id, type: "Workshop", myStatus: null, closedOutAt: null, endsAt: null, startsAt: null, sessionCount: 1, locations: [], openAssignments: 0, ...over,
+    });
+    vi.mocked(registrationOpen).mockImplementation(((x: { id: string }) => x.id.startsWith("open")) as never);
     vi.mocked(listCatalog).mockResolvedValue([
-      { myStatus: "Approved", closedOutAt: null, endsAt: null, openAssignments: 2 },
-      { myStatus: "Approved", closedOutAt: null, endsAt: null, openAssignments: 1 },
-      { myStatus: "Approved", closedOutAt: new Date(), endsAt: null, openAssignments: 5 },
+      o("open-later", { startsAt: new Date("2027-02-10T00:00:00Z"), locations: ["DALI Space"] }),
+      o("waiting", { myStatus: "Waitlisted" }),
+      o("mine", { myStatus: "Approved", openAssignments: 2 }),
+      o("over", { myStatus: "Approved", closedOutAt: new Date(), openAssignments: 5 }),
     ] as never);
-    const out = (await run()) as { education: { enrolledCount: number; openAssignments: number } };
-    expect(out.education).toMatchObject({ enrolledCount: 2, openAssignments: 3 });
+    const out = (await run()) as unknown as {
+      courses: { id: string; openAssignments: number }[];
+      offerings: { id: string; detail: string; myStatus: string | null }[];
+    };
+    expect(out.courses).toEqual([{ id: "mine", title: "mine", openAssignments: 2 }]);
+    expect(out.offerings.map((x) => [x.id, x.myStatus])).toEqual([["mine", "Approved"], ["waiting", "Waitlisted"], ["open-later", null]]);
+    expect(out.offerings[0].detail).toBe("Workshop. Dates to come");
+    expect(out.offerings[2].detail).toMatch(/^Workshop\. Tue, Feb 9,( 2027,)? 7:00 PM ET\. DALI Space$/);
   });
 
   it("shows upcoming events for the active cycles to every student", async () => {

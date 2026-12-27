@@ -21,6 +21,7 @@ const mockPrisma = prisma as unknown as Record<
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mockPrisma.applicationStatusUpdate.findMany.mockResolvedValue([]);
 });
 
 describe("anonLabel", () => {
@@ -297,6 +298,25 @@ describe("domainApplicationBlindLabels", () => {
         { id: "da2", domainId: "design", applicationId: "app2" },
       ],
     });
+    expect([...(await labels()).keys()]).toEqual(["da2"]);
+  });
+
+  it("keeps both rows blind while one of their domains is open, in review or not", async () => {
+    const cycle = {
+      status: "Open",
+      closeDate: PAST,
+      domains: [
+        { domainId: "eng", closeDate: PAST },
+        { domainId: "design", closeDate: FUTURE },
+      ],
+      rows: [
+        { id: "da1", domainId: "eng", applicationId: "app1" },
+        { id: "da2", domainId: "design", applicationId: "app1" },
+      ],
+    };
+    setup({ ...cycle, inReview: [] });
+    expect([...(await labels()).entries()]).toEqual([["da1", "Applicant 1"], ["da2", "Applicant 1"]]);
+    setup({ ...cycle, inReview: [], released: ["eng"] });
     expect([...(await labels()).keys()]).toEqual(["da2"]);
   });
 

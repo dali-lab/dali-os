@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { appliedFilters, filterOptions, openFilter } from "~/components/__tests__/filter-bar-helpers";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TaskBoardOptions } from "~/projects/lib/task-board";
@@ -132,7 +133,7 @@ describe("Education board toolbar", () => {
   it("marks overdue work red with no carry badge", async () => {
     await mount();
     const late = [...document.querySelectorAll('[data-testid="progress-card"]')].find((c) => c.textContent?.includes("Late handouts"))!;
-    expect(late.querySelector(".text-destructive")).not.toBeNull();
+    expect(late.querySelector(".text-os-danger")).not.toBeNull();
     expect(late.textContent).not.toMatch(/From sprint|moved/i);
   });
 
@@ -158,15 +159,13 @@ describe("Education board cards and filters", () => {
     expect(q('[data-parent="offering"]')).toBeNull();
   });
 
-  it("filters to an offering from the URL and lists the offering in the Filter popover", async () => {
+  it("filters to an offering from the URL and lists offerings in the Offering filter", async () => {
     await mount("/?due=all&offering=o2");
     expect(cardTitles().join(" | ")).toContain("Order snacks");
     expect(cardTitles().join(" | ")).not.toContain("Book the room");
-    await click(byLabel("Filter, 1 active"));
-    expect(byLabel("Offering")).not.toBeNull();
-    await click(byLabel("Offering"));
-    const labels = [...document.querySelectorAll("[role=option]")].map((o) => o.textContent ?? "");
-    expect(labels.some((l) => l.startsWith("Any offering"))).toBe(true);
+    expect(appliedFilters()).toMatchObject({ Offering: "Figma workshop" });
+    await openFilter("Offering");
+    const labels = filterOptions().map((l) => l ?? "");
     expect(labels.some((l) => l.startsWith("Intro to Design"))).toBe(true);
     expect(labels.some((l) => l.startsWith("Winter fellowship"))).toBe(false);
   });

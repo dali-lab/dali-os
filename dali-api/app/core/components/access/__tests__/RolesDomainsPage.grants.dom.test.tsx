@@ -5,6 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
+import { getButton } from "~/test-utils/render";
+import { SidePanelSlotProvider } from "~/components/side-panel/slot";
 import { RolesDomainsPage } from "../RolesDomainsPage";
 import type { AccessDomain, AccessMember } from "~/core/lib/access";
 
@@ -25,18 +27,24 @@ const ada: AccessMember = {
   otherLeads: [{ id: "dla-0", domainId: "d-web", term: "25F" }] as AccessMember["otherLeads"],
 };
 
+const posts: Record<string, string>[] = [];
 let container: HTMLDivElement;
 let root: Root;
 
 async function openDrawer(viewerIsAdmin: boolean) {
+  posts.length = 0;
   container = document.createElement("div");
   document.body.appendChild(container);
   const data = { members: [ada], domains, term: "26F", viewerIsAdmin };
   const Stub = createRoutesStub([
     {
       path: "/",
+      action: async ({ request }) => {
+        posts.push(Object.fromEntries(await request.formData()) as Record<string, string>);
+        return { ok: true };
+      },
       Component: () =>
-        createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(RolesDomainsPage, { data }))),
+        createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(SidePanelSlotProvider, null, createElement(RolesDomainsPage, { data })))),
     },
   ]);
   root = createRoot(container);
@@ -73,5 +81,23 @@ describe("RolesDomainsPage Core title and lead controls", () => {
     expect(labelled("Remove Web lead for 25F")).not.toBeNull();
     expect(leadBox().disabled).toBe(false);
     expect([...document.body.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Add")).toBe(true);
+  });
+
+  it.each([
+    ["Remove PM", 'Remove the “PM” Core title from Ada Lovelace?', { intent: "remove-core-title", assignmentId: "ca-1" }],
+    ["Leads Web", "Remove Ada Lovelace as Web lead?", { intent: "remove-domain-lead", assignmentId: "dla-1" }],
+    ["Remove Web lead for 25F", "Remove Ada Lovelace as Web lead for 25F?", { intent: "remove-domain-lead", assignmentId: "dla-0" }],
+  ])("%s asks first", async (label, asks, sent) => {
+    await openDrawer(true);
+    const dialog = () => [...document.querySelectorAll("[role=dialog]")].find((d) => d.textContent?.includes(asks));
+    const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 10))));
+    await act(async () => labelled(label)!.click());
+    await act(async () => getButton(dialog()!, "Cancel").click());
+    await settle();
+    expect(posts).toEqual([]);
+    await act(async () => labelled(label)!.click());
+    await act(async () => getButton(dialog()!, "Remove").click());
+    await settle();
+    expect(posts).toEqual([sent]);
   });
 });

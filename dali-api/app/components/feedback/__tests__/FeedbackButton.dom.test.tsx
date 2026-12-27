@@ -70,7 +70,7 @@ describe("FeedbackButton on a phone", () => {
     await renderButton(slot);
     expect(container.querySelector(".fixed")!.className).toContain("max-md:hidden");
     const inBar = slot.querySelector<HTMLButtonElement>('button[aria-label="Feedback"]')!;
-    expect(inBar.className).toContain("touch:min-h-[40px]");
+    expect(inBar.classList.contains("os-icon-btn")).toBe(true);
     await act(async () => {
       inBar.click();
     });

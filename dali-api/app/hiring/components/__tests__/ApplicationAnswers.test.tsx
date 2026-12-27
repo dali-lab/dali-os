@@ -173,8 +173,7 @@ describe("QuestionList — review-mode rendering of every question type", () => 
     expect(html).toContain("2026");
     expect(html).toContain("https://github.com/carol/x");
     expect(html).toContain("Resume.pdf");
-    // The unanswered question shows the em-dash placeholder
-    expect(html).toContain("—");
+    expect(html).toContain("No answer");
     // File answer in review mode does NOT render a download link to the raw key.
     expect(html).not.toContain('href="applications/resume/abc-Resume.pdf"');
   });
@@ -197,7 +196,7 @@ describe("AnswerDisplay new question types", () => {
   ] as const)("reads a %s answer as plain text", (type, answer) => {
     const question: Question = { key: "k", type, required: false, data: { label: "Q" } };
     const html = renderToStaticMarkup(createElement(AnswerDisplay, { question, answer }));
-    expect(html).toBe(`<p class="text-sm text-foreground whitespace-pre-wrap">${answer}</p>`);
+    expect(html).toBe(`<div class="text-sm text-foreground whitespace-pre-wrap">${answer}</div>`);
   });
 
   it("shows a dash for an empty answer", () => {

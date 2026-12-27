@@ -106,7 +106,7 @@ describe("FormFillBody", () => {
     await submit();
     expect(onSubmit).not.toHaveBeenCalled();
     expect(alertText()).toBe('"Your name" is required.');
-    expect(container.querySelector('[role="alert"]')!.className).toContain("text-destructive");
+    expect(container.querySelector('[role="alert"]')!.getAttribute("data-notice")).toBe("danger");
     expect(container.innerHTML).not.toContain("os-red");
   });
 
@@ -129,11 +129,12 @@ describe("FormFillBody", () => {
   });
 
   it("shows a server error and disables the button while submitting", () => {
-    render({ serverError: "This form changed.", submitting: true, submitLabel: "Send", submittingLabel: "Sending…" });
+    render({ serverError: "This form changed.", submitting: true, submitLabel: "Send" });
     expect(alertText()).toBe("This form changed.");
     const button = container.querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(button.textContent).toBe("Sending…");
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(button.textContent).toBe("Send");
   });
 
   it("uses the given submit label when idle", () => {

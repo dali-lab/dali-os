@@ -90,6 +90,7 @@ export const AUDIT_ACTIONS = [
   "delibs.close",
   "interview.config",
   "rubric.create",
+  "rubric.rename",
   "rubric.version.create",
   "cycle.create",
   "cycle.update",

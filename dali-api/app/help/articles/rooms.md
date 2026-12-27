@@ -2,17 +2,17 @@
 title: Rooms
 summary: Book a DALI room, change or cancel a booking, hold rooms from calendar events, and use the iPad door displays.
 audience: [member]
-paths: [/rooms, /admin/rooms]
+paths: [/calendar/rooms, /admin/rooms]
 keywords: [room, book, booking, reserve, door display, ipad, hold, location, conference room, schedule]
 questions: ["How do I book a room?","Can I cancel or change a booking?","How do I hold a room for a calendar event?"]
 ---
 
-[Rooms](/rooms) shows every bookable DALI room side by side for one day, so you can see what is free and book it. Any current lab member can book. Alumni don't have access to Rooms unless they are Core this term or an Admin. You can also reach it from the door icon (**Room booking**) at the top of [Calendar](/calendar).
+[Rooms](/calendar/rooms) shows every bookable DALI room side by side for one day, so you can see what is free and book it. Any current lab member can book. Alumni don't have access to Rooms unless they are Core this term or an Admin. It is the **Rooms** tab in [Calendar](/calendar).
 
 ## Book a room
 
-1. Open [Rooms](/rooms). Use the arrows, the date field or **Today** to pick the day.
-2. Click or drag on an empty spot in a room's column, or click **Book** for the next free slot.
+1. Open [Rooms](/calendar/rooms). Use the arrows, the date field or **Today** to pick the day.
+2. Click or drag on an empty spot in a room's column, or click **Book room** for the next free slot.
 3. In **Book a room**, check the **Room**, **Date**, **Starts** and **Ends**. Add **What for** if you want a label.
 4. Click **Book**.
 

@@ -63,7 +63,7 @@ describe("session check-in loader", () => {
     const out = await run();
     expect(out.blocked).toBeNull();
     expect(out.alreadyPresent).toBe(true);
-    expect(out.courseHref).toBe("/portal/education/o1/hub");
+    expect(out.courseHref).toBe("/portal/education/o1");
     expect(out.isMember).toBe(false);
   });
 

@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import { renderDom } from "~/test-utils/render";
+import { getButton, renderDom, typeInto } from "~/test-utils/render";
 
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
@@ -15,14 +15,17 @@ const settle = () => act(async () => void (await new Promise((resolve) => setTim
 
 async function saveWith(result: { ok: boolean; error?: string }) {
   const saved: string[] = [];
+  let channelId = "C0123ABCD";
   const Stub = createRoutesStub([
     {
       path: "/",
       Component: CoreSlackPage as never,
       HydrateFallback: () => null,
-      loader: () => ({ channelId: "C0123ABCD" }),
+      loader: () => ({ channelId }),
       action: async ({ request }) => {
-        saved.push(String((await request.formData()).get("channel")));
+        const channel = String((await request.formData()).get("channel"));
+        saved.push(channel);
+        if (result.ok) channelId = channel.split("/").at(-1)!;
         return result;
       },
     },
@@ -33,21 +36,45 @@ async function saveWith(result: { ok: boolean; error?: string }) {
     </ToastProvider>,
   );
   await settle();
-  act(() => container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+  const field = () => container.querySelector<HTMLInputElement>('input[name="channel"]')!;
+  expect(field().value).toBe("C0123ABCD");
+  expect(container.querySelector("[data-save-bar]")).toBeNull();
+  typeInto(field(), "https://dali-lab.slack.com/archives/C04CORE26S");
   await settle();
-  return { saved, container };
+  act(() => getButton(container, "Save changes").click());
+  await settle();
+  return { saved, container, field };
 }
 
 describe("Core's Slack page", () => {
-  it("starts from the saved channel and confirms a save", async () => {
+  it("starts from the saved channel, and shows the save bar only while it differs", async () => {
     const { saved, container } = await saveWith({ ok: true });
-    expect(saved).toEqual(["C0123ABCD"]);
+    expect(saved).toEqual(["https://dali-lab.slack.com/archives/C04CORE26S"]);
     expect(document.body.textContent).toContain("Saved");
-    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.querySelector("[data-save-bar]")).toBeNull();
+  });
+
+  it("shows the stored ID after a link is saved, and still notices the next edit", async () => {
+    const { saved, container, field } = await saveWith({ ok: true });
+    expect(field().value).toBe("C04CORE26S");
+    expect(container.querySelector("[data-save-bar]")).toBeNull();
+
+    typeInto(field(), "C0999ZZZZ");
+    await settle();
+    expect(container.querySelector("[data-save-bar]")).not.toBeNull();
+    act(() => getButton(container, "Save changes").click());
+    await settle();
+    expect(saved.at(-1)).toBe("C0999ZZZZ");
+    expect(container.querySelector("[data-save-bar]")).toBeNull();
   });
 
   it("says why a channel was refused", async () => {
-    const { container } = await saveWith({ ok: false, error: "That channel is public." });
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("That channel is public.");
+    const { container, field } = await saveWith({ ok: false, error: "That channel is public." });
+    expect(container.querySelector("[data-save-bar] [role=status]")?.textContent).toBe("That channel is public.");
+    expect(field().getAttribute("aria-invalid")).toBe("true");
+    act(() => getButton(container, "Discard").click());
+    await settle();
+    expect(field().value).toBe("C0123ABCD");
+    expect(container.querySelector("[data-save-bar]")).toBeNull();
   });
 });

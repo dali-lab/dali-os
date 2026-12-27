@@ -3,9 +3,11 @@
 // endpoint is another branch's contract — specs/partner-crm.md §6 — this
 // just calls it), then upcoming/past meetings with debrief + outcome.
 
+import { formatDateTime } from "~/lib/display";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ExternalLink } from "lucide-react";
+import { SectionHeading } from "~/components/SectionHeading";
 import { Button } from "~/components/ui/Button";
 import { Select } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -23,8 +25,7 @@ const OUTCOME_LABELS: Record<string, string> = {
 };
 
 function formatAt(iso: string): string {
-  const d = new Date(iso);
-  return `${d.toLocaleDateString("en-US", { dateStyle: "medium" })} · ${d.toLocaleTimeString("en-US", { timeStyle: "short" })}`;
+  return formatDateTime(iso);
 }
 
 export function MeetingsTab({
@@ -58,9 +59,7 @@ export function MeetingsTab({
     <div className="flex flex-col gap-4">
       {pending.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Pending requests
-          </h3>
+          <SectionHeading title="Pending requests" level={3} />
           {pending.map((r) => (
             <PendingRequestRow key={r.id} request={r} canEdit={canEdit} onChanged={onChanged} />
           ))}
@@ -68,19 +67,20 @@ export function MeetingsTab({
       )}
 
       <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Meetings
-          </h3>
-          {canEdit && onScheduleMeeting && (
-            <button type="button" onClick={onScheduleMeeting} className="text-xs font-medium text-os-accent-ink hover:underline">
-              Schedule meeting
-            </button>
-          )}
-        </div>
+        <SectionHeading
+          title="Meetings"
+          level={3}
+          actions={
+            canEdit && onScheduleMeeting ? (
+              <Button variant="secondary" size="sm" onClick={onScheduleMeeting}>
+                Schedule meeting
+              </Button>
+            ) : undefined
+          }
+        />
 
         {shownMeetings.length === 0 ? (
-          <p className="text-sm italic text-muted-foreground">No meetings logged yet.</p>
+          <p className="text-sm text-muted-foreground">No meetings logged yet.</p>
         ) : (
           <div className="flex flex-col divide-y divide-border">
             {shownMeetings.map((m) => (
@@ -155,7 +155,7 @@ function LogMeetingForm({
       const ok = await dialog.confirm({
         title: "Email a meeting invite to the partner?",
         description: "This sends a meeting invitation to the partner's contact email.",
-        confirmLabel: "Send invite",
+        confirmLabel: "Send",
       });
       if (!ok) return;
     }
@@ -180,7 +180,7 @@ function LogMeetingForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3">
       <label className="flex flex-col gap-1 text-xs">
         <span className="font-medium text-muted-foreground">Date & time *</span>
         <DateField
@@ -229,8 +229,8 @@ function LogMeetingForm({
       />
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex gap-2">
-        <Button type="submit" variant="primary" size="sm" disabled={saving}>
-          {saving ? "Logging…" : "Log meeting"}
+        <Button type="submit" variant="primary" pending={saving}>
+          Log meeting
         </Button>
       </div>
     </form>
@@ -272,7 +272,7 @@ function PendingRequestRow({
   }
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/30 p-2.5 text-sm">
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-os-well p-2.5 text-sm">
       <div className="min-w-0">
         <p className="text-foreground">
           {formatAt(request.startTime)} · {request.durationMinutes} min
@@ -282,11 +282,11 @@ function PendingRequestRow({
       </div>
       {canEdit && (
         <div className="flex shrink-0 gap-2">
-          <Button variant="primary" size="xs" onClick={() => void respond("accept")} disabled={busy !== null}>
-            {busy === "accept" ? "Accepting…" : "Accept"}
+          <Button pending={busy === "accept"} variant="primary" size="sm" onClick={() => void respond("accept")} disabled={busy !== null}>
+            Accept
           </Button>
-          <Button variant="secondary" size="xs" onClick={() => void respond("decline")} disabled={busy !== null}>
-            {busy === "decline" ? "Declining…" : "Decline"}
+          <Button pending={busy === "decline"} variant="secondary" size="sm" onClick={() => void respond("decline")} disabled={busy !== null}>
+            Decline
           </Button>
         </div>
       )}
@@ -340,7 +340,7 @@ function MeetingRow({
               rel="noreferrer noopener"
               className="inline-flex items-center gap-1 text-xs text-os-accent-ink hover:underline"
             >
-              Join <ExternalLink className="h-3 w-3" aria-hidden />
+              Join <ExternalLink className="size-icon-sm" aria-hidden />
             </a>
           )}
           {meeting.notes && <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{meeting.notes}</p>}
@@ -348,7 +348,7 @@ function MeetingRow({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {meeting.outcome && (
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
               {OUTCOME_LABELS[meeting.outcome] ?? meeting.outcome}
             </span>
           )}
@@ -361,7 +361,7 @@ function MeetingRow({
       </div>
 
       {debriefOpen && (
-        <div className="mt-1 flex flex-col gap-2 rounded-md border border-border bg-muted/30 p-3">
+        <div className="mt-1 flex flex-col gap-2 rounded-lg border border-border bg-os-well p-3">
           <TextArea
             size="sm"
             resize="none"
@@ -381,12 +381,12 @@ function MeetingRow({
               { value: "Reject", label: "Reject" },
               { value: "MoreInfoNeeded", label: "Need more info" },
             ]}
-            buttonClassName="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm inline-flex items-center justify-between gap-1"
+            buttonClassName="w-full"
           />
           {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex gap-2">
-            <Button variant="primary" size="sm" onClick={() => void saveDebrief()} disabled={saving}>
-              {saving ? "Saving…" : "Save debrief"}
+            <Button variant="primary" onClick={() => void saveDebrief()} pending={saving}>
+              Save debrief
             </Button>
             <button type="button" onClick={() => setDebriefOpen(false)} className="text-xs text-muted-foreground hover:underline">
               Cancel

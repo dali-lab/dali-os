@@ -43,9 +43,13 @@ Every word you type has to appear, in any order. "staff design" finds "Design + 
 
 ## Go to a page
 
-With nothing typed, the palette lists pages under **Go to**. This is the same list as your sidebar: Home, **My Tasks**, **Calendar**, **Email**, **Drive**, **Room booking**, every section and page you can reach, plus **Profile**, **Settings** and **Help**.
+With nothing typed, the palette lists pages under **Go to**. This is the same list as your sidebar: Home, **My tasks**, **Calendar**, **Email**, **Drive**, **Rooms**, every section and page you can reach, plus **Profile**, **Settings** and **Help**.
 
 Type part of a page name to narrow the list. For example, "staff" finds the staffing pages. Core members also get **Core** and **Admin** headings that list each tool in those areas, such as payroll or roles.
+
+## Actions on the page you are on
+
+**On this page** lists what the page's three-dot menu holds, such as **Copy link**, **Rename** or **Version history**. Type to find rows inside its submenus too, such as "pdf" for **Download › PDF**.
 
 ## Commands
 
@@ -53,8 +57,7 @@ Commands appear under **Commands** and match by name as you type.
 
 - **Hide sidebar (focus mode)** or **Show sidebar**: toggles the sidebar. The page reloads.
 - **Start the tour**: replays the intro tour.
-- **Copy link to this page**: copies the address of the page you are on.
-- **Open this page in the desktop app** and **Download the desktop app**: appear when you use DALI OS in a browser on a computer. See [Desktop app](/help/articles/desktop-app).
+- **Download the desktop app**: appears when you use DALI OS in a browser on a computer. See [Desktop app](/help/articles/desktop-app).
 - **Log out**.
 
 ## Open a result beside your page

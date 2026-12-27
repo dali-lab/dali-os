@@ -5,7 +5,8 @@
 import { McpForbiddenError, McpInvalidError, McpNotFoundError } from "../../errors";
 import type { McpCtx, McpTool } from "../../registry";
 import { findDomain, listViewerJourneys, loadJourneyById } from "~/journeys/lib/journeys.server";
-import { getJourneyProgress, sameContent } from "~/journeys/lib/journey";
+import { getJourneyProgress } from "~/journeys/lib/journey";
+import { countChanges, draftChanges } from "~/journeys/lib/journey-diff";
 import { validateJourney } from "~/journeys/lib/journey-validation";
 import { editPath, journeyPath } from "~/journeys/lib/paths";
 import type { JourneyContent } from "~/journeys/lib/types";
@@ -32,8 +33,8 @@ export const LIST_JOURNEYS: McpTool = {
     const journeys = await listViewerJourneys(viewer, domain ? { domainId: domain.id } : {});
     return {
       journeys: journeys.map((j) => {
-        const shown = (j.published ?? j.draft) as JourneyContent;
-        const progress = j.published && j.completed ? getJourneyProgress(j.published, new Set(j.completed)) : null;
+        const shown = ((!j.role && j.pinned) || j.published || j.draft) as JourneyContent;
+        const progress = j.published && j.completed ? getJourneyProgress(j.pinned ?? j.published, new Set(j.completed)) : null;
         return {
           id: j.id,
           title: shown.title,
@@ -41,7 +42,7 @@ export const LIST_JOURNEYS: McpTool = {
           domain: j.domain,
           role: j.role,
           isPublished: j.published !== null,
-          hasUnpublishedChanges: j.draft ? !j.published || !sameContent(j.draft, j.published) : undefined,
+          hasUnpublishedChanges: j.draft ? !j.published || countChanges(draftChanges(j.published, j.draft)) > 0 : undefined,
           modules: shown.modules.length,
           progress: progress ? { ...progress, started: true } : null,
           url: journeyPath(j.domain.slug, j.id),

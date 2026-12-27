@@ -21,10 +21,10 @@ import {
   APPLICATION_TZ,
   formatInstantWithZoneLabel,
   resolveUserTimeZone,
-  zonedDayEndUtc,
 } from "~/lib/timezone";
 import type { JobContext, JobResult } from "~/jobs/registry";
 import { jobFailures } from "~/lib/job-failures.server";
+import { taskDeadline } from "~/lib/project-work";
 import { taskHref } from "~/lib/task-href";
 import type { ReminderKind } from "~/generated/prisma/client";
 
@@ -44,21 +44,8 @@ export type DueTuple = {
   dueAtSnapshot: Date;
 };
 
-// dueAt is a date-only value stored as UTC midnight of the due day (the
-// timeline's convention — see timeline-days.ts). The moment a task is actually
-// "due" is the end of that calendar day in the lab's timezone, which is what
-// the reminder windows fire against and what the copy reads.
-function deadlineInstant(dueAt: Date): Date {
-  return zonedDayEndUtc(
-    dueAt.getUTCFullYear(),
-    dueAt.getUTCMonth() + 1,
-    dueAt.getUTCDate(),
-    APPLICATION_TZ,
-  );
-}
-
 function windowContains(kind: ReminderKind, now: Date, dueAt: Date): boolean {
-  const deadline = deadlineInstant(dueAt).getTime();
+  const deadline = taskDeadline(dueAt).getTime();
   const start = kind === "DayBefore" ? deadline - DAY_MS : deadline;
   return now.getTime() >= start && now.getTime() < start + WINDOW_MS;
 }
@@ -157,7 +144,7 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
     if (!stillValid) continue; // inert (moved/closed/unassigned) — never sends
 
     const when = formatInstantWithZoneLabel(
-      deadlineInstant(task.dueAt!),
+      taskDeadline(task.dueAt!),
       tzByUser.get(reminder.userId) ?? APPLICATION_TZ,
     );
     try {
@@ -169,13 +156,13 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
                 copyKey: "task.due_tomorrow" as const,
                 vars: { itemTitle: task.title, when },
                 link: taskHref({ id: reminder.taskId, projectId: task.projectId, projectKind: task.project?.kind }),
-                dueAt: task.dueAt,
+                dueAt: taskDeadline(task.dueAt!),
               }
             : {
                 copyKey: "task.due_now" as const,
                 vars: { itemTitle: task.title, when },
                 link: taskHref({ id: reminder.taskId, projectId: task.projectId, projectKind: task.project?.kind }),
-                dueAt: task.dueAt,
+                dueAt: taskDeadline(task.dueAt!),
               },
         recipients: [{ userId: reminder.userId, dedupKey: `task-due:${reminder.id}` }],
       });

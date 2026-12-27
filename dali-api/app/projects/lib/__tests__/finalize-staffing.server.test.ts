@@ -434,7 +434,7 @@ describe("assignments step", () => {
     );
     const out = (await run()) as { results: Record<string, { message: string }> };
     expect(out.results.assignments.message).toBe(
-      "1 confirmed · 2 paired · unpaired: Engineering (Ada Lovelace, u-x) — needs a P3/Mentor",
+      "1 confirmed · 2 paired · unpaired: Engineering (Ada Lovelace, u-x), needs a P3/Mentor",
     );
   });
 
@@ -537,7 +537,7 @@ describe("assignments step", () => {
       expect(arg.createdByUserId).toBe(ACTOR);
       expect(arg.message).toEqual({ vars: { itemTitle: "Atlas" }, link: "/projects/proj-1" });
       expect(arg.recipients).toEqual([
-        { userId: "u-ada", vars: { itemDetail: "Engineering — P2, 26F." } },
+        { userId: "u-ada", vars: { itemDetail: "Engineering, P2, 26F." } },
       ]);
     });
 
@@ -1049,7 +1049,7 @@ describe("github step", () => {
     expect(r.status).toBe("error");
     expect(r.message).toContain("1 added");
     expect(r.message).toContain("1 must enable two-factor auth on GitHub before they can join: Ada Lovelace");
-    expect(r.message).toContain("1 failed — Grace Hopper: dead handle");
+    expect(r.message).toContain("1 failed: Grace Hopper: dead handle");
   });
 
   it("a 2FA-only miss is not an error, but a repo grant error is", async () => {

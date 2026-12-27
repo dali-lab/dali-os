@@ -148,6 +148,27 @@ describe("new link", () => {
     expect(bodyText()).toContain("link editor");
   });
 
+  it("stops at an address too short to use, and says so", async () => {
+    const fetchMock = mockFetch();
+    await mount(props({ link: null }));
+    await type("Title", "Studio hours");
+    await type("Link", "x");
+    await clickText(document.body, "Create link");
+    expect(document.body.querySelector("[role='alert']")?.textContent).toBe("The address needs at least 2 characters.");
+    expect(input("Link").getAttribute("aria-invalid")).toBe("true");
+    expect(fetchMock.fn).not.toHaveBeenCalled();
+  });
+
+  it("lets the server pick an address when the new link's was cleared", async () => {
+    const fetchMock = mockFetch();
+    fetchMock.reply(201, { ok: true, link: link({ id: "l5" }) });
+    await mount(props({ link: null }));
+    await type("Title", "Studio hours");
+    await type("Link", "");
+    await clickText(document.body, "Create link");
+    expect(fetchMock.last().body).not.toHaveProperty("slug");
+  });
+
   it("shows the server's field error under the address", async () => {
     const fetchMock = mockFetch();
     fetchMock.reply(400, { ok: false, field: "slug", error: "slug_taken" });
@@ -204,7 +225,7 @@ describe("fields", () => {
     await type("Minutes", value);
     await clickText(document.body, "Add");
     expect(bodyText()).toContain("Lengths can be 5 to 480 minutes, in steps of 5.");
-    expect(saveButton().disabled).toBe(true);
+    expect(saveButton()).toBeUndefined();
   });
 
   it("stops at eight lengths", async () => {
@@ -324,20 +345,19 @@ describe("editing a link with bookings", () => {
     expect(bodyText()).toContain("Resume link");
   });
 
-  it("starts with Save changes off, no count and no bookings note", async () => {
+  it("starts with no save bar and no bookings note", async () => {
     await mount(props());
-    expect(saveButton().disabled).toBe(true);
-    expect(bodyText()).not.toContain("unsaved");
+    expect(saveButton()).toBeUndefined();
+    expect(bodyText()).not.toContain("Unsaved changes");
     expect(bodyText()).not.toContain("keep their time and length");
   });
 
-  it("counts unsaved changes and explains that bookings keep their time", async () => {
+  it("offers to save only once something changed, and explains that bookings keep their time", async () => {
     await mount(props());
     await type("Title", "Chat with Ada");
-    expect(bodyText()).toContain("1 unsaved change");
+    expect(bodyText()).toContain("Unsaved changes");
     expect(bodyText()).toContain("The 2 upcoming bookings keep their time and length. Changes apply to new bookings only.");
     await type("Description (optional)", "Questions welcome.");
-    expect(bodyText()).toContain("2 unsaved changes");
     expect(saveButton().disabled).toBe(false);
   });
 
@@ -393,7 +413,7 @@ describe("editing a link with bookings", () => {
     fetchMock.reply(200, { ok: true, cancelled: 0 });
     await mount(props({ link: link({ upcomingCount: 0, nextBookingAt: null }) }));
     await clickText(document.body, "Delete link");
-    await clickText(document.body, "Delete link", "[role='dialog'] button");
+    await clickText(document.body, "Delete", "[role='dialog'] button");
     expect(fetchMock.last().method).toBe("DELETE");
     expect(bodyText()).toContain("links list");
   });
@@ -422,5 +442,34 @@ describe("preview", () => {
   it("has no booking page link before the link exists", async () => {
     await mount(props({ link: null }));
     expect(document.body.querySelector("aside a")).toBeNull();
+  });
+});
+
+describe("discarding", () => {
+  it("clears the error with the edit", async () => {
+    await mount(props());
+    await type("Title", "");
+    await act(async () => saveButton().click());
+    await flush();
+    expect(bodyText()).toContain("The link needs a title.");
+    await clickText(document.body, "Discard");
+    expect(input("Title").value).toBe("General meeting");
+    expect(bodyText()).not.toContain("The link needs a title.");
+  });
+});
+
+describe("saving an existing link's address", () => {
+  it.each([
+    ["", "The address needs at least 2 characters."],
+    ["x", "The address needs at least 2 characters."],
+    ["api", "That word is reserved. Try another address."],
+  ])("refuses %j instead of keeping the old one and saying it saved", async (slug, line) => {
+    const fetchMock = mockFetch();
+    await mount(props());
+    await type("Link", slug);
+    await clickText(document.body, "Save changes");
+    expect(document.body.querySelector("[role='alert']")?.textContent).toBe(line);
+    expect(fetchMock.fn).not.toHaveBeenCalled();
+    expect(input("Link").value).toBe(slug);
   });
 });

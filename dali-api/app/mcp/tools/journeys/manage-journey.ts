@@ -31,7 +31,7 @@ export const MANAGE_JOURNEY: McpTool = {
   def: {
     name: "manage_journey",
     description:
-      "Create and manage onboarding journeys. Actions: create (domain code, optional title/description; starts as a private draft you own, with one Welcome module), duplicate (journeyId; a new private draft you own with the journey's content, titled '<title> (copy)' unless you pass a title; copies your draft if you edit the journey, else its live version; Core, domain leads and instructors), update (title, description, recommended), publish (makes the current draft live for learners; fails while publishIssues remain), discard (drops unpublished changes; a never-published journey is deleted, owners only), delete (owners only; removes learner progress too). Core and instructors can create in any domain, domain leads in the domains they lead. Edit modules with manage_journey_module, pages with manage_journey_page, slides with manage_journey_slides, labs and quizzes with set_journey_activity, and access with manage_journey_access.",
+      "Create and manage onboarding journeys. Actions: create (domain code, optional title/description; starts as a private draft you own, with one Welcome module), duplicate (journeyId; a new private draft you own with the journey's content, titled '<title> (copy)' unless you pass a title; copies your draft if you edit the journey, else its live version; Core, domain leads and instructors), update (title, description, recommended), publish (makes the current draft live, also when the journey is already live; people who already started keep their version until they choose the new one, and `offered` counts them; fails while publishIssues remain), discard (drops unpublished changes; a never-published journey is deleted, owners only), delete (owners only; removes learner progress too). Core and instructors can create in any domain, domain leads in the domains they lead. Edit modules with manage_journey_module, pages with manage_journey_page, slides with manage_journey_slides, labs and quizzes with set_journey_activity, and access with manage_journey_access.",
     inputSchema: inputSchema({
       type: "object" as const,
       properties: {
@@ -89,8 +89,8 @@ export const MANAGE_JOURNEY: McpTool = {
         if (!j?.draft || !j.version) throw new McpNotFoundError("Journey not found.");
         const issues = validateJourney(j.draft).map((i) => i.message);
         if (issues.length) throw new McpInvalidError(`Fix these before publishing: ${issues.join(" ")}`);
-        const { version } = unwrap(await publishJourney(viewer, j.id, j.draft, j.version, ctx.request));
-        return { ok: true, journeyId: j.id, version, published: true, ...(await journeyLinks(j.id)) };
+        const { version, offered } = unwrap(await publishJourney(viewer, j.id, j.draft, j.version, ctx.request));
+        return { ok: true, journeyId: j.id, version, published: true, offered, ...(await journeyLinks(j.id)) };
       }
       case "discard": {
         const result = unwrap(await discardDraft(viewer, args.journeyId!, ctx.request));

@@ -51,7 +51,7 @@ describe("MeetingStrip", () => {
     await mount({ recorder: null });
     const strip = container.querySelector<HTMLElement>("[data-testid=meeting-strip]")!;
     expect(strip.className).toContain("md:h-[60px]");
-    expect(strip.className).toContain("bg-os-card");
+    expect(strip.className).toContain("bg-card");
     expect(strip.textContent).toContain("Fall kickoff");
     expect(container.querySelector("[data-testid=meeting-strip-subtitle]")!.textContent).toBe("Thu, Nov 5, 10:00 AM · Studio A");
   });
@@ -82,7 +82,7 @@ describe("MeetingStrip", () => {
     await mount({ recorder: { phase: "recording", elapsedSeconds: 768, onStop } });
     expect(labels()).toEqual(["Attendance 12 of 15", "Stop recording 12:48"]);
     const stop = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Stop recording"))!;
-    expect(stop.className).toContain("bg-os-red");
+    expect(stop.className).toContain("bg-destructive");
     expect(container.querySelector("[data-testid=meeting-strip-timer]")!.textContent).toBe("12:48");
     expect(container.textContent).not.toContain("Pause");
     await act(async () => stop.click());
@@ -95,7 +95,7 @@ describe("MeetingStrip", () => {
     const chip = container.querySelector<HTMLElement>("[data-testid=meeting-strip-timer]")!.closest("button")!;
     expect(chip.textContent).not.toContain("Stop");
     expect(chip.getAttribute("aria-pressed")).toBe("true");
-    expect(chip.className).toContain("text-os-red");
+    expect(chip.className).toContain("text-destructive");
     await act(async () => chip.click());
     expect(onToggleRail).toHaveBeenCalledTimes(1);
   });

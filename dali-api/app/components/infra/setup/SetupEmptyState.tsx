@@ -30,10 +30,10 @@ export function SetupEmptyState({
   return (
     <section aria-label="Nothing set up" className="grid gap-8 rounded-os-card bg-os-hover p-10 md:grid-cols-2">
       <div className="flex flex-col gap-5">
-        <h2 className="font-heading text-2xl font-medium text-foreground">Nothing is set up for this project yet</h2>
+        <h2 className="text-2xl font-medium text-foreground">Nothing is set up for this project yet</h2>
         {canSetUp && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
+            <Button variant="primary" onClick={() => setOpen(true)}>
               Set up infrastructure
             </Button>
             {onLinkExisting && (
@@ -44,15 +44,15 @@ export function SetupEmptyState({
           </div>
         )}
       </div>
-      <ul className="overflow-hidden rounded-os-card bg-os-card">
+      <ul className="overflow-hidden rounded-os-card bg-card border border-border">
         {PARTS.map(({ icon: Icon, title, text }) => (
-          <li key={title} className="flex items-start gap-3 border-b border-os-container px-4 py-3 last:border-b-0">
-            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-os-container">
-              <Icon aria-hidden className="h-4 w-4 text-os-grey" />
+          <li key={title} className="flex items-start gap-3 border-b border-border px-4 py-3 last:border-b-0">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted">
+              <Icon aria-hidden className="size-icon text-muted-foreground" />
             </span>
             <div className="flex flex-col">
               <span className="text-sm font-semibold text-foreground">{title}</span>
-              <span className="text-xs text-os-grey">{text}</span>
+              <span className="text-xs text-muted-foreground">{text}</span>
             </div>
           </li>
         ))}

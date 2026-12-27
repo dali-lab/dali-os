@@ -5,23 +5,14 @@ import { createRoot, type Root } from "react-dom/client";
 
 const navigate = vi.fn();
 const load = vi.fn();
-const close = vi.fn();
 const fetcher = vi.hoisted(() => ({ data: undefined as unknown }));
 vi.mock("react-router", () => ({
   useFetcher: () => ({ load, data: fetcher.data }),
   useNavigate: () => navigate,
 }));
 vi.mock("~/components/ui/Avatar", () => ({ Avatar: () => null }));
-vi.mock("~/components/ui/floating", () => ({
-  Popover: ({ trigger, children }: { trigger: (open: boolean) => React.ReactNode; children: (close: () => void) => React.ReactNode }) => (
-    <div>
-      {trigger(true)}
-      {children(close)}
-    </div>
-  ),
-}));
 
-import { GalleryFilterMenu, type ActiveFilters } from "../GalleryFilterMenu";
+import { GalleryPicker, useGalleryFilterColumns, type ActiveFilters } from "../GalleryFilterMenu";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -39,7 +30,6 @@ let root: Root;
 beforeEach(() => {
   navigate.mockReset();
   load.mockReset();
-  close.mockReset();
   fetcher.data = filters;
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -50,12 +40,11 @@ afterEach(() => {
   container.remove();
 });
 
-const mount = (active: ActiveFilters = { by: null, term: null, q: "" }) =>
-  act(() => root.render(<GalleryFilterMenu active={active} userId="me" />));
-const rows = (group: string) =>
-  [...container.querySelectorAll(`[role=group][aria-label=${group}] button`)].map((b) => b.textContent);
-const row = (label: string) =>
-  [...container.querySelectorAll("[role=group] button")].find((b) => b.textContent?.startsWith(label)) as HTMLButtonElement;
+const NONE: ActiveFilters = { by: null, term: null, q: "" };
+const onPick = vi.fn();
+const mount = (kind: "by" | "term", active = NONE) =>
+  act(() => root.render(<GalleryPicker kind={kind} active={active} userId="me" autoFocus={false} onPick={onPick} />));
+const options = () => [...container.querySelectorAll<HTMLElement>("[role=option]")];
 const find = (text: string) => {
   const input = container.querySelector("input")!;
   act(() => {
@@ -64,68 +53,65 @@ const find = (text: string) => {
   });
 };
 
-describe("GalleryFilterMenu", () => {
+describe("GalleryPicker", () => {
   it("loads the options narrowed to the filters that are on", () => {
-    mount({ by: "u1", term: "24S", q: "lab" });
+    mount("by", { by: "u1", term: "24S", q: "lab" });
     expect(load).toHaveBeenCalledWith("/community/gallery/filters?by=u1&term=24S");
-  });
-
-  it("loads everything when nothing is on", () => {
-    mount();
-    expect(load).toHaveBeenCalledWith("/community/gallery/filters?");
   });
 
   it("shows a spinner until the options arrive", () => {
     fetcher.data = undefined;
-    mount();
+    mount("by");
     expect(container.querySelector("[aria-label='Loading filters']")).not.toBeNull();
-    expect(rows("People")).toEqual([]);
   });
 
-  it("lists you first as You, then people and terms with counts", () => {
-    mount();
-    expect(rows("People")).toEqual(["You27", "Maya Reyes41", "Sean Hughes132"]);
-    expect(rows("Term")).toEqual(["26F186", "24S268"]);
+  it("lists people with their post counts, marking you", () => {
+    mount("by");
+    expect(options().map((o) => o.textContent)).toEqual(["Ada Lovelace (you)27", "Maya Reyes41", "Sean Hughes132"]);
   });
 
-  it("picks a person, keeping the term and search", () => {
-    mount({ by: null, term: "24S", q: "lab" });
-    act(() => row("Maya").click());
-    expect(close).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith("/community/gallery?by=u1&term=24S&q=lab");
+  it("lists terms with their counts, and marks the one that is on", () => {
+    mount("term", { ...NONE, term: "24S" });
+    expect(options().map((o) => o.textContent)).toEqual(["26F186", "24S268"]);
+    expect(options().map((o) => o.getAttribute("aria-selected"))).toEqual(["false", "true"]);
   });
 
-  it("picks yourself as a person filter", () => {
-    mount();
-    act(() => row("You").click());
-    expect(navigate).toHaveBeenCalledWith("/community/gallery?by=me");
-  });
-
-  it("picks a term, keeping the person", () => {
-    mount({ by: "u1", term: null, q: "" });
-    act(() => row("26F").click());
-    expect(navigate).toHaveBeenCalledWith("/community/gallery?by=u1&term=26F");
-  });
-
-  it("marks the filters that are on", () => {
-    mount({ by: "u1", term: "24S", q: "" });
-    expect(row("Maya").getAttribute("aria-pressed")).toBe("true");
-    expect(row("24S").getAttribute("aria-pressed")).toBe("true");
-    expect(row("26F").getAttribute("aria-pressed")).toBe("false");
-  });
-
-  it("finds a person by any part of their name and hides terms while finding", () => {
-    mount();
+  it("finds a person by any part of their name, and says so when no one matches", () => {
+    mount("by");
     find("hugh");
-    expect(rows("People")).toEqual(["Sean Hughes132"]);
-    expect(rows("Term")).toEqual([]);
-    find("you");
-    expect(rows("People")).toEqual(["You27"]);
-  });
-
-  it("says so when no one matches", () => {
-    mount();
+    expect(options().map((o) => o.textContent)).toEqual(["Sean Hughes132"]);
     find("zed");
     expect(container.textContent).toContain("No one by that name has posted.");
+  });
+
+  it("hands back the pick", () => {
+    mount("by");
+    act(() => options()[1].click());
+    expect(onPick).toHaveBeenLastCalledWith("u1");
+  });
+});
+
+describe("useGalleryFilterColumns", () => {
+  let columns: ReturnType<typeof useGalleryFilterColumns>;
+  function Probe({ active, who }: { active: ActiveFilters; who: { id: string; name: string } | null }) {
+    columns = useGalleryFilterColumns({ active, person: who, userId: "me" });
+    return null;
+  }
+  const probe = (active: ActiveFilters, who: { id: string; name: string } | null = null) =>
+    act(() => root.render(<Probe active={active} who={who} />));
+
+  it("names the person who is on, and you as You", () => {
+    probe({ by: "u1", term: null, q: "" }, { id: "u1", name: "Maya Reyes" });
+    expect(columns[0]).toMatchObject({ label: "Person", count: 1, summary: "Maya Reyes" });
+    probe({ by: "me", term: null, q: "" }, { id: "me", name: "Ada Lovelace" });
+    expect(columns[0].summary).toBe("You");
+  });
+
+  it("clears one filter and keeps the other and the search", () => {
+    probe({ by: "u1", term: "24S", q: "lab" }, { id: "u1", name: "Maya Reyes" });
+    columns[0].onClear();
+    expect(navigate).toHaveBeenLastCalledWith("/community/gallery?term=24S&q=lab");
+    columns[1].onClear();
+    expect(navigate).toHaveBeenLastCalledWith("/community/gallery?by=u1&q=lab");
   });
 });

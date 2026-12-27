@@ -71,7 +71,7 @@ export function DeleteLinkDialog({
         </div>
         {onPause && (
           <p className="text-sm text-muted-foreground">
-            <button type="button" onClick={onPause} className="font-semibold text-os-accent hover:underline">
+            <button type="button" onClick={onPause} className="font-semibold text-os-accent-ink hover:underline">
               Pausing the link
             </button>{" "}
             instead stops new bookings and keeps the address.
@@ -80,7 +80,7 @@ export function DeleteLinkDialog({
       </div>
       <ModalFooter onCancel={onClose} cancelDisabled={busy}>
         <Button variant="destructive" onClick={confirm} disabled={busy}>
-          Delete link
+          Delete
         </Button>
       </ModalFooter>
     </Modal>

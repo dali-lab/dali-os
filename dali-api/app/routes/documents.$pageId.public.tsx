@@ -12,6 +12,13 @@ import { PageIconPicker } from "~/components/doc-chrome/PageIconPicker";
 import { useOsChrome } from "~/components/os-chrome";
 import { useOsShellRoot } from "~/lib/os-shell";
 
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    { label: "Drive", to: "/drive" },
+    { label: (data as { title?: string }).title || "Shared document" },
+  ],
+};
+
 export const meta: Route.MetaFunction = ({ data }) => {
   if (!data) return [{ title: "Shared document · DALI OS" }];
   const { title, description, url, imageUrl } = data.share;
@@ -64,8 +71,8 @@ export default function PublicDocument() {
   const { pageTitle } = useOsChrome();
   const typo = data.typography;
   return (
-    <div className="os-shell doc-surface min-h-screen bg-os-bg text-foreground">
-      <div className="doc-canvas-outer flex justify-center pb-12 pt-4 bg-os-bg">
+    <div className="os-shell doc-surface min-h-screen bg-background text-foreground">
+      <div className="doc-canvas-outer flex justify-center pb-12 pt-4 bg-background">
         <div
           className={cn(
             "doc-canvas rounded-xl border border-border bg-card",

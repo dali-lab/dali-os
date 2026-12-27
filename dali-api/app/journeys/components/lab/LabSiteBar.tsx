@@ -27,18 +27,18 @@ export function LabSiteBar({ url, status }: LabSiteLink) {
     }
   };
   return (
-    <div className="flex h-10 shrink-0 items-center gap-1 border-b border-os-container bg-os-bg px-4">
+    <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border bg-background px-4">
       {url ? (
         <>
-          <span className="min-w-0 flex-1 select-all truncate font-mono text-xs text-os-grey" title={url}>
+          <span className="min-w-0 flex-1 select-all truncate font-mono text-xs text-muted-foreground" title={url}>
             {url}
           </span>
           <span className="shrink-0 px-1 text-xs text-os-muted" aria-live="polite">
             {STATUS_LABELS[status]}
           </span>
-          <IconButton label="Copy link" icon={Copy} iconClassName="h-3.5 w-3.5" onClick={() => void copy()} />
-          <a href={url} target="_blank" rel="noreferrer" className={buttonClasses("ghost", "xs")}>
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+          <IconButton label="Copy link" icon={Copy} iconClassName="size-icon-sm" onClick={() => void copy()} />
+          <a href={url} target="_blank" rel="noreferrer" className={buttonClasses("ghost", "sm")}>
+            <ExternalLink className="size-icon-sm" aria-hidden />
             Open site
           </a>
         </>

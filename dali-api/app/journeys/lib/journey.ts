@@ -109,7 +109,7 @@ export function describeJourney(journey: Pick<Journey, "modules">): string {
   if (labs) parts.push(plural(labs, "lab", "labs"));
   if (quizzes) parts.push(plural(quizzes, "quiz", "quizzes"));
   parts.push(`about ${formatJourneyTime(journey)}`);
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 export function journeyTitle(journey: Pick<Journey, "title">): string {

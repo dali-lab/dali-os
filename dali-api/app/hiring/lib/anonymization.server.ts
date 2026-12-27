@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { inReviewPipelineFilter } from "./application-pipeline-filter";
+import { inReviewWhere } from "./application-pipeline.server";
 import { delibRounds, parseTimeline } from "./cycle-timeline";
 import { derivedCycleStatus } from "./cycles";
 import { domainReviewStatus } from "./domain-windows";
@@ -61,7 +61,9 @@ async function domainBlindScopes(
     // A draft named while its window is open could still submit, and its
     // answers would then read as "Applicant N" to someone who saw the name.
     if (open) return "everyone";
-    return domainId && pastReview.has(domainId) ? "none" : "inReview";
+    if (domainId && pastReview.has(domainId)) return "none";
+    // While another domain is open, someone in both can still come back.
+    return status === "Open" ? "everyone" : "inReview";
   };
 }
 
@@ -137,6 +139,28 @@ export function blindApplication(
   application.userId = "";
 }
 
+/** Blind a domain application in a list: pseudonym, no user id, and none of the answers or notes the row was loaded with. */
+export function blindDomainApplicationRow<
+  T extends { application: { userId?: string; user: { firstName?: unknown; lastName?: unknown } } },
+>(row: T, label: string): T {
+  const { application } = row;
+  const user = blindUser(application.user, label);
+  return {
+    ...row,
+    ...emptied(row, ["answers", "continuedInterestAnswers", "interviewPrepNote"]),
+    application: {
+      ...application,
+      ...emptied(application, ["answers", "hiringNote"]),
+      ...("userId" in application ? { userId: "" } : {}),
+      user: "id" in user ? { ...user, id: "" } : user,
+    },
+  };
+}
+
+function emptied(row: object, keys: string[]): Record<string, null> {
+  return Object.fromEntries(keys.filter((k) => k in row).map((k) => [k, null]));
+}
+
 async function blindLabelsFor(
   cycleId: string,
   loadTargets: () => Promise<BlindTarget[]>,
@@ -154,10 +178,7 @@ async function blindLabelsFor(
       ? []
       : (
           await prisma.application.findMany({
-            where: {
-              id: { in: [...new Set(toCheck.map((t) => t.applicationId))] },
-              ...inReviewPipelineFilter,
-            },
+            where: await inReviewWhere({ id: { in: [...new Set(toCheck.map((t) => t.applicationId))] } }),
             select: { id: true },
           })
         ).map((a) => a.id),

@@ -7,7 +7,7 @@ test.describe('hiring my work', () => {
     await loginAs({ daliEmail: 'reviewer1@dali.dartmouth.edu' });
     await page.goto('/hiring');
     await expect(page.getByRole('heading', { name: 'My work', exact: true })).toBeVisible();
-    await expect(page.getByText(/^Pending$|assigned applications yet/).first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/^Not started$|assigned applications yet/).first()).toBeVisible({ timeout: 10_000 });
   });
 
   test('old Reviews URL redirects into My work', async ({ page, loginAs }) => {

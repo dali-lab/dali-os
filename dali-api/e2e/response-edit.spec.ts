@@ -201,9 +201,8 @@ test.beforeAll(async () => {
 test('Core sets up the ranked choices once, from the form\'s settings', async ({ page, loginAs }) => {
   await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
   await page.goto(`/forms/edit/${BIDS_FORM}`);
-  await page.getByRole('button', { name: 'More actions' }).click();
-  await page.getByText('Form settings', { exact: true }).click();
-  const settings = page.getByRole('dialog').filter({ hasText: 'Ranked choices' });
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  const settings = page.getByRole('region', { name: 'Form settings' });
   await settings.getByRole('button', { name: 'Fill in from this form' }).click();
   await expect(settings.getByText('Choice 3', { exact: true })).toBeVisible();
   await settings.getByText('Ranked choices', { exact: true }).scrollIntoViewIfNeeded();

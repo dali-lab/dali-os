@@ -84,10 +84,16 @@ describe("senderName / senderAddress", () => {
 });
 
 describe("shortDate", () => {
-  const now = new Date(2026, 8, 25, 15, 0);
+  const NY = "America/New_York";
+  const at = "2026-12-26T01:30:00Z";
+  it("goes by the reader's zone, whatever zone the machine is in", () => {
+    expect(shortDate(at, NY, new Date("2026-12-26T03:00:00Z"))).toBe("8:30 PM");
+    expect(shortDate(at, NY, new Date("2026-12-26T18:00:00Z"))).toBe("Dec 25");
+    expect(shortDate(at, "UTC", new Date("2026-12-26T18:00:00Z"))).toBe("1:30 AM");
+  });
   it("shows the year only for older mail", () => {
-    expect(shortDate(new Date(2026, 8, 3).toISOString(), now)).not.toMatch(/26/);
-    expect(shortDate(new Date(2024, 8, 3).toISOString(), now)).toMatch(/24/);
+    expect(shortDate("2024-09-03T15:00:00Z", NY, new Date("2026-09-25T15:00:00Z"))).toBe("9/3/24");
+    expect(shortDate("2026-01-01T02:00:00Z", NY, new Date("2026-01-05T15:00:00Z"))).toBe("12/31/25");
   });
 });
 

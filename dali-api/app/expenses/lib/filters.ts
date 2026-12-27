@@ -33,7 +33,9 @@ export function parseExpenseFilters(params: URLSearchParams): ExpenseFilters {
   if (to) filters.to = to;
   if (params.get("noReceipt") === "1") filters.noReceipt = true;
   if (params.get("outstanding") === "1") filters.outstanding = true;
+  const q = params.get("q")?.trim();
+  if (q) filters.q = q.slice(0, 200);
   return filters;
 }
 
-export const FILTER_KEYS = ["status", "cardId", "categoryId", "termId", "from", "to", "noReceipt", "outstanding"] as const;
+export const FILTER_KEYS = ["q", "status", "cardId", "categoryId", "termId", "from", "to", "noReceipt", "outstanding"] as const;

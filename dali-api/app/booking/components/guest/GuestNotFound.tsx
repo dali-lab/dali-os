@@ -1,20 +1,21 @@
 import { ArtTiles } from "./ArtTiles";
+import { GuestPage } from "./GuestShell";
 import { linkArt } from "~/lib/link-art";
 import { CORNER_SIZE } from "~/lib/link-art";
 
 export function GuestNotFound() {
   const art = linkArt("not-found");
   return (
-    <div className="guest-page flex min-h-screen flex-col items-center justify-center gap-6 bg-guest-bg px-5 font-os text-os-fg">
+    <GuestPage className="flex flex-col items-center justify-center gap-6 px-5">
       <div className="relative">
         <ArtTiles tiles={art.corner} cols={CORNER_SIZE} rows={CORNER_SIZE} />
       </div>
       <div className="flex max-w-md flex-col items-center gap-2 text-center">
-        <h1 className="font-heading text-[32px] font-bold leading-9 text-guest-ink">This booking link was not found</h1>
-        <p className="text-sm leading-5 text-os-grey">
+        <h1 className="text-2xl font-bold text-foreground">This booking link was not found</h1>
+        <p className="text-sm text-muted-foreground">
           The link may have been removed or mistyped. The person who shared it can send a new one.
         </p>
       </div>
-    </div>
+    </GuestPage>
   );
 }

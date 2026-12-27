@@ -217,3 +217,15 @@ describe("End of term", () => {
     });
   });
 });
+
+describe("the last day of a repeat in the profile zone", () => {
+  const until = (date: string) =>
+    repeatSpecToRRule(spec({ freq: "daily", end: { type: "on", date } }), undefined, "America/New_York");
+
+  it("ends with that day in that zone, whatever zone the device is in", () => {
+    expect(until("2026-12-16")).toBe("FREQ=DAILY;UNTIL=20261217T045959Z");
+    expect(until("2026-03-07")).toBe("FREQ=DAILY;UNTIL=20260308T045959Z");
+    expect(until("2026-03-08")).toBe("FREQ=DAILY;UNTIL=20260309T035959Z");
+    expect(until("2026-11-01")).toBe("FREQ=DAILY;UNTIL=20261102T045959Z");
+  });
+});

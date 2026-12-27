@@ -48,7 +48,7 @@ describe("notifyFormSubmission", () => {
       createdByUserId: "user-2",
       message: {
         vars: { itemTitle: "Lab Survey", personName: "Ada Lovelace" },
-        link: "/forms/edit/form-1?view=results",
+        link: "/forms/edit/form-1?tab=summary",
       },
       recipients: [{ userId: "creator-1" }],
     });

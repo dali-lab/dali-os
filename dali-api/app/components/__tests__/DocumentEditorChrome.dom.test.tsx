@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, createElement, type ReactNode } from "react";
+import { act, createElement, useEffect, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 
-vi.mock("~/components/doc", () => ({ DocEditor: () => null, appendBlocks: () => {}, stripBlockIds: () => {}, IMAGE_UPLOAD_ACCEPT: "image/*" }));
+function MockDocEditor({ onEditorReady }: { onEditorReady?: (editor: unknown) => void }) {
+  useEffect(() => onEditorReady?.({ document: [] }), []);
+  return null;
+}
+vi.mock("~/components/doc", () => ({ DocEditor: MockDocEditor, appendBlocks: () => {}, stripBlockIds: () => {}, IMAGE_UPLOAD_ACCEPT: "image/*" }));
 vi.mock("~/components/doc/comments", () => ({ DocCommentsPanel: () => null, useDocThreadCount: () => 0 }));
-vi.mock("~/components/doc/find", () => ({ FindReplaceBar: () => null }));
+vi.mock("~/components/doc/find", () => ({ FindReplaceBar: () => createElement("div", { "data-testid": "find-bar" }) }));
 vi.mock("~/components/drive/use-drive-destinations", () => ({
   useDriveDestinations: () => ({ rows: [] }),
 }));
@@ -89,11 +93,19 @@ async function mount(chrome: "pageBar" | "panel" | "inline", extra: Record<strin
   });
 }
 
-const actions = () => [...container.querySelectorAll<HTMLElement>("[data-testid=actions] button")].map((b) => b.getAttribute("aria-label"));
+const actions = () => [...container.querySelectorAll<HTMLElement>("[data-testid=actions] button")].map((b) => b.getAttribute("aria-label") ?? b.textContent);
 const openMenu = () =>
   act(async () => {
     container.querySelector<HTMLElement>("[aria-label='More actions']")!.click();
   });
+const originalFetch = globalThis.fetch;
+const subRows = () => [...document.body.querySelectorAll<HTMLElement>("[data-menu-sub] [role^='menuitem']")];
+const subRow = (label: string) => subRows().find((el) => el.textContent === label)!;
+async function submenu(label: string) {
+  await openMenu();
+  await act(async () => [...document.body.querySelectorAll<HTMLElement>("[aria-haspopup='menu'][role='menuitem']")].find((el) => el.textContent === label)!.click());
+  return subRows().map((el) => el.textContent);
+}
 const items = () => [...document.body.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent);
 
 afterEach(() => {
@@ -116,12 +128,131 @@ describe.each(["pageBar", "panel"] as const)("DocumentEditor in the %s", (chrome
     expect(container.querySelectorAll("[aria-label='More actions']")).toHaveLength(1);
   });
 
-  it("offers Download as menu items and shows the find shortcut", async () => {
-    await mount(chrome);
+  it("lists its rows in the shared order, with the find shortcut and the word count", async () => {
+    await mount(chrome, { collabToken: "t", notebookConversion: { parentPageId: null } });
     await openMenu();
-    const labels = items();
-    expect(labels).toEqual(expect.arrayContaining(["Download PDF", "Download Word", "Download Markdown", "Duplicate"]));
-    expect(labels.find((l) => l?.startsWith("Find"))).toContain(FIND_SHORTCUT);
+    expect(items().map((l) => l?.replace(/[⌘⌥⇧^].*$/, ""))).toEqual([
+      "Duplicate",
+      "Move to…",
+      "Show in Drive",
+      "Find and replace",
+      "Page style",
+      "Turn into",
+      "Version history",
+      "Import",
+      "Download",
+      "Delete document",
+    ]);
+    expect(items().find((l) => l?.startsWith("Find"))).toContain(FIND_SHORTCUT);
+    expect(document.body.querySelector("[role='menu']")!.lastElementChild!.textContent).toMatch(/^0 words/);
+  });
+
+  it("offers every download in one submenu", async () => {
+    await mount(chrome);
+    expect(await submenu("Download")).toEqual(["PDF", "Word", "Markdown", "Print or save as PDF"]);
+  });
+
+  it("leaves out what a reader can't do", async () => {
+    await mount(chrome, { canEdit: false, canManageAccess: false });
+    await openMenu();
+    expect(items().map((l) => l?.replace(FIND_SHORTCUT, ""))).toEqual(["Duplicate", "Show in Drive", "Find and replace", "Download"]);
+  });
+});
+
+describe("DocumentEditor title actions", () => {
+  const revealed = ["opacity-0", "group-hover/header:opacity-100", "group-focus-within/meta:opacity-100", "touch:opacity-100"];
+  const holder = (label: string) =>
+    [...container.querySelectorAll<HTMLElement>("[data-doc-meta] button")].find((b) => b.textContent?.trim() === label)!.closest(".opacity-0");
+
+  it("shows Tag, Add icon and Add cover only on hover, focus or touch", async () => {
+    await mount("pageBar", { isCore: true, workspaceType: "Lab" });
+    for (const label of ["Tag", "Add icon", "Add cover"]) {
+      for (const cls of revealed) expect(holder(label)!.classList).toContain(cls);
+    }
+  });
+
+  it("keeps them while a picker is open or a cover uploads", async () => {
+    await mount("pageBar", { isCore: true, workspaceType: "Lab" });
+    const keep = "group-has-[[aria-expanded=true],[aria-busy=true]]/meta:opacity-100";
+    expect(holder("Add icon")!.classList).toContain(keep);
+    await act(async () => [...container.querySelectorAll<HTMLElement>("[data-doc-meta] button")].find((b) => b.textContent === "Add icon")!.click());
+    expect(container.querySelector("[data-doc-meta] [aria-expanded=true]")).not.toBeNull();
+  });
+
+  it("leaves tags already on the document in view", async () => {
+    await mount("pageBar", { isCore: true, workspaceType: "Lab", tags: [{ id: "t1", label: "Onboarding", slug: "onboarding", color: null }] });
+    const chip = [...container.querySelectorAll<HTMLElement>("[data-doc-meta] span")].find((s) => s.textContent === "Onboarding")!;
+    expect(chip.closest(".opacity-0")).toBeNull();
+  });
+});
+
+describe("DocumentEditor menu settings", () => {
+  const stubFetch = () => {
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => new Response("{}", { status: /\/(typography|template)$/.test(url) ? 200 : 404 }));
+    vi.stubGlobal("fetch", fetchMock);
+    return (path: string) =>
+      fetchMock.mock.calls.filter(([url]) => String(url).endsWith(path)).map(([, init]) => JSON.parse(init!.body as string));
+  };
+  afterEach(() => vi.stubGlobal("fetch", originalFetch));
+
+  it("saves page style from the submenu, which stays open and checks the choice", async () => {
+    const sent = stubFetch();
+    await mount("pageBar");
+    await submenu("Page style");
+    expect(subRow("Default font").getAttribute("aria-checked")).toBe("true");
+    await act(async () => subRow("Serif font").click());
+    expect(subRow("Serif font").getAttribute("aria-checked")).toBe("true");
+    await act(async () => subRow("Small text").click());
+    expect(sent("/typography")).toEqual([
+      expect.objectContaining({ font: "serif", smallText: false }),
+      expect.objectContaining({ font: "serif", smallText: true }),
+    ]);
+  });
+
+  it.each([
+    ["the server's reason", async () => Response.json({ error: "Permission denied" }, { status: 403 }), "Permission denied"],
+    ["a plain message offline", () => Promise.reject(new TypeError("offline")), "Couldn't change the page style. Try again."],
+  ])("puts the page style back and gives %s when it can't be saved", async (_name, reply, message) => {
+    vi.stubGlobal("fetch", (url: string) => (url.endsWith("/typography") ? reply() : Promise.resolve(new Response("{}", { status: 404 }))));
+    await mount("pageBar");
+    await submenu("Page style");
+    await act(async () => subRow("Serif font").click());
+    expect(document.body.textContent).toContain(message);
+    expect(subRow("Default font").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it.each([
+    ["Member", "Private template"],
+    ["Lab", "Template"],
+  ])("turns a %s document into a template", async (workspaceType, label) => {
+    const sent = stubFetch();
+    await mount("pageBar", { workspaceType });
+    expect(await submenu("Turn into")).toEqual([label]);
+    await act(async () => subRow(label).click());
+    expect(sent("/template")).toEqual([{ intent: "setTemplate", isTemplate: true }]);
+  });
+
+  it("unmarks a template from the menu itself", async () => {
+    await mount("pageBar", { isTemplate: true });
+    await openMenu();
+    expect(items()).toContain("Unmark as template");
+    expect(items()).not.toContain("Turn into");
+  });
+
+  it("picks the lab default for meeting notes in a submenu", async () => {
+    const sent = stubFetch();
+    await mount("pageBar", { isTemplate: true, meetingNoteTemplateAction: { scope: "lab", current: "Team" } });
+    await submenu("Lab default for meeting notes");
+    expect(subRow("Project notebooks").getAttribute("aria-checked")).toBe("true");
+    await act(async () => subRow("No default").click());
+    expect(sent("/template")).toHaveLength(1);
+  });
+
+  it("checks the project's meeting notes row while the template is in use", async () => {
+    await mount("pageBar", { isTemplate: true, meetingNoteTemplateAction: { scope: "project", projectName: "Atlas", active: true } });
+    await openMenu();
+    const row = [...document.body.querySelectorAll("[role='menuitemcheckbox']")].find((el) => el.textContent === "Use for Atlas's meeting notes")!;
+    expect(row.getAttribute("aria-checked")).toBe("true");
   });
 });
 
@@ -136,6 +267,8 @@ describe("DocumentEditor page bar slots", () => {
     await mount("pageBar", { belowTitle: createElement("div", { "data-testid": "below-title" }) });
     const slot = container.querySelector("[data-testid=below-title]")!;
     const title = container.querySelector("[aria-label='Document title']")!;
+    expect(title.closest("h1")).not.toBeNull();
+    expect(title.tagName).not.toBe("H1");
     expect(slot).not.toBeNull();
     expect(title.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -153,8 +286,6 @@ describe("DocumentEditor page bar slots", () => {
     expect(card.className).toContain("bg-card");
   });
 });
-
-const originalFetch = globalThis.fetch;
 
 describe("DocumentEditor title crumb", () => {
   it("renames from the crumb through the document save path", async () => {
@@ -196,11 +327,11 @@ describe("DocumentEditor panel", () => {
 });
 
 describe("DocumentEditor inline", () => {
-  it("keeps its own toolbar with Download and More options buttons", async () => {
+  it("keeps its own toolbar, with one menu named after the document", async () => {
     await mount("inline");
     expect(container.querySelector(".doc-topbar")).not.toBeNull();
-    expect(container.querySelector("[aria-label='Download']")).not.toBeNull();
-    expect(container.querySelector("[aria-label='More options']")).not.toBeNull();
+    await act(async () => container.querySelector<HTMLElement>("[aria-label='Actions for Notes']")!.click());
+    expect(items()).toEqual(expect.arrayContaining(["Duplicate", "Find and replace", "Download"]));
   });
 });
 
@@ -262,5 +393,150 @@ describe.each(["pageBar", "panel"] as const)("Version history shortcut in the %s
     await mount(chrome, { collabToken: "t" });
     await openMenu();
     expect(items().find((l) => l?.startsWith("Version history"))).toContain(VERSION_HISTORY_SHORTCUT);
+  });
+});
+
+describe("the text column", () => {
+  const column = () => container.querySelector("[aria-label='Document title']")!.closest("[class*='sm:px-7']")!;
+
+  it("is the reading width plus the editor's gutters", async () => {
+    await mount("inline");
+    expect(column().className).toContain("max-w-[calc(var(--container-reading)+2*(54px+1.75rem))]");
+  });
+
+  it("has no limit on a full width page", async () => {
+    await mount("inline", { typography: { font: "sans", smallText: false, fullWidth: true, nestingGuides: false } });
+    expect(column().className).not.toContain("max-w-");
+  });
+});
+
+describe("DocumentEditor title saving", () => {
+  type Reply = () => Response | Promise<Response>;
+  let sent: { title: string; keepalive?: boolean }[];
+  const stub = (reply: Reply = () => new Response("{}")) => {
+    sent = [];
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+      if (url !== "/api/documents/p1") return Promise.resolve(Response.json({ projects: [] }));
+      sent.push({ title: JSON.parse(init!.body as string).title, keepalive: init!.keepalive });
+      return Promise.resolve().then(reply);
+    });
+  };
+  const title = () => container.querySelector<HTMLElement>("[aria-label='Document title']")!;
+  const type = (text: string) =>
+    act(async () => {
+      title().focus();
+      title().textContent = text;
+      title().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const leaveField = () => act(async () => title().blur());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.stubGlobal("fetch", originalFetch);
+  });
+
+  it("saves at once when the field loses focus", async () => {
+    stub();
+    await mount("pageBar");
+    await type("Plan");
+    expect(sent).toEqual([]);
+    await leaveField();
+    expect(sent.map((s) => s.title)).toEqual(["Plan"]);
+  });
+
+  it("sends nothing when the field loses focus unchanged or empty", async () => {
+    stub();
+    await mount("pageBar");
+    await type("Notes");
+    await leaveField();
+    await type(" ");
+    await leaveField();
+    expect(sent).toEqual([]);
+  });
+
+  it("saves once while typing goes on, without repeating it on blur", async () => {
+    stub();
+    await mount("pageBar");
+    vi.useFakeTimers();
+    await type("Plan");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(800)));
+    await leaveField();
+    expect(sent.map((s) => s.title)).toEqual(["Plan"]);
+  });
+
+  it("saves a title typed just before leaving the page", async () => {
+    stub();
+    await mount("pageBar");
+    await type("Plan");
+    await act(async () => root.unmount());
+    expect(sent).toEqual([{ title: "Plan", keepalive: true }]);
+    root = createRoot(container);
+  });
+
+  it("saves a title typed just before the tab closes", async () => {
+    stub();
+    await mount("pageBar");
+    await type("Plan");
+    await act(async () => void window.dispatchEvent(new Event("pagehide")));
+    expect(sent).toEqual([{ title: "Plan", keepalive: true }]);
+  });
+
+  it.each([
+    ["the server's reason", () => Response.json({ error: "Only the owner can rename this." }, { status: 403 }), "Only the owner can rename this."],
+    ["a plain message offline", () => Promise.reject(new TypeError("offline")), "Couldn't rename. Try again."],
+  ])("puts the old title back and gives %s when a rename fails", async (_name, reply, message) => {
+    const post = vi.spyOn(window.parent, "postMessage");
+    stub(reply as Reply);
+    await mount("pageBar");
+    await type("Plan");
+    await leaveField();
+    expect(title().textContent).toBe("Notes");
+    expect(document.body.textContent).toContain(message);
+    expect(post).not.toHaveBeenCalled();
+    post.mockRestore();
+  });
+
+  it("leaves text typed after the failed rename alone", async () => {
+    let refuse!: () => void;
+    stub(() => new Promise((resolve) => (refuse = () => resolve(new Response("{}", { status: 500 })))));
+    await mount("pageBar");
+    await type("Plan");
+    await leaveField();
+    await type("Plan B");
+    await act(async () => refuse());
+    expect(title().textContent).toBe("Plan B");
+  });
+
+  it("does not leave the title on the Enter that accepts a composed word", async () => {
+    await mount("pageBar");
+    const press = (init: KeyboardEventInit) => {
+      const e = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init });
+      act(() => void title().dispatchEvent(e));
+      return e.defaultPrevented;
+    };
+    expect(press({ isComposing: true })).toBe(false);
+    expect(press({})).toBe(true);
+  });
+
+  it("puts a template mark back when it can't be saved", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 500 }));
+    await mount("pageBar", { isTemplate: true });
+    await openMenu();
+    await act(async () => [...document.body.querySelectorAll<HTMLElement>("[role='menuitem']")].find((el) => el.textContent === "Unmark as template")!.click());
+    expect(document.body.textContent).toContain("Couldn't change the template setting. Try again.");
+    await openMenu();
+    expect(items()).toContain("Unmark as template");
+  });
+});
+
+describe("DocumentEditor find bar", () => {
+  it.each([
+    ["pageBar", "var(--os-shell-header-h, 0px)"],
+    ["panel", "0px"],
+  ] as const)("docks under the header in the %s", async (chrome, barHeight) => {
+    await mount(chrome, { collabToken: "t" });
+    await openMenu();
+    await act(async () => [...document.body.querySelectorAll<HTMLElement>("[role='menuitem']")].find((el) => el.textContent?.startsWith("Find and replace"))!.click());
+    expect(container.querySelector("[data-testid=find-bar]")!.parentElement!.className).toBe("dali-find-dock");
+    expect(container.querySelector<HTMLElement>(".doc-surface")!.style.getPropertyValue("--doc-bar-h")).toBe(barHeight);
   });
 });

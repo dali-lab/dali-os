@@ -1,3 +1,4 @@
+import { APPLICATION_TZ, formatDateTimeInZone } from "~/lib/timezone";
 import { createHash } from "node:crypto";
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
@@ -5,9 +6,7 @@ import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { renderEmailTemplate } from "~/email/lib/templates.server";
 import { emailTemplateDef } from "~/email/lib/registry";
 import { renderTemplateMail } from "~/email/lib/template-mail.server";
-import { htmlToPlainText } from "~/lib/email";
 import { EMAIL_PATTERN } from "~/forms/lib/form-answers";
-import { formatDateTime } from "~/lib/display";
 import type { Question } from "~/types";
 import { buildResponseGrid } from "./answer-rows.server";
 import { formUsages, managingUsage } from "./form-usages.server";
@@ -54,7 +53,7 @@ export async function notifyFormSubmission(args: {
       createdByUserId: args.submitterUserId ?? null,
       message: {
         vars: { itemTitle: form.name, personName: name || "Anonymous" },
-        link: `/forms/edit/${form.id}?view=results`,
+        link: `/forms/edit/${form.id}?tab=summary`,
       },
       recipients: [{ userId: form.createdById }],
     });
@@ -135,7 +134,7 @@ export async function sendFormReceipt(args: {
     const questions = (submission.formVersion.questions as unknown as Question[]) ?? [];
     const answers = (submission.answers ?? {}) as Record<string, unknown>;
     const formName = oneLine(form.name, 200);
-    const submittedAt = `${formatDateTime(submission.createdAt)} ET`;
+    const submittedAt = `${formatDateTimeInZone(submission.createdAt, APPLICATION_TZ)} ET`;
 
     let target: string | null;
     let recipientUserId: string | null = null;

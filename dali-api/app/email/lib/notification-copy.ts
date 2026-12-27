@@ -838,7 +838,7 @@ export const NOTIFICATION_COPY = {
     description: "Nudge when a new member isn't in the Slack workspace yet.",
     variables: [],
     subject: "Onboarding reminder: Slack",
-    body: "You're not in the DALI Slack workspace yet. A teammate will add you — reply to Core if you're still waiting.",
+    body: "You're not in the DALI Slack workspace yet. A teammate will add you. Reply to Core if you're still waiting.",
   },
   "member.onboarding.reminder.figma": {
     eventType: "member.onboarding.reminder",
@@ -846,7 +846,7 @@ export const NOTIFICATION_COPY = {
     description: "Nudge when a new member hasn't been added to Figma.",
     variables: [],
     subject: "Onboarding reminder: Figma",
-    body: "You haven't been added to Figma yet. Core will invite you — ping them if it's been a while.",
+    body: "You haven't been added to Figma yet. Core will invite you. Message them if it's been a while.",
   },
   "member.onboarding.reminder.profile": {
     eventType: "member.onboarding.reminder",
@@ -1184,7 +1184,7 @@ export const NOTIFICATION_COPY = {
     description: "Sent when an applicant gets a seat.",
     variables: ["itemTitle"],
     subject: "You're in: {{itemTitle}}",
-    body: "Your spot in {{itemTitle}} is confirmed. Open the course hub for sessions and materials.",
+    body: "Your spot in {{itemTitle}} is confirmed. Open the course for sessions and materials.",
   },
   "education.decision.promoted": {
     eventType: "education.decision",

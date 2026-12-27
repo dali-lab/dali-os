@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Plus, X } from "lucide-react";
-import { useOsChrome } from "~/components/os-chrome";
-import { buttonClasses } from "~/components/ui/Button";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
+import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { formatVersionName, type VersionLabelInput } from "~/lib/formatVersion";
 import { DomainSubRow, SubRowEmpty, SubRowVersion } from "./DomainSubRow";
-import { AlertIcon, rowTrigger } from "./SetupCard";
+import { AlertIcon } from "./SetupCard";
 
 export type DomainChallenge = {
   forms: ({ id: string; formId: string } & VersionLabelInput)[];
@@ -22,8 +22,7 @@ export function ChallengeFormPicker({ pickable, onAdd, onCancel }: {
   onAdd: (formId?: string) => void;
   onCancel: () => void;
 }) {
-  const { formTrigger } = useOsChrome();
-  const small = buttonClasses("secondary", "sm");
+  const small = buttonClasses("secondary");
   return (
     <div className="flex flex-wrap items-center gap-2">
       {pickable.length > 0 && (
@@ -34,12 +33,12 @@ export function ChallengeFormPicker({ pickable, onAdd, onCancel }: {
             placeholder="Pick a form"
             onChange={(id) => id && onAdd(id)}
             options={pickable.map((f) => ({ value: f.id, label: f.name }))}
-            buttonClassName={rowTrigger(formTrigger)}
+            buttonClassName="w-full"
           />
         </div>
       )}
       <button type="button" onClick={() => onAdd()} className={small}>
-        <Plus className="h-3.5 w-3.5" aria-hidden /> New form
+        <Plus className="size-icon-sm" aria-hidden /> New form
       </button>
       <button type="button" onClick={onCancel} className={small}>
         Cancel
@@ -65,7 +64,6 @@ export function ChallengeLine({
   const dialog = useDialog();
   const busy = fetcher.state !== "idle";
   const [picking, setPicking] = useState(false);
-  const small = buttonClasses("secondary", "sm");
   const tried = useRef<string | null>(null);
   const add = (formId?: string, allowMove?: boolean) => {
     setPicking(false);
@@ -83,7 +81,7 @@ export function ChallengeLine({
       .confirm({
         title: "Move this form here?",
         description: refused.error ?? "",
-        confirmLabel: "Move it here",
+        confirmLabel: "Move",
         tone: "destructive",
       })
       .then((ok) => ok && add(triedId, true));
@@ -115,17 +113,7 @@ export function ChallengeLine({
                 {formatVersionName(f)}
               </Link>
               {editable && (
-                <Tooltip content="Remove">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-label={`Remove ${f.name}`}
-                    onClick={() => void removeForm(f.id, formatVersionName(f))}
-                    className="rounded-os-item p-0.5 text-os-grey hover:bg-os-container hover:text-foreground"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </Tooltip>
+                <IconButton label={`Remove ${f.name}`} icon={X} disabled={busy} onClick={() => void removeForm(f.id, formatVersionName(f))} />
               )}
             </SubRowVersion>
           ))
@@ -134,9 +122,9 @@ export function ChallengeLine({
       action={
         editable &&
         !picking && (
-          <button type="button" disabled={busy} onClick={() => setPicking(true)} className={small}>
-            <Plus className="h-3.5 w-3.5" aria-hidden /> {busy ? "Adding…" : "Add challenge"}
-          </button>
+          <Button variant="secondary" pending={busy} onClick={() => setPicking(true)}>
+            <Plus className="size-icon-sm" aria-hidden /> Add challenge
+          </Button>
         )
       }
       editor={

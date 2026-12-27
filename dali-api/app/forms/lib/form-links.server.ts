@@ -70,7 +70,7 @@ export async function loadFormHiringLinks(
     const locked = status !== "Draft";
     links.push({
       linkType: "application",
-      label: `${cycle.name} — application form`,
+      label: `${cycle.name}, application form`,
       cycleId: cycle.id,
       cycleName: cycle.name,
       cycleStatus: status,
@@ -84,7 +84,7 @@ export async function loadFormHiringLinks(
     const locked = status !== "Draft";
     links.push({
       linkType: "challenge",
-      label: `${row.applicationCycle.name} — ${row.domain.displayName} challenge`,
+      label: `${row.applicationCycle.name}, ${row.domain.displayName} challenge`,
       cycleId: row.applicationCycle.id,
       cycleName: row.applicationCycle.name,
       cycleStatus: status,
@@ -139,7 +139,7 @@ export async function unlinkHiringForm(
       });
     const status = latestUpdate?.newStatus ?? "Draft";
     if (status !== "Draft") {
-      return { error: "Cannot unlink — cycle is no longer a draft" };
+      return { error: "Can't unlink this form because the cycle is no longer a draft." };
     }
 
     await updateCycle({ cycleId, data: { applicationFormId: null }, actorId });
@@ -165,7 +165,7 @@ export async function unlinkHiringForm(
     });
   const status = latestUpdate?.newStatus ?? "Draft";
   if (status !== "Draft") {
-    return { error: "Cannot unlink — cycle is no longer a draft" };
+    return { error: "Can't unlink this form because the cycle is no longer a draft." };
   }
 
   // Refuse if any DomainApplication has already used a version of this form
@@ -179,7 +179,7 @@ export async function unlinkHiringForm(
   if (inUse > 0) {
     return {
       error:
-        "Cannot unlink — this challenge form has already been answered by applicants",
+        "Can't unlink this challenge form because applicants have already answered it.",
     };
   }
 

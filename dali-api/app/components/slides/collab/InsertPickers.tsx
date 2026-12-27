@@ -21,8 +21,8 @@ export function IconPickerModal({ open, current, onPick, onClose }: { open: bool
   const input = useRef<HTMLInputElement>(null);
   const names = useMemo(() => iconMatches(query), [query]);
   return (
-    <Modal open={open} onClose={onClose} labelledBy="slide-icon-title" initialFocusRef={input} containerClassName={modalCardClass("max-w-lg")}>
-      <ModalHeader titleId="slide-icon-title" title="Choose an icon" onClose={onClose} className="mb-3" />
+    <Modal open={open} onClose={onClose} labelledBy="slide-icon-title" initialFocusRef={input} containerClassName={modalCardClass("medium")}>
+      <ModalHeader titleId="slide-icon-title" title="Choose an icon" onClose={onClose} />
       <SearchInput ref={input} size="sm" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search icons" aria-label="Search icons" />
       <div role="listbox" aria-label="Icons" className="mt-3 grid h-72 grid-cols-8 content-start gap-1 overflow-y-auto">
         {names.map((name) => {
@@ -36,13 +36,13 @@ export function IconPickerModal({ open, current, onPick, onClose }: { open: bool
               aria-label={name.replace(/-/g, " ")}
               title={name.replace(/-/g, " ")}
               onClick={() => onPick(name)}
-              className={cn("flex h-10 items-center justify-center rounded-md text-os-fg transition-colors hover:bg-os-hover", current === name && "bg-os-hover ring-1 ring-os-accent-ink")}
+              className={cn("flex h-10 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-os-hover", current === name && "bg-os-hover ring-1 ring-os-accent-ink")}
             >
-              <Icon className="h-5 w-5" aria-hidden />
+              <Icon className="size-icon-lg" aria-hidden />
             </button>
           );
         })}
-        {names.length === 0 && <p className="col-span-8 p-3 text-center text-sm text-os-grey">No icons found.</p>}
+        {names.length === 0 && <p className="col-span-8 p-3 text-center text-sm text-muted-foreground">No icons found.</p>}
       </div>
     </Modal>
   );
@@ -50,8 +50,8 @@ export function IconPickerModal({ open, current, onPick, onClose }: { open: bool
 
 export function EmojiPickerModal({ open, onPick, onClose }: { open: boolean; onPick: (emoji: string) => void; onClose: () => void }) {
   return (
-    <Modal open={open} onClose={onClose} labelledBy="slide-emoji-title" containerClassName={modalCardClass("max-w-sm")}>
-      <ModalHeader titleId="slide-emoji-title" title="Choose an emoji" onClose={onClose} className="mb-3" />
+    <Modal open={open} onClose={onClose} labelledBy="slide-emoji-title" containerClassName={modalCardClass("small")}>
+      <ModalHeader titleId="slide-emoji-title" title="Choose an emoji" onClose={onClose} />
       <EmojiPicker quick={QUICK_EMOJI} onPick={(emoji, imageUrl) => !imageUrl && onPick(emoji)} onClose={onClose} />
     </Modal>
   );
@@ -62,8 +62,8 @@ export function VideoUrlModal({ open, current = "", title = "Add a video", confi
   const valid = cleanVideoUrl(value) !== null;
   const touched = value.trim() !== "";
   return (
-    <Modal open={open} onClose={onClose} labelledBy="slide-video-title" containerClassName={modalCardClass("max-w-md")}>
-      <ModalHeader titleId="slide-video-title" title={title} onClose={onClose} className="mb-3" />
+    <Modal open={open} onClose={onClose} labelledBy="slide-video-title" containerClassName={modalCardClass("small")}>
+      <ModalHeader titleId="slide-video-title" title={title} onClose={onClose} />
       <form
         className="os-form"
         onSubmit={(e) => {
@@ -73,7 +73,7 @@ export function VideoUrlModal({ open, current = "", title = "Add a video", confi
       >
         <FormField label="Video link" value={value} onChange={setValue} placeholder="https://www.youtube.com/watch?v=" hint={touched && !valid ? "Paste a YouTube link." : "Paste a YouTube link. It plays when you present."} />
         <ModalFooter onCancel={onClose}>
-          <Button type="submit" size="sm" disabled={!valid}>
+          <Button type="submit" disabled={!valid}>
             {confirmLabel}
           </Button>
         </ModalFooter>

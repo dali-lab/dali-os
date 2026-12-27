@@ -323,6 +323,13 @@ describe("RecordingRail per state (specs/archive/meeting-recording-rail.md state
     expect(html).toContain('aria-label="Discard recording"');
   });
 
+  it("enhanced: gives the time on the reader's own clock", () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    const html = render(makeRec({ phase: "done", enhancedAt: "2026-10-10T18:14:00Z", hasTranscript: true }));
+    vi.unstubAllEnvs();
+    expect(html).toContain("Enhanced Sun, Oct 11, 3:14 AM");
+  });
+
   it("enhanced: appends 'Reviewed.' once reviewedAt is set", () => {
     const html = render(
       makeRec({

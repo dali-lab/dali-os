@@ -166,6 +166,16 @@ describe("epicAttention past end", () => {
     expect(epicAttention({ ...epic, endsAt: Date.UTC(2026, 10, 23) }, [open], sprints, NOW)).toEqual([]);
   });
 
+  it("waits for the last day to end in Eastern time, when the UTC day has already turned", () => {
+    const evening = Date.UTC(2026, 10, 24, 2);
+    expect(epicAttention({ ...epic, endsAt: Date.UTC(2026, 10, 23) }, [open], sprints, evening)).toEqual([]);
+    expect(epicAttention({ ...epic, endsAt: Date.UTC(2026, 10, 23) }, [open], sprints, Date.UTC(2026, 10, 24, 5))).toHaveLength(1);
+  });
+
+  it("still suggests the running sprint on its last evening in Eastern time", () => {
+    expect(suggestEpicEnd([{ status: "Todo", dueAt: null, sprintStartsOn: null }], sprints, sprints[7]!.endsOn + DAY + 2 * 3_600_000)?.number).toBe(8);
+  });
+
   it("flags the day after the end date", () => {
     expect(epicAttention({ ...epic, endsAt: Date.UTC(2026, 10, 22) }, [open], sprints, NOW)).toHaveLength(1);
   });

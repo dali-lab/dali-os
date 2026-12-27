@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { Combobox, type SelectOption } from "~/components/ui/floating";
-import { OS_SELECT_TRIGGER_CLASS } from "~/components/ui/floating/styles";
 import { GALLERY_ALBUM_TITLE_MAX, parseAlbumTitle, photoCount } from "~/community/lib/gallery";
 
 export type AlbumSelection = { id?: string; title: string };
@@ -26,7 +25,7 @@ export function albumOptionsFor(hits: AlbumHit[], query: string, selected: Album
 export function newAlbumOption(query: string, hits: AlbumHit[]): SelectOption | null {
   const title = parseAlbumTitle(query);
   if (!title || hits.some((h) => h.title.toLowerCase() === title.toLowerCase())) return null;
-  return { value: `new:${title}`, label: `New album "${title}"`, icon: <Plus className="h-3.5 w-3.5" aria-hidden /> };
+  return { value: `new:${title}`, label: `New album "${title}"`, icon: <Plus className="size-icon-sm" aria-hidden /> };
 }
 
 export function AlbumCombobox({
@@ -73,7 +72,7 @@ export function AlbumCombobox({
       placeholder="Optional"
       autoFocus={autoFocus}
       emptyLabel="No albums yet. Type a name to start one."
-      className={`${OS_SELECT_TRIGGER_CLASS} w-full`}
+      className="w-full"
       onQueryChange={(q) => setQuery(q.slice(0, GALLERY_ALBUM_TITLE_MAX + 20))}
       allowCustom={(q) => newAlbumOption(q, hits)}
       onChange={(v) => {

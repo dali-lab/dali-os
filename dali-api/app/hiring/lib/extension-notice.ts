@@ -1,5 +1,6 @@
 import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
+import { unsubmittedWhere } from "./application-pipeline.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { getApplicationsGmailRefreshToken } from "~/lib/gmail-integration.server";
 import { APPLICATION_TZ, APPLICATION_TZ_LABEL } from "~/lib/timezone";
@@ -25,27 +26,11 @@ interface DraftRecipient {
   firstName: string;
 }
 
-// Recipients are applicants in this cycle who:
-//   - have an Application row (one per applicant per cycle, by unique constraint)
-//   - have at least one DomainApplication selected (i.e. they meaningfully
-//     engaged beyond just clicking "Start Application")
-//   - have no Submitted or Withdrawn status update (i.e. still a draft)
-//
-// One Application per applicant means one email per applicant regardless
-// of how many DomainApplications they have.
 async function getDraftRecipients(cycleId: string): Promise<DraftRecipient[]> {
   const applications = await prisma.application.findMany({
     where: {
-      applicationCycleId: cycleId,
-      // Skip applicants who never picked a domain — clicked Start, didn't
-      // engage. They aren't really "drafts" in any meaningful sense.
+      ...(await unsubmittedWhere({ applicationCycleId: cycleId })),
       domainApplications: { some: { selected: true } },
-      // Exclude any application that has *ever* been Submitted or Withdrawn
-      // (not just whose latest status is Submitted/Withdrawn). Defensive
-      // against future state machines that might re-enter Draft.
-      statusUpdates: {
-        none: { newStatus: { in: ["Submitted", "Withdrawn"] } },
-      },
     },
     include: {
       user: { select: { firstName: true, dartmouthEmail: true, netId: true } },

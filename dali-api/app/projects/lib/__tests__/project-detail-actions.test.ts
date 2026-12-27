@@ -44,13 +44,13 @@ const prisma = realPrisma as unknown as Record<string, Record<string, ReturnType
   $transaction: ReturnType<typeof vi.fn>;
 };
 
-function run(fields: Record<string, string | string[]>, core: boolean) {
+function run(fields: Record<string, string | string[]>, core: boolean, url = "https://dali.test/projects/p1") {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) {
     for (const item of Array.isArray(v) ? v : [v]) form.append(k, item);
   }
   return runProjectDetailAction({
-    request: new Request("https://dali.test/projects/p1", { method: "POST" }),
+    request: new Request(url, { method: "POST" }),
     projectId: "p1",
     userId: "u1",
     core,
@@ -397,5 +397,33 @@ describe("details", () => {
   it("clears blank slugs to null", async () => {
     await run({ intent: "details", githubTeamSlug: "", slackChannelName: "" }, true);
     expect(updateData()).toMatchObject({ githubTeamSlug: null, slackChannelName: null });
+  });
+});
+
+describe("where a save lands", () => {
+  const landsOn = async (fields: Record<string, string>, search: string) => {
+    const res = await run(fields, true, `https://dali.test/projects/p1${search}`);
+    return (res as Response).headers.get("Location");
+  };
+
+  it.each([
+    ["details", { intent: "details", termCount: "3" }],
+    ["description", { intent: "description", description: "New" }],
+    ["status", { intent: "status", status: "Paused" }],
+    ["visibility", { intent: "visibility" }],
+    ["recordingPolicy", { intent: "recordingPolicy" }],
+    ["header", { intent: "header", name: "Atlas", status: "Active" }],
+    ["terms", { intent: "terms", termId: "t1" }],
+    ["an empty scopesBulk", { intent: "scopesBulk" }],
+  ])("stays on the tab the form was on after %s", async (_name, fields) => {
+    expect(await landsOn(fields as Record<string, string>, "?tab=settings")).toBe("/projects/p1?tab=settings");
+  });
+
+  it("goes to the plain page from the plain page", async () => {
+    expect(await landsOn({ intent: "visibility" }, "")).toBe("/projects/p1");
+  });
+
+  it("drops setup errors that were already shown", async () => {
+    expect(await landsOn({ intent: "visibility" }, "?tab=overview&infraErrors=No+bucket")).toBe("/projects/p1?tab=overview");
   });
 });

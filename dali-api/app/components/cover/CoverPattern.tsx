@@ -215,9 +215,10 @@ export const CARD_COLORS = [
   { id: "wine", name: "Wine", hex: "var(--art-wine)" },
   { id: "slate", name: "Slate", hex: "var(--art-slate)" },
 ] as const;
+export type CardColor = (typeof CARD_COLORS)[number]["id"];
 export const cardColorHex = (id: string | null | undefined) => (CARD_COLORS.find((c) => c.id === id) ?? CARD_COLORS[0]).hex;
 
-export type ParsedCover = { id: string; card: string };
+export type ParsedCover = { id: string; card: CardColor };
 
 /** `pattern:<id>` or `pattern:<id>?c=plum`. Null for anything else (an uploaded image URL). */
 export function parseCover(url: string | null | undefined): ParsedCover | null {
@@ -225,7 +226,7 @@ export function parseCover(url: string | null | undefined): ParsedCover | null {
   const [id, query = ""] = url.slice(PREFIX.length).split("?");
   if (!id || !PATTERN_IDS.includes(id)) return null;
   const card = new URLSearchParams(query).get("c") ?? "";
-  return { id, card: CARD_COLORS.some((c) => c.id === card) ? card : CARD_COLORS[0].id };
+  return { id, card: CARD_COLORS.find((c) => c.id === card)?.id ?? CARD_COLORS[0].id };
 }
 export const buildCoverUrl = (id: string, card?: string) =>
   `${PREFIX}${id}${card && card !== CARD_COLORS[0].id ? `?c=${card}` : ""}`;

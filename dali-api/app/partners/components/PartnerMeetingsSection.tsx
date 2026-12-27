@@ -1,7 +1,9 @@
+import { formatDeadline } from "~/lib/display";
 import { useState } from "react";
 import { useOsChrome } from "~/components/os-chrome";
 import { CalendarPlus, Video } from "lucide-react";
 import { Button } from "~/components/ui/Button";
+import { Pill } from "~/components/ui/Pill";
 import type {
   PartnerMeetingGroups,
   PartnerMeetingRequestSummary,
@@ -11,14 +13,7 @@ import type {
 const TZ = "America/New_York";
 
 const fmtDateTime = (iso: string) =>
-  new Date(iso).toLocaleString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: TZ,
-  });
+  formatDeadline(iso);
 
 const PAST_SHOWN = 3;
 
@@ -29,12 +24,10 @@ function MeetingRow({ meeting, next }: { meeting: PartnerMeetingSummary; next?: 
         <div className="flex items-center gap-2">
           <span className="truncate font-medium text-foreground">{meeting.title}</span>
           {next && (
-            <span className="rounded-full bg-os-accent/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-os-accent">
-              Next
-            </span>
+            <Pill>Next</Pill>
           )}
         </div>
-        <div className="text-xs text-os-grey">
+        <div className="text-xs text-muted-foreground">
           {fmtDateTime(meeting.startTime)} · {meeting.durationMinutes} min
         </div>
       </div>
@@ -43,9 +36,9 @@ function MeetingRow({ meeting, next }: { meeting: PartnerMeetingSummary; next?: 
           href={meeting.meetingUrl}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-os-accent hover:underline"
+          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-os-accent-ink hover:underline"
         >
-          <Video className="h-3.5 w-3.5" /> Join call
+          <Video className="size-icon-sm" /> Join call
         </a>
       )}
     </li>
@@ -75,25 +68,25 @@ export function PartnerMeetingsSection({
   const empty = upcoming.length === 0 && past.length === 0 && pendingRequests.length === 0 && declinedRequests.length === 0;
 
   return (
-    <section id="meetings" className="scroll-mt-24 rounded-os-card bg-os-card p-5">
+    <section id="meetings" className="scroll-mt-24 rounded-os-card bg-card p-5 border border-border">
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className={chrome.sectionTitle}>Meetings</h2>
         {onRequest && (
-          <Button variant="secondary" size="sm" onClick={onRequest}>
-            <CalendarPlus className="h-3.5 w-3.5" /> Request a meeting
+          <Button variant="secondary" onClick={onRequest}>
+            <CalendarPlus className="size-icon-sm" /> Request a meeting
           </Button>
         )}
       </div>
-      {hint && <p className="mb-2 text-xs text-os-grey">{hint}</p>}
+      {hint && <p className="mb-2 text-xs text-muted-foreground">{hint}</p>}
       {empty ? (
-        <p className="text-sm text-os-grey">No meetings yet.</p>
+        <p className="text-sm text-muted-foreground">No meetings yet.</p>
       ) : (
-        <ul className="divide-y divide-os-container">
+        <ul className="divide-y divide-border">
           {upcoming.map((m, i) => (
             <MeetingRow key={m.id} meeting={m} next={i === 0} />
           ))}
           {pendingRequests.map((r) => (
-            <li key={r.id} className="py-2.5 text-sm text-os-grey">
+            <li key={r.id} className="py-2.5 text-sm text-muted-foreground">
               Requested for {fmtDateTime(r.startTime)}, waiting on the team
             </li>
           ))}
@@ -101,13 +94,13 @@ export function PartnerMeetingsSection({
             <li key={r.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
               <div className="min-w-0">
                 <div className="text-foreground">Request for {fmtDateTime(r.startTime)} declined</div>
-                {r.responseNote && <div className="mt-0.5 text-xs text-os-grey">{r.responseNote}</div>}
+                {r.responseNote && <div className="mt-0.5 text-xs text-muted-foreground">{r.responseNote}</div>}
               </div>
               {onRequestAnother && (
                 <button
                   type="button"
                   onClick={onRequestAnother}
-                  className="shrink-0 text-xs font-medium text-os-accent hover:underline"
+                  className="shrink-0 text-xs font-medium text-os-accent-ink hover:underline"
                 >
                   Request another time
                 </button>
@@ -123,7 +116,7 @@ export function PartnerMeetingsSection({
         <button
           type="button"
           onClick={() => setShowAllPast(true)}
-          className="mt-2 text-xs font-medium text-os-accent hover:underline"
+          className="mt-2 text-xs font-medium text-os-accent-ink hover:underline"
         >
           Show {hiddenPast} earlier {hiddenPast === 1 ? "meeting" : "meetings"}
         </button>

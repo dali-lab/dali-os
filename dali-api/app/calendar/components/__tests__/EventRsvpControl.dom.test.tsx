@@ -65,9 +65,8 @@ describe("EventRsvpControl", () => {
     fetcherForm.set("response", "tentative");
     await mount();
 
-    expect(button("Maybe").getAttribute("aria-pressed")).toBe("true");
-    expect(button("Maybe").className).toContain("bg-os-card");
-    expect(button("Going").getAttribute("aria-pressed")).toBe("false");
+    expect(button("Maybe").getAttribute("aria-checked")).toBe("true");
+    expect(button("Going").getAttribute("aria-checked")).toBe("false");
   });
 
   it("holds the buttons only while the request itself is going out", async () => {

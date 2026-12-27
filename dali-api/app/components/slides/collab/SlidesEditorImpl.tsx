@@ -1,3 +1,5 @@
+import { Spinner } from "~/components/ui/Spinner";
+import { EditorBar } from "~/components/shell/EditorBar";
 import "@blocknote/shadcn/style.css";
 import "~/components/doc/theme.css";
 import "./slide-editor.css";
@@ -8,10 +10,8 @@ import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { PresenceBar } from "~/components/collab/PresenceBar";
 import { PageBarMenuItems, PageBarPortal, PageBarTitle, pageBarTextButton } from "~/components/shell/page-bar-slot";
 import { PageTitleHeader } from "~/components/doc-chrome/PageTitleHeader";
-import { DeckPdfMenuItems } from "./PdfMenuItems";
 import { deckPdfUrl } from "~/components/slides/live/urls";
 import { Upload } from "lucide-react";
-import { Menu } from "~/components/ui/floating";
 import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
 import { ShareDialog } from "~/components/sharing/ShareDialog";
 import { Button } from "~/components/ui/Button";
@@ -23,6 +23,7 @@ import { fetchTemplate, removeTemplate, saveTemplate, type TemplateRow } from "~
 import { useTemplates } from "~/components/slides/templates/useTemplates";
 import { nameToHexColor } from "~/components/doc/collab-doc";
 import { uploadEditorImage, withUploadErrorToast, IMAGE_UPLOAD_ACCEPT } from "~/components/doc/upload";
+import { savePageMeta } from "~/components/doc/save-page-meta";
 import { slidesRoomName } from "~/collab/roomName";
 import { addFreeImage, setImageSource } from "~/components/slides/deck/freeform-ops";
 import { pasteSlides, parseSlideClipboard, sanitizeClips, serializeSlides, slidesToClips } from "~/components/slides/deck/slide-clipboard";
@@ -50,6 +51,7 @@ import type { RenderSlide } from "~/components/slides/deck/snapshot";
 import { layoutById } from "~/components/slides/deck/layouts";
 import { DECK_VERSION } from "~/components/slides/deck/model";
 import { appendSlides } from "~/components/slides/pptx/import-apply";
+import { ItemMenu } from "~/components/drive/ItemMenu";
 import { DeckDownloadItems, pptxDownloadHref } from "~/components/slides/pptx/DeckDownloadItems";
 import { takeImport } from "~/components/slides/pptx/pending-import";
 import { usePptxImport } from "~/components/slides/pptx/usePptxImport";
@@ -58,6 +60,7 @@ import { thumbnailActions } from "./actions";
 import { planDrop } from "./drop-images";
 import { actingSet, dropIndex, nextThumbSelection, slideKeyTarget, type ThumbSelection } from "./filmstrip-select";
 import { Filmstrip } from "./Filmstrip";
+import { inEditable, inModal, skipsSlideKeys } from "./gesture";
 import { zoomIn, zoomKey, zoomOut } from "./zoom";
 import { Inspector } from "./Inspector";
 import { NotesPane } from "./NotesPane";
@@ -87,8 +90,6 @@ import { useAgentTouches } from "./agent-touch";
 import { useDeckDoc, useDeckSnapshot, useDeckSync, useSlidePresence, useUndoState } from "./useDeckDoc";
 import { useIsMobile } from "~/hooks/useIsMobile";
 
-const SLIDE_KEYS_SKIP = "[contenteditable='true'], input, textarea, select, [role=menu], [role=listbox], [role=slider], [role=tablist], [role=radiogroup], [role=dialog]";
-
 function naturalSize(src: string): Promise<{ width: number; height: number } | null> {
   return new Promise((resolve) => {
     const img = new Image();
@@ -98,25 +99,7 @@ function naturalSize(src: string): Promise<{ width: number; height: number } | n
   });
 }
 
-const SYNC_LABEL = { saved: "Saved", saving: "Saving", offline: "Offline, changes will sync" } as const;
-
-function usePageSaver(pageId: string) {
-  const revalidator = useRevalidator();
-  return useCallback(
-    async (patch: { title?: string; iconEmoji?: string | null }) => {
-      await fetch(`/api/documents/${pageId}`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      revalidator.revalidate();
-    },
-    [pageId, revalidator],
-  );
-}
-
-function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canModerateComments, canManageAccess, workspaceType, collab, link, actionsSlot }: SlidesEditorProps) {
+function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canModerateComments, canManageAccess, workspaceType, workspaceId, collab, link, actionsSlot }: SlidesEditorProps) {
   const toast = useToast();
   const dialog = useDialog();
   const confirmDeleteSlides = (count: number) =>
@@ -127,8 +110,12 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
       tone: "destructive",
     });
   const revalidator = useRevalidator();
-  const savePage = usePageSaver(pageId);
   const [emoji, setEmoji] = useState(iconEmoji);
+  const savePage = async (patch: { title?: string; iconEmoji?: string | null }) => {
+    if (patch.iconEmoji !== undefined) setEmoji(patch.iconEmoji);
+    if (await savePageMeta(pageId, patch, toast)) revalidator.revalidate();
+    else if (patch.iconEmoji !== undefined) setEmoji((now) => (now === patch.iconEmoji ? emoji : now));
+  };
   const [shareOpen, setShareOpen] = useState(false);
   const deck = useDeckDoc(pageId, collab.token);
   const snap = useDeckSnapshot(deck);
@@ -268,8 +255,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
   useEffect(() => {
     if (!editable) return;
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest("[contenteditable='true'], input, textarea, select")) return;
+      if (inEditable(e.target) || inModal(e.target)) return;
       if (e.key === "Escape" && panels.focus && selectionCount === 0) return void panels.exitFocus();
       const id = shortcutFor(e);
       if (id === "undo") (e.preventDefault(), undo());
@@ -344,7 +330,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || selectionCount > 0) return;
-      if ((e.target as HTMLElement | null)?.closest?.(SLIDE_KEYS_SKIP)) return;
+      if (skipsSlideKeys(e.target)) return;
       const id = slideKeyTarget(order, currentId, e.key);
       if (!id) return;
       e.preventDefault();
@@ -544,35 +530,36 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
         iconEmoji={emoji ?? null}
         canEdit={editable}
         onRename={(name) => savePage({ title: name })}
-        onIconChange={(next) => (setEmoji(next), void savePage({ iconEmoji: next }))}
+        onIconChange={(next) => void savePage({ iconEmoji: next })}
       />
-      <DeckPdfMenuItems pageId={pageId} canExportNotes={canEdit} />
-      <DeckDownloadItems pageId={pageId} />
+      <ItemMenu
+        item={{ id: pageId, title, type: "doc", workspaceType, workspaceId }}
+        noun="deck"
+        canManage={canManageAccess}
+        copyKind="Slides"
+      />
       {editable && (
-        <PageBarMenuItems>
-          <Menu.Item icon={<Upload className="h-3.5 w-3.5" />} disabled={pptx.busy} onSelect={pptx.pick}>
-            Import slides
-          </Menu.Item>
-          <Menu.Item icon={<BookmarkPlus className="h-3.5 w-3.5" />} disabled={snap.slides.length === 0} onSelect={() => setSaving({ kind: "Deck", slides: snap.slides })}>
-            Save as template
-          </Menu.Item>
-          <Menu.Item icon={<Search className="h-3.5 w-3.5" />} onSelect={() => find.show()}>
-            Find and replace
-          </Menu.Item>
-          <Menu.Item icon={<Keyboard className="h-3.5 w-3.5" />} onSelect={() => setHelpOpen(true)}>
-            Keyboard shortcuts
-          </Menu.Item>
-        </PageBarMenuItems>
+        <PageBarMenuItems
+          items={[
+            { group: "contents", key: "find", label: "Find and replace", icon: Search, onSelect: () => find.show() },
+            { group: "contents", key: "import", label: "Import slides", icon: Upload, disabled: pptx.busy, onSelect: pptx.pick },
+            {
+              group: "contents",
+              key: "save-template",
+              label: "Save as template",
+              icon: BookmarkPlus,
+              disabled: snap.slides.length === 0,
+              onSelect: () => setSaving({ kind: "Deck", slides: snap.slides }),
+            },
+            { group: "contents", key: "shortcuts", label: "Keyboard shortcuts", icon: Keyboard, onSelect: () => setHelpOpen(true) },
+          ]}
+        />
       )}
-      <PageBarPortal slot="status">
-        <div className="flex items-center gap-1 text-[13px] text-os-muted" aria-live="polite">
-          {SYNC_LABEL[syncState]}
-        </div>
-      </PageBarPortal>
+      <DeckDownloadItems pageId={pageId} canExportNotes={canEdit} />
       <PageBarPortal slot="presence">
         <PresenceBar />
       </PageBarPortal>
-      <PageBarPortal slot="actions">
+      <EditorBar save={syncState}>
         {canComment && (
           <button
             type="button"
@@ -581,13 +568,13 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
             aria-label={commentsOpen ? "Hide comments" : "Show comments"}
             className={pageBarTextButton(commentsOpen)}
           >
-            <MessageSquare className="h-4 w-4" aria-hidden />
+            <MessageSquare className="size-icon" aria-hidden />
             <span className="hidden sm:inline">Comments</span>
           </button>
         )}
         {canManageAccess && <PageBarShareButton onClick={() => setShareOpen(true)} />}
-        {typeof actionsSlot === "function" ? actionsSlot({ currentSlideId: current?.id ?? null }) : actionsSlot}
-      </PageBarPortal>
+        {typeof actionsSlot === "function" ? actionsSlot({ currentSlideId: current?.id ?? null, empty: synced && known !== null && snap.slides.length === 0 }) : actionsSlot}
+      </EditorBar>
       {canManageAccess && (
         <ShareDialog page={{ id: pageId, title, workspaceType }} open={shareOpen} onClose={() => setShareOpen(false)} onChanged={() => revalidator.revalidate()} />
       )}
@@ -598,7 +585,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
     return (
       <>
         {pageBar}
-        <div className="flex min-h-0 flex-1 items-center justify-center text-sm text-muted-foreground">Loading deck…</div>
+        <div className="flex min-h-0 flex-1 items-center justify-center"><Spinner label="Loading the deck" size="lg" /></div>
       </>
     );
   }
@@ -625,7 +612,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
   const notes = current ? notesFragment(deck.doc, current.id) : null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-os-card bg-os-card">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-os-card bg-card border border-border">
       {pageBar}
       <EditorToolbar canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onAdd={add} onInsert={insertItem} library={slideLibrary} armed={freeform.armed} themeId={snap.themeId} currentLayoutId={current?.layoutId ?? null} grid={gridOpen} onGrid={() => setGridOpen((g) => !g)} inspectorHidden={!showInspector} onToggleInspector={mobile ? () => toggleMobilePanel("inspector") : panels.toggleInspector} focus={!mobile && panels.focus} onExitFocus={panels.exitFocus} slidesOpen={showFilmstrip} onToggleSlides={mobile ? () => toggleMobilePanel("slides") : undefined} />
       <div className="flex min-h-0 flex-1 max-md:relative">
@@ -647,7 +634,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
           onDelete={remove}
           onMove={onMoveSlides}
         />}
-        <div className="relative flex min-w-0 flex-1 flex-col">
+        <div className="relative flex min-w-0 flex-1 flex-col bg-page">
           {find.open && <FindBar find={find} />}
           {gridOpen ? (
             <GridView
@@ -681,7 +668,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
             ) : deletedHere ? (
               <DeletedSlideNotice by={snap.deletedBy[selectedId!] ?? null} onRestore={() => undeleteSlide(deck.doc, selectedId!)} />
             ) : (
-              <EmptyState art="blank-slide" title="No slides yet" actions={<Button size="sm" onClick={() => add("title")}>New slide</Button>}>Slides added to this deck show up here and in the strip.</EmptyState>
+              <EmptyState art="blank-slide" title="No slides yet" actions={<Button onClick={() => add("title")}>New slide</Button>}>Slides added to this deck show up here and in the strip.</EmptyState>
             )}
           </div>
           )}

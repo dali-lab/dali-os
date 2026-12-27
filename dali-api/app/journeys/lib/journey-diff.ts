@@ -63,3 +63,56 @@ export function describeChanges(prev: JourneyContent | null, next: JourneyConten
   if (!sameContent(kept(prev), kept(next))) out.push("Reordered the modules");
   return out;
 }
+
+export interface DraftChanges {
+  added: { id: string; title: string }[];
+  edited: { id: string; title: string }[];
+  removed: { id: string; title: string }[];
+  /** Changes to the journey around its modules, as short phrases. */
+  other: string[];
+}
+
+const asLearnersGetIt = (m: JourneyModule, gone: ReadonlySet<string>) => ({
+  ...m,
+  position: null,
+  dependsOn: m.dependsOn.filter((id) => !gone.has(id)).sort(),
+  deck: m.deck && { pageId: m.deck.pageId },
+});
+
+/** What publishing would change, by module. `staleDecks` are live modules whose Drive deck changed since. */
+export function draftChanges(live: JourneyContent, draft: JourneyContent, staleDecks: readonly string[] = []): DraftChanges {
+  const name = (m: JourneyModule) => ({ id: m.id, title: moduleTitle(m) });
+  const before = new Map(live.modules.map((m) => [m.id, m]));
+  const after = new Set(draft.modules.map((m) => m.id));
+  const gone = new Set(live.modules.filter((m) => !after.has(m.id)).map((m) => m.id));
+  const kept = draft.modules.filter((m) => before.has(m.id));
+  const other: string[] = [];
+  if (live.title !== draft.title) other.push("Name");
+  if (live.description !== draft.description) other.push("Description");
+  if (Boolean(live.recommended) !== Boolean(draft.recommended)) other.push(draft.recommended ? "Now recommended" : "No longer recommended");
+  if (!sameContent(live.modules.filter((m) => after.has(m.id)).map((m) => m.id), kept.map((m) => m.id))) other.push("Module order");
+  if (kept.some((m) => !sameContent(m.position, before.get(m.id)!.position))) other.push("Map layout");
+  return {
+    added: draft.modules.filter((m) => !before.has(m.id)).map(name),
+    edited: kept
+      .filter((m) => staleDecks.includes(m.id) || !sameContent(asLearnersGetIt(m, gone), asLearnersGetIt(before.get(m.id)!, gone)))
+      .map(name),
+    removed: live.modules.filter((m) => gone.has(m.id)).map(name),
+    other,
+  };
+}
+
+export function countChanges(c: DraftChanges): number {
+  return c.added.length + c.edited.length + c.removed.length + c.other.length;
+}
+
+/** "1 module added, 1 edited and 1 removed" */
+export function sayChanges(c: DraftChanges): string {
+  const parts: string[] = [];
+  const say = (n: number, verb: string) => n && parts.push(parts.length ? `${n} ${verb}` : `${plural(n, "module")} ${verb}`);
+  say(c.added.length, "added");
+  say(c.edited.length, "edited");
+  say(c.removed.length, "removed");
+  if (c.other.length) parts.push(`${plural(c.other.length, "change")} to the journey itself`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? "");
+}

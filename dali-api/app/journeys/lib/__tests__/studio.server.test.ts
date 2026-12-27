@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
   onboardingJourney: { findUnique: vi.fn(), findMany: vi.fn() },
+  onboardingJourneyProgress: { findMany: vi.fn(async () => []) },
+  onboardingJourneyVersion: { findMany: vi.fn(async () => []) },
   onboardingLabSubmission: {
     findUnique: vi.fn(),
     findMany: vi.fn(),
@@ -9,7 +11,6 @@ const db = vi.hoisted(() => ({
     upsert: vi.fn(),
     update: vi.fn(),
     deleteMany: vi.fn(),
-    count: vi.fn(),
   },
   user: { findUnique: vi.fn(async () => ({ firstName: "Ana", lastName: "Torres" })) },
   $transaction: vi.fn(),
@@ -30,7 +31,7 @@ vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 
 import { emit } from "~/lib/events/emit.server";
-import { countReviews, labApproved, listReviewedPage, listReviewIds, listWaitingReviews, loadReviewEntries, loadReviewEntry, REVIEWED_PAGE_SIZE, resetMyWork, reviewSubmission, saveMyWork, submitMyWork } from "../studio.server";
+import { countReviews, countWaitingReviews, labApproved, listReviewedPage, listReviewIds, listWaitingReviews, loadReviewEntries, loadReviewEntry, REVIEWED_PAGE_SIZE, resetMyWork, reviewSubmission, saveMyWork, submitMyWork } from "../studio.server";
 import type { JourneyViewer } from "../journeys.server";
 import type { StudioLab } from "../studio-types";
 import { mod } from "./fixtures";
@@ -290,11 +291,16 @@ describe("queue and approval", () => {
     expect(await loadReviewEntry(mentor, "nope")).toBeNull();
   });
 
-  it("counts waiting and reviewed work from the database, not from loaded rows", async () => {
-    db.onboardingLabSubmission.count.mockResolvedValueOnce(412).mockResolvedValueOnce(97);
-    expect(await countReviews(mentor)).toEqual({ waiting: 412, reviewed: 97 });
-    const wheres = db.onboardingLabSubmission.count.mock.calls.map((c) => c[0].where.status);
-    expect(wheres).toEqual(["Submitted", { in: ["Approved", "ChangesRequested"] }]);
+  it("counts the waiting and reviewed work the lists show, not work whose lab is gone", async () => {
+    const published = { title: "J", description: "", modules: [mod("m1", [], { studio })] };
+    db.onboardingJourney.findMany.mockResolvedValue([{ id: "j1", published }]);
+    db.onboardingLabSubmission.findMany.mockImplementation(async ({ where }: { where: { status: unknown } }) =>
+      where.status === "Submitted"
+        ? [{ id: "w1", moduleId: "m1", journeyId: "j1" }, { id: "w2", moduleId: "gone", journeyId: "j1" }]
+        : [{ id: "r1", moduleId: "m1", journeyId: "j1" }, { id: "r2", moduleId: "m1", journeyId: "j1" }],
+    );
+    expect(await countReviews(mentor)).toEqual({ waiting: 1, reviewed: 2 });
+    expect(await countWaitingReviews(mentor)).toBe(1);
   });
 
   it("pushes the status filter into the query so it runs before the limit", async () => {

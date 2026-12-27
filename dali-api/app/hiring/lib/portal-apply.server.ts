@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -9,11 +10,11 @@ import { listWaitlistedApplications } from "~/hiring/lib/continued-interest.serv
 import { loadOfferedStartTerms, offersStartTermChoice } from "~/hiring/lib/start-terms.server";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
 import { applicantDeadline, domainCloseDate } from "~/hiring/lib/domain-windows";
-import { closedDomainIdSet, frozenSelection } from "~/hiring/lib/application-lock.server";
+import { isReopenedDraft } from "~/hiring/lib/application-pipeline-filter";
+import { closedDomainIdSet, frozenSelection, lockedDomainIdSet } from "~/hiring/lib/application-lock.server";
 import type { Question } from "~/types";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { normalizeQuestionBodies } from "~/lib/question-blocks.server";
-import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 
 
 type ResolvedApplyCycle =
@@ -41,7 +42,7 @@ async function pastStudentsCycleName(cycleId: string): Promise<string | null> {
   return cycle?.applicants === "Students" && status && status !== "Draft" ? cycle.name : null;
 }
 
-function isOpenStudentsCycle(cycle: ActiveCycle): boolean {
+export function isOpenStudentsCycle(cycle: ActiveCycle): boolean {
   return cycle.applicants === "Students" && cycle.currentStatus === "Open";
 }
 
@@ -76,7 +77,7 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
       choose: resolved.choices.map((c) => ({
         id: c.id,
         name: c.name,
-        closesOn: c.closeDate ? formatInTimeZone(c.closeDate, APPLICATION_TZ, { month: "short", day: "numeric" }) : null,
+        closesOn: c.closeDate ? formatDateShort(c.closeDate) : null,
         href: applicantPortalPath("Students", c.id),
       })),
     };
@@ -118,7 +119,7 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
       applicationCycleId: active.id,
     },
     include: {
-      statusUpdates: { orderBy: { createdAt: "desc" }, take: 1 },
+      statusUpdates: { orderBy: { createdAt: "desc" } },
       applicationFormVersion: { select: { questions: true, intro: true } },
       domainApplications: {
         include: {
@@ -135,13 +136,10 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
 
   const closedDomainIds = closedDomainIdSet(cycle.domains, cycle);
   const selectedDas = (draft?.domainApplications ?? [])
-    .filter(da => da.selected)
-    .map(da => ({ id: da.id, domainId: da.domainId }));
+    .filter(da => da.selected);
+  const lockedDomainIds = lockedDomainIdSet(closedDomainIds, draft?.domainApplications ?? []);
   const { generalFrozen } = frozenSelection(closedDomainIds, selectedDas);
-  const closedSelectedDomainIds = selectedDas
-    .filter(da => closedDomainIds.has(da.domainId))
-    .map(da => da.domainId);
-  const deadline = applicantDeadline(cycle.domains, cycle, selectedDas.map(da => da.domainId));
+  const deadline = applicantDeadline(cycle.domains, cycle, selectedDas.filter(da => !da.closureReason).map(da => da.domainId));
 
   const continuedDas = (draft?.domainApplications ?? []).filter(da => da.continuedFromId);
   const pinnedGeneral = generalFrozen ? draft?.applicationFormVersion : null;
@@ -153,7 +151,7 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
   );
   const frozenPinByDomain = new Map(
     (draft?.domainApplications ?? [])
-      .filter(da => da.selected && closedDomainIds.has(da.domainId) && !da.continuedFromId && da.challengeFormVersion)
+      .filter(da => da.selected && lockedDomainIds.has(da.domainId) && !da.continuedFromId && da.challengeFormVersion)
       .map(da => [da.domainId, da.challengeFormVersion!]),
   );
 
@@ -162,7 +160,7 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
     ? await loadHiringForm(cycle.continuedInterestFormId, auth.user.sub)
     : null;
   const waitlistedApplications = continuedInterestForm
-    ? await listWaitlistedApplications(auth.user.sub, active.id)
+    ? (await listWaitlistedApplications(auth.user.sub, active.id)).filter(o => !lockedDomainIds.has(o.domainId))
     : [];
 
   const domains = cycle.domains.map(dac => {
@@ -223,7 +221,6 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
       generalDescription,
       domains,
       generalFrozen,
-      closedSelectedDomainIds,
       deadline: deadline ? deadline.toISOString() : null,
       startTermOptions,
       waitlistedApplications,
@@ -245,6 +242,7 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
       formKey: continuedDas.map(da => `${da.domainId}:${da.continuedFromId}`).join(","),
       isAlreadySubmitted: draftStatus === "Submitted",
       isWithdrawn: draftStatus === "Withdrawn",
+      isReopened: isReopenedDraft(draft?.statusUpdates ?? []),
       draft: draft
         ? {
             id: draft.id,
@@ -259,6 +257,7 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
               challengeVersionId: pickerId(da),
               answers: da.answers as Record<string, string>,
               submittedAt: da.submittedAt ? da.submittedAt.toISOString() : null,
+              closureReason: da.closureReason,
             })),
           }
         : null,

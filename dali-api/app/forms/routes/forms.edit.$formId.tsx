@@ -20,6 +20,7 @@ import {
   unlinkHiringForm,
 } from "~/forms/lib/form-links.server";
 import { FormDetail } from "~/forms/components/FormDetail";
+import { currentTabSearch, formViewOf } from "~/forms/components/ResultsControls";
 import { parsePageParam } from "~/lib/pagination";
 import { loadVersionResponses } from "~/forms/lib/version-responses.server";
 import {
@@ -106,8 +107,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return Response.json({ list: await loadTrackerList(params.formId) });
   }
 
+  const currentTab = currentTabSearch(url.searchParams);
+  if (currentTab) return redirect(`${url.pathname.replace(/\.data$/, "")}${currentTab}`);
+
   const form = await loadFormForEdit(params.formId);
-  if (!form) return redirect("/drive?type=form");
+  if (!form) return redirect("/drive?notice=form-gone");
   // Terms for term-scoped reference questions (e.g. projects active in a
   // chosen term). Newest first so the most likely choices are at the top.
   const [terms, projects, usages, hiringLinks, driveCrumbs] =
@@ -130,16 +134,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // hidden — access is governed by that feature, not the Form.
   const managing = managingUsage(usages);
 
-  // Results are per version: `?view=results&version=N` loads that version's
-  // responses (the latest when N is omitted).
+  // Results are per version: `?tab=summary&version=N`, the latest when N is omitted.
+  const tab = formViewOf(url.searchParams);
   const resultsVersion =
-    url.searchParams.get("view") === "results"
+    tab === "summary" || tab === "responses"
       ? (form.versions.find(
           (v) => String(v.versionNumber) === url.searchParams.get("version"),
         ) ?? form.versions[form.versions.length - 1])
       : undefined;
-  const summaryActive =
-    resultsVersion != null && url.searchParams.get("show") !== "responses";
+  const summaryActive = resultsVersion != null && tab === "summary";
   const answers = resultsVersion
     ? parseAnswerFilters(url.searchParams, resultsVersion.questions)
     : [];
@@ -175,11 +178,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     managing,
     hiringLinks,
     driveCrumbs,
-    page: { workspaceType: form.workspaceType },
+    page: { workspaceType: form.workspaceType, workspaceId: form.workspaceId },
     // Session cookie forwarded to the client so FormBuilderTab can authenticate
     // its Hocuspocus connection for the form's structured collab room.
     collabToken: await getCollabToken(request),
   };
+}
+
+function isEmptyQuestionList(raw: FormDataEntryValue | null): boolean {
+  const parsed = parseFormDataJson(raw);
+  return Array.isArray(parsed) && parsed.length === 0;
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -277,6 +285,15 @@ export async function action({ request, params }: Route.ActionArgs) {
     });
     if ("error" in sent) return Response.json({ error: sent.error }, { status: sent.status });
     return sent;
+  }
+
+  if (intent === "save-draft" && isEmptyQuestionList(formData.get("questions"))) {
+    const form = await prisma.form.findUnique({
+      where: { id: params.formId },
+      select: { draftQuestions: true, _count: { select: { versions: true } } },
+    });
+    // An open builder reports no questions when someone else discards the draft.
+    if (form && form.draftQuestions === null && form._count.versions > 0) return { ok: true };
   }
 
   const result = await runFormsAction(formData, auth.user.sub, request);

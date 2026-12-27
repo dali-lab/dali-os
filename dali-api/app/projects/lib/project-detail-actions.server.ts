@@ -35,7 +35,12 @@ export type ProjectActionContext = {
 
 type ProjectActionHandler = (ctx: ProjectActionContext) => Promise<ProjectActionResult>;
 
-const back = (projectId: string) => redirect(`/projects/${projectId}`);
+function back(request: Request, projectId: string) {
+  const params = new URL(request.url).searchParams;
+  params.delete("infraErrors");
+  const search = params.toString();
+  return redirect(`/projects/${projectId}${search && `?${search}`}`);
+}
 
 const pi: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
   if (!core) return { error: "Only Core can set the project PI." };
@@ -48,7 +53,7 @@ const pi: ProjectActionHandler = async ({ request, projectId, userId, core, form
   if (!(await setTermPi({ projectId, termId, piUserId, actorId: userId, request }))) {
     return { error: "That project is not active in that term." };
   }
-  return back(projectId);
+  return back(request, projectId);
 };
 
 const infraConfig: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
@@ -67,7 +72,7 @@ const partnerIntent: ProjectActionHandler = async ({ request, projectId, userId,
     const partnerOrgId = (form.get("partnerOrgId") as string | null) ?? "";
     if (!partnerOrgId) return { error: "Select an organization." };
     const result = await linkProjectPartner({ projectId, partnerOrgId }, actor);
-    return "error" in result ? result : back(projectId);
+    return "error" in result ? result : back(request, projectId);
   }
   const projectPartnerId = (form.get("projectPartnerId") as string | null) ?? "";
   const existing = await prisma.projectPartner.findFirst({
@@ -80,10 +85,10 @@ const partnerIntent: ProjectActionHandler = async ({ request, projectId, userId,
       { projectPartnerId, startedAt: existing.startedAt, endedAt: new Date() },
       actor,
     );
-    return "error" in result ? result : back(projectId);
+    return "error" in result ? result : back(request, projectId);
   }
   const result = await unlinkProjectPartner(projectPartnerId, actor);
-  return "error" in result ? result : back(projectId);
+  return "error" in result ? result : back(request, projectId);
 };
 
 const chartString: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
@@ -145,13 +150,13 @@ const header: ProjectActionHandler = async ({ request, projectId, userId, core, 
   if (core && form.get("hasDomains") === "1") {
     await replaceProjectDomains(projectId, form.getAll("domainId").map(String), userId, request);
   }
-  return back(projectId);
+  return back(request, projectId);
 };
 
 const description: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
   const value = (form.get("description") as string | null) ?? "";
   await updateProjectSettings({ projectId, actorId: userId, request, isCore: core, patch: { description: value } });
-  return back(projectId);
+  return back(request, projectId);
 };
 
 const updateImage: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
@@ -163,7 +168,7 @@ const updateImage: ProjectActionHandler = async ({ request, projectId, userId, c
     if (err instanceof BadRequestError) return { error: err.message };
     throw err;
   }
-  return back(projectId);
+  return back(request, projectId);
 };
 
 const status: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
@@ -172,7 +177,7 @@ const status: ProjectActionHandler = async ({ request, projectId, userId, core, 
     return { error: "Invalid status." };
   }
   await updateProjectSettings({ projectId, actorId: userId, request, isCore: core, patch: { status: value } });
-  return back(projectId);
+  return back(request, projectId);
 };
 
 const visibility: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
@@ -183,7 +188,7 @@ const visibility: ProjectActionHandler = async ({ request, projectId, userId, co
     isCore: core,
     patch: { isPrivate: form.get("isPrivate") === "on" },
   });
-  return back(projectId);
+  return back(request, projectId);
 };
 
 const recordingPolicy: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
@@ -194,7 +199,7 @@ const recordingPolicy: ProjectActionHandler = async ({ request, projectId, userI
     isCore: core,
     patch: { recordingPolicy: form.get("recordingAllowed") === "on" ? "Allowed" : "Disabled" },
   });
-  return back(projectId);
+  return back(request, projectId);
 };
 
 const scopesBulk: ProjectActionHandler = async ({ request, projectId, userId, form }) => {
@@ -206,19 +211,19 @@ const scopesBulk: ProjectActionHandler = async ({ request, projectId, userId, fo
     if (!domainId || !termId) continue;
     writes.push({ domainId, termId, scope: String(value).trim() });
   }
-  if (writes.length === 0) return back(projectId);
+  if (writes.length === 0) return back(request, projectId);
   await setProjectDomainScopes(projectId, writes, userId, request);
-  return back(projectId);
+  return back(request, projectId);
 };
 
 const domains: ProjectActionHandler = async ({ request, projectId, userId, form }) => {
   await replaceProjectDomains(projectId, form.getAll("domainId").map(String), userId, request);
-  return back(projectId);
+  return back(request, projectId);
 };
 
 const terms: ProjectActionHandler = async ({ request, projectId, userId, form }) => {
   await replaceProjectTerms(projectId, form.getAll("termId").map(String), userId, request);
-  return back(projectId);
+  return back(request, projectId);
 };
 
 const CORE_ONLY_DETAIL_FIELDS = ["calendarEmail", "repoUrls", "githubTeamSlug", "slackChannelName"];
@@ -253,7 +258,7 @@ const details: ProjectActionHandler = async ({ request, projectId, userId, core,
     if (err instanceof BadRequestError) return { error: err.message };
     throw err;
   }
-  return back(projectId);
+  return back(request, projectId);
 };
 
 export const PROJECT_DETAIL_ACTIONS: Record<string, ProjectActionHandler> = {

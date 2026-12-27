@@ -379,6 +379,7 @@ describe("views", () => {
         "kind",
         "locationKind",
         "locationText",
+        "maxDaysAhead",
         "seats",
         "slug",
         "title",

@@ -11,7 +11,7 @@ describe("MentorshipGridEmpty", () => {
 
   it("shows search art when a query hides every mentor", () => {
     const html = renderToStaticMarkup(<MentorshipGridEmpty termSelected hasMentors query="  ada " />);
-    expect(html).toContain('data-empty-state-art="search"');
+    expect(html).toContain("data-no-results");
     expect(html).toContain("No pairs match");
     expect(html).toContain("match &quot;ada&quot;");
   });

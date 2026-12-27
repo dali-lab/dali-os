@@ -23,16 +23,14 @@ describe("SearchInput leading slot", () => {
 describe("SearchInput variants", () => {
   const html = (props: Record<string, unknown>) => renderToStaticMarkup(createElement(SearchInput, props));
 
-  it("keeps the card surface by default", () => {
-    expect(html({})).toContain("bg-card");
-    expect(html({})).toContain("h-9");
+  it("is the shared field at toolbar height by default", () => {
+    expect(html({})).toContain("os-input--field");
+    expect(html({})).toContain("os-input--sm");
   });
 
   it("bare drops the card surface, border and ring", () => {
     const out = html({ variant: "bare" });
-    expect(out).not.toContain("bg-card");
-    expect(out).not.toContain("border-border");
-    expect(out).not.toContain("ring-2");
+    expect(out).not.toContain("os-input");
     expect(out).toContain("bg-transparent");
   });
 

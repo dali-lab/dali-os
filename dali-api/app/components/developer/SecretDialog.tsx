@@ -17,7 +17,7 @@ export function SecretDialog({
 }) {
   const titleId = useId();
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-[420px]")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("small")}>
       <ModalHeader titleId={titleId} title={title} subtitle={subtitle} onClose={onClose} hideClose />
       <CopyField value={secret} label="Signing secret" />
       <div className="mt-6 flex justify-end">

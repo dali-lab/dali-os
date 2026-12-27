@@ -407,7 +407,7 @@ describe("ceOfferingsForTerm", () => {
       { offeringId: "o2", offeringTitle: "Portfolio", offeringType: "Workshop", firstSessionId: "s3" },
     ]);
     expect(mockPrisma.educationSession.findMany.mock.calls[0][0]).toMatchObject({
-      where: { datetime: { gte: start, lte: end }, offering: { type: { in: ["Workshop", "Miniseries"] } } },
+      where: { datetime: { gte: start, lt: new Date("2026-12-13T05:00:00Z") }, offering: { type: { in: ["Workshop", "Miniseries"] } } },
       orderBy: { datetime: "asc" },
     });
   });
@@ -445,6 +445,14 @@ describe("submitReflection", () => {
     mockPrisma.term.findUnique.mockResolvedValue({ id: "term-26F", endDate: new Date("2026-11-01") });
     expect(await submitReflection(base)).toMatchObject({ status: 400 });
     expect(mockPrisma.cEReflection.upsert).not.toHaveBeenCalled();
+  });
+
+  it("stays open through the last day of term in Eastern time", async () => {
+    mockPrisma.term.findUnique.mockResolvedValue({ id: "term-26F", endDate: new Date("2026-11-25") });
+    const at = (now: string) => submitReflection({ ...base, now: new Date(now) });
+    expect(await at("2026-11-25T02:00:00Z")).toEqual({ ok: true });
+    expect(await at("2026-11-26T04:00:00Z")).toEqual({ ok: true });
+    expect(await at("2026-11-26T06:00:00Z")).toMatchObject({ status: 400 });
   });
 
   it("rejects an offering the member has no workshop or miniseries credit for that term", async () => {

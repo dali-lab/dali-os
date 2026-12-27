@@ -37,6 +37,18 @@ describe("buildApplicationTimeline", () => {
     ]);
   });
 
+  it("calls a draft after a withdrawal a reopening", () => {
+    const entries = buildApplicationTimeline({
+      statusUpdates: ["Submitted", "Withdrawn", "Draft", "Submitted"].map((newStatus, i) => ({ newStatus, createdAt: at(`0${i + 1}`) })),
+    });
+    expect(entries.map((e) => e.label)).toEqual([
+      "Application submitted",
+      "Application withdrawn",
+      "Application reopened",
+      "Application submitted",
+    ]);
+  });
+
   it("labels a delib entry with its column and marks it lead-only", () => {
     const [entry] = buildApplicationTimeline({
       delibs: [
@@ -76,7 +88,7 @@ describe("buildApplicationTimeline", () => {
     expect(entry).toMatchObject({
       label: "Waitlisted #3",
       badge: "Finalized",
-      tone: "warning",
+      tone: "waiting",
       detail: "Moved without delibs.",
       by: "Sophie Park",
       leadsOnly: true,

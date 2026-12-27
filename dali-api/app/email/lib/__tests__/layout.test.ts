@@ -130,8 +130,8 @@ describe("renderEmailDocument content", () => {
 describe("renderEmailDocument dark mode", () => {
   it("darkens the tint in clients that honour dark mode and in Outlook.com", () => {
     const html = render();
-    expect(html).toContain('.mf-tint:not([class^="x_"]) { background:#26262f !important;');
-    expect(html).toContain("[data-ogsc] .mf-tint { background:#26262f !important; }");
+    expect(html).toContain('.mf-tint:not([class^="x_"]) { background:#22262e !important;');
+    expect(html).toContain("[data-ogsc] .mf-tint { background:#22262e !important; }");
   });
 });
 
@@ -173,7 +173,8 @@ describe("renderEmailDocument footers", () => {
       const html = render({ footer });
       expect(html).toContain("DALI Lab");
       expect(html).toContain("Dartmouth College &middot; Hanover, NH");
-      expect(html).toMatch(new RegExp(`<img src="${BASE.replace(/[.]/g, "\\.")}/email-blocks/\\d+\\.png" width="39" height="39" alt=""`));
+      const [, block] = html.split(`<img src="${BASE}/email-blocks/`);
+      expect(block).toMatch(/^\d+\.png" width="39" height="39" alt=""/);
     }
   });
 

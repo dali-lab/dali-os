@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { Select } from "~/components/ui/floating";
@@ -163,7 +164,7 @@ export function PairingReviewPanel({
   const loading = !loadedOnce || rosterLoading;
 
   if (loading && groups.length === 0) {
-    return <p className="text-sm text-muted-foreground">Loading pairings…</p>;
+    return <SkeletonRows rows={4} label="Loading pairings" />;
   }
 
   if (groups.length === 0) {
@@ -185,7 +186,7 @@ export function PairingReviewPanel({
             </h3>
             {noMentor && (
               <p className="flex items-center gap-1.5 text-xs text-os-amber">
-                <TriangleAlert className="h-3.5 w-3.5" aria-hidden />
+                <TriangleAlert className="size-icon-sm" aria-hidden />
                 No mentor in this domain. Flag one on the board or staff a P3.
               </p>
             )}
@@ -202,7 +203,7 @@ export function PairingReviewPanel({
                     </span>
                     <div className="flex items-center gap-2">
                       {current?.manual && (
-                        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           manual
                         </span>
                       )}
@@ -211,7 +212,7 @@ export function PairingReviewPanel({
                         value={current?.mentor.id ?? UNPAIRED}
                         onChange={(v) => onSelect(group, mentee, current, v)}
                         options={mentorOptions(group, current)}
-                        buttonClassName="min-w-[12rem] text-xs"
+                        buttonClassName="min-w-[12rem]"
                         disabled={busy || group.mentors.length === 0}
                       />
                     </div>

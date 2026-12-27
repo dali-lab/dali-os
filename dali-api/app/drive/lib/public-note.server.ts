@@ -1,8 +1,8 @@
+import { APPLICATION_TZ, formatDateShortInZone } from "~/lib/timezone";
 import { standaloneNoteTitle } from "~/components/notebooks/note-trail";
 import { prisma } from "~/lib/db.server";
 import { PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
 import { isPublicDoc } from "~/lib/public-doc.server";
-import { formatDateShort } from "~/lib/display";
 import { normalizePageTypography } from "~/drive/lib/page-typography";
 import { previewBlocks } from "~/drive/lib/note-preview";
 import type { NotePreview } from "~/drive/lib/note-preview-image.server";
@@ -30,7 +30,7 @@ export async function loadNotePreview(page: NotePreviewPage) {
   const typography = normalizePageTypography(page.typography);
   const preview: NotePreview = {
     title: standaloneNoteTitle(page),
-    date: page.meetingOccurrenceStart ? formatDateShort(page.meetingOccurrenceStart) : null,
+    date: page.meetingOccurrenceStart ? formatDateShortInZone(page.meetingOccurrenceStart, APPLICATION_TZ) : null,
     blocks: previewBlocks(blocks),
     typography,
   };

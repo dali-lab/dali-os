@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { driveFilterState, pickedTerm, pickedType } from "~/components/drive/DriveFilters";
+import { driveFilterState, pickedType } from "~/components/drive/DriveFilters";
 
 describe("driveFilterState", () => {
   it("has no filters when type is all and no tags are picked", () => {
@@ -25,20 +25,5 @@ describe("pickedType", () => {
 
   it("keeps the only value when nothing else was added", () => {
     expect(pickedType(["doc"], "doc")).toBe("doc");
-  });
-});
-
-describe("term filter", () => {
-  it("shows the selected term as a filter and none for all terms", () => {
-    expect(driveFilterState("all", [], "t26s")).toEqual([{ columnKey: "term", values: ["t26s"] }]);
-    expect(driveFilterState("all", [], "all")).toEqual([]);
-  });
-
-  it("shows every term when the term pill is removed", () => {
-    expect(pickedTerm([], "t26s")).toBe("all");
-  });
-
-  it("keeps the newest term when a second is picked", () => {
-    expect(pickedTerm(["t26s", "t25f"], "t26s")).toBe("t25f");
   });
 });

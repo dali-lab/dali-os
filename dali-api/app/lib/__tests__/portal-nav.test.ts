@@ -16,6 +16,12 @@ describe("isPortalNavActive", () => {
     expect(isPortalNavActive("/portal/calendar", row("Home"))).toBe(false);
   });
 
+  it("lights Home on the pages Home says it owns", () => {
+    const home = { ...row("Home"), matches: ["/portal/projects"] };
+    expect(isPortalNavActive("/portal/projects/p1", home)).toBe(true);
+    expect(isPortalNavActive("/portal/education", home)).toBe(false);
+  });
+
   it("keeps a row active on its own sub-paths", () => {
     expect(isPortalNavActive("/portal/education/abc/hub", row("Education"))).toBe(true);
     expect(isPortalNavActive("/portal/calendar?view=week", row("Calendar"))).toBe(true);

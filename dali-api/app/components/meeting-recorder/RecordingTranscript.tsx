@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { Combobox, type SelectOption } from "~/components/ui/floating";
-import { useSelectTriggerClass } from "~/components/ui/floating/os-styles";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { buttonClasses } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
@@ -61,7 +60,7 @@ export function RecordingTranscript({ rec }: { rec: UseMeetingRecording }) {
         placeholder="Search transcript"
         aria-label="Search transcript"
       />
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-xl bg-os-well px-3 py-2 text-sm leading-relaxed">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-xl bg-popover px-3 py-2 text-sm leading-relaxed border border-border">
         {filtered.length === 0 ? (
           <p className="text-muted-foreground">No lines match.</p>
         ) : (
@@ -73,8 +72,8 @@ export function RecordingTranscript({ rec }: { rec: UseMeetingRecording }) {
               data-testid="transcript-line"
               style={{ animationDelay: `${Math.min(i, 8) * 25}ms` }}
               className={cn(
-                "os-enter-rise -mx-1 rounded px-1 py-1.5 text-foreground",
-                l === highlightedLine && "bg-os-accent/15",
+                "os-enter-rise -mx-1 rounded-md px-1 py-1.5 text-foreground",
+                l === highlightedLine && "bg-os-accent-ink/15",
               )}
             >
               <p
@@ -96,7 +95,6 @@ export function RecordingTranscript({ rec }: { rec: UseMeetingRecording }) {
 }
 
 function SpeakerChip({ speakerKey, rec }: { speakerKey: string; rec: UseMeetingRecording }) {
-  const triggerClass = useSelectTriggerClass();
   const line = rec.lines.find((l) => l.speaker === speakerKey);
   const label = line ? speakerLabelFor(line, rec.speakerCounts, rec.speakers, rec.roster, rec.speakerNames) : speakerKey;
   const lineCount = lineCountFor(rec.lines, speakerKey);
@@ -106,7 +104,7 @@ function SpeakerChip({ speakerKey, rec }: { speakerKey: string; rec: UseMeetingR
 
   if (!rec.canEdit) {
     return (
-      <span className="rounded-full bg-os-container px-2 py-0.5 text-xs">
+      <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
         {label} · {lineCountLabel(lineCount)}
       </span>
     );
@@ -173,9 +171,9 @@ function SpeakerChip({ speakerKey, rec }: { speakerKey: string; rec: UseMeetingR
           placeholder={label}
           ariaLabel={`Rename ${label}`}
           emptyLabel={isSearchableQuery(query) ? "No matches" : "Type to search lab members"}
-          className={triggerClass}
+          className="w-full"
         />
-        <span className="text-[11px] text-muted-foreground">{lineCountLabel(lineCount)}</span>
+        <span className="text-xs text-muted-foreground">{lineCountLabel(lineCount)}</span>
       </div>
       {editingOther && (
         <div className="flex items-center gap-1">
@@ -195,7 +193,7 @@ function SpeakerChip({ speakerKey, rec }: { speakerKey: string; rec: UseMeetingR
               setEditingOther(false);
               setOtherText("");
             }}
-            className={buttonClasses("secondary", "sm")}
+            className={buttonClasses("secondary")}
           >
             Save
           </button>

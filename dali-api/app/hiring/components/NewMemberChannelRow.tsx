@@ -1,3 +1,4 @@
+import { termChoices } from "~/lib/terms.shared";
 import { useState } from "react";
 import { useFetcher } from "react-router";
 import { Button } from "~/components/ui/Button";
@@ -37,7 +38,7 @@ export function NewMemberChannelRow({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-medium text-foreground">New member Slack channel</p>
-          <p className="text-sm text-os-grey">
+          <p className="text-sm text-muted-foreground">
             Creates #{channel} and invites new members starting in {termCode}, Core and Admins.
           </p>
         </div>
@@ -47,11 +48,11 @@ export function NewMemberChannelRow({
             value={termId}
             disabled={busy}
             onChange={setTermId}
-            options={terms.map((t) => ({ value: t.id, label: t.code }))}
+            options={termChoices(terms, { includeAll: false })}
             buttonClassName="w-24"
           />
-          <Button variant="secondary" size="sm" disabled={busy} onClick={() => void run()}>
-            {busy ? "Inviting…" : "Create + invite"}
+          <Button variant="secondary" pending={busy} onClick={() => void run()}>
+            Create + invite
           </Button>
         </div>
       </div>

@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { Combobox, type SelectOption } from "~/components/ui/floating";
-import { OS_SELECT_TRIGGER_CLASS } from "~/components/ui/floating/styles";
 
 export function timeZoneOptions(saved?: string | null): SelectOption[] {
   let zones: string[] = [];
@@ -38,7 +37,6 @@ export function TimeZoneField({
         ariaLabel="Time zone"
         placeholder="Choose a time zone"
         displayValue={value ? undefined : ""}
-        className={className ?? OS_SELECT_TRIGGER_CLASS}
       />
     </>
   );

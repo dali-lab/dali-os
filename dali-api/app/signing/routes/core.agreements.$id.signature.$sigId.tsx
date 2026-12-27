@@ -2,6 +2,7 @@
 // frozen archival body (captured field values + resolved variables baked in)
 // plus signing metadata. PDF download lives at the sibling resource route.
 
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData } from "react-router";
 import { Download, ShieldCheck } from "lucide-react";
 import type { Route } from "./+types/core.agreements.$id.signature.$sigId";
@@ -87,19 +88,19 @@ export default function SignatureViewPage() {
   const tz = useUserTimeZone();
 
   return (
-    <div className="max-w-3xl mx-auto py-8 space-y-6">
+    <div className="max-w-reading mx-auto py-8 space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-os-green" />
-            <h1 className="text-xl font-bold text-foreground">{data.documentName}</h1>
+            <ShieldCheck className="size-icon-lg text-os-green" />
+            <PageTitle>{data.documentName}</PageTitle>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             Signed by <strong>{data.signerName}</strong> ({data.roleKey}) ·{" "}
             {formatDateTime(data.signedAt, tz)} · v{data.versionNumber}
           </p>
           {data.ip && (
-            <p className="text-xs text-muted-foreground/70">
+            <p className="text-xs text-os-muted">
               IP {data.ip}
               {data.userAgent ? ` · ${data.userAgent}` : ""}
             </p>
@@ -109,7 +110,7 @@ export default function SignatureViewPage() {
           href={`/core/agreements/${data.documentId}/signature/${data.signatureId}/pdf`}
           className={buttonClasses("secondary", "md", "shrink-0")}
         >
-          <Download className="w-4 h-4" /> PDF
+          <Download className="size-icon" /> PDF
         </a>
       </div>
 

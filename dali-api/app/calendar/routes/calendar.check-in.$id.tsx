@@ -1,3 +1,5 @@
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
 import { useLoaderData } from "react-router";
 import QRCode from "qrcode";
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
@@ -11,11 +13,9 @@ import type { Route } from "./+types/calendar.check-in.$id";
 export const meta: Route.MetaFunction = () => [{ title: "Check in · DALI OS" }];
 
 export const handle = {
-  // Leaf only — "check-in" is dropped as a structural segment in Breadcrumbs
-  // (there is no /calendar/check-in index; linking it 404'd as a duplicate crumb).
-  breadcrumb: (data: unknown) => {
-    const d = data as { meetingLabel?: string } | undefined;
-    return d?.meetingLabel || "Check in";
+  breadcrumbTrail: (data: unknown) => {
+    const d = data as { meetingId?: string; meetingLabel?: string };
+    return [LISTS.attendance, { label: d.meetingLabel || "Event", to: `/calendar/meeting/${d.meetingId}` }, { label: "Check in" }];
   },
 };
 
@@ -86,7 +86,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 export default function CalendarCheckInPage() {
   const data = useLoaderData<typeof loader>();
   return (
-    <div className="max-w-lg mx-auto py-8 px-4">
+    <div className="mx-auto flex max-w-lg flex-col gap-4 px-4 py-8">
+      <PageTitle>{data.meetingLabel}</PageTitle>
       <CheckInPanel
         meetingId={data.meetingId}
         meetingLabel={data.meetingLabel}

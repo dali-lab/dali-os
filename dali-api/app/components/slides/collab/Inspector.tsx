@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Segmented } from "~/components/ui/Segmented";
+import { Tabs } from "~/components/ui/Tabs";
 import { Button } from "~/components/ui/Button";
 import { Select } from "~/components/ui/floating";
 import { Toggle } from "~/components/ui/Toggle";
@@ -20,7 +20,7 @@ type Tab = "slide" | "text" | "deck";
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-medium text-os-grey">{title}</h3>
+      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
       {children}
     </section>
   );
@@ -37,12 +37,12 @@ function ThemeCards({ value, onPick }: { value: string; onPick: (id: string) => 
           onClick={() => onPick(t.id)}
           className={cn(
             "flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-sm transition-colors",
-            value === t.id ? "border-os-accent bg-os-hover" : "border-os-container hover:bg-os-hover",
+            value === t.id ? "border-os-accent-ink bg-os-hover" : "border-border hover:bg-os-hover",
           )}
         >
           <span
             aria-hidden
-            className="h-6 w-9 shrink-0 rounded-[4px] border border-os-container"
+            className="h-6 w-9 shrink-0 rounded-md border border-border"
             style={{ background: t.colors.ground, boxShadow: `inset 0 -6px 0 ${t.colors.accent}` }}
           />
           {t.name}
@@ -172,31 +172,30 @@ export function Inspector({
   const activeStyle = element?.textStyle ?? textSlot?.style ?? null;
 
   return (
-    <aside aria-label="Inspector" className="flex min-h-0 w-62 shrink-0 flex-col gap-4 overflow-y-auto border-l border-os-container p-3 max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30 max-md:max-w-full max-md:bg-os-card max-md:shadow-lg">
-      <Segmented
-        ariaLabel="Inspector"
-        fullWidth
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "slide", label: "Slide" },
-          { value: "text", label: elementTabLabel(slide, selection) },
-          { value: "deck", label: "Deck" },
+    <aside aria-label="Inspector" className="flex min-h-0 w-62 shrink-0 flex-col gap-4 overflow-y-auto border-l border-border p-3 max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30 max-md:max-w-full max-md:bg-popover max-md:shadow-lg">
+      <Tabs
+        size="sm"
+        label="Inspector"
+        stretch
+        items={[
+          { label: "Slide", active: tab === "slide", onClick: () => setTab("slide") },
+          { label: elementTabLabel(slide, selection), active: tab === "text", onClick: () => setTab("text") },
+          { label: "Deck", active: tab === "deck", onClick: () => setTab("deck") },
         ]}
       />
       {tab === "slide" && (
         <>
           <Section title="Layout">
-            {slide ? <LayoutGrid value={slide.layoutId} themeId={themeId} onPick={editable ? onLayout : () => {}} /> : <p className="text-sm text-os-grey">No slide selected.</p>}
+            {slide ? <LayoutGrid value={slide.layoutId} themeId={themeId} onPick={editable ? onLayout : () => {}} /> : <p className="text-sm text-muted-foreground">No slide selected.</p>}
           </Section>
           {imageSlot && editable && (
             <Section title="Image">
               <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" size="sm" onClick={onPickImage}>
+                <Button variant="secondary" onClick={onPickImage}>
                   {image?.src ? "Replace image" : "Add image"}
                 </Button>
                 {image?.src && (
-                  <Button variant="ghost" size="sm" onClick={onClearImage}>
+                  <Button variant="ghost" onClick={onClearImage}>
                     Remove
                   </Button>
                 )}
@@ -246,7 +245,7 @@ export function Inspector({
                     onClick={() => onTextStyle(textSlot.slot, id === textSlot.style ? null : id)}
                     className={cn(
                       "rounded-lg border px-2 py-1.5 text-left text-sm transition-colors",
-                      activeStyle === id ? "border-os-accent bg-os-hover" : "border-os-container hover:bg-os-hover",
+                      activeStyle === id ? "border-os-accent-ink bg-os-hover" : "border-border hover:bg-os-hover",
                     )}
                   >
                     {TEXT_STYLE_LABELS[id]}
@@ -257,7 +256,7 @@ export function Inspector({
           )}
           {selection.length === 0 && (
             <Section title="Text style">
-              <p className="text-sm text-os-grey">Click a text box on the slide to change its style.</p>
+              <p className="text-sm text-muted-foreground">Click a text box on the slide to change its style.</p>
             </Section>
           )}
           {textSlot && slide && onBuild && (
@@ -285,17 +284,17 @@ export function Inspector({
           <Section title="Theme">
             <ThemeCards value={themeId} onPick={editable ? onTheme : () => {}} />
           </Section>
-          <p className="text-sm text-os-grey">
+          <p className="text-sm text-muted-foreground">
             {slideCount} {slideCount === 1 ? "slide" : "slides"}
           </p>
           {onDownloadPdf && (
             <Section title="Export">
               <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" size="sm" onClick={() => onDownloadPdf(false)}>
+                <Button variant="secondary" onClick={() => onDownloadPdf(false)}>
                   Download PDF
                 </Button>
                 {editable && (
-                  <Button variant="secondary" size="sm" onClick={() => onDownloadPdf(true)}>
+                  <Button variant="secondary" onClick={() => onDownloadPdf(true)}>
                     Download PDF with notes
                   </Button>
                 )}
@@ -306,12 +305,12 @@ export function Inspector({
             <Section title="PowerPoint">
               <div className="flex flex-wrap gap-2">
                 {downloadHref && (
-                  <Button variant="secondary" size="sm" onClick={() => window.location.assign(downloadHref)}>
+                  <Button variant="secondary" onClick={() => window.location.assign(downloadHref)}>
                     Download PowerPoint
                   </Button>
                 )}
                 {editable && onImport && (
-                  <Button variant="secondary" size="sm" disabled={importing} onClick={onImport}>
+                  <Button variant="secondary" disabled={importing} onClick={onImport}>
                     Import slides
                   </Button>
                 )}

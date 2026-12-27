@@ -37,12 +37,12 @@ If a receipt is lost, select **No receipt?** on the drop zone. Enter the merchan
 
 ## After you submit
 
-Your expenses show their status: **Draft**, **Waiting on approval**, **Returned**, **Approved** and **Paid**. Staff card expenses show **Waiting on review** and **Reviewed** instead, then **Matched** once the charge appears on the statement.
+Your expenses show their status: **Draft**, **In review**, **Needs changes**, **Approved** and **Paid**. Staff card expenses show **Reviewed** in place of Approved, then **Matched** once the charge appears on the statement.
 
 - Select **Withdraw** on a submitted expense to edit it again.
-- A returned expense comes back with a note, on **Paperwork** and as a notification. Open it, fix what the note asks, and select **Resubmit**. To add a missing receipt, select **Add receipt** next to the receipts, or drop the file on it. It goes back to the person who returned it.
-- You can delete a draft or a returned expense, and its receipts are deleted with it. Submitted, approved and paid expenses can't be deleted.
-- If a draft or returned expense sits untouched for a week, you get a reminder to finish it or delete it.
+- An expense that needs changes comes back with a note, on **Paperwork** and as a notification. Open it, fix what the note asks, and select **Resubmit**. To add a missing receipt, select **Add receipt** next to the receipts, or drop the file on it. It goes back to the person who returned it.
+- You can delete a draft or an expense that needs changes, and its receipts are deleted with it. Submitted, approved and paid expenses can't be deleted.
+- If a draft, or an expense that needs changes, sits untouched for a week, you get a reminder to finish it or delete it.
 
 ## Expense review
 
@@ -72,8 +72,8 @@ Charges with no expense show **Needs a receipt**. Select **Ask for receipt** on 
 
 **Not on the statement yet** lists reviewed expenses on the card with no matching charge. Most show up on the next statement. Pick a charge in **Match to charge** to match one by hand.
 
-An expense you filed can match its charge before it is reviewed. The charge then shows **Waiting on you** if you can review it, or **Waiting on review** if not. If the expense is withdrawn, returned or deleted, the charge goes back to **Needs a receipt**.
+An expense you filed can match its charge before it is reviewed. The charge then shows **Waiting on you** if you can review it, or **In review** if not. If the expense is withdrawn, returned or deleted, the charge goes back to **Needs a receipt**.
 
 ## Export
 
-Everyone in Core sees **All expenses** in Expense review, with filters for status, card, category, term, date range and no receipt. Use **Export CSV** for a spreadsheet, or **Receipts PDF** for a summary page and the receipt images for each expense. Exports follow the filters you have set.
+Everyone in Core sees **All expenses** in Expense review. Pick a term, search by merchant, purpose or person, and use **Filter** for card, category, date range and no receipt. The row below counts the expenses in each status. Select one to see only those. Use **Export CSV** for a spreadsheet, or **Receipts PDF** for a summary page and the receipt images for each expense. Exports follow the filters you have set.

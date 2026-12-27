@@ -214,7 +214,8 @@ describe("activeFilterParams", () => {
   it("serializes only the active filters", () => {
     const result = activeFilterParams({ ...EMPTY, action: "logout", person: "kiran" });
     expect(result.get("action")).toBe("logout");
-    expect(result.get("person")).toBe("kiran");
+    expect(result.get("q")).toBe("kiran");
+    expect(result.has("person")).toBe(false);
     expect(result.has("userId")).toBe(false);
     expect(result.has("from")).toBe(false);
   });

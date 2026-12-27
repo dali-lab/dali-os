@@ -1,6 +1,4 @@
-// Shared project cover / card image. When `imageUrl` is missing, render the
-// same coral→green gradient + initial used by ProjectImageBanner so list and
-// partner cards don't collapse to a title-only block.
+import { InitialCover } from "~/components/cover/InitialCover";
 import { CoverThumb } from "~/components/cover/CoverThumb";
 import { parseCover } from "~/components/cover/CoverPattern";
 import { ThumbImage } from "~/components/ThumbImage";
@@ -22,8 +20,6 @@ export function ProjectCoverImage({
 }) {
   if (parseCover(imageUrl)) return <CoverThumb url={imageUrl!} className={placeholderClassName} />;
 
-  const initial = name.trim().charAt(0).toUpperCase() || "?";
-
   if (imageUrl) {
     return (
       <ThumbImage
@@ -36,14 +32,5 @@ export function ProjectCoverImage({
     );
   }
 
-  return (
-    <div
-      className={`${placeholderClassName} bg-gradient-to-br from-os-accent/30 via-os-accent/15 to-os-green/20 flex items-center justify-center border-b border-border`}
-      aria-hidden
-    >
-      <span className="font-heading font-bold text-3xl text-os-accent/70">
-        {initial}
-      </span>
-    </div>
-  );
+  return <InitialCover name={name} className={`${placeholderClassName} border-b border-border`} />;
 }

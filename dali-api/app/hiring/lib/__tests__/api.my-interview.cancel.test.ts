@@ -32,6 +32,8 @@ import { getActiveInterviewerUserIds, notifyInterviewCancelled } from "~/hiring/
 import { loadApplicantInterview } from "~/hiring/lib/applicant-interview.server";
 import { action } from "~/hiring/routes/api.my-interview.cancel";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 const mockTx: any = {
   interview: {
     update: vi.fn(),

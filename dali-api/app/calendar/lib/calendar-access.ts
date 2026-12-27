@@ -1,4 +1,3 @@
-import type { LayerVisibility } from "~/calendar/lib/layers";
 import type { LoaderData } from "~/calendar/lib/types";
 
 export type CalendarAccess = { canBookRooms: boolean; canLogTime: boolean };
@@ -10,8 +9,9 @@ export function calendarAccess(data: Pick<LoaderData, "hasDirectory" | "myRoles"
   };
 }
 
-export function visibleLayers(layers: LayerVisibility, access: CalendarAccess): LayerVisibility {
-  return access.canLogTime || !layers.logged ? layers : { ...layers, logged: false };
+/** The grid's open tab. Someone with nothing to log always gets the calendar. */
+export function calendarTab(param: string | null, access: CalendarAccess): "calendar" | "timesheet" {
+  return param === "timesheet" && access.canLogTime ? "timesheet" : "calendar";
 }
 
 const RETRY = "Couldn't connect that Google account. Try again.";

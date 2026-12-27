@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, createElement, type ReactNode } from "react";
+import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { Download } from "lucide-react";
 import { RouterProvider, createMemoryRouter } from "react-router";
 
 vi.mock("~/components/FeatureFlags", () => ({ useFeatureFlags: () => ({}) }));
@@ -13,7 +14,7 @@ import { AdminSectionHeader, ADMIN_SECTIONS } from "~/admin/adminNav";
 let host: HTMLDivElement;
 let root: Root;
 
-function mount(props: { section: string; actions?: ReactNode; title?: ReactNode; description?: ReactNode }) {
+function mount(props: Parameters<typeof AdminSectionHeader>[0]) {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -44,15 +45,8 @@ describe("AdminSectionHeader", () => {
   });
 
   it("keeps the tabs and the page's actions", () => {
-    mount({ section: "payroll", actions: createElement("button", null, "Export CSV") });
-    expect([...host.querySelectorAll("nav a")].map((a) => a.textContent)).toEqual(["Hire setup", "Reconcile"]);
-    expect(host.querySelector("button")!.textContent).toBe("Export CSV");
-  });
-
-  it("shows a record's own name and details on a detail page", () => {
-    mount({ section: "onboarding", title: "Scavenger hunt", description: "Draft" });
-    expect(h1().textContent).toBe("Scavenger hunt");
-    expect(h1().className).not.toContain("sr-only");
-    expect(host.textContent).toContain("Draft");
+    mount({ section: "platform", controls: [{ key: "export", label: "Export CSV", icon: Download, onClick: vi.fn() }] });
+    expect([...host.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Jobs", "Feature flags"]);
+    expect(host.textContent).toContain("Export CSV");
   });
 });

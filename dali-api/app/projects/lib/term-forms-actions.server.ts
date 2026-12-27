@@ -100,7 +100,7 @@ export async function openForTerm(args: {
 
   const term = await prisma.term.findUnique({
     where: { id: args.termId },
-    select: { id: true, code: true },
+    select: { id: true, code: true, endDate: true, sortKey: true },
   });
   if (!term) return fail("That term doesn't exist.", 404);
 
@@ -109,6 +109,10 @@ export async function openForTerm(args: {
     return fail(`${SLOTS[slot]} already has a form for ${term.code}. Reopen it instead.`, 409);
   }
   const previous = pickCollecting(all, slot);
+  if (term.endDate < now) return fail(`${term.code} is over, so its form can't be opened.`, 409);
+  if (previous && previous.term.sortKey > term.sortKey) {
+    return fail(`${previous.term.code} already has this form, so ${term.code}'s can't be opened.`, 409);
+  }
   const formId = args.formId ?? previous?.formId;
   if (!formId) return fail("Connect a form before opening it.");
 

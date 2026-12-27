@@ -1,3 +1,4 @@
+import { APPLICATION_TZ, formatDateShortInZone } from "~/lib/timezone";
 import { prisma } from "~/lib/db.server";
 import { resolveStoryCover } from "~/blog/lib/story-cover.server";
 import { blogPostRoomName } from "~/collab/roomName";
@@ -13,7 +14,7 @@ import {
 import type { Prisma } from "~/generated/prisma/client";
 import { requireStoriesViewer } from "~/lib/stories.server";
 import { isAdmin } from "~/lib/roles";
-import { formatDateShort, fullName } from "~/lib/display";
+import { fullName } from "~/lib/display";
 import { blogListing } from "~/blog/lib/blog-preview";
 import { decodeCursor, keysetAfter, keysetPage } from "~/lib/pagination";
 import { notify } from "~/lib/notify.server";
@@ -31,6 +32,27 @@ export async function findBlogPost(viewer: { id: string; core: boolean }, postId
   if (!post || (!post.publishedAt && !canEdit)) return null;
   return { post, canEdit, canApprove: await isAdmin(viewer.id) };
 }
+
+/** What the settings panel and the ⋯ menu need, for someone who can edit the story. */
+export function storySettings(
+  { post, canApprove }: Pick<Awaited<ReturnType<typeof loadBlogPost>>, "post" | "canApprove">,
+  { core }: { core: boolean },
+) {
+  return {
+    id: post.id,
+    title: post.title,
+    summary: post.summary ?? "",
+    derivedExcerpt: post.excerpt,
+    customCoverUrl: post.customCoverUrl,
+    coverImageUrl: blogListing(post).coverImageUrl,
+    isPublic: post.visibility === "Public",
+    status: blogStatus(post),
+    pinned: post.frontPageRank !== null,
+    canPin: core,
+    audienceLocked: !canChangeBlogAudience(post, canApprove),
+  };
+}
+export type StorySettings = ReturnType<typeof storySettings>;
 
 export async function loadBlogPost(request: Request, postId: string) {
   const viewer = await requireStoriesViewer(request);
@@ -87,7 +109,7 @@ export async function toListedBlogPost(r: BlogListingRow, viewerId: string) {
     status: blogStatus(r),
     mine: r.authorId === viewerId,
     pinned: r.frontPageRank !== null,
-    date: r.publishedAt ? formatDateShort(r.publishedAt) : null,
+    date: r.publishedAt ? formatDateShortInZone(r.publishedAt, APPLICATION_TZ) : null,
     author: fullName(r.author),
   };
 }

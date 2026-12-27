@@ -61,14 +61,15 @@ describe("MilestoneChip", () => {
     render(milestone([true, false]));
     expect(icon().getAttribute("class")).not.toContain("lucide-circle-check");
     expect(icon().getAttribute("class")).not.toContain("text-os-green");
-    expect(document.querySelector("[data-milestone-due]")!.textContent).toBe("1 of 2 done");
+    expect(document.querySelector("[data-milestone-due]")!.textContent).toBe("1/2");
   });
 
   it("turns green once every item is ticked", () => {
     render(milestone([true, true], { due: "Due Dec 4" }));
     expect(icon().getAttribute("class")).toContain("lucide-circle-check");
     expect(icon().getAttribute("class")).toContain("text-os-green");
-    expect(document.querySelector("[data-milestone-due]")!.textContent).toBe("Due Dec 4 · 2 of 2 done");
+    expect(document.querySelector("[data-milestone-due]")!.textContent).toBe("Due Dec 4 · 2/2");
+    expect(document.querySelector("[data-milestone-due]")!.className).toContain("truncate");
   });
 
   it("opens the checklist and ticks items for the team", () => {

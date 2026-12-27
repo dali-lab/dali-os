@@ -27,15 +27,15 @@ describe("PayrollBudgetPanel", () => {
 
   it("draws the timesheet when the term has no budget lines", () => {
     fetcher.data = { ok: true, budget, termId: "t1" };
-    const { container } = renderDom(<PayrollBudgetPanel term="26F" />);
+    const { container } = renderDom(<PayrollBudgetPanel term="t1" />);
     expect(container.querySelector('[data-empty-state-art="timesheet"]')).not.toBeNull();
     expect(container.textContent).toContain("No budget lines for this term yet");
   });
 
-  it("shows loading as plain text", () => {
+  it("loads as placeholder rows", () => {
     fetcher.state = "loading";
     const { container } = renderDom(<PayrollBudgetPanel term="26F" />);
-    expect(container.textContent).toContain("Loading budget…");
+    expect(container.querySelector("[aria-label='Loading budget']")).not.toBeNull();
     expect(container.querySelector("[data-empty-state-art]")).toBeNull();
   });
 

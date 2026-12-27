@@ -121,6 +121,55 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+describe("cancelling an event", () => {
+  const future = (id: string, title: string) =>
+    card({ id, meetingId: id, title, started: false, isPast: false, canEdit: true, canManage: true });
+
+  async function open(cancel: () => Response) {
+    const live = { events: [future("m1", "Design sync")] };
+    const Page = () =>
+      createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(AttendancePage as never)));
+    const Stub = createRoutesStub([
+      { path: "/attendance", Component: Page, loader: () => ({ ...live, nextCursor: "c1", q: "" }) },
+      { path: "/api/scheduled-meetings/:id/cancel", action: cancel },
+    ]);
+    fetchMock.mockImplementation(async (url: string) =>
+      String(url).startsWith("/api/attendance/feed")
+        ? Response.json({ items: [future("m2", "Older review")], nextCursor: null })
+        : Response.json({ notes: null }),
+    );
+    const { container } = renderDom(createElement(Stub, { initialEntries: ["/attendance"] }));
+    await settle();
+    const button = (text: RegExp, within: ParentNode = document.body) =>
+      Array.from(within.querySelectorAll("button, [role=menuitem]")).find((b) =>
+        text.test(b.textContent || b.getAttribute("aria-label") || ""),
+      ) as HTMLElement;
+    await act(async () => button(/^(Load|Show) more/).click());
+    await settle();
+    expect(container.textContent).toContain("Older review");
+    expand(container, "Older review");
+    const options = Array.from(container.querySelectorAll<HTMLElement>("button[aria-label='Event options']"));
+    await act(async () => options.at(-1)!.click());
+    await act(async () => button(/^Cancel/, document.querySelector("[role=menu]")!).click());
+    await settle();
+    await act(async () => button(/^Cancel/, document.querySelector("[role=dialog]")!).click());
+    await settle();
+    await settle();
+    return container;
+  }
+
+  it("takes a card off an older page once it is cancelled", async () => {
+    const container = await open(() => Response.json({ ok: true }));
+    expect(container.textContent).not.toContain("Older review");
+  });
+
+  it("says why when it is refused, and keeps the card", async () => {
+    const container = await open(() => Response.json({ error: "Only the organizer can cancel this" }, { status: 403 }));
+    expect(document.body.textContent).toContain("Only the organizer can cancel this");
+    expect(container.textContent).toContain("Older review");
+  });
+});
+
 describe("Attendance page", () => {
   it("shows the empty state when there are no events", async () => {
     const { container } = render([]);

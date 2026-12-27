@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { appliedFilters, clearFilters, filterOptions, openFilter } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import type { TaskBoardOptions } from "~/projects/lib/task-board";
@@ -65,10 +66,6 @@ async function mountPlan(opts: { canEdit?: boolean; kind?: BoardKind; query?: st
 const rowTitles = (kind: string) =>
   [...document.querySelectorAll(`tr[data-row="${kind}"] td:first-child`)].map((td) => td.textContent?.trim());
 
-function displayFilterLabel() {
-  return [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Filter"))?.getAttribute("aria-label");
-}
-
 function displayButton() {
   return [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Display"));
 }
@@ -117,6 +114,14 @@ describe("Plan list mode", () => {
     expect(story).toContain("first:pl-[64px]!");
     expect(story).toContain("before:w-px");
     expect(q('tr[data-row="epic"] td')!.className).not.toContain("before:w-px");
+  });
+
+  it("keeps epic names bolder than the stories under them", async () => {
+    await mountPlan();
+    expect(q('tr[data-row="story"] td')!.className).toContain("font-normal");
+    expect(q('tr[data-row="loose"] td')!.className).toContain("font-normal");
+    expect(q('tr[data-row="epic"] td')!.className).not.toContain("font-normal");
+    expect(q('tr[data-row="epic"] td .font-semibold')!.textContent).toBe("Accounts");
   });
 
   it("renders open epics with their stories, columns and derived owners", async () => {
@@ -177,6 +182,9 @@ describe("Plan list mode", () => {
     await click(add[0]!);
     await submitName("Story name in Accounts", "Reset password");
     expect(calls).toContainEqual({ url: "/api/epics/e1/stories", method: "POST", body: { title: "Reset password" } });
+    expect(q<HTMLInputElement>('input[aria-label="Story name in Accounts"]')!.value).toBe("");
+    await submitName("Story name in Accounts", "Two factor");
+    expect(calls).toContainEqual({ url: "/api/epics/e1/stories", method: "POST", body: { title: "Two factor" } });
   });
 
   it("creates a new epic from the last row", async () => {
@@ -248,7 +256,7 @@ describe("Plan list mode", () => {
     expect(params.get("view")).toBe("list");
     expect(stored().showDone).toBe(true);
     expect(document.querySelectorAll('[data-view="list"] tbody tr')).toHaveLength(2);
-    expect(displayFilterLabel()).toBe("Filter, 2 active");
+    expect(Object.keys(appliedFilters())).toEqual(["Epic", "Story"]);
   });
 
   it("lists every loose task the count promises even when done tasks were hidden", async () => {
@@ -260,31 +268,25 @@ describe("Plan list mode", () => {
     expect(document.querySelectorAll('[data-view="list"] tbody tr')).toHaveLength(2);
   });
 
-  it("offers the epic filter and No story in the Filter button, and clears them", async () => {
+  it("offers the epic filter and No story, and clears them", async () => {
     await render({ url: "/?view=list&epic=e1&story=none", options, tasks, data: data() });
-    await click(q('[aria-label="Filter, 2 active"]'));
-    expect(q('[aria-label="Epic"]')?.textContent).toContain("Accounts");
-    expect(q('[aria-label="Story"]')?.textContent).toContain("No story");
-    await click([...document.querySelectorAll("button")].find((b) => b.textContent === "Clear")!);
-    expect(q('[aria-label="Filter"]')).toBeTruthy();
+    expect(appliedFilters()).toEqual({ Epic: "Accounts", Story: "No story" });
+    await clearFilters();
+    expect(appliedFilters()).toEqual({});
   });
 
-  it("searches the Epic and Story filters by typing", async () => {
+  it("searches the Epic filter by typing", async () => {
     await render({ url: "/?view=list&epic=e1", options, tasks, data: data() });
-    await click(q('[aria-label="Filter, 1 active"]'));
-    await click(q('[aria-label="Epic"]'));
-    const search = q<HTMLInputElement>("input[aria-label='Search epics']")!;
-    const rows = () => [...document.querySelectorAll("[role=option]")].map((o) => o.textContent);
-    expect(rows()).toEqual(["Any epic", "Accounts", "Shipped"]);
+    await openFilter("Epic");
+    const search = q<HTMLInputElement>("input[aria-label='Search epic']")!;
+    expect(filterOptions()).toEqual(["Accounts", "Shipped"]);
     setValue(search, "ship");
     await flush();
-    expect(rows()).toEqual(["Shipped"]);
+    expect(filterOptions()).toEqual(["Shipped"]);
     expect(document.querySelector("[role=option] [class*='os-epic-edge']")).not.toBeNull();
     setValue(search, "zzz");
     await flush();
     expect(document.body.textContent).toContain("No matches");
-    await click(q('[aria-label="Story"]'));
-    expect(q("input[aria-label='Search stories']")).not.toBeNull();
   });
 
   it("rolls up only filtered tasks and hides epics and stories with none", async () => {
@@ -338,5 +340,18 @@ describe("Plan list mode", () => {
     window.localStorage.clear();
     await render({ url: "/?view=list", options, tasks, data: data() });
     expect(q('[role="group"][aria-label="Sprint"]')).toBeTruthy();
+  });
+});
+
+describe("outline nesting", () => {
+  it("sets stories, loose tasks and Add story in from their epic by the same amount", async () => {
+    await mountPlan({ canEdit: true });
+    const cell = (el: Element | null | undefined) => el?.closest("td")?.className ?? "";
+    const addStory = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Add story");
+    const nested = cell(document.querySelector('tr[data-row="story"] button, tr[data-row="story"] a'));
+    expect(nested).toMatch(/first:pl-\[64px\]!/);
+    expect(cell(document.querySelector('tr[data-row="loose"] button'))).toBe(nested);
+    expect(cell(addStory)).toBe(nested);
+    expect(cell(document.querySelector('tr[data-row="epic"] button'))).not.toContain("pl-[64px]");
   });
 });

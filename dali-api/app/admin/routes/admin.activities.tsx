@@ -2,16 +2,18 @@
 // creates a new one (name + mechanic + term; the window defaults and is refined
 // on the detail page). Distinct from the audit log.
 
+import { StatusTag } from "~/components/ui/Pill";
+import { termChoices } from "~/lib/terms.shared";
+import { formatDateShort, formatDateRange } from "~/lib/display";
 import { useEffect, useState } from "react";
 import { Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { Copy, Pencil, Plus } from "lucide-react";
 import type { Route } from "./+types/admin.activities";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { Pill, type Tone } from "~/admin/components/console-ui";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
-import { Modal } from "~/components/Modal";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { Modal, ModalCancel } from "~/components/Modal";
+import { Select } from "~/components/ui/floating";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isAdmin, isCore } from "~/lib/roles";
@@ -29,6 +31,7 @@ import {
   listActivitiesForAdmin,
 } from "~/lib/activities.server";
 import { Button } from "~/components/ui/Button";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 
 export const handle = adminHandle("onboarding");
 
@@ -85,14 +88,8 @@ export async function action({ request }: Route.ActionArgs) {
   return redirect(`/admin/onboarding/${created.id}`);
 }
 
-const STATUS_TONE: Record<string, Tone> = {
-  Draft: "warn",
-  Published: "ok",
-  Archived: "idle",
-};
-
 function formatDate(d: string | Date | null): string {
-  return d ? new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
+  return d ? formatDateShort(d) : "—";
 }
 
 function NewActivityModal({
@@ -104,7 +101,7 @@ function NewActivityModal({
   onClose: () => void;
   terms: { id: string; code: string }[];
 }) {
-  const { formClass, formTrigger, fieldLabel, actionBtn, sectionTitle } = useOsChrome();
+  const { formClass, fieldLabel, sectionTitle } = useOsChrome();
   const actionData = useActionData<typeof action>() as { error?: string } | undefined;
   const navigation = useNavigation();
   const submitting = navigation.state === "submitting" && navigation.formData?.get("intent") === "create";
@@ -126,7 +123,7 @@ function NewActivityModal({
             ariaLabel="Type"
             defaultValue={ACTIVITY_KINDS[0]?.kind}
             options={ACTIVITY_KINDS.map((k) => ({ value: k.kind, label: k.label }))}
-            buttonClassName={formTrigger}
+            buttonClassName="w-full"
           />
         </label>
         <label className={fieldLabel}>
@@ -135,18 +132,16 @@ function NewActivityModal({
             name="termId"
             ariaLabel="Term"
             defaultValue=""
-            options={[{ value: "", label: "None" }, ...terms.map((t) => ({ value: t.id, label: t.code }))]}
-            buttonClassName={formTrigger}
+            options={[{ value: "", label: "None" }, ...termChoices(terms, { includeAll: false })]}
+            buttonClassName="w-full"
           />
         </label>
         <p className="text-xs text-os-muted">It starts now and runs for a week. Change the window after.</p>
         {actionData?.error && <p className="text-sm text-destructive">{actionData.error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className={actionBtn()}>
-            Cancel
-          </button>
-          <Button variant="primary" size="sm" type="submit" disabled={submitting}>
-            {submitting ? "Creating…" : "Create"}
+          <ModalCancel onCancel={onClose} />
+          <Button variant="primary" type="submit" pending={submitting}>
+            Create
           </Button>
         </div>
       </Form>
@@ -157,26 +152,23 @@ function NewActivityModal({
 export default function AdminActivities() {
   const { activities, terms } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>() as { error?: string } | undefined;
-  const { panel, sectionTitle, iconBtn } = useOsChrome();
+  const { panel, sectionTitle } = useOsChrome();
   const [creating, setCreating] = useState(false);
   useEffect(() => {
     if (actionData?.error) setCreating(true);
   }, [actionData]);
 
   return (
-    <div className="flex flex-col gap-8">
-      <AdminSectionHeader section="onboarding" />
+    <div className="flex flex-col gap-6">
+      <AdminSectionHeader
+        section="onboarding"
+        controls={[{ key: "new", label: "New activity", icon: Plus, primary: true, onClick: () => setCreating(true) }]}
+      />
 
       <section className="flex flex-col gap-3" aria-labelledby="activities-title">
-        <div className="flex items-end justify-between gap-4">
-          <h2 id="activities-title" className={sectionTitle}>
-            Activities
-          </h2>
-          <button type="button" className="os-add-btn" onClick={() => setCreating(true)}>
-            <Plus className="h-4 w-4" strokeWidth={3} /> New activity
-          </button>
-        </div>
-
+        <h2 id="activities-title" className="sr-only">
+          Activities
+        </h2>
         {activities.length === 0 ? (
           <div className={panel}>
             <EmptyState title="No activities yet">
@@ -190,16 +182,16 @@ export default function AdminActivities() {
                 key={a.id}
                 className={cn(
                   "grid gap-4 px-6 py-5 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center",
-                  i > 0 && "border-t border-os-container/70",
+                  i > 0 && "border-t border-border",
                 )}
               >
                 <Link to={`/admin/onboarding/${a.id}`} className="group min-w-0">
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-foreground group-hover:text-os-accent">{a.name}</span>
-                    <Pill tone={STATUS_TONE[a.status] ?? "idle"}>{a.status}</Pill>
+                    <span className="font-semibold text-foreground group-hover:text-os-accent-ink">{a.name}</span>
+                    <StatusTag word={a.status === "Published" ? "Live" : a.status === "Archived" ? "Archived" : "Draft"} />
                   </span>
-                  <span className="mt-0.5 block text-sm text-os-grey">
-                    {activityKindLabel(a.kind)} · {formatDate(a.startsAt)} to {formatDate(a.endsAt)}
+                  <span className="mt-0.5 block text-sm text-muted-foreground">
+                    {activityKindLabel(a.kind)} · {a.startsAt && a.endsAt ? formatDateRange(a.startsAt, a.endsAt) : `${formatDate(a.startsAt)} to ${formatDate(a.endsAt)}`}
                   </span>
                 </Link>
                 <div className="text-sm">
@@ -214,17 +206,9 @@ export default function AdminActivities() {
                   <Form method="post">
                     <input type="hidden" name="intent" value="clone" />
                     <input type="hidden" name="id" value={a.id} />
-                    <Tooltip content="Clone">
-                      <button type="submit" aria-label={`Clone ${a.name}`} className={iconBtn}>
-                        <Copy className="h-4 w-4" />
-                      </button>
-                    </Tooltip>
+                    <IconButton label={`Clone ${a.name}`} icon={Copy} type="submit" />
                   </Form>
-                  <Tooltip content="Edit">
-                    <Link to={`/admin/onboarding/${a.id}`} aria-label={`Edit ${a.name}`} className={iconBtn}>
-                      <Pencil className="h-4 w-4" />
-                    </Link>
-                  </Tooltip>
+                  <IconLink label={`Edit ${a.name}`} icon={Pencil} to={`/admin/onboarding/${a.id}`} />
                 </div>
               </li>
             ))}

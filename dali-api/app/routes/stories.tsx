@@ -1,3 +1,4 @@
+import { Masthead } from "~/components/Masthead";
 import { Button } from "~/components/ui/Button";
 import { useState } from "react";
 import { Outlet, redirect, useFetcher, useRouteLoaderData } from "react-router";
@@ -9,9 +10,6 @@ import { requireStoriesViewer } from "~/lib/stories.server";
 import { UNTOUCHED_DRAFT, createBlogPost, deleteBlogPosts } from "~/blog/lib/blog-post.server";
 
 export const meta: Route.MetaFunction = () => [{ title: "Stories · DALI OS" }];
-
-// Edge to edge: Stories is a paper sheet, not cards on a tinted wash.
-export const handle = { bleedPane: true };
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireStoriesViewer(request);
@@ -58,45 +56,35 @@ export default function StoriesLayout() {
   const editing = editingFront && canCurate;
 
   return (
-    <div className="min-h-dvh bg-card px-6 pb-16 sm:px-10">
-      <header className="relative border-b border-os-container pb-4 pt-8 text-center">
-        <p className="text-xs font-semibold uppercase tracking-widest text-os-grey">
-          {new Date().toLocaleDateString("en-US", {
-            weekday: "long",
-            month: "long",
-            day: "numeric",
-            year: "numeric",
-            timeZone: "America/New_York",
-          })}
-        </p>
-        <h1 className="mt-1 font-heading text-5xl font-semibold tracking-tight text-foreground">
-          Everything DALI
-        </h1>
-        <div className="absolute bottom-4 right-0 flex items-center gap-2">
-          {canCurate && (
+    <div>
+      <Masthead
+        eyebrow={new Date().toLocaleDateString("en-US", {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+          timeZone: "America/New_York",
+        })}
+        title="Everything DALI"
+        actions={
+          <>
+            {canCurate && (
+              <Button variant="secondary" onClick={() => setEditing((on) => !on)} aria-pressed={editing}>
+                {editing ? <Check className="size-icon" /> : <Pencil className="size-icon" />}
+                {editing ? "Done" : "Edit"}
+              </Button>
+            )}
             <Button
               variant="primary"
-              size="sm"
-              onClick={() => setEditing((on) => !on)}
-              aria-pressed={editing}
+              onClick={() => fetcher.submit({ intent: "createPost" }, { method: "post", action: "/stories" })}
+              disabled={fetcher.state !== "idle"}
             >
-              {editing ? <Check className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
-              {editing ? "Done" : "Edit"}
+              <PenLine className="size-icon" />
+              Write
             </Button>
-          )}
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() =>
-              fetcher.submit({ intent: "createPost" }, { method: "post", action: "/stories" })
-            }
-            disabled={fetcher.state !== "idle"}
-          >
-            <PenLine className="h-4 w-4" />
-            Write
-          </Button>
-        </div>
-      </header>
+          </>
+        }
+      />
       <Outlet context={{ editing } satisfies StoriesOutletContext} />
     </div>
   );

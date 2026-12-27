@@ -10,7 +10,7 @@ The DALI OS EMS Room Booking extension books Dartmouth EMS rooms for every sessi
 
 ## Install the extension
 
-1. On any course's Manage page, open **Sessions**, click **Room bookings**, then **Download the extension** at the bottom. You can also [download it here](/api/ems/extension.zip).
+1. On any course you run, open **Sessions**, click **Room bookings**, then **Download the extension** at the bottom. You can also [download it here](/api/ems/extension.zip).
 2. Unzip it into a folder you'll keep, such as Documents/dali-ems-extension. Chrome loads the extension from that folder, so don't delete it.
 3. In Chrome, go to `chrome://extensions` and turn on **Developer mode** at the top right.
 4. Click **Load unpacked** and pick the folder.
@@ -27,7 +27,7 @@ Your settings stay as they were.
 
 ## Book rooms for a course
 
-1. On the course's Manage page, open **Sessions**, click **Room bookings**, then **Book rooms in EMS**. You can also go to EMS's Create A Reservation page yourself.
+1. On the course page, open **Sessions**, click **Room bookings**, then **Book rooms in EMS**. You can also go to EMS's Create A Reservation page yourself.
 2. Pick a template in EMS.
 3. Click **Book rooms from DALI OS** at the bottom right and choose the course.
 4. Check the suggested rooms, change them if you like, and click **Add sessions to cart**.

@@ -23,8 +23,8 @@ export function useDriveText() {
     /** Secondary metadata beside a row — modified, size, path, kind (12px). */
     meta: "text-xs",
     /** Column headers and other all-caps micro-labels (11px). */
-    label: "text-[11px]",
+    label: "text-xs",
     /** The "Core only" / "Project" row badges. */
-    badge: "text-[10px]",
+    badge: "text-xs",
   };
 }

@@ -31,7 +31,7 @@ export function DetailsTab({
     const ok = await dialog.confirm({
       title: `Delete ${moduleTitle(mod)}?`,
       description: "Its pages, slides, lab and quiz go with it. Modules that built on it lose that prerequisite.",
-      confirmLabel: "Delete module",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (!ok) return;
@@ -52,14 +52,14 @@ export function DetailsTab({
       />
       <FormField label="Estimated time" value={mod.duration} placeholder="20 min" onChange={(duration) => update({ duration })} />
 
-      <section className="border-t border-os-container pt-5">
-        <h4 className="os-field-label">Prerequisites</h4>
+      <section className="border-t border-border pt-5">
+        <h3 className="os-field-label">Prerequisites</h3>
         {prerequisites.length === 0 ? (
           <p className="mt-2 text-sm text-os-muted">None. Learners can start here.</p>
         ) : (
           <ul className="mt-2 space-y-1">
             {prerequisites.map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-2 os-glass-well rounded-os-item py-1.5 pl-3 pr-1.5 text-sm">
+              <li key={p.id} className="flex items-center justify-between gap-2 border border-border bg-os-well rounded-os-item py-1.5 pl-3 pr-1.5 text-sm">
                 <span className="truncate">{moduleTitle(p)}</span>
                 <IconButton
                   label={`Remove ${moduleTitle(p)} as a prerequisite`}
@@ -84,9 +84,9 @@ export function DetailsTab({
         {unlocks.length > 0 && <p className="mt-3 text-xs text-os-muted">Unlocks: {unlocks.map(moduleTitle).join(", ")}</p>}
       </section>
 
-      <section className="border-t border-os-container pt-5">
-        <button type="button" onClick={handleDelete} className={buttonClasses("ghost", "sm", "hover:text-destructive")}>
-          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+      <section className="border-t border-border pt-5">
+        <button type="button" onClick={handleDelete} className={buttonClasses("ghost", "md")}>
+          <Trash2 className="size-icon-sm" aria-hidden />
           Delete module
         </button>
       </section>

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ signingDocument: { findUniqueOrThrow: vi.fn() } }));
+const db = vi.hoisted(() => ({ signingDocument: { findUnique: vi.fn() } }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
@@ -26,10 +26,21 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "core1" } } as never);
   vi.mocked(getUserRoles).mockResolvedValue({ isCore: true } as never);
-  db.signingDocument.findUniqueOrThrow.mockRejectedValue(STOP);
+  db.signingDocument.findUnique.mockRejectedValue(STOP);
 });
 
 describe("agreement detail loader", () => {
+  it("is not found for an agreement that does not exist", async () => {
+    db.signingDocument.findUnique.mockResolvedValue(null);
+    await expect(
+      loader({
+        request: new Request("http://localhost/documents/agreement/gone"),
+        params: { id: "gone" },
+        context: {},
+      } as never),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
   it("loads each version's author as a name only, not the whole user record", async () => {
     await expect(
       loader({
@@ -38,7 +49,7 @@ describe("agreement detail loader", () => {
         context: {},
       } as never),
     ).rejects.toBe(STOP);
-    const args = db.signingDocument.findUniqueOrThrow.mock.calls[0][0];
+    const args = db.signingDocument.findUnique.mock.calls[0][0];
     expect(args.include.versions.include.createdBy).toEqual({ select: { firstName: true, lastName: true } });
   });
 });

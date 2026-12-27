@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
+import { OverflowMenu } from "~/components/shell/OverflowMenu";
+import { PageBarSlotProvider } from "~/components/shell/page-bar-slot";
 import { HelpButton } from "../HelpButton";
 import HelpPanel from "~/components/side-panel/HelpPanel";
 import { useSidePanel } from "~/components/side-panel/use-side-panel";
@@ -31,10 +33,11 @@ const fetchMock = vi.fn();
 function Shell() {
   const { panel, close } = useSidePanel();
   return (
-    <>
+    <PageBarSlotProvider>
+      <OverflowMenu />
       <HelpButton />
       {panel?.type === "help" && <HelpPanel key={panel.id} panel={panel} onClose={close} />}
-    </>
+    </PageBarSlotProvider>
   );
 }
 
@@ -83,12 +86,14 @@ describe("HelpButton", () => {
     expect(helpButton()).toBeUndefined();
   });
 
-  it("keeps its name for screen readers but shows only the icon on phones", async () => {
+  it("is a row in the page menu on phones instead of a button", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), addEventListener() {}, removeEventListener() {} }));
     await mount("/drive");
-    const label = helpButton()!.querySelector("span")!;
-    expect(label.textContent).toBe("Help");
-    expect(label.className).toBe("max-md:sr-only");
-    expect(helpButton()!.className).toContain("max-md:w-os-pagebar-btn");
+    expect(helpButton()).toBeUndefined();
+    await click(container.querySelector('[aria-label="More actions"]')!);
+    const row = Array.from(document.querySelectorAll('[role="menuitem"]')).find((r) => r.textContent === "Help")!;
+    await click(row);
+    expect(container.querySelector("h1")?.textContent).toBe("Using Drive");
   });
 
   it("opens the most specific article beside the page and closes it again", async () => {

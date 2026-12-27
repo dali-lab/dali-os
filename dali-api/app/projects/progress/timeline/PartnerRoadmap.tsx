@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Segmented } from "~/components/ui/Segmented";
+import { Select } from "~/components/ui/floating";
+import { ALL_TERMS } from "~/lib/terms.shared";
 import type { TimelineEpic } from "~/projects/lib/timeline-types";
 import { formatDay } from "../sprints";
 import { PlanTimeline } from "./PlanTimeline";
@@ -30,7 +31,7 @@ export function ThisWeekCards({ summary }: { summary: ThisWeekSummary }) {
   return (
     <div className="grid gap-3 sm:grid-cols-3" data-this-week>
       {cards.map((c) => (
-        <div key={c.key} data-card={c.key} className="rounded-os-card bg-os-card p-4">
+        <div key={c.key} data-card={c.key} className="rounded-os-card bg-card p-4 border border-border">
           <p className="text-sm font-medium text-foreground">{c.title}</p>
           {"caption" in c && c.caption && <p className="mt-1 text-xs text-muted-foreground">{c.caption}</p>}
         </div>
@@ -89,27 +90,19 @@ export function PartnerRoadmap({
   return (
     <div className="flex flex-col gap-4">
       <ThisWeekCards summary={progress.thisWeek} />
-      <div className="flex flex-wrap items-center gap-2">
-        {terms.length > 1 && (
-          <Segmented
-            ariaLabel="Roadmap zoom"
-            value={zoom}
-            onChange={setZoom}
-            options={[
-              { value: "term", label: "Term" },
-              { value: "all", label: "All terms" },
-            ]}
-          />
-        )}
-        {zoom === "term" && terms.length > 1 && (
-          <Segmented
-            ariaLabel="Roadmap term"
-            value={term?.code ?? ""}
-            onChange={setTermCode}
-            options={terms.map((t) => ({ value: t.code, label: t.code }))}
-          />
-        )}
-      </div>
+      {terms.length > 1 && (
+        <Select
+          ariaLabel="Roadmap term"
+          size="sm"
+          buttonClassName="w-40"
+          value={zoom === "all" ? ALL_TERMS : (term?.code ?? "")}
+          onChange={(value) => {
+            setZoom(value === ALL_TERMS ? "all" : "term");
+            if (value !== ALL_TERMS) setTermCode(value);
+          }}
+          options={[{ value: ALL_TERMS, label: "All terms" }, ...terms.map((t) => ({ value: t.code, label: t.code }))]}
+        />
+      )}
       <PlanTimeline
         columns={columns}
         rows={rows}

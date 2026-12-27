@@ -155,4 +155,9 @@ describe("VaultManageDialog", () => {
     expect(text()).toContain("That person isn't in this project's group.");
     expect(text()).toContain("Vaultwarden group");
   });
+
+  it("says when the group has no one in it", async () => {
+    await mountInRouter(createElement(VaultManageDialog, { open: true, onClose: vi.fn(), projectId: "p1", projectName: "Trails", data: { ...data, members: [] } }));
+    expect(text()).toContain("No one is in this group yet.");
+  });
 });

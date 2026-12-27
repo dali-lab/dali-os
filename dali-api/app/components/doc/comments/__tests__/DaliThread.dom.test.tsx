@@ -84,7 +84,7 @@ const button = (el: Element, name: string) =>
   [...el.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === name);
 
 async function openMenuAndPick(id: string, item: string) {
-  await act(async () => button(commentEl(id), "More actions")!.click());
+  await act(async () => button(commentEl(id), "Actions for this comment")!.click());
   const row = [...document.querySelectorAll('[role="menuitem"]')].find((r) => r.textContent === item) as HTMLElement;
   await act(async () => row.click());
 }
@@ -101,13 +101,13 @@ afterEach(() => {
 describe("DaliThread", () => {
   it("offers edit and delete on the viewer's own comment only", () => {
     render(thread([comment("root", "other"), comment("mine", "me")]));
-    expect(button(commentEl("mine"), "More actions")).toBeDefined();
-    expect(button(commentEl("root"), "More actions")).toBeUndefined();
+    expect(button(commentEl("mine"), "Actions for this comment")).toBeDefined();
+    expect(button(commentEl("root"), "Actions for this comment")).toBeUndefined();
   });
 
   it("lets a moderator delete someone else's comment but not edit it", async () => {
     render(thread([comment("root", "other")]), "editor");
-    await act(async () => button(commentEl("root"), "More actions")!.click());
+    await act(async () => button(commentEl("root"), "Actions for this comment")!.click());
     const items = [...document.querySelectorAll('[role="menuitem"]')].map((r) => r.textContent);
     expect(items).toEqual(["Delete"]);
   });

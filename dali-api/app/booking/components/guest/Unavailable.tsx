@@ -4,7 +4,6 @@ import type { HostContact } from "~/booking/lib/guest-types";
 import type { PublicLinkView } from "~/booking/lib/types";
 import { ArtTiles } from "./ArtTiles";
 import { GuestHeading, GuestShell } from "./GuestShell";
-import { eyebrow } from "./pickers";
 
 export function NoTimes({ hostName, title }: { hostName: string; title: string }) {
   const host = hostName.split(" ")[0];
@@ -30,14 +29,14 @@ function ReachRow({
   return (
     <a
       href={href}
-      className="flex items-center gap-3.5 rounded-xl border border-os-container px-4 py-3.5 hover:border-os-container-hi"
+      className="flex items-center gap-3.5 rounded-os-card border border-border px-4 py-3.5 transition-colors hover:border-os-container-hi hover:bg-os-card-hover"
     >
       {icon}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-os text-[15px] font-bold leading-5 text-guest-ink">{title}</span>
-        <span className="truncate font-os text-[13px] leading-[18px] text-os-grey">{sub}</span>
+        <span className="text-base font-semibold text-foreground">{title}</span>
+        <span className="truncate text-sm text-muted-foreground">{sub}</span>
       </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-guest-ink" aria-hidden="true" />
+      <ChevronRight className="size-icon shrink-0 text-muted-foreground" aria-hidden="true" />
     </a>
   );
 }
@@ -59,7 +58,7 @@ export function UnavailablePage({
           sub={`${first} has paused ${link.title}. Times open again when ${first} turns it back on.`}
         />
         <div className="flex flex-col gap-4">
-          <div className={eyebrow}>Other ways to reach {first}</div>
+          <div className="text-sm font-bold text-foreground">Other ways to reach {first}</div>
           <div className="flex flex-col gap-3">
             <ReachRow
               href={host.bookingPageUrl}
@@ -70,8 +69,8 @@ export function UnavailablePage({
             <ReachRow
               href={`mailto:${host.email}`}
               icon={
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-os-card text-guest-ink">
-                  <Mail className="h-4 w-4" aria-hidden="true" />
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-background text-foreground dark:bg-card">
+                  <Mail className="size-icon" aria-hidden="true" />
                 </span>
               }
               title={`Email ${first}`}

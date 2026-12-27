@@ -20,7 +20,7 @@ export function AccountAvatar({
   return (
     <span
       className={cn(
-        'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-os-accent text-[10px] font-extrabold text-os-on-accent',
+        'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-os-accent text-[10px] font-bold text-os-on-accent',
         className,
       )}
     >
@@ -50,22 +50,22 @@ export function TopBarAccountMenu({
         <button
           type="button"
           aria-label={`Account: ${userName}`}
-          className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+          className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <AccountAvatar photoUrl={photoUrl} initials={initials} className="h-8 w-8 text-[11px]" />
+          <AccountAvatar photoUrl={photoUrl} initials={initials} className="h-8 w-8 text-xs" />
         </button>
       }
     >
       {items.map((item) => (
         <Menu.Item
           key={item.url}
-          icon={<item.icon className="h-4 w-4" />}
+          icon={<item.icon className="size-icon" />}
           onSelect={() => onOpen({ url: item.url, label: item.label })}
         >
           {item.label}
         </Menu.Item>
       ))}
-      <Menu.Item icon={<LogOut className="h-4 w-4" />} onSelect={submitLogout}>
+      <Menu.Item icon={<LogOut className="size-icon" />} onSelect={submitLogout}>
         Log out
       </Menu.Item>
     </Menu>

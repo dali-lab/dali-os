@@ -45,6 +45,11 @@ describe("calendar shouldRevalidate", () => {
     expect(check({ current: "?view=day", next: "?view=week" })).toBe(false);
   });
 
+  it("keeps the loaded data when a tab or the settings dialog opens", () => {
+    expect(check({ current: "?view=week", next: "?view=week&tab=timesheet" })).toBe(false);
+    expect(check({ current: "?view=week", next: "?view=week&settings=calendars" })).toBe(false);
+  });
+
   it("reloads when the anchor moves to another week", () => {
     expect(check({ current: "?view=week&anchor=2026-09-06", next: "?view=week&anchor=2026-09-13" })).toBe(true);
   });
@@ -97,7 +102,7 @@ describe("calendar shouldRevalidate", () => {
 
     it("reloads when another param changed alongside the anchor", () => {
       loadedAt("2026-09-16");
-      expect(check({ current: "?anchor=2026-09-16", next: "?anchor=2026-09-23&settings=calendars" })).toBe(true);
+      expect(check({ current: "?anchor=2026-09-16", next: "?anchor=2026-09-23&calendar_linked=1" })).toBe(true);
     });
 
     it("still reloads after a mutation", () => {

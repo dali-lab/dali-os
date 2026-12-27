@@ -20,7 +20,7 @@ export async function gateAiDocRequest(request: Request): Promise<AiDocGate> {
     return {
       ok: false,
       response: Response.json(
-        { error: `You're sending AI requests too quickly — try again in ${retryAfter}s.` },
+        { error: `You're sending AI requests too quickly. Try again in ${retryAfter}s.` },
         { status: 429, headers: { "Retry-After": retryAfter } },
       ),
     };

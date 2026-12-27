@@ -8,6 +8,12 @@ vi.mock("~/hiring/lib/anonymization.server", async (importOriginal) => ({
   domainApplicationBlindLabels: vi.fn(),
 }));
 
+vi.mock("~/hiring/lib/confidentiality", async (orig) => ({
+  ...(await orig<typeof import("~/hiring/lib/confidentiality")>()),
+  getCycleConfidentialityState: vi.fn(),
+}));
+
+import { getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
@@ -53,6 +59,7 @@ function baseDomainApp(overrides: Partial<{ user: any }> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getCycleConfidentialityState).mockResolvedValue({ status: "signed", activeVersionId: "v1", exempt: false });
   vi.mocked(domainApplicationBlindLabels).mockResolvedValue(new Map());
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "viewer-1", type: "user" } } as any);
   vi.mocked(getUserRoles).mockResolvedValue({
@@ -84,6 +91,30 @@ beforeEach(() => {
   mockPrisma.hiringEvent = { findMany: vi.fn().mockResolvedValue([]) };
 
   mockPrisma.domainApplication = { findMany: vi.fn().mockResolvedValue([baseDomainApp()]) };
+});
+
+describe("applications.tsx loader — confidentiality agreement", () => {
+  it.each([
+    { status: "unsigned", activeVersionId: "v1", exempt: false },
+    { status: "no_agreement", activeVersionId: null, exempt: false },
+  ] as const)("reads and returns no applicants when it is $status, and keeps the cycle picker", async (state) => {
+    vi.mocked(getCycleConfidentialityState).mockResolvedValue(state);
+    const result: any = await callLoader();
+    expect(result).toMatchObject({
+      gate: "confidentiality",
+      confidentialityRequired: state.status,
+      selectedCycleId: CYCLE_ID,
+      cycles: [{ id: CYCLE_ID, name: "Fall Cycle", status: "Reviewing" }],
+    });
+    expect(result).not.toHaveProperty("rows");
+    expect(mockPrisma.domainApplication.findMany).not.toHaveBeenCalled();
+    expect(getCycleConfidentialityState).toHaveBeenCalledWith("viewer-1", CYCLE_ID);
+  });
+
+  it("shows the list to someone who doesn't have to sign", async () => {
+    vi.mocked(getCycleConfidentialityState).mockResolvedValue({ status: "unsigned", activeVersionId: "v1", exempt: true });
+    expect(((await callLoader()) as any).gate).toBe("ok");
+  });
 });
 
 describe("applications.tsx loader — blind review", () => {
@@ -164,6 +195,96 @@ describe("applications.tsx loader — attendedEvent engagement signal", () => {
 
     expect(result.rows[0].attendedEvent).toBe(false);
     expect(result.rows[0].attendedEventIds).toEqual([]);
+  });
+});
+
+describe("applications.tsx loader: status and reviews in", () => {
+  const submitted = (over: object = {}) => ({ ...baseDomainApp(), submittedAt: new Date("2026-01-01"), ...over });
+  const useCycle = (newStatus: string) =>
+    mockPrisma.applicationCycle.findMany.mockResolvedValue([
+      { id: CYCLE_ID, name: "Fall Cycle", createdAt: new Date("2026-01-01"), applicants: "Students", statusUpdates: [{ newStatus }] },
+    ]);
+  const rejected = [{ stage: "Released", type: "Rejected", interviewRoundId: null }];
+
+  it("asks for each domain application's own submission, which its status depends on", async () => {
+    await callLoader();
+    expect(mockPrisma.domainApplication.findMany.mock.calls[0][0].select.submittedAt).toBe(true);
+  });
+
+  it("gives Core where each application stands and how many reviews are in", async () => {
+    useCycle("UnderReview");
+    mockPrisma.domainApplication.findMany.mockResolvedValue([
+      submitted({
+        decisions: rejected,
+        reviews: [
+          { submittedAt: new Date("2026-01-02"), cycleReviewer: { user: {} } },
+          { submittedAt: null, cycleReviewer: { user: {} } },
+        ],
+      }),
+    ]);
+    const { rows }: any = await callLoader();
+    expect(rows[0].status).toBe("Rejected");
+    expect(rows[0].reviewsIn).toBe("1 of 2");
+  });
+
+  it("calls a domain application nobody submitted not submitted", async () => {
+    useCycle("UnderReview");
+    mockPrisma.domainApplication.findMany.mockResolvedValue([submitted({ submittedAt: null })]);
+    const { rows }: any = await callLoader();
+    expect(rows[0].status).toBe("InProgress");
+  });
+
+  it("gives no submitted date for a domain nobody submitted, even when the application went in", async () => {
+    mockPrisma.domainApplication.findMany.mockResolvedValue([
+      submitted({ submittedAt: null, application: { ...baseDomainApp().application, statusUpdates: [{ newStatus: "Submitted", createdAt: new Date("2026-01-01") }] } }),
+    ]);
+    const result: any = await callLoader();
+    expect(result.rows[0].submittedAt).toBeNull();
+  });
+
+  it("gives a reopened application no submitted date until it is sent again", async () => {
+    const statusUpdates = ["Submitted", "Withdrawn", "Draft"].map((newStatus, i) => ({ newStatus, createdAt: new Date(Date.UTC(2026, 0, i + 1)) })).reverse();
+    mockPrisma.domainApplication.findMany.mockResolvedValue([
+      submitted({ application: { ...baseDomainApp().application, statusUpdates } }),
+    ]);
+    const result: any = await callLoader();
+    expect(result.rows[0].submittedAt).toBeNull();
+  });
+
+  it("dates a domain and its lateness from its own send, not the application's last one", async () => {
+    mockPrisma.domainApplicationCycle.findMany.mockResolvedValue([{ domainId: DOMAIN_ID, closeDate: new Date("2026-01-03") }]);
+    mockPrisma.domainApplication.findMany.mockResolvedValue([
+      submitted({ application: { ...baseDomainApp().application, statusUpdates: [{ newStatus: "Submitted", createdAt: new Date("2026-01-09") }] } }),
+    ]);
+    const { rows }: any = await callLoader();
+    expect(rows[0].submittedAt).toBe("2026-01-01T00:00:00.000Z");
+    expect(rows[0].lateBy).toBeNull();
+  });
+
+  it.each([
+    ["Draft", { submittedAt: null }],
+    ["Withdrawn", { closureReason: "WithdrawnByApplicant" }],
+    ["Submitted", {}],
+  ])("tells a plain reviewer one domain is %s, whatever the rest of the application is", async (status, over) => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isCore: false, isAdmin: false, isDomainLead: false, isInterviewer: false } as any);
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([{ applicationCycleId: CYCLE_ID, domainId: DOMAIN_ID }]);
+    mockPrisma.domainApplication.findMany.mockResolvedValue([submitted(over)]);
+    const { rows }: any = await callLoader();
+    expect(mockPrisma.domainApplication.findMany.mock.calls[0][0].select.closureReason).toBe(true);
+    expect(rows[0].status).toBe(status);
+  });
+
+  it("never tells a plain reviewer the decision or the review count", async () => {
+    useCycle("UnderReview");
+    vi.mocked(getUserRoles).mockResolvedValue({ isCore: false, isAdmin: false, isDomainLead: false, isInterviewer: false } as any);
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([{ applicationCycleId: CYCLE_ID, domainId: DOMAIN_ID }]);
+    mockPrisma.domainApplication.findMany.mockResolvedValue([submitted({ decisions: rejected, reviews: [] })]);
+    const { rows }: any = await callLoader();
+    expect(rows[0].status).toBe("Submitted");
+    expect(rows[0].reviewsIn).toBeNull();
+    const { select } = mockPrisma.domainApplication.findMany.mock.calls[0][0];
+    expect(select.decisions).toBeUndefined();
+    expect(select.reviews.select.submittedAt).toBeUndefined();
   });
 });
 

@@ -75,12 +75,12 @@ export function ChangeForm({
       <Segmented ariaLabel="New status" value={to} onChange={setTo} options={OPTIONS} fullWidth />
       {to === "here-late" && (
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-os-grey">Arrived at</span>
+          <span className="text-xs text-muted-foreground">Arrived at</span>
           <TimeField value={arrival} onChange={setArrival} ariaLabel="Arrived at" step={5} />
         </div>
       )}
       <label className="flex flex-col gap-1" htmlFor={`${id}-reason`}>
-        <span className="text-xs text-os-grey">Reason</span>
+        <span className="text-xs text-muted-foreground">Reason</span>
         <TextArea
           id={`${id}-reason`}
           rows={2}
@@ -97,10 +97,10 @@ export function ChangeForm({
       {error && <p className="text-xs text-destructive">{error}</p>}
       {deadlineIso && <p className="text-xs text-os-muted">{deadlineLine(deadlineIso)}</p>}
       <div className="flex justify-end gap-2">
-        <Button variant="secondary" size="sm" onClick={onCancel} disabled={saving}>
+        <Button variant="ghost" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>
-        <Button size="sm" onClick={() => void save()} disabled={saving}>
+        <Button onClick={() => void save()} disabled={saving}>
           Save
         </Button>
       </div>

@@ -1,3 +1,4 @@
+import { settingsHandle } from "~/components/settings/settings-tabs";
 import { Link } from "react-router";
 import { SettingsSection } from "~/components/settings/SettingsSection";
 import {
@@ -9,7 +10,8 @@ import { ConnectedAppsSettingsBlock } from "~/components/settings/ConnectedAppsS
 import { useSettingsData } from "./settings";
 import type { Route } from "./+types/settings.connections";
 
-export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }];
+export const handle = settingsHandle("connections");
+export const meta: Route.MetaFunction = () => [{ title: "Connections · Settings · DALI OS" }];
 
 export default function SettingsConnections() {
   const data = useSettingsData();
@@ -35,7 +37,7 @@ export default function SettingsConnections() {
         title="AI & connected apps"
         description="Tools you've let read or act on DALI OS for you, like Claude over MCP."
         action={
-          <Link to="/help/articles/ai-assistants" className="text-sm text-os-accent transition-colors hover:text-os-accent-hover">
+          <Link to="/help/articles/ai-assistants" className="text-sm text-os-accent-ink transition-colors hover:text-os-accent-hover">
             How to connect Claude
           </Link>
         }

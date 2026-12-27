@@ -1,8 +1,9 @@
-import { ChevronDown } from "lucide-react";
+import { PANEL_FIELD, PanelFieldValue } from "~/components/PanelField";
 import { Menu, MenuItem, MenuSeparator } from "~/components/ui/floating";
 import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+import { cn } from "~/lib/cn";
 import type { ProgressRollup } from "../types";
-import { StatusChipLabel } from "../PropertyChip";
+import { StatusPill } from "../PropertyChip";
 import { CHECK_SPACER, StatusMenuItem } from "../StatusMenuItem";
 import { statusCaption } from "./model";
 
@@ -20,22 +21,19 @@ export function StatusOverride({
   const effective = rollup?.effective ?? "Backlog";
   const label = TASK_STATUS_LABELS[effective];
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-1 flex-col">
       {disabled ? (
-        <span className="inline-flex items-center gap-2 text-sm text-foreground">
-          <StatusChipLabel status={effective} />
+        <span className="flex h-8 items-center">
+          <StatusPill status={effective} label={label} />
         </span>
       ) : (
         <Menu
           ariaLabel="Status"
           trigger={
-            <button
-              type="button"
-              aria-label={`Status: ${label}`}
-              className="inline-flex h-8 items-center gap-2 self-start rounded-md border border-border bg-background px-2.5 text-sm text-foreground hover:bg-muted/40"
-            >
-              <StatusChipLabel status={effective} />
-              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+            <button type="button" aria-label={`Status: ${label}`} className={cn(PANEL_FIELD, "self-start py-0.5")}>
+              <PanelFieldValue add="Set status" arrow="always">
+                <StatusPill status={effective} label={label} />
+              </PanelFieldValue>
             </button>
           }
         >

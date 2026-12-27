@@ -83,6 +83,16 @@ describe("invite-external-instructor", () => {
     expect(mockPrisma.user.upsert).not.toHaveBeenCalled();
   });
 
+  it("asks to try again when the directory can't be reached", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(peopleByNetId).mockRejectedValue(new Error("timeout"));
+    const res = await runOfferingAction(
+      fd({ intent: "invite-external-instructor", offeringId: "off-1", netId: "f00zzz", firstName: "A", lastName: "B" }),
+      "actor",
+    );
+    expect(res).toEqual({ error: "Couldn't reach the Dartmouth directory. Try again.", status: 502 });
+  });
+
   it("rejects a NetID with no Dartmouth account", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     vi.mocked(peopleByNetId).mockResolvedValue(null);

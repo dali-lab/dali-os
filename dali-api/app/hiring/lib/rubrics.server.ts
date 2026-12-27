@@ -23,6 +23,24 @@ export async function createRubric(args: {
   });
 }
 
+export async function renameRubric(args: { rubricId: string; name: string; actorId: string; request?: Request }): Promise<boolean> {
+  return withEvents(async (tx) => {
+    const before = await tx.rubric.findUnique({ where: { id: args.rubricId }, select: { name: true } });
+    if (!before) return false;
+    if (before.name === args.name) return true;
+    await tx.rubric.update({ where: { id: args.rubricId }, data: { name: args.name } });
+    await emit(tx, {
+      type: "hiring.rubric.renamed",
+      entityId: args.rubricId,
+      actor: memberActor(args.actorId),
+      data: {},
+      auditMetadata: { name: args.name, before: before.name },
+      request: args.request,
+    });
+    return true;
+  });
+}
+
 export async function createRubricVersion(args: {
   rubricId: string;
   criteria: Prisma.InputJsonValue;

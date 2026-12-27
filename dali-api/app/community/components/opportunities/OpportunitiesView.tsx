@@ -1,11 +1,14 @@
+import { PageTitle } from "~/components/PageTitle";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { useState } from "react";
-import { Link } from "react-router";
-import { ExternalLink, Plus } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
+import { ExternalLink, Plus, Shapes } from "lucide-react";
 import type { OpportunityFeedPost, OpportunityShow } from "~/community/lib/opportunities-feed.server";
 import type { loadOpportunitiesPage } from "~/community/lib/opportunities-feed.server";
 import { OpportunityPostCard } from "~/community/components/opportunities/OpportunityPostCard";
 import { OpportunityComposer, type ComposerKind } from "~/community/components/opportunities/OpportunityComposer";
-import { REFERRAL_STATUS_LABEL } from "~/partners/lib/referral-status";
+import { Pill } from "~/components/ui/Pill";
+import { REFERRAL_STATUS_LABEL, REFERRAL_STATUS_MEANING } from "~/partners/lib/referral-status";
 import { cn } from "~/lib/cn";
 import { fetchCursorPage } from "~/hooks/useLoadMore";
 import { useRefreshedLoadMore } from "~/hooks/useRefreshedLoadMore";
@@ -13,7 +16,7 @@ import { OPPORTUNITY_IDS_MAX } from "~/community/lib/opportunities";
 import { LoadMore } from "~/components/ui/Pager";
 import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { EmptyState, type EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
 
 export type OpportunitiesPageData = Awaited<ReturnType<typeof loadOpportunitiesPage>> & { canPostJob: boolean };
@@ -68,97 +71,86 @@ function Feed({ data }: { data: OpportunitiesPageData }) {
   );
 }
 
-const SHOW_OPTIONS: Array<{ value: OpportunityShow; label: string; to: string }> = [
-  { value: "all", label: "Everything", to: "?" },
-  { value: "jobs", label: "Jobs", to: "?show=jobs" },
-  { value: "chats", label: "Coffee chats", to: "?show=chats" },
-];
-
 function SideColumn({ data }: { data: OpportunitiesPageData }) {
   const { card, panelPad, heading } = useOsChrome();
-  const counts = { all: data.counts.all, jobs: data.counts.jobs, chats: data.counts.chats };
+  if (data.referrals.length === 0) return null;
   return (
     <aside className="flex flex-col gap-4 lg:w-[340px]">
-      <nav aria-label="Show" className={cn(card, panelPad, "flex flex-col gap-1")}>
-        <h2 className={cn(heading, "mb-2")}>Show</h2>
-        {SHOW_OPTIONS.map((option) => (
-          <Link
-            key={option.value}
-            to={option.to}
-            replace
-            aria-current={data.show === option.value ? "page" : undefined}
-            className={cn(
-              "flex items-center justify-between rounded-os-item px-3 py-1.5 text-sm transition-colors",
-              data.show === option.value ? "bg-os-accent/15 text-os-accent" : "text-os-grey hover:bg-muted hover:text-foreground",
-            )}
-          >
-            <span>{option.label}</span>
-            <span className="text-xs">{counts[option.value]}</span>
-          </Link>
-        ))}
-      </nav>
-      {data.referrals.length > 0 && (
         <section aria-label="Your referrals" className={cn(card, panelPad, "flex flex-col gap-3")}>
           <h2 className={heading}>Your referrals</h2>
           <ul className="flex flex-col gap-2">
             {data.referrals.map((referral) => (
-              <li key={referral.id} className="flex items-baseline justify-between gap-3 text-sm">
+              <li key={referral.id} className="flex items-center justify-between gap-3 text-sm">
                 <span className="min-w-0 truncate text-foreground">{referral.partnerName}</span>
                 {referral.status === "Project" && referral.projectId ? (
-                  <Link to={`/projects/${referral.projectId}`} className="shrink-0 text-xs text-os-accent hover:underline">
+                  <Link to={`/projects/${referral.projectId}`} className="shrink-0 text-xs text-os-accent-ink hover:underline">
                     {REFERRAL_STATUS_LABEL.Project}
                   </Link>
                 ) : (
-                  <span className="shrink-0 text-xs text-os-grey">{REFERRAL_STATUS_LABEL[referral.status]}</span>
+                  <Pill dot={REFERRAL_STATUS_MEANING[referral.status]}>{REFERRAL_STATUS_LABEL[referral.status]}</Pill>
                 )}
               </li>
             ))}
           </ul>
-          <Link to="/refer" className="text-sm text-os-accent hover:underline">
+          <Link to="/refer" className="text-sm text-os-accent-ink hover:underline">
             Refer a partner
           </Link>
         </section>
-      )}
     </aside>
   );
 }
 
 export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
   const { card, panelPad } = useOsChrome();
+  const [, setParams] = useSearchParams();
   const [composing, setComposing] = useState<ComposerKind | null>(null);
   const defaultKind: ComposerKind = data.canPostJob ? "Job" : "ChatAsk";
-  const chip =
-    "rounded-full border border-os-container px-3 py-1 text-sm text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground";
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="sr-only">Opportunities</h1>
+      <PageTitle hidden>Opportunities</PageTitle>
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <div className="order-2 flex min-w-0 flex-1 flex-col gap-4 lg:order-1 lg:max-w-[744px]">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
           <div className={cn(card, panelPad, "flex flex-wrap items-center gap-3")}>
             <Avatar size="md" name={data.me.name} photoUrl={data.me.photoUrl} />
-            <span className="mr-auto text-sm text-os-grey">Hiring, or open to a chat?</span>
+            <span className="mr-auto text-sm text-muted-foreground">Hiring, or open to a chat?</span>
             {data.canPostJob && (
-              <button type="button" className={chip} onClick={() => setComposing("Job")}>
+              <Button variant="secondary" size="sm" onClick={() => setComposing("Job")}>
                 Job
-              </button>
+              </Button>
             )}
-            <button type="button" className={chip} onClick={() => setComposing("ChatAsk")}>
+            <Button variant="secondary" size="sm" onClick={() => setComposing("ChatAsk")}>
               Coffee chat
-            </button>
-            <Link to="/refer" className={cn(chip, "inline-flex items-center gap-1")}>
+            </Button>
+            <Link to="/refer" className={buttonClasses("secondary", "sm")}>
               Refer a partner
-              <ExternalLink className="h-3 w-3" aria-hidden />
+              <ExternalLink className="size-icon-sm" aria-hidden />
             </Link>
           </div>
+          <FilterBar
+            columns={[
+              choiceFilter({
+                key: "show",
+                label: "Kind",
+                icon: Shapes,
+                value: data.show === "all" ? null : data.show,
+                options: [
+                  { value: "jobs", label: "Jobs", count: data.counts.jobs },
+                  { value: "chats", label: "Coffee chats", count: data.counts.chats },
+                ],
+                onChange: (next) => setParams(next ? { show: next } : {}, { replace: true }),
+              }),
+            ]}
+            count={filterCountText(data.counts[data.show], data.counts.all, ["post", "posts"])}
+            end={
+              <Button onClick={() => setComposing(defaultKind)}>
+                <Plus className="size-icon" aria-hidden />
+                Share
+              </Button>
+            }
+          />
           <Feed key={data.show} data={data} />
         </div>
-        <div className="order-1 flex flex-col gap-4 lg:order-2">
-          <Button className="w-full" onClick={() => setComposing(defaultKind)}>
-            <Plus className="h-4 w-4" aria-hidden />
-            Share
-          </Button>
-          <SideColumn data={data} />
-        </div>
+        <SideColumn data={data} />
       </div>
       {composing && (
         <OpportunityComposer open onClose={() => setComposing(null)} initialKind={composing} canPostJob={data.canPostJob} />

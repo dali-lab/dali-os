@@ -329,3 +329,64 @@ describe("composer on a tracked Google meeting", () => {
     expect(container.textContent).toContain("This & following");
   });
 });
+
+describe("composer when a request fails", () => {
+  it("says the guests did not load, and tries again on request", async () => {
+    let up = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => (up ? { ok: true, json: async () => context(null) } : { ok: false, status: 500, json: async () => ({}) })),
+    );
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () =>
+      root.render(
+        createElement(EventComposer, { data: data as never, state: { mode: "edit", event: event() as never }, onClose: vi.fn() }),
+      ),
+    );
+    await act(async () => {});
+    expect(container.querySelector("[role='alert']")?.textContent).toContain(
+      "Couldn't load the guests, so this event can't be saved yet.",
+    );
+    expect(button("Save changes").disabled).toBe(true);
+
+    up = true;
+    await act(async () => button("Try again").click());
+    await act(async () => {});
+    expect(container.querySelector("[role='alert']")).toBeNull();
+    expect(button("Save changes").disabled).toBe(false);
+  });
+
+  it("says why saving is off when the Google access check fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).includes("/edit-access")
+          ? { ok: false, status: 502, json: async () => ({ error: "bad gateway" }) }
+          : { ok: true, json: async () => context(null) },
+      ),
+    );
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const tracked = event({
+      recurringEventId: "series1",
+      meeting: {
+        meetingId: "m1",
+        canInvite: true,
+        occurrenceStart: "2026-01-12T15:00:00.000Z",
+        googleEventOrigin: "Tracked",
+        trackedEdit: { message: "x" },
+      },
+    });
+    await act(async () =>
+      root.render(
+        createElement(EventComposer, { data: data as never, state: { mode: "edit", event: tracked as never }, onClose: vi.fn() }),
+      ),
+    );
+    await act(async () => {});
+    expect(button("Save changes").disabled).toBe(true);
+    expect(container.textContent).toContain("Time, title and guests come from another Google Calendar.");
+  });
+});

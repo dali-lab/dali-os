@@ -119,3 +119,9 @@ describe("DelibsView applicant panel", () => {
     expect(panel()!.textContent).toContain("1 of 2");
   });
 });
+
+it("puts each session one heading below the page, and its columns one below that", async () => {
+  await mount();
+  const levels = [...container.querySelectorAll("h1, h2, h3, h4")].map((h) => h.tagName);
+  expect(levels).toEqual(["H2", "H3", "H3", "H2", "H3"]);
+});

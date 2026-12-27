@@ -18,7 +18,7 @@ export function AccessChangeList({ change }: { change: AccessChange }) {
       <p>{accessChangeLine(change)}</p>
       {GROUPS.filter((g) => change[g.bucket].length > 0).map((g) => (
         <section key={g.bucket} data-testid={`move-access-${g.bucket}`}>
-          <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{g.heading}</h3>
+          <h3 className="mb-1 text-sm font-semibold text-foreground">{g.heading}</h3>
           <ul className="flex flex-col gap-0.5 text-sm text-foreground">
             {change[g.bucket].map((a) => (
               <li key={a.label}>{audienceText(a)}</li>

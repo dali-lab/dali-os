@@ -17,7 +17,7 @@ Full-time staff and alumni are not asked to sign.
 
 ## Find what you owe
 
-Open [Documents to sign](/sign). Each row is one agreement you still need to sign. The button on the right says **Review & sign**, or **Countersign** if you are signing as a mentee after your mentor.
+Open [Documents to sign](/sign). Each row is one agreement you still need to sign. The button on the right says **Review and sign**, or **Countersign** if you are signing as a mentee after your mentor.
 
 If nothing is waiting, the page says you're all caught up.
 

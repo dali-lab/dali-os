@@ -17,7 +17,7 @@ test.setTimeout(120_000);
 const RUN = uid();
 const OFFERING_ID = `e2e-course-${RUN}`;
 const TITLE = `E2E Course ${RUN}`;
-const hub = `/education/${OFFERING_ID}/hub`;
+const course = `/education/${OFFERING_ID}`;
 
 test.beforeAll(async () => {
   await createCourse({ id: OFFERING_ID, title: TITLE, studentEmail: STUDENT.daliEmail });
@@ -34,11 +34,11 @@ test.describe.serial('assignment loop', () => {
 
   test('instructor adds an assignment that the enrolled student sees', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: ADMIN_EMAIL });
-    await page.goto(`/education/manage/${OFFERING_ID}?tab=assignments`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${course}?tab=curriculum`, { waitUntil: 'domcontentloaded' });
     const dialog = page.getByRole('dialog');
     await openDialog(page, 'Add assignment');
     await dialog.getByLabel('Title').fill(ASSIGNMENT);
-    await dialog.locator('button[aria-haspopup="listbox"]').filter({ hasText: 'Text + files' }).click();
+    await dialog.locator('button[aria-haspopup="listbox"]').filter({ hasText: 'Text and files' }).click();
     await page.getByRole('option', { name: 'Text', exact: true }).click();
     await dialog.getByLabel('Points (optional)').fill('10');
     await dialog.getByRole('button', { name: 'Add assignment' }).click();
@@ -48,10 +48,10 @@ test.describe.serial('assignment loop', () => {
     assignmentId = (await assignmentIdByTitle(OFFERING_ID, ASSIGNMENT))!;
 
     await loginAs({ daliEmail: STUDENT.daliEmail });
-    await page.goto(`${hub}?tab=sessions`);
+    await page.goto(`${course}?tab=sessions`);
     const row = page.getByText(ASSIGNMENT);
     await expect(row).toBeVisible();
-    await expect(page.getByText('no due date')).toBeVisible();
+    await expect(page.getByText('No due date')).toBeVisible();
   });
 
   test('student submits text and it persists after reload', async ({ page, loginAs }) => {
@@ -68,15 +68,15 @@ test.describe.serial('assignment loop', () => {
     await expect(page.getByRole('button', { name: 'Resubmit' })).toBeVisible();
     expect((await getSubmission(OFFERING_ID, ASSIGNMENT, STUDENT.daliEmail))?.textContent).toBe(ANSWER);
 
-    await page.goto(`${hub}?tab=sessions`);
-    await expect(page.getByText('Submitted', { exact: true })).toBeVisible();
+    await page.goto(`${course}?tab=sessions`);
+    await expect(page.getByText('Submitted', { exact: true }).first()).toBeVisible();
   });
 
   test('instructor grades it and the student sees the grade', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: ADMIN_EMAIL });
     await page.goto(`/education/manage/assignments/${assignmentId}`);
     await expect(page.getByText(ANSWER)).toBeVisible();
-    await expect(page.getByText('1 submission')).toBeVisible();
+    await expect(page.getByText('No due date. 1 handed in')).toBeVisible();
     await page.getByLabel(/Score/).fill('9');
     await page.getByLabel('Grade', { exact: true }).fill('Great work');
     await page.getByRole('button', { name: 'Release grade' }).click();
@@ -84,8 +84,8 @@ test.describe.serial('assignment loop', () => {
 
     await loginAs({ daliEmail: STUDENT.daliEmail });
     await page.goto(`/education/${OFFERING_ID}/assignments/${assignmentId}`);
-    await expect(page.getByText(/Grade · 9\/10 · Great work/)).toBeVisible();
-    await page.goto(`${hub}?tab=sessions`);
+    await expect(page.getByText(/Grade: 9\/10, Great work/)).toBeVisible();
+    await page.goto(`${course}?tab=sessions`);
     await expect(page.getByText('9/10')).toBeVisible();
 
     const row = await getSubmission(OFFERING_ID, ASSIGNMENT, STUDENT.daliEmail);
@@ -128,7 +128,7 @@ test.describe('boundaries', () => {
       dueAt: null,
     });
     await loginAs({ daliEmail: OUTSIDER.daliEmail });
-    await page.goto(hub);
+    await page.goto(`${course}/hub`);
     await expect(page).toHaveURL(new RegExp(`/education/${OFFERING_ID}$`));
     await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
 
@@ -149,7 +149,7 @@ test.describe.serial('discussion', () => {
 
   test('instructor announcement reaches the enrolled student', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: ADMIN_EMAIL });
-    await page.goto(`/education/manage/${OFFERING_ID}?tab=announcements`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${course}?tab=discussions`, { waitUntil: 'domcontentloaded' });
     const dialog = page.getByRole('dialog');
     await openDialog(page, 'New announcement');
     await dialog.getByRole('textbox').fill(ANNOUNCEMENT);
@@ -157,7 +157,7 @@ test.describe.serial('discussion', () => {
     await expect(page.getByText(ANNOUNCEMENT)).toBeVisible({ timeout: 30_000 });
 
     await loginAs({ daliEmail: STUDENT.daliEmail });
-    await page.goto(`${hub}?tab=discussions`);
+    await page.goto(`${course}?tab=discussions`);
     await expect(page.getByRole('heading', { name: 'Announcements' })).toBeVisible();
     await expect(page.getByText(ANNOUNCEMENT)).toBeVisible({ timeout: 30_000 });
 
@@ -167,21 +167,21 @@ test.describe.serial('discussion', () => {
 
   test('student posts a question and the instructor replies', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: STUDENT.daliEmail });
-    await page.goto(`${hub}?tab=discussions`);
+    await page.goto(`${course}?tab=discussions`);
     await page.getByPlaceholder('Ask a question or share something with the class…').fill(QUESTION);
     await page.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(page.getByText(QUESTION)).toBeVisible({ timeout: 30_000 });
 
     await loginAs({ daliEmail: ADMIN_EMAIL });
-    await page.goto(`${hub}?tab=discussions`);
+    await page.goto(`${course}?tab=discussions`);
     await expect(page.getByText(QUESTION)).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('button', { name: 'Reply' }).click();
+    await page.getByRole('button', { name: 'Reply' }).last().click();
     await page.getByPlaceholder('Write a reply…').fill(REPLY);
     await page.getByRole('button', { name: 'Reply' }).last().click();
     await expect(page.getByText(REPLY)).toBeVisible({ timeout: 30_000 });
 
     await loginAs({ daliEmail: STUDENT.daliEmail });
-    await page.goto(`${hub}?tab=discussions`);
+    await page.goto(`${course}?tab=discussions`);
     await expect(page.getByText(QUESTION)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(REPLY)).toBeVisible({ timeout: 30_000 });
     const reply = page

@@ -12,10 +12,10 @@ import { isCore, isAdmin } from "~/lib/roles";
 import { ACTIVE_LAB_MEMBER_WHERE, MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { fullName } from "~/lib/display";
 import { AnnouncementsPage } from "~/core/components/AnnouncementsPage";
-import { audienceLabel, countSentAnnouncements, loadSentAnnouncements } from "~/core/lib/announcements-sent.server";
+import { announcementFilter, countAnnouncements, loadPendingAnnouncements, loadSentAnnouncements } from "~/core/lib/announcements-sent.server";
 
 
-export const handle = coreHandle("communications");
+export const handle = coreHandle("announcements");
 
 export const meta: Route.MetaFunction = () => [
   { title: "Announcements · Core · DALI OS" },
@@ -26,9 +26,9 @@ export const meta: Route.MetaFunction = () => [
 // optional attached published form. Sending fans out via the shared
 // /api/notifications/send endpoint (one Notification row per recipient).
 
-// The Scheduled / Sent view and the ?formId= seed are client side.
+// The ?formId= and ?audience= seeds are client side.
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
-  return skipClientOnlySearchChange(args, []);
+  return skipClientOnlySearchChange(args, ["q", "view"]);
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -41,7 +41,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // resolveAllLabMembers on the send side and reaches members with no
   // assignments this term yet (e.g. next-term hires). Alumni are excluded here —
   // reach them via the "Alumni" group instead.
-  const [users, visibleGroups, forms, scheduledRows] = await Promise.all([
+  const [users, visibleGroups, forms] = await Promise.all([
     prisma.user.findMany({
       where: ACTIVE_LAB_MEMBER_WHERE,
       orderBy: MEMBER_LIST_ORDER_BY,
@@ -53,40 +53,16 @@ export async function loader({ request }: Route.LoaderArgs) {
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
-    // Pending sends plus recently fired-with-error rows (so a fire-time
-    // failure — e.g. the attached form got unpublished — is visible here).
-    prisma.scheduledAnnouncement.findMany({
-      where: {
-        canceledAt: null,
-        OR: [{ sentAt: null }, { lastError: { not: null } }],
-      },
-      orderBy: { sendAt: "asc" },
-      take: 20,
-    }),
   ]);
 
   const groupById = new Map(visibleGroups.map((g) => [g.id, g]));
-  const [sentPage, sentTotal, authors] = await Promise.all([
-    loadSentAnnouncements(null, groupById),
-    countSentAnnouncements(),
-    prisma.user.findMany({
-      where: { id: { in: [...new Set(scheduledRows.map((r) => r.createdByUserId))] } },
-      select: { id: true, firstName: true, lastName: true },
-    }),
+  const filter = announcementFilter(new URL(request.url).searchParams);
+  const [pending, sentPage, matching, total] = await Promise.all([
+    loadPendingAnnouncements(users.map((u) => u.id), groupById, filter),
+    loadSentAnnouncements(null, groupById, filter),
+    countAnnouncements(filter),
+    countAnnouncements(),
   ]);
-  const authorById = new Map(authors.map((a) => [a.id, fullName(a) || "Core"]));
-  const memberIds = users.map((u) => u.id);
-
-  const describe = (r: (typeof scheduledRows)[number]) => ({
-    id: r.id,
-    title: r.title,
-    body: r.body,
-    author: authorById.get(r.createdByUserId) ?? "Core",
-    audience: audienceLabel(r, groupById),
-    sendAt: r.sendAt.toISOString(),
-    dueAt: r.dueAt?.toISOString() ?? null,
-    ccDartmouth: r.ccDartmouth,
-  });
 
   return {
     members: users.map((u) => ({
@@ -101,30 +77,13 @@ export async function loader({ request }: Route.LoaderArgs) {
       memberCount: g.memberIds.length,
     })),
     publishedForms: forms,
-    scheduled: scheduledRows.map((s) => ({
-      ...describe(s),
-      lastError: s.lastError,
-      recipients: estimateRecipients(s, memberIds, groupById),
-    })),
+    pending,
     sent: sentPage.items,
     sentNextCursor: sentPage.nextCursor,
-    sentTotal,
+    matching,
+    total,
     viewerIsAdmin: await isAdmin(auth.user.sub),
   };
-}
-
-type AudienceRow = { allMembers: boolean; groupIds: string[]; userIds: string[] };
-
-/** Who a scheduled send would reach if it went out now. Groups can change before it fires. */
-export function estimateRecipients(
-  r: AudienceRow,
-  memberIds: string[],
-  groupById: Map<string, { memberIds: string[] }>,
-): number {
-  const ids = new Set(r.userIds);
-  if (r.allMembers) memberIds.forEach((id) => ids.add(id));
-  for (const gid of r.groupIds) groupById.get(gid)?.memberIds.forEach((id) => ids.add(id));
-  return ids.size;
 }
 
 // Cancel a pending scheduled announcement. The updateMany's sentAt guard

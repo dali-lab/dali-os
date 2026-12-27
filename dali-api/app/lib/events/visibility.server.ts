@@ -1,4 +1,4 @@
-import type { VisibilityRule } from "./types";
+import type { EventRedactor, VisibilityRule } from "./types";
 import { PROJECTS_VISIBILITY } from "./visibility/projects.server";
 import { CORE_VISIBILITY } from "./visibility/core.server";
 import { PARTNERS_VISIBILITY } from "./visibility/partners.server";
@@ -6,7 +6,7 @@ import { EXPENSES_VISIBILITY } from "./visibility/expenses.server";
 import { PAYROLL_VISIBILITY } from "./visibility/payroll.server";
 import { INFRA_VISIBILITY } from "./visibility/infra.server";
 import { ADMIN_VISIBILITY } from "./visibility/admin.server";
-import { HIRING_VISIBILITY } from "./visibility/hiring.server";
+import { HIRING_REDACTION, HIRING_VISIBILITY } from "./visibility/hiring.server";
 import { EDUCATION_VISIBILITY } from "./visibility/education.server";
 import { MENTORSHIP_VISIBILITY } from "./visibility/mentorship.server";
 import { MEMBERS_VISIBILITY } from "./visibility/members.server";
@@ -62,3 +62,6 @@ export const VISIBILITY: Record<string, VisibilityRule> = {
   ...MISC_VISIBILITY,
   ...SYSTEM_VISIBILITY,
 };
+
+/** By visibility rule: what to take out of an event for a viewer who may see it. */
+export const REDACTION: Record<string, EventRedactor> = { ...HIRING_REDACTION };

@@ -1,3 +1,6 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { relativeTime } from "~/lib/relative-time";
+import { formatDateTime } from "~/lib/display";
 import { taskIdFromLink } from "~/lib/task-href";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useFetcher, useRevalidator } from "react-router";
@@ -23,11 +26,11 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Truncated } from "~/components/ui/Truncated";
 import { Drawer } from "~/components/ui/Drawer";
-import { IconButton } from "~/components/ui/IconButton";
-import { Tooltip } from "~/components/ui/floating";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
+import { Tabs } from "~/components/ui/Tabs";
 import { RsvpButtons, notifyTasksChanged } from "~/components/RsvpButtons";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { clearPings, moveTask } from "~/components/ProjectWorkList";
 import { LoadMore, type LoadMoreProps } from "~/components/ui/Pager";
 import { cn } from "~/lib/cn";
 import { projectWorkMeta, type ProjectWorkItem } from "~/lib/project-work";
@@ -43,7 +46,7 @@ import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 /* The attention stack: open tasks, notifications (incl. meeting-invite */
 /* RSVP) still waiting on the user and their assigned project tasks.     */
 /* Rendered by the shell's bell                                         */
-/* drawer and the My Tasks page, split into Project work and General    */
+/* drawer and the My tasks page, split into Project work and General    */
 /* tabs.                                                                */
 /*                                                                      */
 /* The drawer is poll-driven, not loader-driven: the shell feeds it     */
@@ -82,28 +85,6 @@ function openTarget(
   if (!onOpen) return;
   e.preventDefault();
   onOpen(link, label);
-}
-
-function formatDeadline(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
-function relativeTime(iso: string): string {
-  const diff = Math.max(0, Date.now() - new Date(iso).getTime());
-  const m = Math.floor(diff / 60_000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  const d = Math.floor(h / 24);
-  if (d < 7) return `${d}d ago`;
-  return new Date(iso).toLocaleDateString();
 }
 
 // Tasks are themselves notification rows (Task.id === Notification.id), so a
@@ -390,10 +371,10 @@ export function TasksDrawer({
                   onClick={(e) => {
                     if (!onOpen) return;
                     e.preventDefault();
-                    onOpen("/notifications", "My Tasks");
+                    onOpen("/notifications", "My tasks");
                   }}
                 >
-                  See all in My Tasks
+                  See all in My tasks
                 </a>
               </>
             )}
@@ -416,7 +397,8 @@ export function FeedTabs({
   stretch?: boolean;
 }) {
   return (
-    <SegmentedTabButtons
+    <Tabs
+      size="sm"
       label="Task type"
       stretch={stretch}
       items={(["work", "admin"] as const).map((key) => ({
@@ -469,6 +451,7 @@ export function TaskFeed({
   }
   return (
     <>
+      {grid && <h2 className="sr-only">{tab ? FEED_TAB_LABELS[tab] : "Tasks"}</h2>}
       <div
         className={cn(
           grid ? "grid grid-cols-1 gap-3.5 lg:grid-cols-2 xl:grid-cols-3" : "flex flex-col gap-3",
@@ -514,14 +497,14 @@ function FeedStack({
     return (
       <section data-feed-stack={stack.eventType} data-open="1" className={cn("flex flex-col gap-3", grid && "col-span-full")}>
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-os-grey">
+          <h3 className="text-sm font-semibold text-foreground">
             {stack.label} · {stack.cards.length}
           </h3>
           <button
             type="button"
             aria-expanded
             onClick={onToggle}
-            className="rounded-full px-2.5 py-1 text-xs font-medium text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+            className="rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
           >
             Show less
           </button>
@@ -536,11 +519,11 @@ function FeedStack({
       </section>
     );
   }
-  const layer = "pointer-events-none absolute h-4 rounded-b-os-card border border-t-0 border-os-container bg-os-card";
+  const layer = "pointer-events-none absolute h-4 rounded-b-os-card border border-t-0 border-border bg-card";
   return (
     <section data-feed-stack={stack.eventType} data-open="0" className="relative flex flex-col">
       <div className="relative pb-3">
-        <div className="relative z-10 rounded-os-card bg-os-card">{renderCard(front!)}</div>
+        <div className="relative z-10 rounded-os-card bg-card border border-border">{renderCard(front!)}</div>
         <span aria-hidden className={cn(layer, "inset-x-2.5 bottom-1.5 z-[5]")} />
         {rest.length > 1 && <span aria-hidden className={cn(layer, "inset-x-5 bottom-0 z-0 opacity-70")} />}
       </div>
@@ -549,7 +532,7 @@ function FeedStack({
         aria-expanded={false}
         aria-label={`Show ${rest.length} more: ${stack.label}`}
         onClick={onToggle}
-        className="mt-1.5 self-center rounded-full px-2.5 py-0.5 text-xs font-medium text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+        className="mt-1.5 self-center rounded-full px-2.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
       >
         {rest.length} more
       </button>
@@ -614,8 +597,8 @@ export function CardShell({
   return (
     <article
       className={cn(
-        "relative flex h-full min-w-0 flex-col rounded-os-card border border-os-container px-[14px] py-[12px]",
-        filled && "bg-os-card",
+        "relative flex h-full min-w-0 flex-col rounded-os-card border border-border px-[14px] py-[12px]",
+        filled && "bg-card",
       )}
     >
       {corner != null && (
@@ -631,10 +614,10 @@ export function CardShell({
         <Truncated
           as="h3"
           text={title}
-          className="text-[15px] font-semibold leading-6 text-foreground"
+          className="text-base font-semibold leading-6 text-foreground"
         />
         {body && (
-          <Truncated as="p" text={body} className="text-[13px] leading-5 text-os-grey" />
+          <Truncated as="p" text={body} className="text-sm leading-5 text-muted-foreground" />
         )}
         {meta}
       </div>
@@ -658,27 +641,25 @@ export function Meta({
   return (
     <div
       className={cn(
-        "flex min-w-0 items-center gap-[7px] text-[13px] leading-5",
-        warn ? "text-os-amber" : "text-os-grey",
+        "flex min-w-0 items-center gap-[7px] text-sm leading-5",
+        warn ? "text-os-amber" : "text-muted-foreground",
       )}
     >
-      {Icon && <Icon strokeWidth={1.5} className="h-[15px] w-[15px] shrink-0" aria-hidden />}
+      {Icon && <Icon className="size-icon shrink-0" aria-hidden />}
       {lead}
       <Truncated text={text} />
     </div>
   );
 }
 
-export const ctaClass = (primary: boolean) =>
-  buttonClasses(primary ? "primary" : "secondary", "sm", "os-cta");
-export const ctaIcon = "h-[15px] w-[15px] [stroke-width:1.5]";
+export const ctaClass = buttonClasses("secondary", "sm");
+export const ctaIcon = "size-icon";
 
 export function CtaLink({
   href,
   label,
   onOpen,
   icon: Icon,
-  primary = false,
   children,
   onBeforeOpen,
 }: {
@@ -686,7 +667,6 @@ export function CtaLink({
   label: string;
   onOpen?: OpenLink;
   icon: LucideIcon;
-  primary?: boolean;
   children: ReactNode;
   onBeforeOpen?: () => void;
 }) {
@@ -697,7 +677,7 @@ export function CtaLink({
         onBeforeOpen?.();
         openTarget(e, href, label, onOpen);
       }}
-      className={ctaClass(primary)}
+      className={ctaClass}
     >
       <Icon className={ctaIcon} aria-hidden />
       {children}
@@ -718,19 +698,15 @@ function CornerLink({
   onBeforeOpen?: () => void;
 }) {
   return (
-    <Tooltip content={label} placement="bottom">
-      <a
-        href={href}
-        aria-label={label}
-        onClick={(e) => {
+    <IconLink
+      label={label}
+      icon={ExternalLink}
+      href={href}
+      onClick={(e) => {
           onBeforeOpen?.();
           openTarget(e, href, label, onOpen);
         }}
-        className="inline-flex items-center justify-center rounded-md p-1.5 text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
-      >
-        <ExternalLink strokeWidth={1.5} className="h-4 w-4" aria-hidden />
-      </a>
-    </Tooltip>
+    />
   );
 }
 
@@ -755,13 +731,14 @@ function TaskCard({
   filled: boolean;
   onCleared?: OnCleared;
 }) {
+  const tz = useUserTimeZone();
   const revalidator = useRevalidator();
   const { confirm: confirmDialog } = useDialog();
   const [confirming, setConfirming] = useState(false);
   const [dismissing, setDismissing] = useState(false);
 
   const meta = t.dueAt ? (
-    <Meta icon={CalendarClock} text={formatDeadline(t.dueAt)} />
+    <Meta icon={CalendarClock} text={formatDateTime(t.dueAt, tz)} />
   ) : (
     <Meta text={t.source === "meeting" ? "Awaiting your response" : "Action needed"} />
   );
@@ -807,10 +784,10 @@ function TaskCard({
 
   if (t.formTodo && t.link) {
     return shell(
-      <CtaLink href={t.link} label={t.title} onOpen={onOpen} icon={ArrowRight} primary>
+      <CtaLink href={t.link} label={t.title} onOpen={onOpen} icon={ArrowRight}>
         Open form
       </CtaLink>,
-      <IconButton label="Dismiss" icon={X} onClick={dismissForm} disabled={dismissing} />,
+      <IconButton label="Dismiss" icon={X} onClick={dismissForm} disabled={dismissing} aria-busy={dismissing || undefined} />,
     );
   }
 
@@ -818,7 +795,7 @@ function TaskCard({
   // task): opening is the action, there's no Confirm.
   if (t.hasAction && t.link) {
     return shell(
-      <CtaLink href={t.link} label={t.title} onOpen={onOpen} icon={ArrowRight} primary>
+      <CtaLink href={t.link} label={t.title} onOpen={onOpen} icon={ArrowRight}>
         Open
       </CtaLink>,
     );
@@ -843,10 +820,10 @@ function TaskCard({
   }
 
   return shell(
-    <button type="button" onClick={confirm} disabled={confirming} className={ctaClass(true)}>
+    <Button size="sm" variant="secondary" onClick={confirm} pending={confirming}>
       <Check className={ctaIcon} aria-hidden />
-      {confirming ? "Confirming…" : "Confirm"}
-    </button>,
+      Confirm
+    </Button>,
     t.link ? <CornerLink href={t.link} label="Open" onOpen={onOpen} /> : undefined,
   );
 }
@@ -906,7 +883,7 @@ function NotificationCard({
   // link it stays the card's one visible (text) action.
   const cornerDismiss =
     !isInvite && !isCoffeeChatAnswer && !!notification.link ? (
-      <IconButton label="Dismiss" icon={Check} onClick={dismiss} disabled={dismissing} />
+      <IconButton label="Dismiss" icon={Check} onClick={dismiss} disabled={dismissing} aria-busy={dismissing || undefined} />
     ) : undefined;
 
   return (
@@ -935,7 +912,6 @@ function NotificationCard({
               label="Calendar settings"
               onOpen={onOpen}
               icon={GraduationCap}
-              primary
             >
               Add classes
             </CtaLink>
@@ -953,7 +929,6 @@ function NotificationCard({
               label={notification.title}
               onOpen={onOpen}
               icon={ExternalLink}
-              primary
               // keepalive so the POST survives the navigation the anchor may
               // start. Meeting invites clear only via RSVP, never via link.
               onBeforeOpen={() => {
@@ -969,15 +944,10 @@ function NotificationCard({
             </CtaLink>
           )}
           {!isInvite && !notification.link && (
-            <button
-              type="button"
-              onClick={dismiss}
-              disabled={dismissing}
-              className={ctaClass(true)}
-            >
+            <Button size="sm" variant="secondary" onClick={dismiss} pending={dismissing}>
               <Check className={ctaIcon} aria-hidden />
-              {dismissing ? "Dismissing…" : "Dismiss"}
-            </button>
+              Dismiss
+            </Button>
           )}
         </>
       )}
@@ -1005,11 +975,11 @@ function CoffeeChatAnswer({ action }: { action: string }) {
     fetcher.submit(reason ? { answer: value, reason } : { answer: value }, { method: "post", action });
   return (
     <>
-      <button type="button" onClick={() => answer("accept")} disabled={busy} className={ctaClass(true)}>
+      <button type="button" onClick={() => answer("accept")} disabled={busy} className={ctaClass}>
         <Check className={ctaIcon} aria-hidden />
         Accept
       </button>
-      <button type="button" onClick={() => setDeclining(true)} disabled={busy} className={ctaClass(false)}>
+      <button type="button" onClick={() => setDeclining(true)} disabled={busy} className={ctaClass}>
         <X className={ctaIcon} aria-hidden />
         Decline
       </button>
@@ -1059,38 +1029,16 @@ function ProjectTaskCard({
   const [state, setState] = useState<"idle" | "saving" | "done">("idle");
   const meta = projectWorkMeta(item);
 
-  // The folded pings were only pointing at this task, so acting on it clears
-  // them. keepalive: Open task may navigate away mid-request.
-  function clearPings() {
-    return Promise.all(
-      pings.map((id) =>
-        fetch(`/api/notifications/${id}/read`, {
-          method: "POST",
-          credentials: "include",
-          keepalive: true,
-        }).catch(() => undefined),
-      ),
-    );
-  }
-
-  // Same endpoint as a drag into the Done column, so assignee notifications and
-  // the GitHub mirror follow. Hidden at once; the poll converges the count.
   async function markDone() {
     setState("saving");
     try {
-      const res = await fetch(`/api/tasks/${item.id}/move`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ status: "Done", position: 0 }),
-      });
-      if (!res.ok) throw new Error();
+      await moveTask(item.id, "Done");
       // Before the refresh: with the task gone, an uncleared ping would
       // surface as its own card.
-      await clearPings();
+      await clearPings(pings);
       setState("done");
       onCleared?.(item.id, "project");
-      toast.success("Marked done");
+      toast.success(`${item.title} is done`);
       revalidator.revalidate();
       notifyTasksChanged();
     } catch {
@@ -1123,9 +1071,8 @@ function ProjectTaskCard({
         label={item.title}
         onOpen={onOpen}
         icon={ArrowRight}
-        primary
         onBeforeOpen={() => {
-          if (pings.length) void clearPings().then(notifyTasksChanged);
+          if (pings.length) void clearPings(pings).then(notifyTasksChanged);
         }}
       >
         Open task

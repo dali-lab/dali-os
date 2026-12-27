@@ -57,7 +57,7 @@ import { selectionFacts } from "./actions";
 import { contextSelection, reduceEditing, type EditEvent, type EditState } from "./editing-model";
 import { imageFilesOf } from "./drop-images";
 import type { FormatBarHandlers } from "./FormatBar";
-import { inEditable } from "./gesture";
+import { skipsSlideKeys, takesEnter } from "./gesture";
 import { useSnapPrefs } from "./snap-prefs";
 import type { StageFreeform } from "./SlideStage";
 import { formatWholeText } from "./text-format";
@@ -415,7 +415,7 @@ export function useFreeformEditor({
   useEffect(() => {
     if (!editable) return;
     const onKey = (e: KeyboardEvent) => {
-      if (inEditable(e.target)) return;
+      if (skipsSlideKeys(e.target)) return;
       const { slide: s, selection: ids } = latest.current;
       if (!s) return;
       const mod = e.metaKey || e.ctrlKey;
@@ -425,6 +425,7 @@ export function useFreeformEditor({
         return;
       }
       if (e.key === "Enter" && !mod && ids.length === 1) {
+        if (takesEnter(e.target)) return;
         e.preventDefault();
         dispatch({ type: "enter" });
         return;
@@ -460,7 +461,7 @@ export function useFreeformEditor({
       }
     };
     const onCopy = (e: ClipboardEvent, cut: boolean) => {
-      if (inEditable(e.target)) return;
+      if (skipsSlideKeys(e.target)) return;
       const { slide: s, selection: ids } = latest.current;
       if (!s || ids.length === 0) return;
       const text = serializeSelection(s, ids);
@@ -471,7 +472,7 @@ export function useFreeformEditor({
       if (cut) handlers.remove();
     };
     const onPaste = (e: ClipboardEvent) => {
-      if (inEditable(e.target)) return;
+      if (skipsSlideKeys(e.target)) return;
       const files = imageFilesOf(e.clipboardData);
       if (files.length > 0 && latest.current.external?.addImages) {
         e.preventDefault();

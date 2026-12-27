@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 // Community gallery. Client-safe: limits, key and payload validation, and the
 // masonry layout shared by the feed, the post page and the action.
 
@@ -411,13 +412,8 @@ export function albumContributorsLabel(contributors: AlbumPerson[], total: numbe
 
 export const photoCount = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
 
-const ALBUM_DAY = { month: "short", day: "numeric", timeZone: "America/New_York" } as const;
-
 export function albumDateLabel(iso: string, now = new Date()): string {
-  const date = new Date(iso);
-  const year = (d: Date) => new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "America/New_York" }).format(d);
-  const day = new Intl.DateTimeFormat("en-US", ALBUM_DAY).format(date);
-  return year(date) === year(now) ? day : `${day}, ${year(date)}`;
+  return formatDateShort(iso, undefined, { now });
 }
 
 export function albumMetaLine(album: {

@@ -327,11 +327,11 @@ describe("interview notes", () => {
     expect(stored.plan.actionItems).toEqual([]);
   });
 
-  it("falls back to the recording date and no interviewers when the interview is gone", async () => {
+  it("falls back to the recording date in Eastern time and no interviewers when the interview is gone", async () => {
     vi.mocked(prisma.interview.findUnique).mockResolvedValue(null);
     expect((await run(BODY)).status).toBe(200);
     const { prompt } = vi.mocked(generateShortText).mock.calls[0]![0];
-    expect(prompt).toContain("Interview date: 2026-10-10");
+    expect(prompt).toContain("Interview date: 2026-10-09");
     expect(prompt).toContain("Interviewers: (none on record)");
   });
 

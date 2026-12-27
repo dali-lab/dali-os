@@ -1,8 +1,9 @@
+import { ClipboardCheck } from "lucide-react";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { useState } from "react";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
-import { Segmented } from "~/components/ui/Segmented";
 import { MultiSelect } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
 import {
@@ -31,17 +32,22 @@ export function IntentGroupBar({
   onChange: (next: IntentFilter) => void;
 }) {
   return (
-    <Segmented<IntentFilter>
-      ariaLabel="Missing bids by intent"
-      look="pills"
-      value={value}
-      onChange={onChange}
-      className="self-start"
-      options={INTENT_FILTERS.map((f) => ({
-        value: f,
-        label: INTENT_FILTER_LABEL[f],
-        count: filterByIntent(people, f).length,
-      }))}
+    <FilterBar
+      columns={[
+        choiceFilter({
+          key: "intent",
+          label: "Intent",
+          icon: ClipboardCheck,
+          value: value === "all" ? null : value,
+          options: INTENT_FILTERS.filter((f) => f !== "all").map((f) => ({
+            value: f,
+            label: INTENT_FILTER_LABEL[f],
+            count: filterByIntent(people, f).length,
+          })),
+          onChange: (next) => onChange(next ?? "all"),
+        }),
+      ]}
+      count={filterCountText(filterByIntent(people, value).length, people.length, ["person", "people"])}
     />
   );
 }
@@ -58,7 +64,7 @@ export function OddBidders({ people }: { people: Person[] }) {
   if (people.length === 0) return null;
   const n = people.length;
   return (
-    <p className="text-sm text-os-grey">
+    <p className="text-sm text-muted-foreground">
       {n} {n === 1 ? "person" : "people"} bid without saying yes:{" "}
       {people.map((p, i) => (
         <span key={p.userId}>
@@ -104,7 +110,7 @@ export function OtherBidFormsDialog({
   }
 
   return (
-    <Modal open onClose={onClose} labelledBy={OTHER_TITLE} disableEscape={pending} containerClassName={modalCardClass("max-w-[480px]")}>
+    <Modal open onClose={onClose} labelledBy={OTHER_TITLE} disableEscape={pending} containerClassName={modalCardClass("medium")}>
       <ModalHeader
         titleId={OTHER_TITLE}
         title="Other bid forms"
@@ -121,11 +127,9 @@ export function OtherBidFormsDialog({
       />
       {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
       <div className="mt-6 flex items-center justify-end gap-2">
-        <Button variant="ghost" onClick={onClose} disabled={pending}>
-          Cancel
-        </Button>
-        <Button onClick={() => void save()} disabled={pending}>
-          {pending ? "Saving…" : "Save"}
+        <ModalCancel onCancel={onClose} disabled={pending} />
+        <Button onClick={() => void save()} pending={pending}>
+          Save
         </Button>
       </div>
     </Modal>

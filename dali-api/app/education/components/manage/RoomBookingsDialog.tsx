@@ -47,16 +47,16 @@ export function RoomBookingsDialog({
   ].filter(Boolean);
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-2xl")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("large")}>
       <ModalHeader
         titleId={titleId}
         title="Room bookings"
-        subtitle={summary.length ? summary.join(" · ") : upcoming ? "Every upcoming session has a room" : "No upcoming sessions"}
+        subtitle={summary.length ? summary.join(", ") : upcoming ? "Every upcoming session has a room" : "No upcoming sessions"}
         onClose={onClose}
         actions={
           isCore && needsRoom > 0 ? (
-            <a href={EMS_ROOM_REQUEST_URL} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "sm")}>
-              <CalendarCheck className="h-4 w-4" aria-hidden />
+            <a href={EMS_ROOM_REQUEST_URL} target="_blank" rel="noreferrer" className={buttonClasses("secondary")}>
+              <CalendarCheck className="size-icon" aria-hidden />
               Book rooms in EMS
             </a>
           ) : null
@@ -70,16 +70,16 @@ export function RoomBookingsDialog({
             <li key={s.id} className="flex items-start justify-between gap-4 py-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground">{s.label}</p>
-                <p className="mt-0.5 text-sm text-os-grey">
+                <p className="mt-0.5 text-sm text-muted-foreground">
                   {formatSessionWhen(s.datetime, s.endsAt, tz)}
-                  {` · ${booking?.roomName ?? s.location ?? "No room"}`}
+                  {`. ${booking?.roomName ?? s.location ?? "No room"}`}
                 </p>
               </div>
               <div className="shrink-0">
                 {booking ? (
                   <SessionEmsTag booking={booking} canEdit={isCore} />
                 ) : (
-                  <Pill size="sm">{past ? "Past" : "No room"}</Pill>
+                  <Pill>{past ? "Past" : "No room"}</Pill>
                 )}
               </div>
             </li>
@@ -87,12 +87,12 @@ export function RoomBookingsDialog({
         })}
       </ul>
       {isCore && (
-        <p className="mt-2 border-t border-border pt-3 text-xs text-os-grey">
+        <p className="mt-2 border-t border-border pt-3 text-xs text-muted-foreground">
           Rooms are booked with the DALI OS EMS Room Booking extension for Chrome.{" "}
           <a href="/api/ems/extension.zip" download className="text-foreground underline underline-offset-2">
             Download the extension
           </a>
-          {" · "}
+          {". "}
           <a href="/help/articles/ems-booking-extension" target="_blank" rel="noreferrer" className="text-foreground underline underline-offset-2">
             How to install it
           </a>

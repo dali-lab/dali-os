@@ -181,7 +181,7 @@ export const scavengerHuntServer: MechanicServer = {
     const cfg = readConfig(activity);
     const match = cfg.codes.find((c) => norm(c.value) === norm(code));
     if (!match) {
-      return { ok: false, message: "That code isn't right — keep looking!" };
+      return { ok: false, message: "That code isn't right. Keep looking!" };
     }
 
     // Dedup on the (activityId, userId, type, refId) unique index: a re-submit

@@ -33,16 +33,21 @@ const cardEl = <HubCard cover={null} title="Design hub" description="Figma and c
 describe("hub card", () => {
   it("doesn't name its parts for a view transition while resting", async () => {
     await mount(cardEl);
-    expect(card().style.viewTransitionName).toBe("");
+    expect(host.querySelector("article")!.style.viewTransitionName).toBe("");
     expect(host.querySelector("h2")!.style.viewTransitionName).toBe("");
-    expect(card().className).not.toContain("hub-card-launching");
+    expect(host.querySelector("article")!.className).not.toContain("hub-card-launching");
   });
 
-  it("launches its arrow on a plain click", async () => {
+  it("presses on a plain click", async () => {
     await mount(<div onClickCapture={(e) => e.preventDefault()}>{cardEl}</div>);
     await act(async () => card().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })));
-    expect(card().className).toContain("hub-card-launching");
-    expect(card().querySelector(".hub-card-arrow")).not.toBeNull();
+    expect(host.querySelector("article")!.className).toContain("hub-card-launching");
+  });
+
+  it("wears the color picked for the hub, and says when it is a draft", async () => {
+    await mount(<HubCard cover="pattern:poster?c=plum" title="Design hub" description="Figma" href="/resources/h1" draft />);
+    expect(host.querySelector("article")!.style.backgroundColor).toBe("var(--art-plum)");
+    expect(host.textContent).toContain("Draft");
   });
 
   it("doesn't launch when opening in a new tab", async () => {
@@ -50,7 +55,7 @@ describe("hub card", () => {
     await act(async () =>
       card().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, metaKey: true })),
     );
-    expect(card().className).not.toContain("hub-card-launching");
+    expect(host.querySelector("article")!.className).not.toContain("hub-card-launching");
   });
 });
 

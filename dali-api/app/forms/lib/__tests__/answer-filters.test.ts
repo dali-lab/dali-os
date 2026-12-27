@@ -48,7 +48,7 @@ describe("parseAnswerFilters", () => {
   });
 
   it("reads params off a URLSearchParams", () => {
-    const params = new URLSearchParams("view=results&a=pick:is:Red&a=pick:is:Blue");
+    const params = new URLSearchParams("tab=summary&a=pick:is:Red&a=pick:is:Blue");
     expect(parseAnswerFilters(params, questions)).toEqual([
       { key: "pick", kind: "is", values: ["Red", "Blue"] },
     ]);
@@ -146,12 +146,12 @@ describe("serializeAnswerFilters", () => {
 
 describe("withAnswerFilters", () => {
   it("replaces the a params and goes back to page one, keeping the rest", () => {
-    const params = new URLSearchParams("view=results&version=2&page=4&a=pick:is:Red&q=ada");
+    const params = new URLSearchParams("tab=summary&version=2&page=4&a=pick:is:Red&q=ada");
     const next = withAnswerFilters(params, [{ key: "age", kind: "range", min: "3" }]);
     expect(next.getAll("a")).toEqual(["age:min:3"]);
     expect(next.get("page")).toBeNull();
     expect(next.get("q")).toBe("ada");
-    expect(next.get("view")).toBe("results");
+    expect(next.get("tab")).toBe("summary");
   });
 
   it("skips filters with nothing in them", () => {

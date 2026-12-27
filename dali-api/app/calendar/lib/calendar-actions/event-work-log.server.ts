@@ -131,13 +131,13 @@ export async function retimeEventWorkLog(
 export function workLogShapeError(recurrenceRule: string | null, allDay: boolean): Response | null {
   if (recurrenceRule) {
     return Response.json(
-      { error: "A repeating event can't be marked as work — log the hours on a single occurrence." },
+      { error: "A repeating event can't be marked as work. Log the hours on a single occurrence." },
       { status: 400 },
     );
   }
   if (allDay) {
     return Response.json(
-      { error: "An all-day event can't be marked as work — give it a start and end time." },
+      { error: "An all-day event can't be marked as work. Give it a start and end time." },
       { status: 400 },
     );
   }

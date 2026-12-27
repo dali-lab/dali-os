@@ -77,7 +77,7 @@ async function mount() {
 
 const text = () => document.body.textContent ?? "";
 function fieldNamed(label: string): HTMLInputElement | HTMLTextAreaElement {
-  const caption = [...document.querySelectorAll("label, span")].find((el) => el.textContent?.replace("*", "").trim() === label);
+  const caption = [...document.querySelectorAll("label, span")].find((el) => el.textContent?.replace(/\*/g, "").trim() === label);
   const scope = caption?.closest("label.os-field-group") ?? caption?.parentElement;
   const input = scope?.querySelector("input, textarea");
   if (!input) throw new Error(`field "${label}" not found`);
@@ -157,16 +157,16 @@ describe("AddApplicantModal", () => {
     typeInto(fieldNamed("What are you studying?"), "Computer Science");
     typeInto(fieldNamed("Why DALI?"), "Small teams");
     typeInto(fieldNamed("Your mockups"), "https://example.com/mockups");
-    expect(review().disabled).toBe(true);
+    expect(review().getAttribute("aria-disabled")).toBe("true");
     typeInto(fieldNamed("Why they're being accepted after the cycle"), "UI/UX was short.");
-    expect(review().disabled).toBe(false);
+    expect(review().hasAttribute("aria-disabled")).toBe(false);
 
     click(review());
     expect(text()).toContain("Accept Ada Park into UI/UX Design?");
     expect(text()).toContain("This emails Ada their acceptance right now. It can't be undone.");
     expect(text()).toContain("They become a UI/UX Design member starting 26F.");
     expect(text()).toContain("The Accepted email goes to ada.park.30@dartmouth.edu with their sign-in details.");
-    expect(text()).toContain("The cycle stays Completed.");
+    expect(text()).toContain("The cycle's status stays Done.");
     expect(text()).not.toContain("Left blank");
 
     click(getButton(document.body, "Accept and send"));
@@ -200,7 +200,7 @@ describe("AddApplicantModal", () => {
     await pickDomain();
     typeInto(fieldNamed("Why DALI?"), "I love rectangles and the teams that build with them.");
     typeInto(fieldNamed("Why they're being accepted after the cycle"), "Short.");
-    expect(review().disabled).toBe(false);
+    expect(review().hasAttribute("aria-disabled")).toBe(false);
     click(review());
     expect(text()).toContain("Left blank: Rate your skills, What are you studying?");
     expect(text()).not.toContain("?.");
@@ -229,13 +229,13 @@ describe("AddApplicantModal", () => {
     await enterPerson();
     await pickDomain();
     expect(text()).toContain("Ada is already a DALI member.");
-    expect(review().disabled).toBe(true);
+    expect(review().getAttribute("aria-disabled")).toBe("true");
   });
 
   it("says when there's no Accepted email", async () => {
     stubFetch(newPerson, { ...FORM, emailProblem: "There's no Accepted email yet. Write one on the Setup tab before accepting anyone." });
     await mount();
     expect(text()).toContain("There's no Accepted email yet.");
-    expect(review().disabled).toBe(true);
+    expect(review().getAttribute("aria-disabled")).toBe("true");
   });
 });

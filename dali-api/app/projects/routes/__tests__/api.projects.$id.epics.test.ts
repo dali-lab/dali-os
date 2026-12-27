@@ -135,6 +135,17 @@ describe("POST /api/projects/:id/epics", () => {
     expect(db.epic.create.mock.calls[0][0].data).not.toHaveProperty("status");
   });
 
+  it("stores a trimmed description and treats a blank one as none", async () => {
+    await post({ title: "E", description: "  Members sign in faster  " });
+    await post({ title: "E", description: "   " });
+    expect(db.epic.create.mock.calls.map((c) => c[0].data.description)).toEqual(["Members sign in faster", null]);
+  });
+
+  it("rejects a description that isn't text", async () => {
+    expect((await post({ title: "E", description: 5 })).status).toBe(400);
+    expect(db.epic.create).not.toHaveBeenCalled();
+  });
+
   it("accepts a single date without the other", async () => {
     await post({ title: "E", endsAt: "2026-05-01T00:00:00Z", startsAt: null });
     expect(db.epic.create.mock.calls[0][0].data).toMatchObject({ startsAt: null, endsAt: new Date("2026-05-01T00:00:00Z") });

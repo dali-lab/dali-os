@@ -123,3 +123,7 @@ export function alumniInviteFreshKey(inviteId: string): string {
 export function alumniOutreachEmailKey(taskId: string, composeId: string): string {
   return `alumni.outreach.email:${taskId}:${composeId}`;
 }
+
+export function applyConfirmationKey(cycleId: string, userId: string): string {
+  return `hiring.apply.confirmation:${cycleId}:${userId}`;
+}

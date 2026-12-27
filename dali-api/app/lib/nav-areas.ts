@@ -1,3 +1,4 @@
+import { ROOMS_PATH } from "~/rooms/lib/paths";
 import {
   ArrowUpCircle,
   Award,
@@ -59,7 +60,7 @@ import type { FeatureFlagMap } from "~/lib/feature-flags";
 
 // Single source of truth for the sidebar's "active area" dropdown and its
 // vertical sub-tab children. Consolidates what used to be per-area *Pills.tsx
-// factories and the inline pill arrays. The pinned trio (Home, My Tasks,
+// factories and the inline pill arrays. The pinned trio (Home, My tasks,
 // Calendar) is rendered separately in Layout and is intentionally NOT an area
 // here. Admin's children derive from ADMIN_SECTIONS so its structure has one
 // owner (app/admin/adminNav.tsx), not two.
@@ -115,6 +116,13 @@ export type NavArea = {
 
 // Admin's sections as sub-tabs, derived (not duplicated) from ADMIN_SECTIONS.
 // Payroll is Admin-only; every other section is Core-visible.
+const OFFERINGS_NAV_ITEM: SubTab = {
+  label: "Offerings",
+  href: "/education/offerings",
+  icon: BookOpen,
+  claims: ["/education/certificate-templates", "/education/manage/new"],
+};
+
 const CE_CREDIT_NAV_ITEM: SubTab = {
   label: "CE credit",
   href: "/education/ce-credit",
@@ -154,19 +162,19 @@ export const NAV_AREAS: NavArea[] = [
         gate: (r) => r.canViewStaffing,
       },
       {
-        label: "Intent to Work",
+        label: "Intent to work",
         href: "/core/intent-to-work",
         icon: ClipboardPen,
         gate: (r) => r.canViewStaffing,
       },
       {
-        label: "Project Bids",
+        label: "Project bids",
         href: "/core/project-bids",
         icon: Gavel,
         gate: (r) => r.canViewStaffing,
       },
       {
-        label: "Level Up",
+        label: "Level up",
         href: "/core/level-up",
         icon: ArrowUpCircle,
         gate: (r) => r.canViewStaffing,
@@ -213,10 +221,10 @@ export const NAV_AREAS: NavArea[] = [
     hubPath: "/education",
     subtabs: [
       { label: "Hub", href: "/education", icon: LayoutGrid },
-      { label: "Offerings", href: "/education/offerings", icon: BookOpen },
+      OFFERINGS_NAV_ITEM,
       CE_CREDIT_NAV_ITEM,
       {
-        label: "CE Compliance",
+        label: "CE compliance",
         href: "/education/compliance",
         icon: Award,
         gate: (r) => r.isCore,
@@ -429,7 +437,7 @@ const REGROUPED_AREAS: NavArea[] = [
         gate: (r) => r.isCore || r.isInstructor,
       },
       { label: "Hub", href: "/education", icon: LayoutGrid },
-      { label: "Offerings", href: "/education/offerings", icon: BookOpen },
+      OFFERINGS_NAV_ITEM,
       ONBOARDING_NAV_ITEM,
       {
         label: "Teaching",
@@ -439,7 +447,7 @@ const REGROUPED_AREAS: NavArea[] = [
       },
       CE_CREDIT_NAV_ITEM,
       {
-        label: "CE Compliance",
+        label: "CE compliance",
         href: "/education/compliance",
         icon: Award,
         gate: (r) => r.isCore,
@@ -543,9 +551,10 @@ export type AreaTone = { tint: string; ink: string };
 export const AREA_TONES: Record<string, AreaTone> = {
   projects: { tint: "#8FB6F2", ink: "#2F5FB5" },
   community: { tint: "#80D5CD", ink: "#0f6e7d" },
-  education: { tint: "#FFD461", ink: "#8F6500" },
+  education: { tint: "#FFD461", ink: "#855D00" },
   hiring: { tint: "#C9B2F5", ink: "#6B4AC2" },
-  core: { tint: "#FF8B81", ink: "#C13D33" },
+  // Pink, not coral: coral's ink is the same red as Delete and Rejected.
+  core: { tint: "#E68FBE", ink: "#A03078" },
   // Steel blue, not flat gray: the gray pastel vanished against the muted
   // surfaces its washes sit on (week bands, wells), while this keeps admin
   // reading neutral next to the brighter area tones.
@@ -560,6 +569,36 @@ export function areaTint(key: string | undefined): string {
 
 export function areaInk(key: string | undefined): string {
   return (key && AREA_TONES[key]?.ink) || "#0f6e7d";
+}
+
+// How much of the section color the open tab takes in light. Education's yellow
+// is too faint at the usual share.
+const TAB_MIX: Record<string, string> = { education: "55%" };
+
+/** What fills a main button in light, and its label. Dark always takes the tint. */
+export function areaFill(key: string): { fill: string; label: string } {
+  return key === "education"
+    ? { fill: areaTint(key), label: `color-mix(in srgb, ${areaInk(key)} 55%, black)` }
+    : { fill: areaInk(key), label: "#ffffff" };
+}
+
+/** Whose color a page wears: the section the sidebar shows, so the two never differ. Home keeps the default. */
+export function accentAreaKey(path: string, sidebarArea: string | undefined): string | undefined {
+  return path === "/" ? undefined : sidebarArea;
+}
+
+/** The CSS variables a shell sets for a page in this area. */
+export function areaToneVars(key: string): Record<`--${string}`, string> {
+  const tint = areaTint(key);
+  const ink = areaInk(key);
+  const { fill, label } = areaFill(key);
+  return {
+    "--mode-accent": tint,
+    "--mode-accent-ink": ink,
+    "--mode-fill": fill,
+    "--mode-on-fill": label,
+    "--mode-tab-mix": TAB_MIX[key] ?? "36%",
+  };
 }
 
 export const RAIL_AREA_ORDER = [
@@ -597,7 +636,7 @@ const RESOURCES_NAV_ITEM: SubTab = {
   icon: Library,
 };
 
-/** The nav items pinned above the area dropdown, after Home / My Tasks / Calendar. */
+/** The nav items pinned above the area dropdown, after Home / My tasks / Calendar. */
 export function pinnedNavItems(
   r: Pick<RoleFlags, "hasAlumniView" | "isNewMember"> = { hasAlumniView: false },
 ): SubTab[] {
@@ -692,10 +731,10 @@ export function areasForViewer(
   return ALUMNI_AREAS;
 }
 
-/** Room booking, carried by the calendar header (and the command palette). */
-export const ROOM_BOOKING_NAV_ITEM: SubTab = {
-  label: "Room booking",
-  href: "/rooms",
+/** Rooms, a tab of Calendar with its own row in the command palette. */
+export const ROOMS_NAV_ITEM: SubTab = {
+  label: "Rooms",
+  href: ROOMS_PATH,
   icon: DoorOpen,
 };
 
@@ -787,17 +826,22 @@ export function areaForPath(
   return best;
 }
 
+/** The pages Drive items open on, which keep the Drive pin and glyph. */
+const DRIVE_ITEM_PATHS = ["/documents", "/slides", "/whiteboard", "/forms/edit"];
+
 const SHELL_PAGE_ICONS: [string, LucideIcon][] = [
   ["/notifications", Bell],
   ["/calendar", Calendar],
   ["/email", Mail],
   ["/drive", HardDrive],
+  ...DRIVE_ITEM_PATHS.map((path): [string, LucideIcon] => [path, HardDrive]),
+  ["/resources", Library],
   ["/settings", Settings],
   ["/help", HelpCircle],
   ["/docs", BookOpen],
 ];
 
-/** The glyph for a page outside every area (Home, My Tasks, Calendar, ...), matching its sidebar row. */
+/** The glyph for a page outside every area (Home, My tasks, Calendar, ...), matching its sidebar row. */
 export function shellPageIcon(
   path: string,
   homeHref: string,
@@ -858,7 +902,8 @@ export function isPinnedActive(
   r?: Pick<RoleFlags, "hasAlumniView" | "isNewMember">,
 ): boolean {
   const p = pathnameOf(path);
-  if (p !== href && !p.startsWith(href + "/")) return false;
+  const owned = href === "/drive" ? [href, ...DRIVE_ITEM_PATHS] : [href];
+  if (!owned.some((o) => p === o || p.startsWith(o + "/"))) return false;
   // areaForPath returns an area only when a (query-scoped) sub-tab claims this
   // url; on a plain Drive url it's undefined, so the pin stays lit.
   return !areaForPath(path, flags, r);

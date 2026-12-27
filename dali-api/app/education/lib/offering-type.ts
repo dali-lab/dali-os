@@ -28,7 +28,7 @@ export const OFFERING_TYPE_DESCRIPTIONS: Record<OfferingType, string> = {
 };
 
 export const OFFERING_TYPE_TINT: Record<OfferingType, string> = {
-  Workshop: "bg-accent-coral/10 text-accent-coral",
+  Workshop: "bg-accent-coral/10 text-os-accent-ink",
   Miniseries: "bg-accent-teal/10 text-accent-teal",
   Fellowship: "bg-accent-yellow/25 text-foreground",
 };

@@ -8,7 +8,7 @@ export type ModuleView = "lesson" | "slides" | "lab" | "quiz";
 const rowClass = (active: boolean) =>
   cn(
     "flex w-full items-start gap-3 rounded-os-item px-3 py-2.5 text-left text-sm transition-colors",
-    active ? "bg-os-card text-foreground" : "text-os-grey hover:text-foreground",
+    active ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground",
   );
 
 export function ModuleOutline({
@@ -37,7 +37,7 @@ export function ModuleOutline({
   }
 
   return (
-    <nav aria-label="Module contents" className="border-b border-os-container pb-4 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4">
+    <nav aria-label="Module contents" className="border-b border-border pb-4 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4">
       <p className="px-3 text-xs font-medium text-os-muted">
         Lesson · {mod.pages.length} {mod.pages.length === 1 ? "page" : "pages"}
       </p>
@@ -62,7 +62,7 @@ export function ModuleOutline({
           aria-current={view === "slides" ? "page" : undefined}
           className={cn(rowClass(view === "slides"), "mt-1")}
         >
-          <Presentation className="mt-0.5 h-4 w-4 shrink-0 text-os-muted" aria-hidden />
+          <Presentation className="mt-0.5 size-icon shrink-0 text-os-muted" aria-hidden />
           <span>
             Slides
             <span className="mt-0.5 block text-xs text-os-muted">{slidesLabel(mod)}</span>
@@ -71,18 +71,18 @@ export function ModuleOutline({
       )}
 
       {activities.length > 0 && (
-        <div className="mt-4 border-t border-os-container pt-4">
+        <div className="mt-4 border-t border-border pt-4">
           <p className="px-3 text-xs font-medium text-os-muted">Practice</p>
           <ul className="mt-2 space-y-1">
             {activities.map(({ id, icon: Icon, title, meta, done }) => (
               <li key={id}>
                 <button type="button" onClick={() => onOpen(id)} aria-current={view === id ? "page" : undefined} className={rowClass(view === id)}>
-                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-os-accent" aria-hidden />
+                  <Icon className="mt-0.5 size-icon shrink-0 text-os-accent-ink" aria-hidden />
                   <span className="min-w-0 flex-1">
                     {title}
                     <span className="mt-0.5 block text-xs text-os-muted">{meta}</span>
                   </span>
-                  {done && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-os-green" aria-label="Done" />}
+                  {done && <CheckCircle2 className="mt-0.5 size-icon shrink-0 text-os-green" aria-label="Done" />}
                 </button>
               </li>
             ))}

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { act, createElement } from "react";
+import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
-import { HiringNote } from "~/hiring/components/HiringNote";
+import { renderDom } from "~/test-utils/render";
+import { useHiringNote } from "~/hiring/components/HiringNote";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -11,12 +12,17 @@ let container: HTMLDivElement;
 let root: Root;
 let saved: Array<Record<string, unknown>>;
 
+function Page(props: { note: string | null; canEdit: boolean }) {
+  const { note, addButton } = useHiringNote(props.note, props.canEdit);
+  return createElement("div", null, addButton, note);
+}
+
 async function mount(props: { note: string | null; canEdit: boolean }) {
   saved = [];
   const Stub = createRoutesStub([
     {
       path: "/",
-      Component: () => createElement(HiringNote, props),
+      Component: () => createElement(Page, props),
       action: async ({ request }) => {
         saved.push(Object.fromEntries(await request.formData()));
         return { ok: true };
@@ -53,9 +59,28 @@ async function typeInto(el: HTMLTextAreaElement, value: string) {
 }
 
 describe("HiringNote", () => {
+  it("adds from an empty box after the old note was deleted", async () => {
+    await mount({ note: null, canEdit: true });
+    let setNote!: (note: string | null) => void;
+    const Stub = createRoutesStub([
+      {
+        path: "/",
+        Component: () => {
+          const [note, set] = useState<string | null>("Old note");
+          setNote = set;
+          return createElement(Page, { note, canEdit: true });
+        },
+      },
+    ]);
+    const { container: page } = renderDom(createElement(Stub, { initialEntries: ["/"] }));
+    await act(async () => setNote(null));
+    await click([...page.querySelectorAll("button")].find((b) => b.textContent === "Add note")!);
+    expect(page.querySelector("textarea")!.value).toBe("");
+  });
+
   it("renders nothing for a reader when there is no note", async () => {
     await mount({ note: null, canEdit: false });
-    expect(container.innerHTML).toBe("");
+    expect(container.textContent).toBe("");
   });
 
   it("offers only a small Add note to an editor when there is no note", async () => {

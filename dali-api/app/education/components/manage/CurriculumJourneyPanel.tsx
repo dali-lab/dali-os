@@ -1,24 +1,29 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Form, Link, useFetcher } from "react-router";
-import { ExternalLink, Map } from "lucide-react";
-import { Button, buttonClasses } from "~/components/ui/Button";
-import { Segmented } from "~/components/ui/Segmented";
-import { Select } from "~/components/ui/floating";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { PagerButtons } from "~/components/ui/Pager";
+import { Map } from "lucide-react";
+import { Modal, ModalHeader } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
+import { SectionHeading } from "~/components/SectionHeading";
+import { Button } from "~/components/ui/Button";
 import { useConfirmSubmit } from "~/components/ui/dialog";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { Select } from "~/components/ui/floating";
+import { PagerButtons } from "~/components/ui/Pager";
+import { SearchInput } from "~/components/ui/SearchInput";
+import { ROWS_CLASS, ROW_CLASS } from "~/components/ui/Table";
+import { Toggle } from "~/components/ui/Toggle";
+import { cn } from "~/lib/cn";
+import { quoted } from "~/lib/confirm-copy";
+import { useActionErrorToast } from "~/lib/useActionErrorToast";
 import type { OfferingJourney, PairableJourney } from "~/education/lib/journey-link.server";
 
 const ALL_DOMAINS = "";
 export const JOURNEYS_PER_PAGE = 4;
 
 const publishedLabel = (iso: string) =>
-  `Published ${new Date(iso).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "America/New_York" })}`;
+  `published ${new Date(iso).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "America/New_York" })}`;
 
-/**
- * The course's self-paced track: the paired journey with its visibility
- * control, or the pairing picker when none is paired yet.
- */
+/** The course's self-paced track, or the list to pick one from. */
 export function CurriculumJourneyPanel({
   journey,
   pairableJourneys,
@@ -26,87 +31,89 @@ export function CurriculumJourneyPanel({
   journey: OfferingJourney | null;
   pairableJourneys: PairableJourney[];
 }) {
-  const visibility = useFetcher();
+  const visibility = useFetcher<{ error?: string }>();
   const confirmSubmit = useConfirmSubmit();
+  const [changing, setChanging] = useState(false);
+  const titleId = useId();
+  const listed = visibility.formData ? visibility.formData.get("publicized") === "1" : (journey?.publicized ?? false);
+  const others = pairableJourneys.filter((j) => j.id !== journey?.id);
+  useActionErrorToast(visibility.state === "idle" ? visibility.data : undefined, { fallback: "Couldn't change that. Please try again." });
 
   return (
-    <section>
-      <h2 className="font-heading text-lg font-semibold">Journey</h2>
-      <p className="mt-1 max-w-xl text-sm text-os-grey">
-        The self-paced curriculum learners follow between sessions. It shows on the course hub with each student's
-        progress.
-      </p>
-
+    <section className="flex flex-col gap-3">
+      <SectionHeading title="Journey" />
       {journey ? (
-        <div className="mt-4 overflow-hidden rounded-os-card bg-os-card">
-          <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-os-accent/15 text-os-accent">
-              <Map className="h-5 w-5" aria-hidden />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="font-semibold text-foreground">{journey.title}</div>
-              <div className="text-xs text-os-grey">
-                {journey.domainName} · {journey.isPublished ? "Published" : "Not published"} · {journey.moduleCount}{" "}
-                {journey.moduleCount === 1 ? "module" : "modules"}
-              </div>
+        <div className="rounded-os-card border border-border bg-card">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
+            <Map className="size-icon shrink-0 text-os-accent-ink" aria-hidden />
+            <div className="min-w-0 flex-1 basis-52">
+              <Link to={`/journeys/${journey.domainSlug}/${journey.id}`} className="font-medium text-foreground hover:underline">
+                {journey.title}
+              </Link>
+              <p className="text-xs text-muted-foreground">
+                {journey.moduleCount} {journey.moduleCount === 1 ? "module" : "modules"}
+                {journey.isPublished ? "" : ", still a draft"}. Students work through it between sessions. Their progress shows in Sessions, under
+                Attendance.
+              </p>
             </div>
-            <Link to={`/journeys/${journey.domainSlug}/${journey.id}`} className={buttonClasses("secondary", "sm")}>
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-              Open in Journeys
-            </Link>
-            <Form
-              method="post"
-              onSubmit={confirmSubmit({
-                title: `Unpair ${journey.title}?`,
-                description: "The journey keeps existing on its own. It leaves the course hub and this checklist.",
-                confirmLabel: "Unpair",
-              })}
-            >
-              <input type="hidden" name="intent" value="unpair-journey" />
-              <Button type="submit" variant="ghost" size="sm">
-                Unpair
-              </Button>
-            </Form>
-          </div>
-          <div className="flex flex-col gap-2.5 border-t border-os-container px-4 py-4 sm:px-5">
-            <span className="text-xs font-semibold text-os-grey">Who can see it</span>
-            <div className="max-w-sm">
-              <Segmented
-                ariaLabel="Journey visibility"
-                fullWidth
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
                 size="sm"
-                value={journey.publicized ? "listed" : "course"}
-                onChange={(v) =>
-                  visibility.submit(
-                    { intent: "set-journey-publicized", publicized: v === "listed" ? "1" : "0" },
-                    { method: "post" },
-                  )
-                }
-                options={[
-                  { value: "course", label: "This course only" },
-                  { value: "listed", label: "Also in Journeys" },
-                ]}
-              />
+                disabledReason={others.length === 0 && "There's no other journey you can edit."}
+                onClick={() => setChanging(true)}
+              >
+                Change
+              </Button>
+              <Form
+                method="post"
+                onSubmit={confirmSubmit({
+                  title: `Remove ${quoted(journey.title, "this journey")} from the course?`,
+                  description: "The journey stays in Journeys. Students stop seeing it here.",
+                  confirmLabel: "Remove",
+                })}
+              >
+                <input type="hidden" name="intent" value="unpair-journey" />
+                <Button type="submit" variant="secondary" size="sm">
+                  Remove
+                </Button>
+              </Form>
             </div>
-            <span className="text-xs text-os-muted">
-              {journey.publicized
-                ? `Anyone can take it under ${journey.domainName} in Journeys too.`
-                : "Only enrolled learners, instructors and the journey's editors can open it."}
-            </span>
+          </div>
+          <div className="border-t border-border px-5 py-3">
+            <Toggle
+              tone="os"
+              checked={listed}
+              onChange={(e) =>
+                visibility.submit({ intent: "set-journey-publicized", publicized: e.target.checked ? "1" : "0" }, { method: "post" })
+              }
+              label={`Also list it in Journeys, under ${journey.domainName}`}
+            />
           </div>
         </div>
       ) : pairableJourneys.length > 0 ? (
-        <JourneyPairPicker journeys={pairableJourneys} />
+        <div className="rounded-os-card border border-border bg-card p-5">
+          <JourneyPicker journeys={pairableJourneys} />
+        </div>
       ) : (
-        <p className="mt-4 rounded-os-card border border-dashed border-os-container-hi p-4 text-sm italic text-os-grey">
-          No journeys you can pair yet. Create one in Journeys, or duplicate one to make your own copy.
+        <p className="rounded-os-card border border-border bg-card px-5 py-4 text-sm text-muted-foreground">
+          No journey you can edit yet. Make one in Journeys, or copy one, and add it here for students to follow between sessions.
         </p>
       )}
+      <Modal open={changing} onClose={() => setChanging(false)} labelledBy={titleId} containerClassName={modalCardClass("large")}>
+        <ModalHeader
+          titleId={titleId}
+          title="Change the journey"
+          subtitle="Sessions lose their links to the old journey's modules. Nobody's progress is lost."
+          onClose={() => setChanging(false)}
+        />
+        <JourneyPicker journeys={others} onPick={() => queueMicrotask(() => setChanging(false))} />
+      </Modal>
     </section>
   );
 }
 
-function JourneyPairPicker({ journeys }: { journeys: PairableJourney[] }) {
+function JourneyPicker({ journeys, onPick }: { journeys: PairableJourney[]; onPick?: () => void }) {
   const [domain, setDomain] = useState(ALL_DOMAINS);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -131,59 +138,56 @@ function JourneyPairPicker({ journeys }: { journeys: PairableJourney[] }) {
   const pageCount = Math.max(1, Math.ceil(shown.length / JOURNEYS_PER_PAGE));
   const current = Math.min(page, pageCount);
   const pageRows = shown.slice((current - 1) * JOURNEYS_PER_PAGE, current * JOURNEYS_PER_PAGE);
-  const count = `${shown.length} ${shown.length === 1 ? "journey" : "journeys"}`;
 
   return (
-    <div className="mt-4 flex flex-col gap-3 rounded-os-card bg-os-card p-4 sm:p-5">
-      <div className="flex flex-wrap gap-2">
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <SearchInput
           containerClassName="min-w-56 flex-1"
           aria-label="Search journeys"
-          placeholder="Search journeys by name or domain"
+          placeholder="Search journeys"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
             setPage(1);
           }}
         />
-        <div className="w-44 shrink-0">
-          <Select
-            value={domain}
-            onChange={(next) => {
-              setDomain(next);
-              setPage(1);
-            }}
-            ariaLabel="Domain"
-            options={domainOptions}
-          />
-        </div>
+        <Select
+          value={domain}
+          onChange={(next) => {
+            setDomain(next);
+            setPage(1);
+          }}
+          ariaLabel="Domain"
+          options={domainOptions}
+          buttonClassName="w-44"
+        />
       </div>
 
-      <p className="text-xs font-semibold uppercase tracking-wide text-os-grey">
-        {domain === ALL_DOMAINS ? count : `${count} in ${domain}`}
-      </p>
-
       {pageRows.length === 0 ? (
-        <p className="py-4 text-center text-sm text-os-grey">No journeys match.</p>
+        <NoResults
+          title="No journeys match"
+          onClear={() => {
+            setQuery("");
+            setDomain(ALL_DOMAINS);
+          }}
+        />
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className={ROWS_CLASS}>
           {pageRows.map((j) => (
-            <li key={j.id} className="flex items-center gap-3 rounded-os-item border border-os-container px-3 py-3 sm:px-4">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-accent/15 text-os-accent">
-                <Map className="h-4 w-4" aria-hidden />
-              </span>
+            <li key={j.id} className={cn(ROW_CLASS, "flex items-center gap-3 px-4 py-2.5")}>
               <div className="min-w-0 flex-1">
-                <div className="truncate font-semibold text-foreground">{j.title}</div>
-                <div className="text-xs text-os-grey">
-                  {j.domainName} · {j.moduleCount} {j.moduleCount === 1 ? "module" : "modules"} ·{" "}
-                  {j.publishedAt ? publishedLabel(j.publishedAt) : "Draft"}
-                </div>
+                <p className="truncate text-sm font-medium text-foreground">{j.title}</p>
+                <p className="text-xs text-muted-foreground">
+                  {j.domainName}, {j.moduleCount} {j.moduleCount === 1 ? "module" : "modules"},{" "}
+                  {j.publishedAt ? publishedLabel(j.publishedAt) : "draft"}
+                </p>
               </div>
-              <Form method="post">
+              <Form method="post" onSubmit={onPick}>
                 <input type="hidden" name="intent" value="pair-journey" />
                 <input type="hidden" name="journeyId" value={j.id} />
-                <Button type="submit" variant="secondary" size="sm" aria-label={`Pair ${j.title}`}>
-                  Pair
+                <Button type="submit" variant="secondary" size="sm" aria-label={`Use ${j.title}`}>
+                  Use
                 </Button>
               </Form>
             </li>

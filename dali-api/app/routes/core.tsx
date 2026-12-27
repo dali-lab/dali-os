@@ -9,7 +9,11 @@ import {
   type PortalCopy,
 } from "~/hiring/components/InternalCyclePortalView";
 
-export const meta: Route.MetaFunction = () => [{ title: "Core Application · DALI OS" }];
+export const handle = {
+  breadcrumbTrail: [{ label: "Core", to: "/core" }, { label: "Core application" }],
+};
+
+export const meta: Route.MetaFunction = () => [{ title: "Core application · DALI OS" }];
 
 // The internal applicant portal for Lab members cycles (Core), open to all current lab
 // members. Shares its loader/action/UI with Fellowship; Core just applies "to

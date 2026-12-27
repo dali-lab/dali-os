@@ -64,6 +64,7 @@ import { isCore } from "~/lib/roles";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { runOfferingAction } from "~/education/lib/offerings.server";
 import { decideApplication } from "~/education/lib/decisions.server";
+import { upsertStudentNote } from "~/education/lib/student-notes.server";
 import { saveAttendance } from "~/education/lib/attendance.server";
 import { createPost, deletePost } from "~/education/lib/discussions.server";
 import { bindOfferingCertificateTemplate } from "~/education/lib/certificate-templates.server";
@@ -93,8 +94,8 @@ beforeEach(() => {
 });
 
 describe("content intents", () => {
-  it("registers the 34 content intents", () => {
-    expect(Object.keys(MANAGE_CONTENT_ACTIONS)).toHaveLength(34);
+  it("registers the 35 content intents", () => {
+    expect(Object.keys(MANAGE_CONTENT_ACTIONS)).toHaveLength(35);
     expect(Object.keys(MANAGE_CONTENT_ACTIONS).every(isManageContentIntent)).toBe(true);
     expect(["toString", "update-offering"].some(isManageContentIntent)).toBe(false);
   });
@@ -125,6 +126,38 @@ describe("content intents", () => {
     const res = (await run({ intent: "post-discussion", body: "hi" })) as Response;
     expect(res.status).toBe(403);
     expect(createPost).not.toHaveBeenCalled();
+  });
+
+  describe("save-course-settings", () => {
+    const settings = { intent: "save-course-settings", title: "New name" };
+    beforeEach(() => void vi.mocked(runOfferingAction).mockResolvedValue({ ok: true, id: "off1" } as never));
+
+    it("saves an instructor's changes without touching the certificate", async () => {
+      expect(await run(settings)).toEqual({ ok: true });
+      const form = vi.mocked(runOfferingAction).mock.calls[0]![0];
+      expect(Object.fromEntries(form)).toMatchObject({ intent: "update-offering", offeringId: "off1", title: "New name" });
+      expect(bindOfferingCertificateTemplate).not.toHaveBeenCalled();
+    });
+
+    it("lets only Core pick the certificate template, and saves nothing otherwise", async () => {
+      vi.mocked(isCore).mockResolvedValue(false);
+      const res = (await run({ ...settings, templateId: "t1" })) as Response;
+      expect(res.status).toBe(403);
+      expect(runOfferingAction).not.toHaveBeenCalled();
+      vi.mocked(isCore).mockResolvedValue(true);
+      vi.mocked(bindOfferingCertificateTemplate).mockResolvedValue({ ok: true } as never);
+      expect(await run({ ...settings, templateId: "" })).toEqual({ ok: true });
+      expect(bindOfferingCertificateTemplate).toHaveBeenCalledWith(expect.objectContaining({ offeringId: "off1", templateId: null }));
+    });
+
+    it("passes on why the details didn't save, and leaves the template alone", async () => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      vi.mocked(runOfferingAction).mockResolvedValue({ error: "Title is required", status: 400 } as never);
+      const res = (await run({ ...settings, templateId: "t1" })) as Response;
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "Title is required" });
+      expect(bindOfferingCertificateTemplate).not.toHaveBeenCalled();
+    });
   });
 
   it("returns 403 for a non-manager and runs nothing", async () => {
@@ -187,6 +220,17 @@ describe("content intents", () => {
     db.educationApplication.findUnique.mockResolvedValue({ offeringId: "other" });
     const res = (await run({ intent: "save-student-note", applicationId: "a1" })) as Response;
     expect(res.status).toBe(404);
+  });
+
+  it.each([
+    [{ feedback: "Good" }, { feedback: "Good", internalNote: undefined }],
+    [{ internalNote: "Strong hire" }, { feedback: undefined, internalNote: "Strong hire" }],
+    [{ feedback: "", internalNote: "" }, { feedback: "", internalNote: "" }],
+  ])("save-student-note leaves alone a note that wasn't sent: %j", async (sent, saved) => {
+    db.educationApplication.findUnique.mockResolvedValue({ offeringId: "off1" });
+    vi.mocked(upsertStudentNote).mockResolvedValue({ ok: true });
+    await run({ intent: "save-student-note", applicationId: "a1", ...sent } as Record<string, string>);
+    expect(upsertStudentNote).toHaveBeenCalledWith({ applicationId: "a1", actorId: "u1", ...saved });
   });
 
   it("bind-certificate-template is Core only", async () => {
@@ -330,7 +374,7 @@ describe("offering intents", () => {
   it("duplicate-offering redirects to the new offering", async () => {
     vi.mocked(runOfferingAction).mockResolvedValue({ ok: true, id: "new1" } as never);
     const res = (await run({ intent: "duplicate-offering" })) as Response;
-    expect(res.headers.get("Location")).toBe("/education/manage/new1");
+    expect(res.headers.get("Location")).toBe("/education/new1");
   });
 });
 

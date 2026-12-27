@@ -139,7 +139,7 @@ describe("renderMemberEmailDocument frame", () => {
   it("renders the primary button with the link and label", () => {
     const { html } = renderMemberEmailDocument(ARGS);
     expect(html).toMatch(
-      new RegExp(`<a href="${BASE}/projects/1/tasks/2"[^>]*>Open the task</a>`),
+      /<a href="https:\/\/os\.dali\.dartmouth\.edu\/projects\/1\/tasks\/2"[^>]*>Open the task<\/a>/,
     );
     expect(html).toContain("#2f5fb5");
   });
@@ -196,6 +196,7 @@ describe("renderMemberEmailDocument opt-in blocks", () => {
     });
     expect(html).toContain("border-left:3px solid #00adab");
     expect(words(html)).toContain("Bo wrote");
+    expect(html).not.toContain("text-transform:uppercase");
     expect(html).not.toContain("<b>good");
     expect(text).toContain('Bo wrote:\n"Looks <b>good</b>"');
   });

@@ -265,6 +265,25 @@ describe("staffing loader", () => {
     });
   });
 
+  it("returns the people a domain filter hides apart from the ones it shows", async () => {
+    prisma.domain.findMany.mockResolvedValue([
+      { id: "d1", displayName: "Design" },
+      { id: "d2", displayName: "iOS" },
+    ]);
+    const hiredIn = (id: string, name: string, domainId: string) => ({
+      ...userRow(id, name),
+      domainEligibilities: [{ level: "Developer", domain: { id: domainId, displayName: domainId } }],
+    });
+    prisma.staffingPreference.findMany.mockResolvedValue([pref("u2", "p1"), pref("u3", "p1")]);
+    prisma.user.findMany.mockResolvedValue([hiredIn("u2", "Ada", "d1"), hiredIn("u3", "Bo", "d2")]);
+    const ids = (list: { userId: string }[]) => list.map((m) => m.userId);
+
+    const filtered = await run("http://localhost/core/staffing?domain=d1");
+    expect([ids(filtered.members), ids(filtered.outsideDomain)]).toEqual([["u2"], ["u3"]]);
+    const all = await run();
+    expect([ids(all.members), ids(all.outsideDomain)]).toEqual([["u2", "u3"], []]);
+  });
+
   it("treats an unknown domain filter id as all domains", async () => {
     prisma.domain.findMany.mockResolvedValue([{ id: "d1", displayName: "Design" }]);
     prisma.staffingPreference.findMany.mockResolvedValue([pref("u2", "p1")]);

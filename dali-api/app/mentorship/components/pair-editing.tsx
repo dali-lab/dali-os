@@ -194,7 +194,7 @@ export function AddPairForm({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border p-3">
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border p-3">
       <Select
         ariaLabel="Domain"
         value={domainId}
@@ -232,7 +232,7 @@ export function AddPairForm({
         ]}
         buttonClassName="min-w-[10rem]"
       />
-      <Button variant="primary" size="md" type="button"
+      <Button variant="primary" type="button"
         disabled={!canAdd || busy}
         onClick={() => {
           onAdd({
@@ -245,7 +245,7 @@ export function AddPairForm({
           reset();
         }}
        >
-        <Plus className="w-4 h-4" aria-hidden />
+        <Plus className="size-icon" aria-hidden />
         Add pair
       </Button>
     </div>

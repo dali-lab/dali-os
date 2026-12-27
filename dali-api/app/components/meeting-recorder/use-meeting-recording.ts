@@ -59,16 +59,6 @@ import type {
 // phase, same as a `?transcript=` deep link.
 const LIVE_STATUSES: ReadonlySet<RecordingStatus> = new Set(["Pending", "Recording", "Stopped", "Processing"]);
 
-/** "Oct 10, 2:14 PM" in the viewer's own locale/timezone — the "Enhanced …"
- *  banner doesn't need the year since it's always recent. */
-export function formatDateTime(iso: string): string {
-  try {
-    return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  } catch {
-    return iso;
-  }
-}
-
 /** Shallow equality on id+mark+type+text, in order — lets the subscription
  *  callback keep pendingMarks's array identity stable across an unrelated
  *  keystroke (specs/archive/meeting-recording-rail.md Step 2: "Memoize so the rail

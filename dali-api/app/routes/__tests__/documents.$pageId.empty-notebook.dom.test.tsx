@@ -80,7 +80,7 @@ describe("EmptyNotebook", () => {
     await mount();
     const art = container.querySelector('[data-empty-state-art="notebook"]');
     expect(art?.getAttribute("aria-hidden")).toBe("true");
-    expect(art?.nextElementSibling?.textContent).toBe("No notes yetAdd one from the menu.");
+    expect(art?.parentElement?.nextElementSibling?.textContent).toBe("No notes yetAdd one from the menu.");
   });
 
   it("offers the next-meeting note and existing document in the Add menu", async () => {

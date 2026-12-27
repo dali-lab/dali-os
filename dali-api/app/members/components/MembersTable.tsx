@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { Link, useNavigate } from "react-router";
 import { fullName } from "~/lib/display";
 import { Avatar } from "~/components/ui/Avatar";
@@ -6,9 +7,11 @@ import { useClientSlice } from "~/hooks/useClientSlice";
 import { isNewMember, isBirthdayToday } from "~/members/lib/warmth";
 import { NewDot, BirthdayBadge } from "~/members/components/WarmthBadges";
 import { MoreHorizontal } from "lucide-react";
-import { cn } from "~/lib/cn";
 import { Menu, MenuItem } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
+import { IconButton } from "~/components/ui/IconButton";
+import { cn } from "~/lib/cn";
+import { Pill } from "~/components/ui/Pill";
 
 export type MemberSelection = {
   ids: ReadonlySet<string>;
@@ -43,13 +46,25 @@ export type MemberRow = {
   cells: Record<string, string | string[]>;
 };
 
-function RoleTag({ children, title }: { children: React.ReactNode; title?: string }) {
+const hasRoles = (m: MemberRow) => m.coreTitles.length > 0 || m.domainRoles.length > 0;
+
+function MemberRoleTags({ member, className }: { member: MemberRow; className?: string }) {
   return (
-    <span
-      title={title}
-      className="inline-flex items-center rounded-md border border-border/60 px-1.5 py-px text-[11px] leading-4 text-muted-foreground"
-    >
-      {children}
+    <span className={cn("flex flex-wrap gap-1", className)}>
+      {member.coreTitles.map((t) => (
+        <span key={`core-${t}`} title={`Core role: ${t}`} className="inline-flex max-w-full">
+          <Pill>{t}</Pill>
+        </span>
+      ))}
+      {member.domainRoles.map((r, i) => (
+        <span
+          key={`domain-${r.domainName}-${i}`}
+          title={r.level ? `Domain Lead for ${r.domainName} (Level ${r.level})` : `Domain Lead for ${r.domainName}`}
+          className="inline-flex max-w-full"
+        >
+          <Pill>{r.domainName}</Pill>
+        </span>
+      ))}
     </span>
   );
 }
@@ -72,18 +87,18 @@ export function MembersTable({
   const showClass = status === "alumni";
   const open = (m: MemberRow) => navigate(`/members/${m.id}`);
   return (
-    <div className="relative max-w-5xl overflow-x-auto">
-      <table className="w-full min-w-[520px] table-fixed text-sm">
+    <div>
+      <Table fixed>
         <colgroup>
           {selection && <col className="w-10" />}
-          <col className="w-[46%]" />
-          <col />
+          <col className="md:w-[46%]" />
+          <col className="max-md:hidden" />
           <col className="w-12 touch:w-16" />
         </colgroup>
         <thead>
-          <tr className="border-b border-border/40 text-[11px] font-medium text-muted-foreground/80">
+          <tr>
             {selection && (
-              <th className="px-3 py-2 text-left">
+              <th data-check>
                 <Checkbox
                   aria-label="Select everyone listed"
                   checked={rows.length > 0 && rows.every((r) => selection.ids.has(r.id))}
@@ -91,9 +106,9 @@ export function MembersTable({
                 />
               </th>
             )}
-            <th className="px-3 py-2 text-left font-medium">Member</th>
-            <th className="px-3 py-2 text-left font-medium">{showClass ? "Class" : "Roles"}</th>
-            <th className="px-3 py-2">
+            <th>Member</th>
+            <th className="max-md:hidden">{showClass ? "Class" : "Roles"}</th>
+            <th>
               <span className="sr-only">Actions</span>
             </th>
           </tr>
@@ -114,13 +129,11 @@ export function MembersTable({
               <tr
                 key={m.id}
                 onClick={() => open(m)}
-                className={cn(
-                  "cursor-pointer border-t border-border/30 first:border-t-0 transition-colors hover:bg-muted/30",
-                  selection?.ids.has(m.id) && "bg-muted/40",
-                )}
+                data-selected={selection?.ids.has(m.id)}
+                className="cursor-pointer"
               >
                 {selection && (
-                  <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
+                  <td data-check onClick={(e) => e.stopPropagation()}>
                     <Checkbox
                       aria-label={`Select ${name}`}
                       checked={selection.ids.has(m.id)}
@@ -129,7 +142,7 @@ export function MembersTable({
                     />
                   </td>
                 )}
-                <td className="px-3 py-1.5">
+                <td>
                   <div className="flex items-center gap-3">
                     <Avatar photoUrl={m.photoUrl} name={name} size="sm" userId={m.id} className="flex-shrink-0" />
                     <div className="flex min-w-0 flex-col leading-tight">
@@ -137,55 +150,38 @@ export function MembersTable({
                         <Link
                           to={`/members/${m.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="truncate text-sm font-medium text-foreground hover:underline"
+                          className="truncate text-sm text-foreground hover:underline"
                         >
                           {m.firstName} {m.lastName}
                         </Link>
                         {isNew && <NewDot />}
                         {m.birthday && isBirthdayToday(new Date(m.birthday), new Date()) && <BirthdayBadge />}
-                        {m.isStaff && <RoleTag>Staff</RoleTag>}
+                        {m.isStaff && <Pill>Staff</Pill>}
                       </span>
                       {m.email && <span className="truncate text-xs text-muted-foreground">{m.email}</span>}
+                      {showClass
+                        ? m.classYear && <span className="text-xs text-muted-foreground md:hidden">Class of {m.classYear}</span>
+                        : hasRoles(m) && <MemberRoleTags member={m} className="mt-1 md:hidden" />}
                     </div>
                   </div>
                 </td>
-                <td className="px-3 py-1.5">
+                <td className="max-md:hidden">
                   {showClass ? (
                     <span className="text-xs text-muted-foreground">
                       {m.classYear ? `Class of ${m.classYear}` : (m.gradProgram ?? "—")}
                     </span>
-                  ) : m.coreTitles.length === 0 && m.domainRoles.length === 0 ? (
+                  ) : !hasRoles(m) ? (
                     <span className="text-xs text-muted-foreground">—</span>
                   ) : (
-                    <span className="flex flex-wrap gap-1">
-                      {m.coreTitles.map((t) => (
-                        <RoleTag key={`core-${t}`} title={`Core role: ${t}`}>
-                          {t}
-                        </RoleTag>
-                      ))}
-                      {m.domainRoles.map((r, i) => (
-                        <RoleTag
-                          key={`domain-${r.domainName}-${i}`}
-                          title={r.level ? `Domain Lead for ${r.domainName} (Level ${r.level})` : `Domain Lead for ${r.domainName}`}
-                        >
-                          {r.domainName}
-                        </RoleTag>
-                      ))}
-                    </span>
+                    <MemberRoleTags member={m} />
                   )}
                 </td>
-                <td className="px-3 py-1.5 text-right" onClick={(e) => e.stopPropagation()}>
+                <td className="text-right" onClick={(e) => e.stopPropagation()}>
                   <Menu
                     align="right"
                     ariaLabel={`Actions for ${name}`}
                     trigger={
-                      <button
-                        type="button"
-                        aria-label={`Actions for ${name}`}
-                        className="rounded-md p-1 text-muted-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground touch:p-2.5"
-                      >
-                        <MoreHorizontal className="h-4 w-4" aria-hidden />
-                      </button>
+                      <IconButton label={`Actions for ${name}`} icon={MoreHorizontal} />
                     }
                   >
                     <MenuItem onSelect={() => open(m)}>View profile</MenuItem>
@@ -198,7 +194,7 @@ export function MembersTable({
             );
           })}
         </tbody>
-      </table>
+      </Table>
       <LoadMore {...pager} />
     </div>
   );

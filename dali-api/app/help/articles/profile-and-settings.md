@@ -49,7 +49,7 @@ Admins can edit any member's About and Contact cards. Everyone else can edit onl
 
 [Connections](/settings/connections) lists the accounts DALI OS is linked to:
 
-- **Google Calendar**: click **Google account** to add one. Its calendars then show in Calendar. Each linked account shows **Syncing** or **Not syncing**. Click **Disconnect** to remove it. You choose which calendars are visible from Calendar itself.
+- **Google Calendar**: click **Add Google account**. Its calendars then show in Calendar. Each linked account shows **Syncing** or **Not syncing**. Click **Disconnect** to remove it. You choose which calendars are visible from Calendar itself.
 - **Slack**: click **Connect Slack**. DALI OS finds your Slack account by the emails on your profile. Once connected, you can get Slack DMs and be added to project channels when you are staffed. **Disconnect** stops both and keeps your notification choices.
 - **AI & connected apps**: apps you have let read or act on DALI OS for you, such as Claude over MCP. Click **Revoke** to cut an app off right away. You can authorize it again later. The same apps also appear in **Where you're signed in** below. [How to connect Claude](/help/articles/ai-assistants) explains setup.
 
@@ -57,7 +57,7 @@ Admins can edit any member's About and Contact cards. Everyone else can edit onl
 
 [Sign-in & security](/settings/security) has two sections:
 
-- **Passkeys**: click **Passkey** to add one, then sign in with Face ID, Touch ID or a security key. Add a passkey on each device you use. You can rename or remove them. Without one, you sign in with a 6-digit code sent to your email.
+- **Passkeys**: click **Add passkey**, then sign in with Face ID, Touch ID or a security key. Add a passkey on each device you use. You can rename or remove them. Without one, you sign in with a 6-digit code sent to your email.
 - **Where you're signed in**: your browsers, the desktop app and connected apps. The device you are on is marked **This device**. Click **Sign out** (or **Revoke** for an app) on a row to end that session. **Sign out others** signs out every device but this one, including the desktop app and connected apps, and they must sign in again.
 
 Older links to calendar, Slack, sessions or connected apps settings take you to the matching tab.

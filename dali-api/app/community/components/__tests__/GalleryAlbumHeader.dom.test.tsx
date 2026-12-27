@@ -88,4 +88,14 @@ describe("GalleryAlbumHeader", () => {
     expect(validAlbumTitle("   ")).not.toBeNull();
     expect(validAlbumTitle("x".repeat(81))).not.toBeNull();
   });
+
+  it.each([
+    [0, "This album has no photos to choose from."],
+    [117, "No photos match your search"],
+  ])("says why Change cover is empty with %i photos in the album", async (count, said) => {
+    render({ canManage: true, count });
+    await act(async () => container.querySelector<HTMLElement>("button[aria-haspopup='menu']")!.click());
+    await act(async () => [...document.querySelectorAll<HTMLElement>("[role='menuitem']")].find((m) => m.textContent?.startsWith("Change cover"))!.click());
+    expect(document.body.textContent).toContain(said);
+  });
 });

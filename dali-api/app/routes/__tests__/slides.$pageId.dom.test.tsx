@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, createElement } from "react";
+import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 const m = vi.hoisted(() => ({
@@ -28,8 +28,8 @@ vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: m.token }));
 vi.mock("~/lib/presence-user.server", () => ({ getPresenceUser: vi.fn(async () => ({ name: "Ada Lovelace", photoUrl: null })) }));
 vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: m.canManage }));
 vi.mock("~/components/slides/collab/SlidesEditor", () => ({
-  SlidesEditor: (p: { canEdit: boolean; actionsSlot?: unknown }) =>
-    createElement("div", { "data-testid": "live-editor", "data-can-edit": String(p.canEdit), "data-actions": p.actionsSlot ? "yes" : "no" }),
+  SlidesEditor: (p: { pageId: string; canEdit: boolean; actionsSlot?: unknown }) =>
+    createElement("div", { "data-testid": "live-editor", "data-opened": useState(p.pageId)[0], "data-can-edit": String(p.canEdit), "data-actions": p.actionsSlot ? "yes" : "no" }),
 }));
 vi.mock("~/components/slides/live/DeckFollowLayer", () => ({
   DeckFollowLayer: (p: { viewerId: string; canEdit: boolean; token: string | null; children: unknown }) =>
@@ -184,6 +184,13 @@ describe("page", () => {
   it("mounts the collaborative editor for a live deck with credentials", () => {
     const el = render({ ...base, canManageAccess: true, workspaceType: "Lab", unknownVersion: false, deck: null, collab: { token: "t", userId: "u", userName: "A", photoUrl: null } });
     expect(el.querySelector("[data-testid=live-editor]")).not.toBeNull();
+  });
+
+  it("starts the editor afresh when another deck opens in its place", () => {
+    const deck = { ...base, canManageAccess: true, workspaceType: "Lab", unknownVersion: false, deck: null, collab: { token: "t", userId: "u", userName: "A", photoUrl: null } };
+    render(deck);
+    const el = render({ ...deck, pageId: "p2" });
+    expect(el.querySelector("[data-testid=live-editor]")!.getAttribute("data-opened")).toBe("p2");
   });
 
   it("mounts the live editor for a viewer too, told they can't edit", () => {

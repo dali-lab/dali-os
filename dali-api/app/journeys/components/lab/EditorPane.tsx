@@ -43,11 +43,11 @@ export function EditorPane({
       {tabs.length > 0 && <EditorTabs tabs={tabs} activePath={activePath} onSelect={onSelect} onClose={onClose} withErrors={withErrors} />}
       {activePath ? (
         <>
-          <p className="shrink-0 truncate border-b border-os-container/60 px-4 py-1.5 font-mono text-[11px] text-os-muted">
+          <p className="shrink-0 truncate border-b border-border px-4 py-1.5 font-mono text-xs text-os-muted">
             {activePath}
           </p>
           <div className="min-h-0 flex-1">
-            <Suspense fallback={<pre className="h-full overflow-hidden p-4 font-mono text-[13px] leading-6 text-os-grey">{code}</pre>}>
+            <Suspense fallback={<pre className="h-full overflow-hidden p-4 font-mono text-sm leading-6 text-muted-foreground">{code}</pre>}>
               <CodeEditor
                 path={activePath}
                 value={code}
@@ -66,7 +66,7 @@ export function EditorPane({
         <div className="grid flex-1 place-items-center p-6 text-center">
           <div>
             <FileCode2 className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
-            <p className="mt-3 text-sm text-os-grey">Open a file from the explorer to start editing.</p>
+            <p className="mt-3 text-sm text-muted-foreground">Open a file from the explorer to start editing.</p>
           </div>
         </div>
       )}

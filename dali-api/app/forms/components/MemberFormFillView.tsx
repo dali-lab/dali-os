@@ -1,7 +1,7 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Pencil } from "lucide-react";
-import { Link, useNavigate } from "react-router";
-import { Tooltip } from "~/components/ui/floating";
+import { useNavigate } from "react-router";
 import { desktopVersion } from "~/lib/desktop";
 import { FormFillBody, type FillDraft } from "~/forms/components/FormFillBody";
 import { FormDoneMessage } from "~/forms/components/FormDone";
@@ -17,6 +17,7 @@ import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
 import { Button } from "~/components/ui/Button";
 import type { Question } from "~/types";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 
 // The shared authenticated form-fill UI. Rendered both by /forms/fill/:token
 // and inline by /onboarding (so onboarding has no cross-URL redirect — the tab
@@ -132,7 +133,7 @@ export function MemberFormFillView({
     fade.current = el.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: TILE_MOTION.fade,
       delay: TILE_MOTION.fadeDelay,
-      easing: "ease-out",
+      easing: "cubic-bezier(0.23, 1, 0.32, 1)",
       fill: "forwards",
     });
   }
@@ -180,7 +181,7 @@ export function MemberFormFillView({
 
   const continueButton = next ? (
     <div className="mt-6">
-      <Button variant="primary" size="sm" onClick={() => navigate(next)}>
+      <Button variant="primary" onClick={() => navigate(next)}>
         Continue
       </Button>
     </div>
@@ -214,13 +215,12 @@ export function MemberFormFillView({
       disableFiles={preview}
       submitting={state !== "idle"}
       submitLabel={editing ? "Save changes" : "Submit"}
-      submittingLabel={editing ? "Saving…" : "Submitting…"}
       onSubmit={submit}
       header={
         <>
           <div className="flex items-center gap-3">
             {data.iconEmoji && <PageIconPicker iconEmoji={data.iconEmoji} canEdit={false} onChange={() => {}} />}
-            <h1 className="min-w-0 font-heading text-2xl font-bold text-foreground">{data.name}</h1>
+            <PageTitle>{data.name}</PageTitle>
           </div>
           {!isEmptyBlocks(data.description) && (
             <div className="mt-2 text-sm text-muted-foreground">
@@ -281,7 +281,7 @@ function FormDoneButton() {
   if (!exit) return null;
   return (
     <div className="mt-6">
-      <Button variant="primary" size="sm" onClick={exit}>
+      <Button variant="primary" onClick={exit}>
         Done
       </Button>
     </div>
@@ -293,19 +293,12 @@ export function FormExitButton() {
   if (!exit) return null;
 
   return (
-    <button
-      type="button"
-      onClick={exit}
-      aria-label="Back"
-      className="-ml-1 mr-1 flex items-center justify-center rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-muted"
-    >
-      <ChevronLeft className="w-[18px] h-[18px]" />
-    </button>
+    <IconButton label="Back" icon={ChevronLeft} className="-ml-1 mr-1" onClick={exit} />
   );
 }
 
 function FormBrandMark() {
-  return <span className="font-os-logo text-[15px] font-semibold text-os-accent">dali.os</span>;
+  return <span className="font-os-logo text-base font-semibold text-os-accent-ink">dali.os</span>;
 }
 
 // The branded card chrome both routes wrap the form in. Onboarding opts out of
@@ -346,20 +339,12 @@ export function MemberFormCard({
     <div
       className={
         flush
-          ? "relative mx-auto max-w-2xl bg-card border border-border rounded-os-card overflow-hidden"
-          : "relative mx-auto max-w-2xl bg-card border border-border rounded-os-card p-5 sm:p-8"
+          ? "relative mx-auto max-w-reading bg-card border border-border rounded-os-card overflow-hidden"
+          : "relative mx-auto max-w-reading bg-card border border-border rounded-os-card p-5 sm:p-8"
       }
     >
       {editFormHref && (
-        <Tooltip content="Edit form">
-          <Link
-            to={editFormHref}
-            aria-label="Edit form"
-            className="absolute right-3 top-3 z-10 flex items-center justify-center rounded-md bg-card/90 p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <Pencil className="h-4 w-4" aria-hidden />
-          </Link>
-        </Tooltip>
+        <IconLink label="Edit form" icon={Pencil} className="absolute right-3 top-3 z-10 bg-card/90" to={editFormHref} />
       )}
       {!flush && (
         <div className="flex items-center gap-2 mb-6">

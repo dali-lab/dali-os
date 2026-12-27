@@ -20,9 +20,9 @@ export function ModuleSlides({
   if (!copy) {
     return (
       <div className="p-10 text-center">
-        <Presentation className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
+        <Presentation className="mx-auto size-icon-xl text-os-muted" aria-hidden />
         <p className="mt-3 font-medium">These slides can't be shown</p>
-        <p className="mx-auto mt-1 max-w-sm text-sm text-os-grey">
+        <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
           The Drive deck was deleted, has no slides, or you can't open it.
         </p>
       </div>

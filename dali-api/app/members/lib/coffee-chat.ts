@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display"
 export type CoffeeChatStatus = "Pending" | "Accepted" | "Declined";
 export type CoffeeChatKind = "CoffeeChat" | "ResumeReview";
 
@@ -58,7 +59,7 @@ export function blocksNewInvite(latest: Pick<Invite, "status" | "respondedAt"> |
 }
 
 export function formatRequestDate(date: Date | string): string {
-  return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+  return formatDateShort(date);
 }
 
 export function cooldownCopy(kind: CoffeeChatKind, opensAt: Date | string): string {

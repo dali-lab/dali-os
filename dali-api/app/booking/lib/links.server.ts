@@ -63,6 +63,7 @@ export function toPublicLinkView(link: BookingLink, owner: LinkOwner): PublicLin
     locationKind: link.locationKind,
     locationText: link.locationText,
     audience: link.audience,
+    maxDaysAhead: link.maxDaysAhead,
     artSalt: link.artSalt,
     host: {
       id: owner.id,

@@ -27,7 +27,7 @@ Matching ignores case and extra spaces and doesn't guess at similar topics. A to
 
 ## Is this still open?
 
-A month after you share a job, DALI OS asks whether it is still open. Select **Still open** to keep it in the feed, or **Filled** to close it. If you don't answer, the job closes about a week later. You can also close your own job or ask any time from its menu with **Mark as filled** or **Mark as done**.
+A month after you share a job, DALI OS asks whether it is still open. Select **Still open** to keep it in the feed, or **Filled** to close it. If you don't answer, the job closes about a week later. You can also close your own job or ask any time from its menu with **Mark as filled** or **Mark as done**. A closed post can't be reopened.
 
 ## Refer a partner
 
@@ -35,4 +35,4 @@ Referrals for project partners don't go in this feed. Use [Refer a partner](/ref
 
 ## Filter the feed
 
-Use **Show** to see Everything, Jobs or Coffee chats. You can delete your own posts and comments, and Core can delete any.
+Use **Filter** to show only jobs or only coffee chats. You can delete your own posts and comments, and Core can delete any.

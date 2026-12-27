@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { keepHereCopy } from "~/calendar/components/KeepHereMessage";
+
+vi.setSystemTime(new Date("2026-10-15T16:00:00Z"));
 
 describe("keepHereCopy", () => {
   it("names the date, notebook and meeting", () => {
     expect(keepHereCopy({ meetingTitle: "Weekly sync", notebookTitle: "Team notes", occurrenceStart: "2026-09-10T15:00:00.000Z" })).toEqual({
-      moved: "Moved Sep 10, 2026 to Team notes.",
+      moved: "Moved Sep 10 to Team notes.",
       title: "Keep future notes from Weekly sync here?",
       body: "People invited to Weekly sync keep access. People who can open Team notes can open the new pages too.",
     });

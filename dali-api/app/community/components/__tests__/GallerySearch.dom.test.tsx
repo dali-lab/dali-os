@@ -111,7 +111,7 @@ describe("GallerySearch", () => {
     mount(loaded);
     type("pri");
     expect(options()).toEqual([
-      "PSPriya Shah '2618 posts",
+      "PPriya Shah '2618 posts",
       "PrintsMaya Chen '26",
       "Prize nightMaya Chen '26",
       "Spring printMaya Chen '26",
@@ -176,5 +176,21 @@ describe("GallerySearch", () => {
       "/community/gallery?q=pri",
       expect.objectContaining({ replace: false, state: { gallerySearch: true } }),
     );
+  });
+
+  it("goes to the top of the feed when the search starts on a post page", () => {
+    mount(null);
+    type("pri");
+    act(() => vi.advanceTimersByTime(300));
+    expect(navigate).toHaveBeenCalledWith("/community/gallery?q=pri", expect.objectContaining({ replace: false, preventScrollReset: false }));
+  });
+
+  it("leaves Enter alone while it accepts a composed word", () => {
+    mount({ q: "", people: [], posts: [] });
+    type("pri");
+    act(() => {
+      input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, isComposing: true }));
+    });
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

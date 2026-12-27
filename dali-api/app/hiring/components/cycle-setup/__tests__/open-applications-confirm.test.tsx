@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { openApplicationsConfirm } from "~/hiring/components/cycle-setup/open-applications-confirm";
 
+vi.setSystemTime(new Date("2026-05-01T16:00:00Z"));
+
 const build = (over: { closeDate?: Date | null; onOpened?: () => void } = {}) =>
   openApplicationsConfirm({ cycleId: "c1", closeDate: null, onOpened: vi.fn(), ...over });
 const html = (opts: ReturnType<typeof build>) => renderToStaticMarkup(<>{opts.description}</>);
@@ -26,7 +28,7 @@ describe("openApplicationsConfirm", () => {
   it("shows the close date in Eastern Time when there is one", () => {
     const text = html(build({ closeDate: new Date("2026-05-15T23:59:59Z") }));
     expect(text).toContain("Applications close:");
-    expect(text).toMatch(/2026/);
+    expect(text).toContain("Fri, May 15, 7:59 PM");
     expect(text).toMatch(/ ET/);
   });
 

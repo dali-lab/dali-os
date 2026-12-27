@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useId, useRef, useState } from "react";
 import { ChevronDown, ExternalLink, Paperclip, Upload } from "lucide-react";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -22,8 +23,7 @@ import {
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
 
-const INPUT_BASE =
-  "w-full rounded-lg border border-border bg-card text-base sm:text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:border-os-accent px-4 py-2";
+const INPUT_BASE = "w-full";
 
 const LONG_CHECKBOX_LIST = 12;
 
@@ -61,7 +61,7 @@ function ChoiceDropdown({
       disabled={disabled}
       placeholder={placeholder}
       options={options}
-      buttonClassName={`${className} inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40`}
+      buttonClassName={className}
     />
   );
 }
@@ -74,8 +74,8 @@ export type UrlCheckState = {
 export function UrlCheckIndicator({ state }: { state: UrlCheckState }) {
   if (state.status === "checking") {
     return (
-      <span className="text-xs text-muted-foreground/70 flex items-center gap-1 mt-1">
-        <span className="inline-block w-3 h-3 border-2 border-border border-t-os-accent rounded-full animate-spin" />
+      <span className="text-xs text-os-muted flex items-center gap-1 mt-1">
+        <span className="inline-block w-3 h-3 border-2 border-border border-t-os-accent-ink rounded-full animate-spin" />
         Checking URL...
       </span>
     );
@@ -84,14 +84,14 @@ export function UrlCheckIndicator({ state }: { state: UrlCheckState }) {
     if (state.result.status === "valid") {
       return (
         <span className="text-xs text-os-green flex items-center gap-1 mt-1">
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+          <svg className="size-icon-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
           {state.result.message}
         </span>
       );
     }
     return (
       <span className="text-xs text-os-amber flex items-center gap-1 mt-1">
-        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+        <svg className="size-icon-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
         {state.result.message}
       </span>
     );
@@ -157,7 +157,7 @@ function CheckboxField({
           options={options.map((o) => ({ value: o, label: o }))}
           disabled={disabled}
           placeholder="Select..."
-          buttonClassName={`${INPUT_BASE} inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40`}
+          buttonClassName={INPUT_BASE}
         />
       ) : (
         options.map((option) => (
@@ -313,8 +313,8 @@ function ScaleField({
               onClick={() => onChange(n)}
               className={`h-11 rounded-lg border text-base sm:text-sm font-medium transition-colors ${
                 selected
-                  ? "bg-os-accent/15 border-os-accent text-os-accent"
-                  : "bg-card border-border text-foreground hover:border-os-accent/40"
+                  ? "bg-os-accent-ink/15 border-os-accent-ink text-os-accent-ink"
+                  : "bg-card border-border text-foreground hover:border-os-accent-ink/40"
               } ${disabled ? "cursor-not-allowed" : ""}`}
             >
               {n}
@@ -323,7 +323,7 @@ function ScaleField({
         })}
       </div>
       {(low || high) && (
-        <div className="mt-1.5 flex justify-between gap-4 text-[13px] text-muted-foreground">
+        <div className="mt-1.5 flex justify-between gap-4 text-sm text-muted-foreground">
           <span>{low}</span>
           <span className="text-right">{high}</span>
         </div>
@@ -363,8 +363,8 @@ function ReferenceProjectCard({
     <div
       className={`rounded-lg border transition-colors ${
         selected
-          ? "border-os-accent bg-os-accent/5"
-          : "border-border bg-card hover:border-os-accent/40"
+          ? "border-os-accent-ink bg-os-accent-ink/5"
+          : "border-border bg-card hover:border-os-accent-ink/40"
       }`}
     >
       <Radio
@@ -384,7 +384,7 @@ function ReferenceProjectCard({
                 placeholderClassName="w-16 h-16 rounded-lg flex-shrink-0"
               />
               <div className="min-w-0 flex flex-col gap-1.5">
-                <span className="font-heading text-base font-bold text-foreground leading-snug">
+                <span className="text-base font-bold text-foreground leading-snug">
                   {option.label}
                 </span>
                 {card && card.partners.length > 0 && (
@@ -422,10 +422,10 @@ function ReferenceProjectCard({
             aria-expanded={expanded}
             aria-controls={detailsId}
             onClick={() => setExpanded((x) => !x)}
-            className="inline-flex items-center gap-1 text-xs font-medium text-os-accent hover:text-os-accent/80"
+            className="inline-flex items-center gap-1 text-xs font-medium text-os-accent-ink hover:text-os-accent-ink/80"
           >
             <ChevronDown
-              className={`w-3 h-3 transition-transform ${expanded ? "rotate-180" : ""}`}
+              className={`size-icon-sm transition-transform ${expanded ? "rotate-180" : ""}`}
             />
             {expanded ? "Hide details" : "View details"}
           </button>
@@ -433,7 +433,7 @@ function ReferenceProjectCard({
           {expanded && (
             <div
               id={detailsId}
-              className="mt-2 pt-2 border-t border-border/60 flex flex-col gap-1.5"
+              className="mt-2 pt-2 border-t border-border flex flex-col gap-1.5"
             >
               {card.challenges.length > 0 && (
                 <dl className="flex flex-col gap-3">
@@ -460,9 +460,9 @@ function ReferenceProjectCard({
                   onClick={() => {
                     window.location.href = `/documents/${card.sowPageId}`;
                   }}
-                  className="self-start inline-flex items-center gap-1.5 mt-0.5 text-xs font-medium px-2.5 py-1 rounded-full border border-os-accent/40 text-os-accent hover:bg-os-accent/10"
+                  className={buttonClasses("secondary", "sm", "self-start mt-0.5")}
                 >
-                  <ExternalLink className="w-3 h-3" />
+                  <ExternalLink className="size-icon-sm" />
                   Statement of Work
                 </button>
               )}
@@ -549,7 +549,8 @@ function SkillsRatingField({
                 ...(showUnrated ? [{ value: SKILLS_RATING_UNRATED, label: SKILLS_RATING_UNRATED }] : []),
                 ...["0", "1", "2", "3", "4", "5"].map((n) => ({ value: n, label: n })),
               ]}
-              buttonClassName={`w-14 shrink-0 rounded-md border border-border bg-card text-base sm:text-sm text-center text-foreground py-1 inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40 ${disabled ? "cursor-not-allowed" : ""}`}
+              size="sm"
+                  buttonClassName="w-14 shrink-0"
             />
           </div>
         );
@@ -636,7 +637,7 @@ function FileUploadField({
     <div className={`flex flex-col gap-2 ${disabled ? "opacity-60" : ""}`}>
       {keys.map((key) => (
         <div key={key} className="flex items-center gap-3 px-4 py-3 rounded-lg border border-border bg-card">
-          <Paperclip className="w-4 h-4 text-os-accent shrink-0" aria-hidden />
+          <Paperclip className="size-icon text-os-accent-ink shrink-0" aria-hidden />
           <span className="text-sm text-foreground truncate flex-1">{fileAnswerName(key)}</span>
           <button
             type="button"
@@ -650,7 +651,7 @@ function FileUploadField({
       ))}
       {uploading ? (
         <div className="flex items-center gap-2 px-4 py-3 rounded-lg border border-border bg-card text-sm text-muted-foreground">
-          <span className="inline-block w-4 h-4 border-2 border-border border-t-os-accent rounded-full animate-spin" />
+          <span className="inline-block w-4 h-4 border-2 border-border border-t-os-accent-ink rounded-full animate-spin" />
           Uploading...
         </div>
       ) : room > 0 ? (
@@ -659,9 +660,9 @@ function FileUploadField({
           disabled={disabled}
           aria-disabled={disabled || undefined}
           onClick={() => { if (!disabled) fileRef.current?.click(); }}
-          className={`flex items-center gap-2 px-4 py-3 rounded-lg border-2 border-dashed border-border bg-card text-sm text-muted-foreground transition w-full ${disabled ? "cursor-not-allowed" : "hover:border-os-accent hover:text-os-accent"}`}
+          className={`flex items-center gap-2 px-4 py-3 rounded-lg border-2 border-dashed border-border bg-card text-sm text-muted-foreground transition w-full ${disabled ? "cursor-not-allowed" : "hover:border-os-accent-ink hover:text-os-accent-ink"}`}
         >
-          <Upload className="w-5 h-5" aria-hidden />
+          <Upload className="size-icon-lg" aria-hidden />
           {fileButtonLabel(keys.length, maxFiles, exact)}
         </button>
       ) : null}
@@ -718,7 +719,7 @@ function NumberAnswerField({
         placeholder="Your answer"
       />
       {hint && (
-        <p id={hintId} className={`text-xs mt-1 ${outOfRange ? "text-os-red" : "text-muted-foreground"}`}>
+        <p id={hintId} className={`text-xs mt-1 ${outOfRange ? "text-destructive" : "text-muted-foreground"}`}>
           {hint}
         </p>
       )}
@@ -768,7 +769,7 @@ export function FormQuestionField({
         />
         {/* Only meaningful against a limit — an unbounded "0 words" is noise. */}
         {maxWords !== undefined && (
-          <p className={`text-xs mt-1 ${overLimit ? "text-os-red" : "text-muted-foreground"}`}>
+          <p className={`text-xs mt-1 ${overLimit ? "text-destructive" : "text-muted-foreground"}`}>
             {wordCount} / {maxWords} words
           </p>
         )}

@@ -798,7 +798,7 @@ Read one Activity in full: its window, audience, scoring and settings. For a sca
 
 ### `get_application`
 
-Get the full context for a domain application: answers, reviews, decisions, every interview round (newest first), and rubric criteria. In-progress reviews, unreleased decisions, interviewer rec notes and the prep note are for leads only. Requires cycle access and a signed confidentiality agreement.
+Get the full context for a domain application: answers, reviews, decisions, every interview round (newest first), and rubric criteria. In-progress reviews, unreleased decisions, interviewer rec notes and the prep note are for leads only. During blind review a reviewer gets no identifying answers, and uploads and links come as DALI OS addresses. Requires cycle access and a signed confidentiality agreement.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1553,7 +1553,7 @@ Daily request counts for every API key on /api/v1, over the last 7, 30, or 90 da
 
 ### `list_applications`
 
-List domain application summary rows for a hiring cycle. Optionally filter by domain or application status. Core/domain-leads see all domains; reviewers see only their assigned domains. Returns applicant summary rows (no full answers). Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
+List domain application summary rows for a hiring cycle. Optionally filter by domain or application status. Core/domain-leads see all domains; reviewers see only their assigned domains, once they have signed the cycle's confidentiality agreement. Returns applicant summary rows (no full answers). Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2812,7 +2812,7 @@ Create, update, or delete an assignment within an education offering. Instructor
 | --- | --- | --- | --- |
 | `action` | enum | Yes | One of `"create"`, `"update"`, `"delete"`. |
 | `assignmentId` | string | No | Required for update and delete. |
-| `dueAt` | string | No | ISO datetime, or empty string for no due date. |
+| `dueAt` | string | No | ISO datetime, or empty string for no due date. Without an offset it is read as Eastern time. |
 | `offeringId` | string | Yes | Minimum length 1. |
 | `points` | number | No | Optional point value (≥ 1). null means complete/incomplete grading. On update, omitted fields keep their stored values. |
 | `sessionId` | string | No | If provided, scopes the assignment to a session (create only). |
@@ -3133,7 +3133,7 @@ Enable/disable/configure or immediately trigger a background job. Actions: set_c
 
 ### `manage_journey`
 
-Create and manage onboarding journeys. Actions: create (domain code, optional title/description; starts as a private draft you own, with one Welcome module), duplicate (journeyId; a new private draft you own with the journey's content, titled '&lt;title&gt; (copy)' unless you pass a title; copies your draft if you edit the journey, else its live version; Core, domain leads and instructors), update (title, description, recommended), publish (makes the current draft live for learners; fails while publishIssues remain), discard (drops unpublished changes; a never-published journey is deleted, owners only), delete (owners only; removes learner progress too). Core and instructors can create in any domain, domain leads in the domains they lead. Edit modules with manage_journey_module, pages with manage_journey_page, slides with manage_journey_slides, labs and quizzes with set_journey_activity, and access with manage_journey_access.
+Create and manage onboarding journeys. Actions: create (domain code, optional title/description; starts as a private draft you own, with one Welcome module), duplicate (journeyId; a new private draft you own with the journey's content, titled '&lt;title&gt; (copy)' unless you pass a title; copies your draft if you edit the journey, else its live version; Core, domain leads and instructors), update (title, description, recommended), publish (makes the current draft live, also when the journey is already live; people who already started keep their version until they choose the new one, and `offered` counts them; fails while publishIssues remain), discard (drops unpublished changes; a never-published journey is deleted, owners only), delete (owners only; removes learner progress too). Core and instructors can create in any domain, domain leads in the domains they lead. Edit modules with manage_journey_module, pages with manage_journey_page, slides with manage_journey_slides, labs and quizzes with set_journey_activity, and access with manage_journey_access.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -3419,7 +3419,7 @@ Add alumni to outreach roles and track them. Core only. No email is sent. Pass `
 
 ### `manage_page`
 
-Manage a page: update (rename or set the icon of any doc, note, notebook or folder you can edit), pin (pin or unpin a project or lab page), move/reorder, duplicate, favorite/unfavorite, set_template (toggle template status) or typography (display settings). Rename and icon follow the page's own edit access; pin needs project edit access or lab membership; move needs manage access; duplicate and set_template need edit access; favorite needs view access; typography needs edit access on a FreeForm page. Trash and restore with manage_drive_trash; share and set partner or public visibility with share_page.
+Manage a page: update (rename or set the icon of any doc, note, notebook or folder you can edit), pin (pin or unpin a project or lab page), move/reorder, duplicate, favorite/unfavorite, set_template (toggle template status) or typography (display settings). Rename and icon follow the page's own edit access; pin needs project edit access or lab membership; move needs manage access; duplicate needs view access and puts the copy beside the original, or in your My Drive (inMyDrive: true) if you can't add there; set_template needs edit access; favorite needs view access; typography needs edit access on a FreeForm page. Trash and restore with manage_drive_trash; share and set partner or public visibility with share_page.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow

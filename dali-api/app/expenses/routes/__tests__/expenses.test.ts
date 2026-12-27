@@ -13,11 +13,12 @@ const m = vi.hoisted(() => {
     isImpersonating: fn(),
     impersonationAllowsWrites: fn(),
     getUserRoles: fn(),
+    currentTerm: fn(),
     loadExpenseViewer: fn(),
     lib: {
       archiveCard: fn(), archiveCategory: fn(), createCard: fn(), createCategory: fn(), createFromReceipts: fn(),
       createNoReceipt: fn(), decideExpense: fn(), deleteExpense: fn(), applyCardDefaultCategory: fn(), getExpense: fn(), importStatement: fn(),
-      countExpenses: fn(), listCards: fn(), listCategories: fn(), listCharges: fn(), listExpenses: fn(), markPaid: fn(), matchCharge: fn(),
+      countExpensesByStatus: fn(), listCards: fn(), listCategories: fn(), listCharges: fn(), listExpenses: fn(), markPaid: fn(), matchCharge: fn(),
       submitExpense: fn(), addReceipts: fn(), countAwaitingReview: fn(), unmatchCharge: fn(), undoStatementImport: fn(), latestImportBatch: fn(), updateCard: fn(), updateCategory: fn(), updateExpense: fn(), withdrawExpense: fn(),
     },
     getChargeForFiling: fn(),
@@ -36,7 +37,7 @@ vi.mock("~/lib/auth", () => ({
   impersonationAllowsWrites: m.impersonationAllowsWrites,
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })) }));
-vi.mock("~/lib/roles", () => ({ getUserRoles: m.getUserRoles }));
+vi.mock("~/lib/roles", () => ({ getUserRoles: m.getUserRoles, currentTerm: m.currentTerm }));
 vi.mock("../../lib/viewer.server", () => ({ loadExpenseViewer: m.loadExpenseViewer }));
 vi.mock("../../lib/expenses.server", () => m.lib);
 vi.mock("../../lib/charge-filing.server", () => ({ getChargeForFiling: m.getChargeForFiling }));
@@ -71,6 +72,8 @@ const listRow = (over = {}) => ({
   submitterId: "u1", submitter: { firstName: "Ada", lastName: "Lovelace" }, receipts: [], ...over,
 });
 
+const counts = (over = {}) => ({ DRAFT: 0, SUBMITTED: 0, RETURNED: 0, APPROVED: 0, PAID: 0, ...over });
+
 beforeEach(() => {
   vi.resetAllMocks();
   m.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
@@ -82,7 +85,8 @@ beforeEach(() => {
   m.lib.listCards.mockResolvedValue([]);
   m.lib.listCategories.mockResolvedValue([]);
   m.lib.listExpenses.mockResolvedValue([]);
-  m.lib.countExpenses.mockResolvedValue(0);
+  m.currentTerm.mockResolvedValue(null);
+  m.lib.countExpensesByStatus.mockResolvedValue(counts());
   m.lib.submitExpense.mockResolvedValue({ paidWith: "OWN_CARD" });
   m.lib.decideExpense.mockResolvedValue({ paidWith: "OWN_CARD" });
   m.prisma.term.findMany.mockResolvedValue([]);
@@ -198,18 +202,34 @@ describe("loader data", () => {
 
   it("passes the all-tab filters to the list", async () => {
     m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true }));
-    await review("/core/expenses?tab=all&status=APPROVED,PAID&cardId=k1&from=2026-01-01&noReceipt=1");
-    const filters = { status: ["APPROVED", "PAID"], cardId: "k1", from: new Date("2026-01-01T00:00:00Z"), noReceipt: true };
+    await review("/core/expenses?tab=all&status=APPROVED,PAID&cardId=k1&from=2026-01-01&noReceipt=1&q=%20Mira%20");
+    const filters = { status: ["APPROVED", "PAID"], cardId: "k1", from: new Date("2026-01-01T00:00:00Z"), noReceipt: true, q: "Mira" };
     expect(m.lib.listExpenses).toHaveBeenCalledWith(expect.anything(), "all", { ...filters, limit: 50, offset: 0 });
-    expect(m.lib.countExpenses).toHaveBeenCalledWith(expect.anything(), "all", filters);
+    expect(m.lib.countExpensesByStatus).toHaveBeenCalledWith(expect.anything(), "all", filters);
   });
 
   it("pages the all tab and counts every match", async () => {
     m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true }));
-    m.lib.countExpenses.mockResolvedValue(136);
+    m.lib.countExpensesByStatus.mockResolvedValue(counts({ DRAFT: 100, PAID: 36 }));
     const data = await review("/core/expenses?tab=all&page=3");
     expect(m.lib.listExpenses).toHaveBeenCalledWith(expect.anything(), "all", { limit: 50, offset: 100 });
     expect(data.allPage).toEqual({ page: 3, pageSize: 50, total: 136 });
+  });
+
+  it("counts every status but pages only the picked one", async () => {
+    m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true }));
+    m.lib.countExpensesByStatus.mockResolvedValue(counts({ DRAFT: 100, PAID: 36 }));
+    const data = await review("/core/expenses?tab=all&status=PAID");
+    expect(data.statusCounts).toEqual(counts({ DRAFT: 100, PAID: 36 }));
+    expect(data.allPage?.total).toBe(36);
+  });
+
+  it("marks the current term in the picker", async () => {
+    m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true }));
+    m.prisma.term.findMany.mockResolvedValue([{ id: "t2", code: "26F" }, { id: "t1", code: "26X" }]);
+    m.currentTerm.mockResolvedValue({ id: "t1" });
+    const data = await review("/core/expenses?tab=all");
+    expect(data.terms).toEqual([{ id: "t2", code: "26F", isCurrent: false }, { id: "t1", code: "26X", isCurrent: true }]);
   });
 
   it("reads a junk page as the first page", async () => {
@@ -221,7 +241,7 @@ describe("loader data", () => {
   it("doesn't page or count your expenses", async () => {
     const data = await run("/expenses?page=2");
     expect(m.lib.listExpenses).toHaveBeenCalledWith(expect.anything(), "mine", {});
-    expect(m.lib.countExpenses).not.toHaveBeenCalled();
+    expect(m.lib.countExpensesByStatus).not.toHaveBeenCalled();
     expect(data.allPage).toBeNull();
   });
 

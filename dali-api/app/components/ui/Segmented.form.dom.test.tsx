@@ -45,13 +45,10 @@ describe("Segmented in a form", () => {
     expect(c.querySelector("input")).toBeNull();
   });
 
-  it("pills and tiles looks fill the picked option and skip the sliding thumb", () => {
-    const pills = form({ look: "pills", defaultValue: "Absent" });
-    expect(radios(pills)[1].className).toContain("bg-os-accent");
-    expect(radios(pills)[0].className).not.toContain("bg-os-accent");
+  it("tiles look fills the picked option and skip the sliding thumb", () => {
     const tiles = form({ look: "tiles", defaultValue: "Present" });
-    expect(radios(tiles)[0].className).toContain("bg-os-accent text-os-on-accent");
-    expect(radios(tiles)[0].className).toContain("h-7 w-7");
+    expect(radios(tiles)[0].className).toContain("bg-foreground text-background");
+    expect(radios(tiles)[0].className).toContain("h-7 min-w-7");
   });
 
   it("moves the pick with arrow keys, skipping disabled options, and roves tabindex", () => {
@@ -66,6 +63,14 @@ describe("Segmented in a form", () => {
     expect(document.activeElement).toBe(radios(c)[2]);
     press(radios(c)[2], "ArrowRight");
     expect(posted(c, "mark")).toEqual(["Present"]);
+  });
+
+  it("keeps a tab stop on an enabled option if the current choice becomes disabled", () => {
+    const c = form({
+      value: "Present",
+      options: [{ ...options[0], disabled: true }, options[1], options[2]],
+    });
+    expect(radios(c).map((r) => r.tabIndex)).toEqual([-1, 0, -1]);
   });
 
   it("disables every option when disabled", () => {

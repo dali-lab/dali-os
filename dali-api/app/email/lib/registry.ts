@@ -183,7 +183,7 @@ export const EMAIL_TEMPLATES = {
   "hiring:notification:ApplicationReceived": {
     area: "Hiring",
     label: "Application received",
-    description: "Confirmation sent when an applicant submits. No {{domain}} — one submission can span several.",
+    description: "Confirmation sent when an applicant submits. No {{domain}}, because one submission can span several.",
     purpose: "Hiring",
     variables: ["firstName"],
     sample: { firstName: "Alex" },

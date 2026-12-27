@@ -11,7 +11,7 @@ const body = (model: HoverModel) => {
   el.innerHTML = renderToStaticMarkup(<HoverBody model={model} />);
   return el;
 };
-const COLORS = ["backlog", "todo", "progress", "review", "done", "cancelled"];
+const COLORS = ["unset", "queued", "active", "waiting", "done", "stopped"];
 
 describe("HoverBody status dots", () => {
   it("colors an epic and its stories by status", () => {
@@ -24,11 +24,11 @@ describe("HoverBody status dots", () => {
       stories: TASK_STATUSES.map((s) => ({ title: s, progress: "0/1", tone: toneOf(s) })),
       unstoried: null,
     });
-    expect(dotOf(el)).toBe("review");
+    expect(dotOf(el)).toBe("waiting");
     expect([...el.querySelectorAll("li")].map(dotOf)).toEqual(COLORS);
   });
 
-  it("colors a story and its tasks by status, with the visible Backlog gray", () => {
+  it("colors a story and its tasks by status", () => {
     const el = body({
       kind: "story",
       kicker: "STORY",
@@ -39,7 +39,7 @@ describe("HoverBody status dots", () => {
       tasks: TASK_STATUSES.map((s) => ({ title: s, tone: toneOf(s), owner: null, carried: null })),
       hint: null,
     });
-    expect(el.innerHTML).toContain("--os-status-backlog-dot");
+    expect(dotOf(el)).toBe("unset");
     expect([...el.querySelectorAll("li")].map(dotOf)).toEqual(COLORS);
   });
 });

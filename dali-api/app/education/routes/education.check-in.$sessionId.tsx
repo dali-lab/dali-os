@@ -70,7 +70,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const base = isMember ? "/education" : "/portal/education";
   return {
     isMember,
-    courseHref: enrolled ? `${base}/${session.offering.id}/hub` : `${base}/${session.offering.id}`,
+    courseHref: `${base}/${session.offering.id}`,
     timeZone: resolveUserTimeZone(viewer),
     sessionId: session.id,
     courseTitle: session.offering.title,
@@ -93,7 +93,7 @@ export default function EducationSessionCheckIn() {
     <SelfCheckInCard
       eyebrow={data.courseTitle}
       title={data.sessionLabel}
-      when={`${formatSessionWhen(data.datetime, data.endsAt, data.timeZone)}${data.location ? ` · ${data.location}` : ""}`}
+      when={`${formatSessionWhen(data.datetime, data.endsAt)} ET${data.location ? `. ${data.location}` : ""}`}
       blocked={data.blocked}
       open={data.open}
       alreadyPresent={data.alreadyPresent}

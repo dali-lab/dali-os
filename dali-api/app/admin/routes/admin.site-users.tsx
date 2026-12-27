@@ -1,10 +1,16 @@
-import { useRef } from "react";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateTime } from "~/lib/display";
+import { Table } from "~/components/ui/Table";
+
+import { FilterBar } from "~/components/FilterBar";
+import { StatusCounts } from "~/components/StatusCounts";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { userTextWhere } from "~/lib/person-search";
-import { Form, redirect, useLoaderData, useSearchParams, useSubmit } from "react-router";
+import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/admin.site-users";
 import type { Prisma } from "~/generated/prisma/client";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { Pill, adminTable } from "~/admin/components/console-ui";
+import { Pill } from "~/admin/components/console-ui";
 import { SiteUsersEmpty } from "~/admin/components/AdminEmptyStates";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -14,8 +20,6 @@ import { resolvePhotoUrl } from "~/lib/photo";
 import { derivePresenceState } from "~/lib/presence";
 import { relativeTime } from "~/lib/relative-time";
 import { Avatar } from "~/components/ui/Avatar";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { Segmented } from "~/components/ui/Segmented";
 import { Tooltip } from "~/components/ui/floating";
 import { PagerLinks } from "~/components/ui/Pager";
 import { offsetPage, offsetWindow, parsePageParam } from "~/lib/pagination";
@@ -171,6 +175,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 type SiteUser = ReturnType<typeof useLoaderData<typeof loader>>["users"][number];
 
 function LastSeen({ lastSeen }: { lastSeen: SiteUser["lastSeen"] }) {
+  const tz = useUserTimeZone();
   if (lastSeen.hidden) {
     return (
       <Tooltip content="This person hides their activity.">
@@ -181,40 +186,18 @@ function LastSeen({ lastSeen }: { lastSeen: SiteUser["lastSeen"] }) {
   if (!lastSeen.at) return <span className="text-os-muted">Never</span>;
   if (lastSeen.online) return <span className="text-os-green">Online</span>;
   return (
-    <Tooltip content={new Date(lastSeen.at).toLocaleString()}>
-      <span className="text-os-grey">{relativeTime(lastSeen.at)}</span>
+    <Tooltip content={formatDateTime(lastSeen.at, tz)}>
+      <span className="text-muted-foreground">{relativeTime(lastSeen.at)}</span>
     </Tooltip>
   );
 }
 
-type KindFilter = "all" | SiteUserKind;
-
 export default function AdminSiteUsers() {
   const { users, total, all, counts, kind, q, page, hasNext, viewerUserId } = useLoaderData<typeof loader>();
   const { panel } = useOsChrome();
-  const submit = useSubmit();
-  const [, setSearchParams] = useSearchParams();
-  const formRef = useRef<HTMLFormElement>(null);
   useImpersonateErrorToast();
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Replace so the back button isn't buried under every keystroke.
-  function onSearchChange() {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      if (formRef.current) submit(formRef.current, { replace: true });
-    }, 250);
-  }
-
-  function onKindChange(next: KindFilter) {
-    setSearchParams((prev) => {
-      const params = new URLSearchParams(prev);
-      if (next === "all") params.delete("kind");
-      else params.set("kind", next);
-      params.delete("page");
-      return params;
-    });
-  }
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 250, resets: "page" });
+  const [kindParam, setKind] = useSearchParamChoice<SiteUserKind | "">("kind", SITE_USER_KINDS, "", { resets: "page" });
 
   function pageHref(nextPage: number): string {
     const params = new URLSearchParams();
@@ -231,55 +214,44 @@ export default function AdminSiteUsers() {
     <div className="flex flex-col gap-6">
       <AdminSectionHeader section="accounts" />
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <Form method="get" ref={formRef} role="search" className="lg:w-80">
-          <label htmlFor="site-user-search" className="sr-only">
-            Search users by name or email
-          </label>
-          <SearchInput
-            id="site-user-search"
-            name="q"
-            defaultValue={q}
-            onChange={onSearchChange}
-            placeholder="Search by name or email"
-          />
-          {kind && <input type="hidden" name="kind" value={kind} />}
-        </Form>
-        <div className="max-w-full overflow-x-auto">
-          <Segmented<KindFilter>
-            ariaLabel="Account type"
-            value={kind ?? "all"}
-            onChange={onKindChange}
-            options={[
-              { value: "all", label: "All", count: all },
-              ...SITE_USER_KINDS.map((k) => ({ value: k, label: k, count: counts[k] })),
-            ]}
-          />
-        </div>
-      </div>
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search by name or email", label: "Search users by name or email" }}
+        columns={[]}
+      />
+      <StatusCounts<SiteUserKind>
+        label="Type"
+        counts={SITE_USER_KINDS.map((k) => ({ value: k, label: k, count: counts[k] }))}
+        value={kindParam || null}
+        onChange={(next) => setKind(next ?? "")}
+        total={all}
+      />
 
       <div className="flex flex-col gap-2">
-        <p className="text-xs text-os-muted">
-          {total === 0
-            ? "No users match that search."
-            : total > PAGE_SIZE
-              ? users.length === 0
-                ? `No users on this page. ${total} in all.`
-                : `Showing ${firstShown}-${firstShown + users.length - 1} of ${total}`
-              : `${total} ${total === 1 ? "user" : "users"}`}
-        </p>
+        {total > PAGE_SIZE && (
+          <p className="text-xs text-os-muted">
+            {users.length === 0
+              ? `No users on this page. ${total} in all.`
+              : `Showing ${firstShown}-${firstShown + users.length - 1} of ${total}`}
+          </p>
+        )}
 
-        <div className={cn(panel, "relative overflow-x-auto")}>
+        <div className={cn(panel, "overflow-hidden")}>
           {users.length === 0 ? (
-            <SiteUsersEmpty filtered={Boolean(q || kind)} />
+            <SiteUsersEmpty
+              filtered={Boolean(q || kind)}
+              onClear={() => {
+                setQuery("");
+                setKind("");
+              }}
+            />
           ) : (
-            <table className="w-full min-w-[720px]">
+            <Table card={false} minWidth={720}>
               <thead>
                 <tr>
-                  <th className={adminTable.th}>Account</th>
-                  <th className={adminTable.th}>Type</th>
-                  <th className={adminTable.th}>Last seen</th>
-                  <th className={adminTable.th}>
+                  <th>Account</th>
+                  <th>Type</th>
+                  <th>Last seen</th>
+                  <th>
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -288,8 +260,8 @@ export default function AdminSiteUsers() {
                 {users.map((u) => {
                   const name = `${u.firstName} ${u.lastName}`.trim();
                   return (
-                    <tr key={u.id} className={adminTable.row}>
-                      <td className={adminTable.td}>
+                    <tr key={u.id}>
+                      <td>
                         <div className="flex items-center gap-3">
                           <Avatar photoUrl={u.photoUrl} name={name} size="sm" userId={u.id} />
                           <div className="min-w-0">
@@ -302,11 +274,11 @@ export default function AdminSiteUsers() {
                           </div>
                         </div>
                       </td>
-                      <td className={cn(adminTable.td, "text-os-grey")}>{u.kind}</td>
-                      <td className={cn(adminTable.td, "whitespace-nowrap")}>
+                      <td className="text-muted-foreground">{u.kind}</td>
+                      <td className="whitespace-nowrap">
                         <LastSeen lastSeen={u.lastSeen} />
                       </td>
-                      <td className={cn(adminTable.td, "text-right")}>
+                      <td className="text-right">
                         <ImpersonateButton
                           user={{ id: u.id, firstName: u.firstName, lastName: u.lastName, email: u.email }}
                           disabled={u.id === viewerUserId}
@@ -316,7 +288,7 @@ export default function AdminSiteUsers() {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           )}
         </div>
       </div>

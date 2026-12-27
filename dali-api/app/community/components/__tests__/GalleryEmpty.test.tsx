@@ -25,7 +25,7 @@ describe("EmptyFeed", () => {
 
   it("shows the search state for a query with no matches", () => {
     const out = renderToStaticMarkup(<EmptyFeed mine={false} q="sunset" contentSearch onPost={noop} />);
-    expect(out).toContain('data-empty-state-art="search"');
+    expect(out).toContain("data-no-results");
     expect(out).not.toContain('data-empty-state-art="photo"');
   });
 });
@@ -40,7 +40,7 @@ describe("EmptyAlbum", () => {
 
   it("shows the search state when a query matches nothing in the album", () => {
     const out = renderToStaticMarkup(<EmptyAlbum q="dock" onPost={noop} />);
-    expect(out).toContain('data-empty-state-art="search"');
+    expect(out).toContain("data-no-results");
     expect(out).toContain("No photos in this album match &quot;dock&quot;.");
     expect(out).not.toContain("Add photos");
   });

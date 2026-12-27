@@ -1,3 +1,5 @@
+process.env.TZ = "America/Los_Angeles";
+
 import { describe, expect, it } from "vitest";
 import {
   summaryLine,
@@ -175,6 +177,14 @@ describe("arrival times", () => {
     expect(clockValue(iso)).toBe("15:20");
     expect(new Date(iso).getTime() - new Date(START).getTime()).toBeLessThan(24 * 3_600_000);
     expect(arrivalIso(START, "nope")).toBeNull();
+  });
+
+  it("reads and writes Eastern time on a device in another zone", () => {
+    expect(clockValue(START)).toBe("15:00");
+    expect(arrivalIso(START, "15:20")).toBe("2026-12-17T20:20:00.000Z");
+    expect(arrivalIso("2026-12-18T01:00:00.000Z", "20:15")).toBe("2026-12-18T01:15:00.000Z");
+    expect(arrivalIso("2026-11-01T19:00:00.000Z", "14:10")).toBe("2026-11-01T19:10:00.000Z");
+    expect(arrivalIso("2026-03-08T18:00:00.000Z", "14:10")).toBe("2026-03-08T18:10:00.000Z");
   });
 });
 

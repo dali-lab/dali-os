@@ -1,10 +1,13 @@
+import { Notice } from "~/components/ui/Notice";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDay, formatTimeRange } from '~/lib/display'
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router'
-import { CalendarDays } from 'lucide-react'
 import { Button, buttonClasses } from '~/components/ui/Button'
 import { useOsChrome } from '~/components/os-chrome'
 import { cn } from '~/lib/cn'
-import { CycleSelector } from '~/hiring/components/CycleSelector'
+import { CyclePicker } from '~/components/TermPicker'
 import { ConfidentialityGate } from '~/hiring/components/ConfidentialityGate'
 import { useDialog } from '~/components/ui/dialog'
 import { useToast } from '~/components/ui/toast'
@@ -27,9 +30,10 @@ export function InterviewsView({
   needsCalendar: boolean
   unsignedAgreement: boolean
 }) {
+  const tz = useUserTimeZone()
   const dialog = useDialog()
   const toast = useToast()
-  const { panel, bodyText, sectionTitle } = useOsChrome()
+  const { panel, sectionTitle } = useOsChrome()
   const [scheduledInterviews, setScheduledInterviews] = useState<any[]>([])
 
   const loadScheduledInterviews = useCallback(() => {
@@ -89,10 +93,6 @@ export function InterviewsView({
     [cycleId, loadScheduledInterviews, dialog, toast],
   )
 
-  const formatDay = (d: Date) =>
-    d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
-  const formatTime = (d: Date) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-
   const { upcoming, past } = splitInterviewsByTime(scheduledInterviews, new Date())
 
   const renderCard = (assignment: any, isPast: boolean) => {
@@ -108,52 +108,51 @@ export function InterviewsView({
         key={assignment.id}
         className={cn(
           'flex flex-col gap-4 p-5',
-          isPast ? 'rounded-os-card border border-os-container bg-transparent' : panel,
+          isPast ? 'rounded-os-card border border-border bg-transparent' : panel,
         )}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3
               className={cn(
-                'truncate font-heading text-lg font-semibold',
-                isPast ? 'text-os-grey' : 'text-foreground',
+                'truncate text-lg font-semibold',
+                isPast ? 'text-muted-foreground' : 'text-foreground',
               )}
             >
               {applicant ? `${applicant.firstName} ${applicant.lastName}` : 'Applicant'}
             </h3>
-            {domain && <p className="text-sm text-os-grey">{domain}</p>}
+            {domain && <p className="text-sm text-muted-foreground">{domain}</p>}
           </div>
-          <div className={cn('shrink-0 text-right', !isPast && 'rounded-os-item bg-os-well px-3 py-2')}>
-            <p className={cn('text-sm font-semibold', isPast ? 'text-os-grey' : 'text-foreground')}>
-              {formatDay(startDate)}
+          <div className={cn('shrink-0 text-right', !isPast && 'rounded-os-item bg-popover px-3 py-2 border border-border')}>
+            <p className={cn('text-sm font-semibold', isPast ? 'text-muted-foreground' : 'text-foreground')}>
+              {formatDay(startDate, tz)}
             </p>
-            <p className="text-sm tabular-nums text-os-grey">
-              {formatTime(startDate)} to {formatTime(endDate)}
+            <p className="text-sm tabular-nums text-muted-foreground">
+              {formatTimeRange(startDate, endDate, tz)}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           {isPast ? (
             <>
-              <Link to={`/hiring/interviews/${interview.id}`} className={buttonClasses('secondary', 'sm')}>
+              <Link to={`/hiring/interviews/${interview.id}`} className={buttonClasses('secondary')}>
                 View notes
               </Link>
-              <Pill dot={interview.status === 'Completed' ? 'success' : 'warning'}>
-                {interview.status === 'Completed' ? 'Completed' : 'Needs recommendation'}
+              <Pill dot={interview.status === 'Completed' ? 'done' : 'queued'}>
+                {interview.status === 'Completed' ? 'Done' : 'Needs recommendation'}
               </Pill>
             </>
           ) : (
             <>
-              <Link to={`/hiring/interviews/${interview.id}`} className={buttonClasses('primary', 'sm')}>
+              <Link to={`/hiring/interviews/${interview.id}`} className={buttonClasses('secondary')}>
                 Open interview
               </Link>
               <Button
                 variant="secondary"
-                size="sm"
                 onClick={() => handleDeclineInterview(interview.id)}
-                disabled={decliningId === interview.id}
+                pending={decliningId === interview.id}
               >
-                {decliningId === interview.id ? 'Marking…' : 'Mark unavailable'}
+                Mark unavailable
               </Button>
             </>
           )}
@@ -164,36 +163,37 @@ export function InterviewsView({
 
   return (
     <div className="flex flex-col gap-8">
-      {cycles.length > 1 && <CycleSelector cycles={cycles} activeId={cycleId} />}
+      {cycles.length > 1 && <CyclePicker cycles={cycles} selected={cycleId} replace />}
 
       {unsignedAgreement && (
         <ConfidentialityGate cycleId={cycleId} reason="unsigned" next="/hiring?view=interviews" />
       )}
 
       {needsCalendar && (
-        <div className={cn(panel, 'flex flex-wrap items-center justify-between gap-3 p-5')}>
-          <p className={bodyText}>
-            Interviews are booked based on your DALI OS calendar availability. Please confirm your calendar is up to date.
-          </p>
-          <Link to="/settings/calendar" className={buttonClasses('primary', 'sm')}>
-            <CalendarDays className="w-4 h-4" aria-hidden />
-            Calendar settings
-          </Link>
-        </div>
+        <Notice
+          action={
+            <Link to="/settings/calendar" className={buttonClasses('secondary', 'sm')}>
+              Calendar settings
+            </Link>
+          }
+        >
+          Applicants book times your DALI OS calendar shows as free. Check that it's up to date.
+        </Notice>
       )}
 
       {scheduledInterviews.length === 0 ? (
-        <div className="flex min-h-[50vh] items-center justify-center text-center">
-          <p className={bodyText}>
-            Nothing scheduled yet. Interviews appear here once applicants book your time.
-          </p>
-        </div>
+        <EmptyState art="week-slot" title="No interviews scheduled yet">
+          They show up here once applicants book your time.
+        </EmptyState>
       ) : (
         <>
           {upcoming.length > 0 && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {upcoming.map((assignment: any) => renderCard(assignment, false))}
-            </div>
+            <section aria-labelledby="upcoming-interviews">
+              <h2 id="upcoming-interviews" className="sr-only">Upcoming interviews</h2>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {upcoming.map((assignment: any) => renderCard(assignment, false))}
+              </div>
+            </section>
           )}
           {past.length > 0 && (
             <section className="flex flex-col gap-3">

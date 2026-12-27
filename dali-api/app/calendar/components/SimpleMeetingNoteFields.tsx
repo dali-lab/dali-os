@@ -38,7 +38,7 @@ function ChangeNotebook({ note, meetingId, meetingTitle, inviteSpace }: ChangePr
     <Popover
       ariaLabel="Where the notes are saved"
       trigger={
-        <button type="button" className="shrink-0 text-sm font-semibold text-os-accent hover:text-os-accent-hover">
+        <button type="button" className="shrink-0 text-sm font-semibold text-os-accent-ink hover:text-os-accent-hover">
           Change
         </button>
       }
@@ -161,7 +161,7 @@ export function SimpleMeetingNoteFields({
   const saved = noteSavedIn(state);
 
   const block = state.enabled && (
-    <div className="mt-2.5 space-y-2 rounded-os-item bg-os-card p-3" data-testid="note-audience">
+    <div className="mt-2.5 space-y-2 rounded-os-item bg-card p-3" data-testid="note-audience">
       {sentence && (
         <>
           <div className="flex items-center gap-2.5">
@@ -169,7 +169,7 @@ export function SimpleMeetingNoteFields({
             <p className="min-w-0 grow text-sm text-foreground">{sentence}</p>
             <ChangeNotebook note={note} meetingId={meetingId} meetingTitle={title} inviteSpace={inviteSpace} />
           </div>
-          {saved && <p className="text-xs text-os-grey">Saved in {saved}.</p>}
+          {saved && <p className="text-xs text-muted-foreground">Saved in {saved}.</p>}
         </>
       )}
       {!sentence && !defaultError && <p className="text-xs text-muted-foreground">Finding where the notes go.</p>}

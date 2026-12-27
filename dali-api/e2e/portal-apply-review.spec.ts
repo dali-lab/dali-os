@@ -97,10 +97,10 @@ test.describe('portal: pre-submit review modal', () => {
 
     // Wait for the form to hydrate (button label uses "Application", not the
     // pre-draft "Start application").
-    const reviewButton = page.getByRole('button', { name: /^Review application$/ });
+    const reviewButton = page.getByRole('button', { name: /^Submit application$/ });
     await expect(reviewButton).toBeVisible();
 
-    // Click "Review application" — this should open the review modal, NOT submit.
+    // Click "Submit application" — this should open the review modal, NOT submit.
     await reviewButton.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
@@ -125,6 +125,7 @@ test.describe('portal: pre-submit review modal', () => {
     // After Confirm, the action redirects to the /portal/hiring tracker (with
     // a transient ?just-submitted=1 flag the client strips after confetti).
     await page.waitForURL(/\/portal\/hiring(?:\?|$)/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Your application is in, Carol' })).toBeVisible();
 
     // Verify a Submitted status update was actually created.
     const result = await withClient(async client => {
@@ -169,14 +170,14 @@ test.describe('portal: pre-submit review modal', () => {
     await page.goto('/portal/apply');
     await expect(page).toHaveURL(/\/portal\/apply/);
     // Wait for hydration so the click handler is bound before we click — without
-    // this the click can land before React has wired up `Review Application`,
-    // and openReviewIfValid never runs.
+    // this the click can land before React has wired up `Submit application`,
+    // and openReview never runs.
     await page.waitForLoadState('networkidle');
 
-    const reviewButton = page.getByRole('button', { name: /^Review application$/ });
+    const reviewButton = page.getByRole('button', { name: /^Submit application$/ });
     await expect(reviewButton).toBeVisible();
 
-    // Click and wait for the URL-check fetch to confirm openReviewIfValid
+    // Click and wait for the URL-check fetch to confirm openReview
     // actually ran (the modal is opened only after this resolves). Without
     // this anchor we race the async URL check against the heading assertion.
     const checkUrlRequest = page.waitForRequest('**/api/check-url');
@@ -185,7 +186,7 @@ test.describe('portal: pre-submit review modal', () => {
 
     // Warning modal must appear *before* the review modal — this is the
     // regression we're guarding against (#320).
-    const warningHeading = page.getByRole('heading', { name: /some links may be inaccessible/i });
+    const warningHeading = page.getByRole('heading', { name: /some links may not open/i });
     await expect(warningHeading).toBeVisible();
     // Review modal should NOT be visible yet.
     await expect(page.getByRole('heading', { name: /review your application/i })).toBeHidden();

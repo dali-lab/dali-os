@@ -48,9 +48,16 @@ export function summarizeAttended(
   marks: Iterable<SessionMark>,
   type?: OfferingType,
   now: Date = new Date(),
-): { attended: number; held: number; total: number } {
-  const summary = summarizeAttendance(sessions, marks, now);
-  return { attended: attendedCount(summary, type), held: summary.held, total: summary.total };
+): { attended: number; held: number; unmarked: number; total: number } {
+  const all = [...marks];
+  const marked = new Set(all.map((m) => m.sessionId));
+  const summary = summarizeAttendance(sessions, all, now);
+  return {
+    attended: attendedCount(summary, type),
+    held: summary.held,
+    unmarked: sessions.filter((s) => isSessionPast(s, now) && !marked.has(s.id)).length,
+    total: summary.total,
+  };
 }
 
 export function attendanceCopy(a: AttendanceSummary, style: "sentence" | "ratio"): string {

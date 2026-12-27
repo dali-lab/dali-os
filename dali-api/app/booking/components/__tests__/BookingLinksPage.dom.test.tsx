@@ -167,7 +167,7 @@ describe("delete", () => {
     await clickText(document.body, "Delete link");
     expect(bodyText()).toContain("Delete General meeting?");
     expect(document.body.querySelector("input[type='radio']")).toBeNull();
-    await clickText(document.body, "Delete link", "[role='dialog'] button");
+    await clickText(document.body, "Delete", "[role='dialog'] button");
     expect(fetchMock.last()).toEqual({
       url: "/api/booking-links/l1",
       method: "DELETE",
@@ -185,7 +185,7 @@ describe("delete", () => {
     const radios = [...document.body.querySelectorAll<HTMLInputElement>("input[type='radio']")];
     expect(radios.map((r) => r.checked)).toEqual([true, false]);
     expect(document.body.querySelector("textarea")).toBeNull();
-    await clickText(document.body, "Delete link", "[role='dialog'] button");
+    await clickText(document.body, "Delete", "[role='dialog'] button");
     expect(fetchMock.last().body).toEqual({ upcoming: "keep", note: null });
   });
 
@@ -204,7 +204,7 @@ describe("delete", () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(note, "Sorry, the term ended.");
       note.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await clickText(document.body, "Delete link", "[role='dialog'] button");
+    await clickText(document.body, "Delete", "[role='dialog'] button");
     expect(fetchMock.last()).toEqual({
       url: "/api/booking-links/l1",
       method: "DELETE",

@@ -31,7 +31,7 @@ import {
   type AdminEmailVersion,
 } from "~/admin/components/EmailTemplatesAdmin";
 
-export const handle = coreHandle("communications");
+export const handle = coreHandle("email");
 
 export const meta: Route.MetaFunction = () => [{ title: "Email templates · Core · DALI OS" }];
 

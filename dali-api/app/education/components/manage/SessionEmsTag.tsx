@@ -1,15 +1,16 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useFetcher } from "react-router";
 import { ChevronDown } from "lucide-react";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { Menu } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import type { EmsApprovalStatus } from "~/generated/prisma/enums";
 import { EMS_APPROVAL_STATUSES, isEmsApprovalStatus, type OfferingEmsBooking } from "~/education/lib/ems-booking";
 
-const STATUS: Record<EmsApprovalStatus, { label: string; tone: PillTone }> = {
-  Confirmed: { label: "Room booked", tone: "success" },
-  Pending: { label: "Room needs approval", tone: "warning" },
-  Denied: { label: "Room denied", tone: "danger" },
+const STATUS: Record<EmsApprovalStatus, { label: string; tone: StatusMeaning }> = {
+  Confirmed: { label: "Room booked", tone: "done" },
+  Pending: { label: "Room needs approval", tone: "waiting" },
+  Denied: { label: "Room rejected", tone: "stopped" },
 };
 
 export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBooking; canEdit: boolean }) {
@@ -26,7 +27,7 @@ export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBookin
     const ok = await confirm({
       title: "Remove this room booking?",
       description: `This removes the ${booking.roomName} booking from DALI OS only. Cancel the reservation in EMS yourself.`,
-      confirmLabel: "Remove booking",
+      confirmLabel: "Remove",
       tone: "destructive",
     });
     if (ok) fetcher.submit({ intent: "remove-ems-booking", bookingId: booking.id }, { method: "post" });
@@ -38,9 +39,9 @@ export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBookin
         <Menu
           trigger={
             <button type="button" aria-label={`EMS status: ${label}`} className="inline-flex items-center">
-              <Pill size="sm" dot={tone}>
+              <Pill dot={tone}>
                 {label}
-                <ChevronDown className="h-3 w-3" aria-hidden />
+                <ChevronDown className="size-icon-sm" aria-hidden />
               </Pill>
             </button>
           }
@@ -50,13 +51,12 @@ export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBookin
               {STATUS[s].label}
             </Menu.Item>
           ))}
-          <Menu.Separator />
           <Menu.Item destructive onSelect={remove}>
             Remove booking
           </Menu.Item>
         </Menu>
       ) : (
-        <Pill size="sm" dot={tone}>
+        <Pill dot={tone}>
           {label}
         </Pill>
       )}
@@ -65,7 +65,7 @@ export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBookin
           href={booking.summaryUrl}
           target="_blank"
           rel="noreferrer"
-          className="text-xs text-os-grey underline-offset-2 hover:underline"
+          className="text-xs text-muted-foreground underline-offset-2 hover:underline"
         >
           EMS #{booking.emsReservationId}
         </a>

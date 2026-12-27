@@ -4,6 +4,7 @@ import type {
 } from "~/generated/prisma/models/DomainApplication";
 import type { ApplicationCycleStatus } from "~/generated/prisma/enums";
 import type { DomainApplicationStatus } from "~/types";
+import { isReopenedDraft, isWithdrawn } from "./application-pipeline-filter";
 import { FIRST_INTERVIEW_ROUND_ID } from "./cycle-timeline";
 
 // ─── Include fragment ─────────────────────────────────────────────────────────
@@ -51,7 +52,7 @@ type DomainApplicationWithStatusRelations = DomainApplicationGetPayload<{
 }>;
 
 type StatusInput = Pick<DomainApplicationWithStatusRelations, "closureReason" | "submittedAt"> & {
-  application: { statusUpdates: { newStatus: string }[] };
+  application: { statusUpdates: { newStatus: string; createdAt?: Date }[] };
   decisions: Pick<DomainApplicationWithStatusRelations["decisions"][number], "stage" | "type" | "interviewRoundId">[];
   interviews: { status: string; interviewRoundId: string }[];
 };
@@ -84,7 +85,8 @@ export function applicantCancelledInterview(
  * as ApplicationOpen even once the cycle has moved past Open.
  *
  * Decision tree (evaluated in order):
- *  1. Application has a Withdrawn status update              → Withdrawn
+ *  1. Application is withdrawn and not reopened since         → Withdrawn
+ *  1b. Reopened and not submitted again                       → ApplicationOpen
  *  2. closureReason == AcceptedElsewhere                      → AcceptedElsewhere
  *  2b. closureReason == WithdrawnByApplicant                  → Withdrawn
  *  3. This DA's submittedAt is null                           → ApplicationOpen
@@ -108,16 +110,8 @@ export function inferDomainApplicationStatus(
 ): DomainApplicationStatus {
   const { application, decisions, interviews } = domainApplication;
 
-  const hasWithdrawn = application.statusUpdates.some(
-    (u) => u.newStatus === "Withdrawn",
-  );
-
-  // Step 1: applicant withdrew after submission. Withdrawal is terminal
-  // today (see portal.application.tsx) and is the applicant's own action, so it
-  // wins over every derived branch below.
-  if (hasWithdrawn) {
-    return "Withdrawn";
-  }
+  if (isWithdrawn(application.statusUpdates)) return "Withdrawn";
+  if (isReopenedDraft(application.statusUpdates)) return "ApplicationOpen";
 
   // Step 2: this DA was administratively closed because the applicant was
   // accepted into another domain in the same cycle (single placement). Only

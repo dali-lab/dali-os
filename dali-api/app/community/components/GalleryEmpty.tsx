@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { GalleryPostButton } from "~/community/components/GalleryNavRow";
 import { NoSearchMatches } from "~/community/components/GallerySearchResults";
@@ -7,13 +8,15 @@ export function EmptyFeed({
   q,
   contentSearch,
   onPost,
+  onClear,
 }: {
   mine: boolean;
   q: string;
   contentSearch: boolean;
   onPost: () => void;
+  onClear?: () => void;
 }) {
-  if (q) return <NoSearchMatches q={q} contentSearch={contentSearch} />;
+  if (q) return <NoSearchMatches q={q} contentSearch={contentSearch} onClear={onClear} />;
   return (
     <EmptyState
       art="photo"
@@ -26,12 +29,12 @@ export function EmptyFeed({
   );
 }
 
-export function EmptyAlbum({ q, onPost }: { q: string; onPost: () => void }) {
+export function EmptyAlbum({ q, onPost, onClear }: { q: string; onPost: () => void; onClear?: () => void }) {
   if (q) {
     return (
-      <EmptyState art="search" className="py-16" title="No photos match">
+      <NoResults className="py-16" title="No photos match" onClear={onClear}>
         {`No photos in this album match "${q}".`}
-      </EmptyState>
+      </NoResults>
     );
   }
   return (

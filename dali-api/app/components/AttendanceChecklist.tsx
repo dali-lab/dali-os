@@ -5,7 +5,6 @@ import { useAttendanceRows } from "~/components/meeting/attendance-rows";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { AbsenceNoteButton } from "~/components/AbsenceNoteButton";
 import { Select } from "~/components/ui/floating";
-import { filterPillClass } from "~/components/ui/floating/styles";
 import { buttonClasses } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
 import {
@@ -110,7 +109,6 @@ export function AttendanceChecklist({
               onChange={(e) => toggle(r.userId, e.target.checked)}
               label={r.name}
               tone={plain ? "os" : "brand"}
-              size={plain ? "lg" : "md"}
             />
             {/* Notes belong to an absence, so the editor follows whoever
                 isn't checked in. A note left behind on someone later marked
@@ -158,10 +156,10 @@ export function AttendanceChecklist({
             onClick={() => setFolded((v) => !v)}
             aria-expanded={expanded}
             aria-controls={`attendance-${meetingId}`}
-            className="inline-flex items-center gap-1.5 rounded-md font-heading font-semibold text-foreground"
+            className="inline-flex items-center gap-1.5 rounded-md font-semibold text-foreground"
           >
             <ChevronDown
-              className={cn("w-4 h-4 text-muted-foreground transition-transform", !expanded && "-rotate-90")}
+              className={cn("size-icon text-muted-foreground transition-transform", !expanded && "-rotate-90")}
               aria-hidden
             />
             Attendance
@@ -178,7 +176,7 @@ export function AttendanceChecklist({
               aria-pressed={scanning}
               className={buttonClasses(scanning ? "secondary" : "primary", plain ? "md" : "sm")}
             >
-              <ScanLine className="w-4 h-4" aria-hidden />
+              <ScanLine className="size-icon" aria-hidden />
               {scanning ? "Stop scanning" : "Scan passes"}
             </button>
           )}
@@ -189,7 +187,7 @@ export function AttendanceChecklist({
               onChange={setSort}
               ariaLabel="Sort attendees"
               align="right"
-              buttonClassName={filterPillClass()}
+              size="sm"
             />
           )}
           {!plain && (

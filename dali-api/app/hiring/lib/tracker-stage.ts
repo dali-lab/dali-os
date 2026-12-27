@@ -25,25 +25,24 @@ export function joinNames(names: string[]): string {
 }
 
 /**
- * The banner over a submitted application while the cycle is Open: edit it
- * when one of the applicant's own domains is still open, otherwise point at
- * the open domains they could still add. Null when there is nothing they can do.
+ * What an applicant can still do to a submitted application while the cycle is
+ * Open: change it while one of their own domains is open, otherwise add an open
+ * domain. Null when there is nothing.
  */
-export function submittedEditBanner(args: {
+export function submittedEditAction(args: {
   cycleStatus: string | null;
   applicationStatus: string | null;
   hasOpenSelectedDomain: boolean;
   addableDomainNames: string[];
-}): { message: string; cta: string } | null {
+}): { label: string; adds: boolean; note: string | null } | null {
   const { cycleStatus, applicationStatus, hasOpenSelectedDomain, addableDomainNames: names } = args;
   if (cycleStatus !== "Open" || applicationStatus !== "Submitted") return null;
-  if (hasOpenSelectedDomain) {
-    return { message: "The cycle is still open. You can still update your application.", cta: "Edit application" };
-  }
+  if (hasOpenSelectedDomain) return { label: "Edit application", adds: false, note: null };
   if (names.length === 0) return null;
   const one = names.length === 1;
   return {
-    message: `${joinNames(names)} ${one ? "is" : "are"} still open. You can add ${one ? "it" : "them"} to your application.`,
-    cta: one ? `Add ${names[0]}` : "Add a domain",
+    label: one ? `Add ${names[0]}` : "Add a domain",
+    adds: true,
+    note: `${joinNames(names)} ${one ? "is" : "are"} still open. You can add ${one ? "it" : "them"} to your application.`,
   };
 }

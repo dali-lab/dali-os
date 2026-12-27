@@ -9,6 +9,9 @@ vi.mock("react-router", () => ({
 }));
 vi.mock("~/components/alumni-game/CoinBadge", () => ({ CoinBadge: ({ reason }: { reason: string }) => <span data-coin={reason} /> }));
 vi.mock("~/components/Modal", () => ({
+  ModalCancel: ({ onCancel, children = "Cancel" }: { onCancel: () => void; children?: React.ReactNode }) => (
+    <button type="button" onClick={onCancel}>{children}</button>
+  ),
   Modal: ({ children }: { children: React.ReactNode }) => <div role="dialog">{children}</div>,
 }));
 vi.mock("~/components/os-chrome", () => ({

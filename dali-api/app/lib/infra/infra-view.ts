@@ -1,6 +1,7 @@
 // The infrastructure page's read model, built from one project's cached fleet.
 // Client-safe and pure, so the page, the project card and the MCP tool agree.
 
+import { formatDateShort } from "~/lib/display";
 import { fmtBytes } from "~/components/infra/format";
 import type { ProjectFleet } from "./dashboard.server";
 import {
@@ -84,7 +85,7 @@ export function fmtShare(rate: number): string {
 
 export function shortDate(iso: string): string {
   const d = new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return formatDateShort(d, "UTC");
 }
 
 function memoryLabel(mb: number): string {

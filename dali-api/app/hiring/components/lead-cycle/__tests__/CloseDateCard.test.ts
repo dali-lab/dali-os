@@ -1,5 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { describeExtension, formatCloseInstant } from "../CloseDateCard";
+
+vi.setSystemTime(new Date("2026-01-10T16:00:00Z"));
 
 describe("describeExtension", () => {
   it("defaults to 48 hours when there is no extension", () => {
@@ -20,7 +22,7 @@ describe("describeExtension", () => {
 describe("formatCloseInstant", () => {
   it("renders the instant in Eastern time with the zone label", () => {
     const out = formatCloseInstant(new Date("2026-01-16T04:59:59Z"));
-    expect(out).toContain("Thu, Jan 15, 2026");
+    expect(out).toContain("Thu, Jan 15");
     expect(out).toContain("11:59 PM");
     expect(out).toMatch(/E[SD]?T$/);
   });

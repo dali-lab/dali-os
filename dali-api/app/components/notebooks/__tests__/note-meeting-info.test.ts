@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { restrictedLine, ruleLine, seriesOfferOf } from "~/components/notebooks/note-meeting-info";
+
+vi.setSystemTime(new Date("2026-10-25T16:00:00Z"));
 
 describe("restrictedLine", () => {
   it("counts the people who can open it", () => {
@@ -12,7 +14,7 @@ describe("ruleLine", () => {
   const rule = { meetingId: "m1", notebookTitle: "Weekly notes", setByName: "Ada Lovelace", setAt: "2026-09-20T12:00:00.000Z", canStop: true };
 
   it("says who set it and when", () => {
-    expect(ruleLine(rule)).toBe("New pages go to Weekly notes. Set by Ada Lovelace on Sep 20, 2026.");
+    expect(ruleLine(rule)).toBe("New pages go to Weekly notes. Set by Ada Lovelace on Sep 20.");
   });
 
   it("names only the notebook when the choice was not recorded", () => {

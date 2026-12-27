@@ -1,3 +1,5 @@
+import { Notice } from "~/components/ui/Notice";
+import { type StatusMeaning, STATUS_DOT as STATUS_DOT_CLASS } from "~/lib/status-meaning";
 import { useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -6,7 +8,6 @@ import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { IconButton } from "~/components/ui/IconButton";
-import { DOT_TONES, type PillTone } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { PairingReviewPanel } from "~/mentorship/components/PairingReviewPanel";
 import type { FinalizeStatus } from "../lib/staffing-board";
@@ -36,13 +37,13 @@ const STEP_LABELS: Record<Step, string> = {
 };
 const STEP_ORDER = Object.keys(STEP_LABELS) as Step[];
 
-const STEP_DOT: Record<StepResult["status"], PillTone> = { ok: "success", skipped: "neutral", error: "danger" };
+const STEP_DOT: Record<StepResult["status"], StatusMeaning> = { ok: "done", skipped: "unset", error: "stopped" };
 
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 const assignmentsOk = (o: ProjectOutcome) => !o.error && o.results?.results?.assignments?.status === "ok";
 
-function Dot({ tone }: { tone: PillTone }) {
-  return <span className={cn("h-2 w-2 shrink-0 rounded-full", DOT_TONES[tone])} aria-hidden />;
+function Dot({ tone }: { tone: StatusMeaning }) {
+  return <span className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_DOT_CLASS[tone])} aria-hidden />;
 }
 
 export function FinalizeAllModal({
@@ -113,7 +114,7 @@ export function FinalizeAllModal({
       open={open}
       onClose={onClose}
       labelledBy="finalize-all-modal-title"
-      containerClassName={modalCardClass("max-w-xl")}
+      containerClassName={modalCardClass("large")}
       disableEscape={running}
     >
       {outcomes ? (
@@ -128,14 +129,11 @@ export function FinalizeAllModal({
             hideClose={running}
           />
           {error && (
-            <div
-              role="alert"
-              className="mb-3 rounded-os-item border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-            >
+            <Notice tone="danger" className="mb-3">
               {error}
-            </div>
+            </Notice>
           )}
-          <ul className="mb-4 flex max-h-[40vh] flex-col overflow-y-auto rounded-os-item bg-os-well p-1.5">
+          <ul className="mb-4 flex max-h-[40vh] flex-col overflow-y-auto rounded-os-item bg-popover p-1.5 border border-border">
             {projects.map((p) => (
               <li key={p.id} className="grid grid-cols-2 items-start gap-3 px-2 py-1.5">
                 <Checkbox
@@ -174,8 +172,8 @@ export function FinalizeAllModal({
             ))}
           </fieldset>
           <ModalFooter onCancel={onClose} cancelDisabled={running}>
-            <Button size="sm" disabled={running || selected.length === 0} onClick={() => void run()}>
-              {running ? "Finalizing…" : `Finalize ${plural(selected.length, "project")}`}
+            <Button pending={running} disabled={selected.length === 0} onClick={() => void run()}>
+              {`Finalize ${plural(selected.length, "project")}`}
             </Button>
           </ModalFooter>
         </>
@@ -218,7 +216,7 @@ function Results({
         subtitle={failed > 0 ? `${plural(failed, "step")} didn't finish.` : undefined}
         onClose={onClose}
       />
-      <ul className="max-h-[40vh] divide-y divide-os-container overflow-y-auto rounded-os-item bg-os-well px-3">
+      <ul className="max-h-[40vh] divide-y divide-border overflow-y-auto rounded-os-item bg-popover px-3 border border-border">
         {outcomes.map((o) => (
           <li key={o.projectId} className="flex flex-col gap-1.5 py-3 text-sm">
             <span className="font-medium text-foreground">{names[o.projectId] ?? "Project"}</span>
@@ -267,7 +265,7 @@ function Results({
       )}
 
       <div className="mt-6 flex justify-end">
-        <Button size="sm" onClick={onClose}>
+        <Button onClick={onClose}>
           Done
         </Button>
       </div>

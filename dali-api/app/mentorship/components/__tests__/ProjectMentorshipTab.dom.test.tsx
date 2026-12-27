@@ -104,6 +104,7 @@ describe("ProjectMentorshipTab", () => {
     ]);
     expect(container.textContent).toContain("Ada Lovelace");
     expect(container.textContent).toContain("Mentor: Grace Lovelace");
+    expect(container.querySelector("h2")!.textContent).toBe("Engineering (ENG)");
     expect(container.textContent).not.toContain("No mentors paired yet");
     expect(container.textContent).not.toContain("Open staffing");
   });

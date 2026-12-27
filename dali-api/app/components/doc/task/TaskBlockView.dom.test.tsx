@@ -7,6 +7,8 @@ import { dotOf, menuDots } from "~/projects/progress/__tests__/status-dots";
 import { taskMentionHoverContent } from "../schema/TaskMentionHoverCard";
 import { TaskBlockView, formatTaskDate, isTaskOverdue } from "./TaskBlockView";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const card = {
@@ -144,24 +146,31 @@ describe("TaskBlockView", () => {
     stubFetch(200, { id: "x", ...card, members: [] });
     await view({ editable: true, docProjectId: "p1" });
     const trigger = host.querySelector<HTMLElement>('[aria-label="Status of Send the SOW"]')!;
-    expect(dotOf(trigger)).toBe("progress");
+    expect(dotOf(trigger)).toBe("active");
     await act(async () => trigger.click());
     expect(menuDots()).toEqual({
-      Backlog: "backlog",
-      "To do": "todo",
-      "In progress": "progress",
-      "In review": "review",
+      Backlog: "unset",
+      "To do": "queued",
+      "In progress": "active",
+      "In review": "waiting",
       Done: "done",
-      Cancelled: "cancelled",
+      Cancelled: "stopped",
     });
   });
 
   it("shows the status color in a read-only doc and on the hover card", async () => {
     stubFetch(200, { id: "x", ...card });
     await view({ editable: false });
-    expect(dotOf(host.querySelector(".dali-task"))).toBe("progress");
+    expect(dotOf(host.querySelector(".dali-task"))).toBe("active");
     await act(async () => root!.render(taskMentionHoverContent({ id: "x", ...card } as never, "Saved title")));
-    expect(dotOf(host)).toBe("progress");
+    expect(dotOf(host)).toBe("active");
+  });
+
+  it("reads the due day as stored on the hover card", async () => {
+    stubFetch(200, { id: "x", ...card });
+    await view({ editable: false });
+    await act(async () => root!.render(taskMentionHoverContent({ id: "x", ...card } as never, "Saved title")));
+    expect(host.textContent).toContain("Due Nov 7");
   });
 
   it("never offers edits in a read-only doc", async () => {
@@ -188,6 +197,12 @@ describe("isTaskOverdue", () => {
 
   it("is false on the day itself", () => {
     expect(isTaskOverdue({ status: "Todo", dueAt: "2026-11-08T00:00:00.000Z" }, now)).toBe(false);
+  });
+
+  it("waits for the day to end in Eastern time", () => {
+    const task = { status: "Todo" as const, dueAt: "2026-12-26T00:00:00.000Z" };
+    expect(isTaskOverdue(task, new Date("2026-12-27T01:00:00Z"))).toBe(false);
+    expect(isTaskOverdue(task, new Date("2026-12-27T06:00:00Z"))).toBe(true);
   });
 
   it("is false for settled or undated tasks", () => {

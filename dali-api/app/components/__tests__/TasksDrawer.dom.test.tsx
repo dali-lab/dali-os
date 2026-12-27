@@ -49,18 +49,18 @@ afterEach(() => {
 });
 
 describe("TasksDrawer", () => {
-  it("shows the true count and a link to My Tasks when rows are not shown", () => {
+  it("shows the true count and a link to My tasks when rows are not shown", () => {
     mount({ totals: { generalTasks: 120 } });
     expect(container.querySelector("h2")?.textContent).toBe("Tasks (120)");
     expect(container.textContent).toContain("Showing 50 of 120");
     expect(container.querySelector('a[href="/notifications"]')).not.toBeNull();
   });
 
-  it("opens My Tasks through onOpen", () => {
+  it("opens My tasks through onOpen", () => {
     const onOpen = vi.fn();
     mount({ totals: { generalTasks: 120 }, onOpen });
     act(() => container.querySelector<HTMLAnchorElement>('a[href="/notifications"]')!.click());
-    expect(onOpen).toHaveBeenCalledWith("/notifications", "My Tasks");
+    expect(onOpen).toHaveBeenCalledWith("/notifications", "My tasks");
   });
 
   it("shows a task's body under its title, like notification cards", () => {
@@ -84,7 +84,7 @@ describe("TasksDrawer", () => {
     expect(container.textContent).not.toContain("Showing");
   });
 
-  it("leaves out the link where My Tasks is not reachable", () => {
+  it("leaves out the link where My tasks is not reachable", () => {
     mount({ totals: { generalTasks: 120 }, allTasksLink: false });
     expect(container.textContent).toContain("Showing 50 of 120");
     expect(container.querySelector('a[href="/notifications"]')).toBeNull();

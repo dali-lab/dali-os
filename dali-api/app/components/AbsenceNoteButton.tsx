@@ -66,7 +66,7 @@ export function AbsenceNoteButton({
       label: "Note",
       placeholder: "Class conflict",
       defaultValue: note ?? "",
-      confirmLabel: "Save note",
+      confirmLabel: "Save",
       validate: (v) =>
         v.trim().length > ABSENCE_NOTE_MAX
           ? `Keep it under ${ABSENCE_NOTE_MAX} characters.`
@@ -89,12 +89,12 @@ export function AbsenceNoteButton({
         onClick={edit}
         disabled={busy}
         aria-label={label}
-        className="p-1 rounded-md text-muted-foreground hover:text-os-accent hover:bg-os-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus disabled:opacity-50"
+        className="p-1 rounded-md text-muted-foreground hover:text-os-accent-ink hover:bg-os-accent-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
       >
         {note ? (
-          <Pencil className="w-3.5 h-3.5" aria-hidden />
+          <Pencil className="size-icon-sm" aria-hidden />
         ) : (
-          <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden />
+          <MessageSquarePlus className="size-icon-sm" aria-hidden />
         )}
       </button>
     </Tooltip>

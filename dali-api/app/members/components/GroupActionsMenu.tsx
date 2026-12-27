@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { CalendarPlus, Copy, Download, Mail, MoreHorizontal } from "lucide-react";
-import { Menu, MenuItem, Tooltip } from "~/components/ui/floating";
+import { Menu, MenuItem } from "~/components/ui/floating";
 import type { MemberCardData } from "~/members/components/GroupRoster";
 import { BulkModal } from "~/members/components/MembersBulkModals";
 import { useMemberListActions } from "~/members/components/useMemberListActions";
+import { IconButton } from "~/components/ui/IconButton";
 
 export function GroupActionsMenu({
   groupName,
@@ -24,28 +25,20 @@ export function GroupActionsMenu({
         align="right"
         ariaLabel={`Actions for ${groupName}`}
         trigger={
-          <Tooltip content="Group actions">
-            <button
-              type="button"
-              aria-label={`Actions for ${groupName}`}
-              className="p-1 text-muted-foreground hover:text-foreground"
-            >
-              <MoreHorizontal className="h-4 w-4" aria-hidden />
-            </button>
-          </Tooltip>
+          <IconButton label={`Actions for ${groupName}`} tooltip="Group actions" icon={MoreHorizontal} />
         }
       >
         <MenuItem disabled={disabled} onSelect={() => setEmailing(true)}>
-          <Mail className="h-4 w-4" aria-hidden /> Email group
+          <Mail className="size-icon" aria-hidden /> Email group
         </MenuItem>
         <MenuItem disabled={disabled} onSelect={schedule}>
-          <CalendarPlus className="h-4 w-4" aria-hidden /> Schedule meeting
+          <CalendarPlus className="size-icon" aria-hidden /> Schedule meeting
         </MenuItem>
         <MenuItem disabled={disabled} onSelect={() => void copyEmails()}>
-          <Copy className="h-4 w-4" aria-hidden /> Copy emails
+          <Copy className="size-icon" aria-hidden /> Copy emails
         </MenuItem>
         <MenuItem disabled={disabled} onSelect={exportCsv}>
-          <Download className="h-4 w-4" aria-hidden /> Export CSV
+          <Download className="size-icon" aria-hidden /> Export CSV
         </MenuItem>
       </Menu>
       {emailing && (

@@ -179,7 +179,7 @@ describe("timeline toolbar entry", () => {
   const menuItem = () =>
     [...document.querySelectorAll("[role=menuitem]")].find((el) => el.textContent === "Bring over unfinished epics");
   const moreButton = () =>
-    document.querySelector<HTMLButtonElement>('[data-timeline-controls] button[aria-label="More"]');
+    document.querySelector<HTMLButtonElement>('[data-timeline-controls] button[aria-label="Actions for the timeline"]');
 
   async function show(opts: { canEdit?: boolean; kind?: "Standard" | "CoreBoard"; epics?: unknown[] }) {
     mockFetch({ [`GET ${LIST_URL}`]: listing });

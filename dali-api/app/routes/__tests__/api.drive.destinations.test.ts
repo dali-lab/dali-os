@@ -126,6 +126,20 @@ describe("GET /api/drive/destinations", () => {
     expect(loadDriveScopes).not.toHaveBeenCalled();
   });
 
+  it("leaves out Starred and Shared with me, which hold links and not items", async () => {
+    vi.mocked(loadDriveScopes).mockResolvedValue([
+      ...scopes,
+      { id: "favorites", label: "Starred", iconEmoji: null, items: [folder("lab-ok", null)] },
+      { id: "shared", label: "Shared with me", iconEmoji: null, items: [folder("core-m", null)] },
+    ] as never);
+    const { body } = await call();
+    const drives = body.drives.map((d: { id: string }) => d.id);
+    expect(drives).toContain("lab");
+    expect(drives).not.toContain("favorites");
+    expect(drives).not.toContain("shared");
+    expect(body.folders.filter((f: { driveId: string }) => ["favorites", "shared"].includes(f.driveId))).toEqual([]);
+  });
+
   it("returns drives and folders in the picker's shape", async () => {
     const { res, body } = await call();
     expect(res.status).toBe(200);

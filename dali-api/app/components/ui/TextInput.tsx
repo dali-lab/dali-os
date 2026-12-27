@@ -1,6 +1,6 @@
 import { forwardRef, type InputHTMLAttributes } from "react";
 import { cn } from "~/lib/cn";
-import { fieldClass, type FieldSize, type FieldTone, type FieldVariant } from "./field-styles";
+import { fieldClass, type FieldSize, type FieldVariant } from "./field-styles";
 
 export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
   size?: FieldSize;
@@ -8,13 +8,12 @@ export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   mono?: boolean;
   align?: "left" | "right";
   variant?: FieldVariant;
-  tone?: FieldTone;
   /** Native `size` attribute (width in characters), for inputs that hug their text. */
   chars?: number;
 }
 
 export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function TextInput(
-  { size = "md", invalid, mono, align, variant = "field", tone, chars, type = "text", className, ...props },
+  { size = "md", invalid, mono, align, variant = "field", chars, type = "text", className, ...props },
   ref,
 ) {
   return (
@@ -23,7 +22,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
       type={type}
       size={chars}
       aria-invalid={invalid || props["aria-invalid"] || undefined}
-      className={cn(fieldClass({ variant, size, mono, align, tone }), className)}
+      className={cn(fieldClass({ variant, size, mono, align }), className)}
       {...props}
     />
   );

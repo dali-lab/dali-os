@@ -1,3 +1,4 @@
+import { StatusTag } from "~/components/ui/Pill";
 import { useMemo } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -40,7 +41,7 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
               onClick={() => row.id !== NO_OFFERING_ROW && onSelect(row.id)}
               style={{ height: ROW_H }}
               className={cn(
-                "flex w-full min-w-0 flex-col justify-center border-t border-border/60 pr-2 text-left",
+                "flex w-full min-w-0 flex-col justify-center border-t border-border pr-2 text-left",
                 row.id !== NO_OFFERING_ROW && "hover:bg-muted/40",
                 row.muted && "opacity-60",
               )}
@@ -48,9 +49,7 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate font-medium text-foreground">{row.title}</span>
                 {row.draft && (
-                  <span className="shrink-0 rounded-full border border-dashed border-border px-1.5 text-[10px] font-medium text-muted-foreground">
-                    Draft
-                  </span>
+                  <StatusTag word="Draft" />
                 )}
               </span>
               <span className="truncate text-xs text-muted-foreground">{row.subtitle}</span>
@@ -74,7 +73,7 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
               style={{ flexGrow: c.weight, flexBasis: 0 }}
               className={cn(
                 "min-w-0 border-l border-border px-1 pb-1.5 pt-1 text-center text-xs",
-                c.current ? "bg-os-accent/15 font-semibold text-foreground" : "text-muted-foreground",
+                c.current ? "bg-os-accent-ink/15 font-semibold text-foreground" : "text-muted-foreground",
                 c.muted && "opacity-60",
               )}
             >
@@ -90,7 +89,7 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
             .map((d) => ({ ...d, at: placeDay(columns, d.dateMs) }))
             .filter((d): d is typeof d & { at: number } => d.at !== null);
           return (
-            <div key={row.id} data-row={row.id} style={{ height: ROW_H }} className="relative border-t border-border/60">
+            <div key={row.id} data-row={row.id} style={{ height: ROW_H }} className="relative border-t border-border">
               {placement && (
                 <HoverCard model={row.hover}>
                   <button
@@ -105,8 +104,8 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
                       row.muted && "opacity-50",
                     )}
                   >
-                    {placement.clippedStart && <ChevronLeft aria-hidden className="h-3 w-3 shrink-0" />}
-                    {placement.clippedEnd && <ChevronRight aria-hidden className="ml-auto h-3 w-3 shrink-0" />}
+                    {placement.clippedStart && <ChevronLeft aria-hidden className="size-icon-sm shrink-0" />}
+                    {placement.clippedEnd && <ChevronRight aria-hidden className="ml-auto size-icon-sm shrink-0" />}
                   </button>
                 </HoverCard>
               )}
@@ -120,7 +119,7 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
                   style={{ left: `${d.at * 100}%`, ...(d.held ? { background: ACCENT } : {}), borderColor: ACCENT }}
                   className={cn(
                     "absolute top-1/2 z-[2] h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2",
-                    !d.held && "bg-os-card",
+                    !d.held && "bg-card",
                     row.muted && "opacity-50",
                   )}
                 />
@@ -138,7 +137,7 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
           {columns.map((c, i) => (
             <span
               key={c.key}
-              className="absolute inset-y-0 border-l border-border/50"
+              className="absolute inset-y-0 border-l border-border"
               style={{ left: `${(starts[i]! / total) * 100}%`, width: `${(c.weight / total) * 100}%` }}
             />
           ))}

@@ -90,6 +90,15 @@ describe("withdrawDomainApplication", () => {
     expect(withdrawApplication).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [["Submitted", "Withdrawn", "Draft", "Submitted"], { ok: true, scope: "domain" }],
+    [["Submitted", "Withdrawn", "Draft"], { ok: false, status: 400 }],
+  ])("after %j answers %j", async (statuses, expected) => {
+    const statusUpdates = statuses.map((newStatus, i) => ({ newStatus, createdAt: new Date(Date.UTC(2026, 0, i + 1)) }));
+    db.domainApplication.findUnique.mockResolvedValue(daRow({}, { statusUpdates }));
+    expect(await run()).toMatchObject(expected);
+  });
+
   it("refuses once the cycle is no longer active", async () => {
     vi.mocked(getActiveCycleById).mockResolvedValue(null);
     expect(await run()).toMatchObject({ ok: false, status: 400 });

@@ -15,7 +15,7 @@ A banner is a card that opens over DALI OS for the people you pick. Use it for t
 2. Pick a format: **Image**, **Poster**, **Video** or **Text**. Images and posters can be cropped when you upload them. Videos are MP4 files with an optional cover image. Text banners use a color instead of media.
 3. Add a headline and message. Every format needs media or a headline, and a text banner needs a headline.
 4. Optionally add a button with a label and a link. The link starts with `/` for a page in DALI OS or `https://` for a website.
-5. Choose **Save draft**, **Schedule** or **Publish now**. The preview beside the form shows what people will see.
+5. Choose **Save draft**, **Schedule** or **Publish now**. The preview beside the form shows what people will see, and **Preview** at the top opens it full size.
 
 The name is only for Core and defaults to the headline.
 
@@ -44,7 +44,7 @@ Set when the banner starts and stops showing. A published banner is **Scheduled*
 
 ## Stats
 
-The banners list shows views, clicks and how many people hid each banner for the day. Use the eye button on a row to preview a banner.
+The banners list puts live and scheduled banners first, then drafts and ended ones. Search by name, or use **Filter** to pick a status. The list shows views, clicks and how many people hid each banner for the day. Use the eye button on a row to preview a banner.
 
 ## Show until they fill a form
 
@@ -61,4 +61,4 @@ A form can't be deleted while a live banner points at it. End or unpublish the b
 
 ## Edit or delete a banner
 
-Open a banner from the list to change it. Changes apply right away to a published banner. Deleting a banner stops it showing and removes its view counts.
+Open a banner from the list to change it. Changes apply right away to a published banner. To delete one, open the ⋯ menu and choose **Delete banner**. Deleting a banner stops it showing and removes its view counts.

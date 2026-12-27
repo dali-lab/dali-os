@@ -24,6 +24,7 @@ import { milestoneIntent, parseMilestoneForm } from "~/core/lib/milestones-input
 import { MilestonesPage } from "~/core/components/milestones/MilestonesPage";
 
 export const handle = coreHandle("milestones");
+export const meta: Route.MetaFunction = () => [{ title: "Milestones · Core · DALI OS" }];
 
 async function gate(request: Request) {
   const auth = await requireAuth(request);

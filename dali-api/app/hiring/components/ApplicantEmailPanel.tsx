@@ -36,18 +36,18 @@ export function ApplicantEmailPanel({
         composeTo ? (
           <Link
             to={`/email?compose=${encodeURIComponent(composeTo)}&from=${encodeURIComponent(APPLICATIONS_FROM_EMAIL)}`}
-            className={buttonClasses("secondary", "sm")}
+            className={buttonClasses("secondary")}
           >
-            <PenLine className="h-3.5 w-3.5" aria-hidden />
+            <PenLine className="size-icon-sm" aria-hidden />
             Write email
           </Link>
         ) : undefined
       }
       rowIcon={(t) =>
         t.startedByThem ? (
-          <ArrowDownLeft className="h-4 w-4 shrink-0 text-os-grey" aria-label="They started this thread" />
+          <ArrowDownLeft className="size-icon shrink-0 text-muted-foreground" aria-label="They started this thread" />
         ) : (
-          <CornerUpLeft className="h-4 w-4 shrink-0 text-os-grey" aria-label="They replied to us" />
+          <CornerUpLeft className="size-icon shrink-0 text-muted-foreground" aria-label="They replied to us" />
         )
       }
       rowDetail={(t) => `${t.fromThem} of ${t.messages} from them`}
@@ -71,9 +71,9 @@ export function ApplicantEngagementChip({ summary }: { summary: EngagementSummar
     <Tooltip content={`${engagementLine(summary)}${last}`}>
       <span
         aria-label={`${engagementLine(summary)}${last}`}
-        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-os-container px-2 py-0.5 text-xs font-medium text-foreground"
+        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground"
       >
-        <Mail className="h-3 w-3" aria-hidden />
+        <Mail className="size-icon-sm" aria-hidden />
         {summary.fromThem}
       </span>
     </Tooltip>

@@ -6,6 +6,8 @@ import { userTextWhere } from "~/lib/person-search";
 import { wordClauses } from "~/lib/search-words";
 import { resolvePhotoUrl } from "~/lib/photo";
 import type { UserRoles } from "~/lib/roles";
+import { seesAllCycleDomains } from "~/hiring/lib/cycle-access.server";
+import { domainApplicationBlindLabels } from "~/hiring/lib/anonymization.server";
 import { confidentialityCleared, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { statusLabelFor } from "~/lib/task-status-labels";
 import {
@@ -21,6 +23,7 @@ import {
   type SearchResult,
   type SearchResultType,
 } from "~/lib/search";
+import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { searchPageContent } from "~/lib/doc-search.server";
 import { PAGE_ACCESS_SELECT, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { DEVELOPER_DOCS_ACCESS } from "~/lib/developer-access";
@@ -709,6 +712,24 @@ async function searchPartnerApplications(q: string, b: SearchBudget): Promise<Se
   );
 }
 
+async function blindedForReview(
+  userId: string,
+  apps: { id: string; application: { applicationCycleId: string } }[],
+): Promise<Set<string>> {
+  const cycleIds = [...new Set(apps.map((da) => da.application.applicationCycleId))];
+  const labels = await Promise.all(
+    cycleIds.map(async (cycleId) =>
+      (await seesAllCycleDomains(userId, cycleId))
+        ? new Map<string, string>()
+        : domainApplicationBlindLabels({
+            cycleId,
+            domainApplicationIds: apps.filter((da) => da.application.applicationCycleId === cycleId).map((da) => da.id),
+          }),
+    ),
+  );
+  return new Set(labels.flatMap((m) => [...m.keys()]));
+}
+
 // Role-gated applicant search — the security-critical part. Mirrors
 // app/hiring/routes/applications.tsx and additionally requires the cycle's
 // confidentiality agreement to be signed before any applicant name is disclosed
@@ -719,53 +740,51 @@ async function searchApplications(
   q: string,
   b: SearchBudget,
 ): Promise<SearchResult[]> {
+  if (elevatedRolesWithheld()) return [];
   const reviewerRows = await prisma.cycleReviewer.findMany({
     where: { userId },
     select: { applicationCycleId: true, domainId: true },
   });
   if (!roles.isCore && reviewerRows.length === 0) return [];
 
-  const visibility = computeHiringVisibility(roles.isCore, reviewerRows);
+  const visibility = computeHiringVisibility(roles.isAdmin, reviewerRows);
 
-  const candidateCycleIds = visibility.all
-    ? (await prisma.applicationCycle.findMany({ select: { id: true } })).map((c) => c.id)
-    : [...new Set(reviewerRows.map((r) => r.applicationCycleId))];
+  // A Lab members cycle is run by Admins, so Core reads it only where they review it.
+  const wholeCycleIds =
+    visibility.all || roles.isCore
+      ? (
+          await prisma.applicationCycle.findMany({
+            where: visibility.all ? {} : { applicants: { not: "LabMembers" } },
+            select: { id: true },
+          })
+        ).map((c) => c.id)
+      : [];
+  const pairs = visibility.all ? [] : visibility.pairs.filter((r) => !wholeCycleIds.includes(r.applicationCycleId));
 
-  // Leak-proofing: only cycles whose currently-bound confidentiality agreement
-  // this user has access to (signed, or Core/Admin, who are exempt). Core is
-  // exempt by definition, so the per-cycle check (three queries per cycle ever
-  // run, on every keystroke) only runs for reviewers, who hold a few cycles.
-  const signedCycleIds = roles.isCore
-    ? candidateCycleIds
-    : (
-        await Promise.all(
-          candidateCycleIds.map(async (id) =>
-            confidentialityCleared(await getCycleConfidentialityState(userId, id)) ? id : null,
-          ),
-        )
-      ).filter((id): id is string => id !== null);
-  if (signedCycleIds.length === 0) return [];
-
-  const nameMatch = { user: userTextWhere(q, ["firstName", "lastName"]) };
-  let where: Prisma.DomainApplicationWhereInput;
-  if (visibility.all) {
-    where = {
-      selected: true,
-      application: { applicationCycleId: { in: signedCycleIds }, ...nameMatch },
-    };
-  } else {
-    const pairs = visibility.pairs.filter((r) => signedCycleIds.includes(r.applicationCycleId));
-    if (pairs.length === 0) return [];
-    where = {
-      selected: true,
-      // Standard cycles link Domain via challengeVersion; Fellowship links it
-      // directly — match whichever path is set (mirrors the reviewer route).
-      OR: pairs.map((r) => ({
-        application: { applicationCycleId: r.applicationCycleId, ...nameMatch },
-        domainId: r.domainId,
-      })),
-    };
-  }
+  // Leak-proofing: a reviewer's cycle counts only once they have cleared its
+  // confidentiality agreement. Core is exempt, so the check (three queries per
+  // cycle, on every keystroke) runs only for the few cycles someone reviews.
+  const clearedPairCycles = new Set(
+    (
+      await Promise.all(
+        [...new Set(pairs.map((r) => r.applicationCycleId))].map(async (id) =>
+          confidentialityCleared(await getCycleConfidentialityState(userId, id)) ? id : null,
+        ),
+      )
+    ).filter((id) => id !== null),
+  );
+  const visible: Prisma.DomainApplicationWhereInput[] = [
+    ...(wholeCycleIds.length > 0 ? [{ application: { applicationCycleId: { in: wholeCycleIds } } }] : []),
+    ...pairs
+      .filter((r) => clearedPairCycles.has(r.applicationCycleId))
+      .map((r) => ({ application: { applicationCycleId: r.applicationCycleId }, domainId: r.domainId })),
+  ];
+  if (visible.length === 0) return [];
+  const where: Prisma.DomainApplicationWhereInput = {
+    selected: true,
+    application: { user: userTextWhere(q, ["firstName", "lastName"]) },
+    OR: visible,
+  };
 
   const apps = await prisma.domainApplication.findMany({
     where,
@@ -773,14 +792,17 @@ async function searchApplications(
       id: true,
       updatedAt: true,
       domain: { select: { displayName: true } },
-      application: { select: { user: { select: { firstName: true, lastName: true } } } },
+      application: { select: { applicationCycleId: true, user: { select: { firstName: true, lastName: true } } } },
     },
     take: b.rawTake,
     orderBy: UPDATED_DESC,
   });
 
+  // Searching a name must not tell a blind reviewer which "Applicant N" it is.
+  const blinded = await blindedForReview(userId, apps);
+
   return rankResults(
-    apps.map((da) => {
+    apps.filter((da) => !blinded.has(da.id)).map((da) => {
       const u = da.application.user;
       const name = `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() || "Applicant";
       const domain = da.domain?.displayName;

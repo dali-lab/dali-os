@@ -27,6 +27,17 @@ describe("ToggleChip", () => {
     const c = mount(createElement(ToggleChip, { on: true, onToggle: () => {}, children: "Core" }));
     expect(buttons(c)[0].querySelector("svg")).not.toBeNull();
   });
+
+  it("stays put and keeps its state when it has a reason it can't change", () => {
+    const onToggle = vi.fn();
+    const c = mount(createElement(ToggleChip, { on: true, onToggle, disabledReason: "Only mentors can set this.", children: "Good" }));
+    const b = buttons(c)[0];
+    click(b);
+    expect(onToggle).not.toHaveBeenCalled();
+    expect(b.disabled).toBe(false);
+    expect(b.getAttribute("aria-disabled")).toBe("true");
+    expect(b.getAttribute("aria-pressed")).toBe("true");
+  });
 });
 
 describe("ToggleChipGroup", () => {

@@ -1,5 +1,6 @@
 import { Ban } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
+import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { blockedLabel, type DependencyNode } from "~/projects/lib/blocked";
 import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
@@ -12,10 +13,13 @@ function statusText(status: string): string {
 export function BlockedMark({
   blockers,
   iconOnly = false,
+  compact = false,
   className,
 }: {
   blockers: readonly DependencyNode[];
   iconOnly?: boolean;
+  /** Says only "Blocked" until the screen is wide; the tooltip names the task either way. */
+  compact?: boolean;
   className?: string;
 }) {
   const label = blockedLabel(blockers);
@@ -45,14 +49,24 @@ export function BlockedMark({
         role="note"
         tabIndex={0}
         aria-label={label}
-        className={cn(
-          "inline-flex max-w-full shrink-0 items-center gap-1 rounded-full bg-[var(--os-role-red-fill)] text-[var(--os-role-red-ink)]",
-          iconOnly ? "p-1" : "px-2 py-0.5 text-[11px] font-medium",
-          className,
-        )}
+        className={cn("inline-flex min-w-0 max-w-full shrink-0 rounded-full", className)}
       >
-        <Ban aria-hidden className="h-3 w-3 shrink-0" />
-        {!iconOnly && <span className="truncate">{label}</span>}
+        {iconOnly ? (
+          <Ban aria-hidden className="size-icon-sm shrink-0 text-os-danger" />
+        ) : (
+          <Pill tone="danger" className="min-w-0 max-w-full">
+            <Ban aria-hidden className="size-icon-sm shrink-0" />
+            <span className="truncate">
+              {compact ? (
+                <>
+                  Blocked<span className="hidden 2xl:inline">{label.slice("Blocked".length)}</span>
+                </>
+              ) : (
+                label
+              )}
+            </span>
+          </Pill>
+        )}
       </span>
     </Tooltip>
   );

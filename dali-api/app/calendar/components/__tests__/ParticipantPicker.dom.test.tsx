@@ -18,24 +18,26 @@ function typeInto(input: HTMLInputElement, value: string) {
 }
 const options = () => Array.from(document.querySelectorAll<HTMLButtonElement>("button[role='option']"));
 
-function mount(over: Partial<Parameters<typeof ParticipantPicker>[0]> = {}) {
+type PickerProps = Parameters<typeof ParticipantPicker>[0];
+const picker = (over: Partial<PickerProps> = {}) => (
+  <ParticipantPicker
+    users={users}
+    groups={[]}
+    selectedUserIds={[]}
+    selectedGroupIds={[]}
+    onChangeUsers={() => {}}
+    onChangeGroups={() => {}}
+    usersById={new Map(users.map((u) => [u.id, u]))}
+    groupsById={new Map()}
+    resolvedCount={0}
+    {...over}
+  />
+);
+
+function mount(over: Partial<PickerProps> = {}) {
   const onChangeUsers = vi.fn();
   const onChangeGuestEmails = vi.fn();
-  const view = renderDom(
-    <ParticipantPicker
-      users={users}
-      groups={[]}
-      selectedUserIds={[]}
-      selectedGroupIds={[]}
-      onChangeUsers={onChangeUsers}
-      onChangeGroups={() => {}}
-      usersById={new Map(users.map((u) => [u.id, u]))}
-      groupsById={new Map()}
-      resolvedCount={0}
-      onChangeGuestEmails={onChangeGuestEmails}
-      {...over}
-    />,
-  );
+  const view = renderDom(picker({ onChangeUsers, onChangeGuestEmails, ...over }));
   const input = view.container.querySelector<HTMLInputElement>("input[role='combobox']")!;
   return { ...view, input, onChangeUsers, onChangeGuestEmails };
 }
@@ -52,6 +54,18 @@ describe("ParticipantPicker", () => {
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
     expect(onChangeUsers).toHaveBeenCalledWith(["u1"]);
+  });
+
+  it("does not say there are no matches while people are loading or failed to load", () => {
+    const { input, rerender } = mount({ users: [], directoryStatus: "loading" });
+    act(() => input.focus());
+    typeInto(input, "hopper");
+    expect(document.body.textContent).toContain("Loading people and groups…");
+    expect(document.body.textContent).not.toContain("No matches.");
+    rerender(picker({ users: [], directoryStatus: "failed" }));
+    expect(document.body.textContent).toContain("Couldn't load people and groups.");
+    rerender(picker({ users: [] }));
+    expect(document.body.textContent).toContain("No matches.");
   });
 
   it("offers a typed address as a guest invite", () => {

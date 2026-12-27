@@ -56,7 +56,7 @@ const notes = [
 describe("SideCards", () => {
   it("puts Core meeting notes first and last term at the bottom", () => {
     render(6);
-    const cards = [...document.querySelectorAll("aside > div")];
+    const cards = [...document.querySelectorAll("aside > section")];
     expect(cards[0]!.hasAttribute("data-meeting-notes")).toBe(true);
     expect(cards[cards.length - 1]!.hasAttribute("data-last-term")).toBe(true);
   });
@@ -75,6 +75,19 @@ describe("SideCards", () => {
     expect(links).toHaveLength(1);
     expect(links[0]!.getAttribute("href")).toBe("/documents/n1");
     expect(links[0]!.textContent).toBe("Core syncMon, Dec 14");
+  });
+
+  it("dates an evening meeting by the day it was held", () => {
+    render(6, { meetingNotes: [{ ...notes[0]!, occurredMs: Date.parse("2027-01-12T00:30:00Z") }] });
+    expect(document.querySelector("[data-meeting-notes] a")!.textContent).toBe("Core syncMon, Jan 11");
+  });
+
+  it("names the week and the term it came from under last term", () => {
+    render(4, {
+      previousTerm: { code: "26W", label: "Winter 2026" },
+      previousTermItems: [{ ...item("p", 4, "Midterm surveys sent") }],
+    });
+    expect(document.querySelector("[data-last-term]")!.textContent).toBe("Same week last termWeek 4, 26WMidterm surveys sent");
   });
 
   it("says when a week has no Core meeting notes", () => {

@@ -1,7 +1,7 @@
-import { InitiativeFilter, OutreachSearch } from "~/alumni/components/outreach/OutreachToolbar";
+import { InitiativeFilter } from "~/alumni/components/outreach/OutreachToolbar";
 import { DueFilter } from "./DueFilter";
 import { DisplayButton } from "./DisplayButton";
-import { FilterButton } from "./FilterButton";
+import { TaskFilters } from "./TaskFilters";
 import { NewTaskButton } from "./NewTaskButton";
 import { SprintPicker } from "./SprintPicker";
 import { LayoutSwitch, SideSwitch } from "./ViewSwitch";
@@ -20,11 +20,10 @@ export function ProgressToolbar() {
       {tasks && (outreach ? <InitiativeFilter /> : <SprintPicker />)}
       {tasks && <DueFilter />}
       {!tasks && <TimelineControls />}
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-        <LayoutSwitch />
-        {outreach && <OutreachSearch />}
-        <FilterButton />
+      <TaskFilters />
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         <DisplayButton />
+        <LayoutSwitch />
         <NewTaskButton />
       </div>
     </div>

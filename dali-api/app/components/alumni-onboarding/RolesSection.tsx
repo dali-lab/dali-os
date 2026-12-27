@@ -36,9 +36,9 @@ function ProjectRow({ row, roles }: { row: ProjectRoleRow; roles: RolesView }) {
     <div className="flex flex-col gap-1.5 py-2">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="truncate text-[15px] font-semibold leading-[18px] text-foreground">{row.name}</div>
-          <div className="text-sm text-os-grey">{row.terms.join(", ")}</div>
-          {row.editable && row.role ? <div className="text-sm text-os-grey">On record: {row.role}</div> : null}
+          <div className="truncate text-base font-semibold leading-[18px] text-foreground">{row.name}</div>
+          <div className="text-sm text-muted-foreground">{row.terms.join(", ")}</div>
+          {row.editable && row.role ? <div className="text-sm text-muted-foreground">On record: {row.role}</div> : null}
         </div>
         {row.editable ? (
           <Select
@@ -61,7 +61,7 @@ function ProjectRow({ row, roles }: { row: ProjectRoleRow; roles: RolesView }) {
             }}
           />
         ) : (
-          <span className="text-sm text-os-grey">{row.role}</span>
+          <span className="text-sm text-muted-foreground">{row.role}</span>
         )}
       </div>
       {showAll && row.editable ? (
@@ -131,7 +131,7 @@ export function RolesSection({ roles }: { roles: RolesView }) {
       </div>
       <div className="flex flex-col">
         {roles.coreLine ? (
-          <div className="py-2 text-[15px] font-semibold leading-[18px] text-foreground">{roles.coreLine}</div>
+          <div className="py-2 text-base font-semibold leading-[18px] text-foreground">{roles.coreLine}</div>
         ) : null}
         {roles.rows.map((row) => (
           <ProjectRow key={row.projectId} row={row} roles={shown} />
@@ -148,7 +148,7 @@ export function ReportCorrection({ className }: { className?: string }) {
   const { formClass } = useOsChrome();
   if (sent) {
     return (
-      <p role="status" className={cn("text-sm text-os-grey", className)}>
+      <p role="status" className={cn("text-sm text-muted-foreground", className)}>
         Sent to DALI staff, who update the record.
       </p>
     );
@@ -157,7 +157,7 @@ export function ReportCorrection({ className }: { className?: string }) {
     <div className={cn("flex flex-col gap-2", className)}>
       <button
         type="button"
-        className="self-start text-sm font-bold text-os-accent hover:text-os-accent-hover"
+        className="self-start text-sm font-bold text-os-accent-ink hover:text-os-accent-hover"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
       >
@@ -177,7 +177,7 @@ export function ReportCorrection({ className }: { className?: string }) {
           <RoleError error={fetcher.data?.error} />
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-os-muted">This goes to DALI staff, who update the record.</span>
-            <Button type="submit" size="sm" disabled={fetcher.state !== "idle"}>
+            <Button type="submit" disabled={fetcher.state !== "idle"}>
               Send
             </Button>
           </div>

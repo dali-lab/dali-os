@@ -16,14 +16,14 @@ export function EditorStatus({ path, cursor, problems }: { path: string; cursor:
   return (
     <footer
       aria-label="Editor status"
-      className="flex h-7 shrink-0 items-center gap-4 border-t border-os-container bg-os-nav px-4 text-[11px] tabular-nums text-os-grey"
+      className="flex h-7 shrink-0 items-center gap-4 border-t border-border bg-os-nav px-4 text-xs tabular-nums text-muted-foreground"
     >
       <span className="flex items-center gap-1">
-        <CircleX className="h-3 w-3" aria-hidden />
+        <CircleX className="size-icon-sm" aria-hidden />
         {count(errors, "error")}
       </span>
       <span className="flex items-center gap-1">
-        <TriangleAlert className="h-3 w-3" aria-hidden />
+        <TriangleAlert className="size-icon-sm" aria-hidden />
         {count(warnings, "warning")}
       </span>
       <span className="ml-auto">

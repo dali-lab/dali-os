@@ -1,4 +1,8 @@
-import { redirect, useLoaderData, useNavigation, useSubmit } from "react-router";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { buttonClasses } from "~/components/ui/Button";
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
+import { redirect, useLoaderData, useNavigation, useSubmit, Link } from "react-router";
 import type { Route } from "./+types/partner.apply";
 import { withEvents } from "~/lib/events/emit.server";
 import { insertPartnerApplication } from "~/partners/lib/partner-application-create.server";
@@ -14,8 +18,11 @@ import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
 import type { Question } from "~/types";
 import { sendApplicationReceivedEmail } from "~/partners/lib/partner-emails.server";
-import { buttonClasses } from "~/components/ui/Button";
 import { STALE_FORM_ERROR } from "~/forms/lib/form-errors";
+
+export const handle = {
+  breadcrumbTrail: [LISTS.partnerHome, { label: "Apply" }],
+};
 
 export const meta: Route.MetaFunction = () => [
   { title: "Apply · DALI OS" },
@@ -168,22 +175,33 @@ export default function PartnerApply({ actionData }: Route.ComponentProps) {
   const submit = useSubmit();
 
   const heading = (
-    <h1 className="font-heading text-3xl font-bold text-foreground mb-2">
+    <PageTitle className="mb-2">
       Apply to partner with DALI
-    </h1>
+    </PageTitle>
   );
 
   if (!applicationForm) {
     return (
-      <div className="max-w-2xl mx-auto">
+      <div className="max-w-reading">
         {heading}
-        <p className="text-muted-foreground">Applications aren't open right now.</p>
+        <EmptyState
+          art="door"
+          title="Applications aren't open"
+          className="py-16"
+          actions={
+            <Link to="/partner" className={buttonClasses("secondary")}>
+              Go to Home
+            </Link>
+          }
+        >
+          The application shows up here when DALI is taking on new projects.
+        </EmptyState>
       </div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div className="max-w-reading">
       {heading}
       <p className="text-muted-foreground mb-8">
         Submit this application first. Once the lab accepts it, you can draft a

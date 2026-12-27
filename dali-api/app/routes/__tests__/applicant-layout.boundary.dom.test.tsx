@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ToastProvider } from "~/components/ui/toast";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -62,7 +63,7 @@ async function render(layoutLoaderFails: boolean) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  await act(async () => root.render(createElement(RouterProvider, { router })));
+  await act(async () => root.render(createElement(ToastProvider, null, createElement(RouterProvider, { router }))));
 }
 
 afterEach(() => {
@@ -94,7 +95,7 @@ describe("applicant layout", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-    await act(async () => root.render(createElement(RouterProvider, { router })));
+    await act(async () => root.render(createElement(ToastProvider, null, createElement(RouterProvider, { router }))));
     expect(prompt.props).toEqual({
       userTimeZone: "America/New_York",
       userTimeZoneIsExplicit: true,

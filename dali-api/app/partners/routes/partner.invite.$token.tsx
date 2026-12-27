@@ -9,8 +9,7 @@ import {
 } from "~/partners/lib/invites.server";
 import { linkPreviewTags } from "~/lib/preview-image/link-preview-tags";
 import { useOsShellRoot } from "~/lib/os-shell";
-import { buttonClasses } from "~/components/ui/Button";
-
+import { Button, buttonClasses } from "~/components/ui/Button";
 export const meta: Route.MetaFunction = () =>
   linkPreviewTags({
     title: "You're invited to DALI OS",
@@ -62,9 +61,9 @@ export default function PartnerInvite({ actionData }: Route.ComponentProps) {
   useOsShellRoot(true);
 
   return (
-    <div className="os-shell flex min-h-screen items-center justify-center bg-os-bg px-6 text-foreground">
-      <div className="w-full max-w-sm rounded-os-card bg-os-card p-8 text-center">
-        <span className="font-os-logo text-2xl font-semibold text-os-accent">
+    <div className="os-shell flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
+      <div className="w-full max-w-sm rounded-os-card bg-card p-8 text-center border border-border">
+        <span className="font-os-logo text-2xl font-semibold text-os-accent-ink">
           dali.os
         </span>
         {invite && !error ? (
@@ -72,18 +71,18 @@ export default function PartnerInvite({ actionData }: Route.ComponentProps) {
             <h1 className="font-heading text-2xl font-bold text-foreground mt-6 mb-2">
               Join {invite.orgName}
             </h1>
-            <p className="text-os-grey mb-8">
+            <p className="text-muted-foreground mb-8">
               You've been invited to join <strong>{invite.orgName}</strong> on
               the DALI Lab partner portal as {invite.email}.
             </p>
             <Form method="post">
-              <button
+              <Button
                 type="submit"
-                disabled={submitting}
-                className={buttonClasses("primary", "md", "w-full")}
+                pending={submitting}
+                className="w-full"
               >
-                {submitting ? "Joining…" : "Accept invitation"}
-              </button>
+                Accept invitation
+              </Button>
             </Form>
           </>
         ) : (
@@ -91,11 +90,11 @@ export default function PartnerInvite({ actionData }: Route.ComponentProps) {
             <h1 className="font-heading text-2xl font-bold text-foreground mt-6 mb-2">
               Invitation unavailable
             </h1>
-            <p className="text-os-grey mb-8">
+            <p className="text-muted-foreground mb-8">
               {error ??
                 "This invitation is invalid, expired, or was revoked. Ask your organization to send a new one."}
             </p>
-            <a href="/partner/login" className={buttonClasses("primary", "md", "inline-block")}>
+            <a href="/partner/login" className={buttonClasses("primary")}>
               Go to partner sign in
             </a>
           </>

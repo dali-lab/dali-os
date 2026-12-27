@@ -114,6 +114,9 @@ export async function closeOutOffering(args: {
   const term = firstCloseOut
     ? await termForDate(prisma, offering.startsAt ?? offering.registrationOpensAt)
     : null;
+  const uncredited = term
+    ? await withoutTeachingCredit(offering, offering.instructors.map((i) => i.userId))
+    : [];
 
   for (const application of offering.applications) {
     if (application.certificate) {
@@ -168,7 +171,7 @@ export async function closeOutOffering(args: {
       if (!fresh?.closedOutAt) {
         if (term) {
           await grantTeachingCredits(db, {
-            userIds: offering.instructors.map((i) => i.userId),
+            userIds: uncredited,
             termId: term.id,
             offeringId: args.offeringId,
             offeringTitle: offering.title,
@@ -240,6 +243,30 @@ export async function closeOutOffering(args: {
   return { ok: true, issued, alreadyIssued, ineligible };
 }
 
+/**
+ * Leaves out instructors this course's earlier close-out already credited. A teaching
+ * credit doesn't name its course, so once a course has been reopened, one is taken as
+ * its own when someone holds more of them than they have other closed courses by that title.
+ */
+async function withoutTeachingCredit(offering: { id: string; title: string }, userIds: string[]): Promise<string[]> {
+  const reopened = await prisma.auditLog.findFirst({
+    where: { action: "education.offering.reopen", targetId: offering.id },
+    select: { id: true },
+  });
+  if (!reopened) return userIds;
+  const uncredited: string[] = [];
+  for (const userId of new Set(userIds)) {
+    const [credits, others] = await Promise.all([
+      prisma.cECredit.count({ where: { userId, sessionId: null, reason: `Taught ${offering.title}` } }),
+      prisma.educationOffering.count({
+        where: { id: { not: offering.id }, title: offering.title, closedOutAt: { not: null }, instructors: { some: { userId } } },
+      }),
+    ]);
+    if (credits <= others) uncredited.push(userId);
+  }
+  return uncredited;
+}
+
 export type ReopenResult = { ok: true } | { error: string; status: number };
 
 /**
@@ -288,6 +315,7 @@ export async function reopenOffering(args: {
 export type CloseOutPreview = {
   eligible: string[];
   belowThreshold: string[];
+  issuedTo: string[];
   alreadyIssued: number;
 };
 
@@ -318,11 +346,11 @@ export async function previewCloseOut(offeringId: string): Promise<CloseOutPrevi
   const totalSessions = offering._count.sessions;
   const eligible: string[] = [];
   const belowThreshold: string[] = [];
-  let alreadyIssued = 0;
+  const issuedTo: string[] = [];
   for (const app of offering.applications) {
     const name = `${app.applicant.firstName} ${app.applicant.lastName}`.trim();
     if (app.certificate) {
-      alreadyIssued += 1;
+      issuedTo.push(name);
       continue;
     }
     if (!issuesCertificates(offering.type)) continue;
@@ -334,7 +362,7 @@ export async function previewCloseOut(offeringId: string): Promise<CloseOutPrevi
       belowThreshold.push(name);
     }
   }
-  return { eligible, belowThreshold, alreadyIssued };
+  return { eligible, belowThreshold, issuedTo, alreadyIssued: issuedTo.length };
 }
 
 /**

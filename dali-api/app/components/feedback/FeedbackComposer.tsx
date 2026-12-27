@@ -3,7 +3,7 @@ import { useFetcher } from "react-router";
 import { Camera, X } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { FEEDBACK_BODY_MAX, newFeedbackScreenshotKey } from "~/lib/feedback";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalCancel } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
@@ -153,10 +153,11 @@ export function useFeedbackComposer({
       <Modal
         open={stage.name === "composing"}
         onClose={reset}
+        isDirty={body.trim() !== ""}
         labelledBy={titleId}
         initialFocusRef={bodyRef}
         disableEscape={posting}
-        containerClassName={modalCardClass("max-w-lg")}
+        containerClassName={modalCardClass("medium")}
       >
         <form
           className={cn(formClass, "flex flex-col gap-4")}
@@ -165,13 +166,13 @@ export function useFeedbackComposer({
             void post();
           }}
         >
-          <h2 id={titleId} className="font-heading text-xl font-semibold text-foreground">
+          <h2 id={titleId} className="text-lg font-semibold text-foreground">
             Send feedback
           </h2>
           {previewUrl && (
-            <div className="relative overflow-hidden rounded-os-item border border-os-container bg-os-well">
+            <div className="relative overflow-hidden rounded-os-item border border-border bg-os-well">
               <img src={previewUrl} alt="Screenshot" className="max-h-56 w-full object-contain" />
-              <div className="absolute right-1.5 top-1.5 flex gap-1 rounded-os-item bg-os-card/90 p-0.5">
+              <div className="absolute right-1.5 top-1.5 flex gap-1 rounded-os-item bg-card/90 p-0.5">
                 <IconButton label="Retake" icon={Camera} onClick={() => startCapture(true)} />
                 <IconButton
                   label="Remove screenshot"
@@ -205,11 +206,9 @@ export function useFeedbackComposer({
               />
             )}
             <div className="ml-auto flex items-center gap-2">
-              <Button variant="ghost" onClick={reset} disabled={posting}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={posting || !body.trim()}>
-                {posting ? "Posting" : "Post"}
+              <ModalCancel onCancel={reset} disabled={posting} />
+              <Button pending={posting} type="submit" disabled={posting || !body.trim()}>
+                Post
               </Button>
             </div>
           </div>

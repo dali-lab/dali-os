@@ -8,9 +8,7 @@ vi.mock("~/lib/db.server", () => ({}));
 vi.mock("~/journeys/lib/journeys.server", () => ({}));
 vi.mock("~/journeys/lib/studio.server", () => ({}));
 
-import DomainJourneys, { handle } from "../journeys.$domain";
-import { handle as journeyHandle } from "../journeys.$domain.$journeyId";
-import { handle as editorHandle } from "../journeys.$domain.$journeyId.edit";
+import DomainJourneys from "../journeys.$domain";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 
@@ -75,12 +73,35 @@ async function type(value: string) {
 const text = () => host.textContent ?? "";
 
 describe("journeys domain page search", () => {
-  it("puts the search bar directly below the domain picker", async () => {
+  it("gives the domain and search the whole row on a phone, with the buttons under it", async () => {
     await mount();
-    const picker = host.querySelector<HTMLElement>('[aria-label="Domain"]')!;
-    const searchBlock = search().parentElement!;
-    expect(searchBlock.previousElementSibling?.contains(picker)).toBe(true);
-    expect(searchBlock.parentElement!.className).toContain("flex-col");
+    const group = host.querySelector("header > div")!;
+    expect(group.contains(search())).toBe(true);
+    expect([...group.classList]).toEqual(expect.arrayContaining(["w-full", "sm:w-auto", "sm:flex-1"]));
+    expect(group.classList).not.toContain("flex-1");
+  });
+
+  it("puts the domain first in the row, then the search", async () => {
+    await mount();
+    const row = host.querySelector("header")!;
+    const picker = row.querySelector<HTMLElement>('[aria-label="Domain"]')!;
+    expect(picker.compareDocumentPosition(search()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("offers New journey as the page's one filled button to people who can create", async () => {
+    await mount();
+    expect(text()).not.toContain("New journey");
+    act(() => root.unmount());
+    host.remove();
+    await mount({ ...LOADER, canCreate: true, waitingReviews: 2 });
+    const create = [...host.querySelectorAll("button")].find((b) => b.textContent === "New journey")!;
+    expect(create.getAttribute("type")).toBe("submit");
+    expect(host.querySelector('a[href="/journeys/reviews"]')!.textContent).toBe("Reviews2");
+  });
+
+  it("marks a started journey with the shared In progress tag", async () => {
+    await mount({ ...LOADER, progress: { j1: { completed: [] } } });
+    expect(host.querySelector("article")!.textContent).toContain("In progress");
   });
 
   it("filters published journeys and drafts by title", async () => {
@@ -109,15 +130,15 @@ describe("journeys domain page search", () => {
   it("shows the no-match empty state when nothing matches", async () => {
     await mount();
     await type("kubernetes");
-    expect(host.querySelector('[data-empty-state-art="search"]')).not.toBeNull();
-    expect(text()).toContain("No journeys match this search");
-    expect(text()).not.toContain("No journeys have been published");
+    expect(host.querySelector("[data-no-results]")).not.toBeNull();
+    expect(text()).toContain("No journeys match");
+    expect(text()).not.toContain("No Design journeys yet");
   });
 
   it("hides the search bar when the domain has no journeys", async () => {
     await mount({ ...LOADER, published: [], drafts: [] });
     expect(search()).toBeNull();
-    expect(text()).toContain("No journeys have been published for Design yet.");
+    expect(text()).toContain("No Design journeys yet");
   });
 
   it("cuts a long description to two lines, with the full text on hover", async () => {
@@ -128,25 +149,6 @@ describe("journeys domain page search", () => {
     expect(p.getAttribute("title")).toBe(long);
   });
 
-  it("asks the journeys layout for a plain background", () => {
-    expect(handle.plainGround).toBe(true);
-  });
-
-  it("gives the search bar the full width of the header column", async () => {
-    await mount();
-    expect(search().parentElement!.className).toContain("w-full");
-    expect(search().parentElement!.className).not.toContain("w-72");
-  });
-});
-
-describe("journey page background", () => {
-  it("asks the journeys layout for a plain background in map and list views alike", () => {
-    expect(journeyHandle.plainGround).toBe(true);
-  });
-
-  it("asks for a plain background in the editor too", () => {
-    expect(editorHandle.plainGround).toBe(true);
-  });
 });
 
 describe("my journeys column", () => {
@@ -159,8 +161,8 @@ describe("my journeys column", () => {
     expect(column().textContent).toContain("Git workflow");
     expect(column().textContent).toContain("Development");
     expect(column().textContent).toContain("Untitled journey");
-    expect(column().textContent).toContain("Owner");
-    expect(column().textContent).toContain("Editor");
+    expect(column().textContent).toContain("owner");
+    expect(column().textContent).toContain("editor");
     expect(column().textContent).toContain("Draft");
   });
 

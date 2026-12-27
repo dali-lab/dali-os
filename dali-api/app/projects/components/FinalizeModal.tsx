@@ -1,5 +1,7 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useState } from "react";
 import { useRevalidator } from "react-router";
+import { Check, X } from "lucide-react";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -121,7 +123,8 @@ export function FinalizeModal({
   const [githubSlug, setGithubSlug] = useState(initialGithub);
   const [savingFields, setSavingFields] = useState(false);
   const [savedNote, setSavedNote] = useState<string | null>(null);
-  const fieldsDirty = slackChannel !== initialSlack || githubSlug !== initialGithub;
+  const [saved, setSaved] = useState({ slack: initialSlack, github: initialGithub });
+  const fieldsDirty = slackChannel !== saved.slack || githubSlug !== saved.github;
 
   const [piUserId, setPiUserId] = useState<string | null>(pi?.userId ?? null);
   const [savingPi, setSavingPi] = useState(false);
@@ -158,6 +161,7 @@ export function FinalizeModal({
         setError(json.error ?? `Save failed: ${res.status}`);
         return;
       }
+      setSaved({ slack: slackChannel, github: githubSlug });
       setSavedNote("Saved.");
       // Reflect the new values on the project details page if it's open.
       revalidator.revalidate();
@@ -202,8 +206,8 @@ export function FinalizeModal({
   }
 
   function cancelFields() {
-    setSlackChannel(initialSlack);
-    setGithubSlug(initialGithub);
+    setSlackChannel(saved.slack);
+    setGithubSlug(saved.github);
     setSavedNote(null);
     setError(null);
   }
@@ -257,6 +261,10 @@ export function FinalizeModal({
         return;
       }
       setResults(json.results ?? {});
+      setSaved((was) => ({
+        slack: slackChannel.trim() && json.results?.slack?.status === "ok" ? slackChannel : was.slack,
+        github: githubSlug.trim() && json.results?.github?.status === "ok" ? githubSlug : was.github,
+      }));
       setRunCount((n) => n + 1);
       // Assignments may have changed the board's confirmed state.
       revalidator.revalidate();
@@ -272,8 +280,9 @@ export function FinalizeModal({
       open={open}
       onClose={onClose}
       labelledBy="finalize-modal-title"
-      containerClassName={modalCardClass("max-w-lg")}
+      containerClassName={modalCardClass("medium")}
       disableEscape={running}
+      isDirty={fieldsDirty}
     >
       <ModalHeader
         titleId="finalize-modal-title"
@@ -284,12 +293,12 @@ export function FinalizeModal({
       />
 
       {error && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2 mb-3">
+        <Notice tone="danger" className="mb-3">
           {error}
-        </div>
+        </Notice>
       )}
 
-      <div className="mb-3 flex items-center gap-3 rounded-os-item bg-os-well p-3">
+      <div className="mb-3 flex items-center gap-3 rounded-os-item bg-popover p-3 border border-border">
         <span className="text-sm font-medium text-foreground">PI</span>
         <div className="min-w-0 flex-1">
           <PiPicker
@@ -349,7 +358,7 @@ export function FinalizeModal({
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium text-foreground">{a.label}</span>
                   {!a.configured && (
-                    <span className="text-[10px] uppercase tracking-wide text-muted-foreground border border-border rounded px-1.5 py-0.5">
+                    <span className="text-xs text-muted-foreground border border-border rounded-md px-1.5 py-0.5">
                       Not configured
                     </span>
                   )}
@@ -359,7 +368,7 @@ export function FinalizeModal({
                   <div className="mt-2">
                     <label
                       htmlFor="finalize-slack-channel"
-                      className="block text-[11px] font-medium text-foreground"
+                      className="block text-xs font-medium text-foreground"
                     >
                       Channel name
                     </label>
@@ -372,13 +381,13 @@ export function FinalizeModal({
                       placeholder="project-name"
                       className="mt-1"
                     />
-                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Lowercase + hyphens. Shared with the project page. Save to sync; the
                       channel is get-or-created when this automation runs.
                     </p>
                     {slackWelcome && (
                       <div className="mt-2">
-                        <p className="text-[11px] font-medium text-foreground">
+                        <p className="text-xs font-medium text-foreground">
                           A welcome was already posted
                         </p>
                         <Segmented<SlackWelcomeMode>
@@ -392,7 +401,7 @@ export function FinalizeModal({
                             { value: "new", label: "Post a new one" },
                           ]}
                         />
-                        <p className="text-[10px] text-muted-foreground mt-0.5">
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           {slackWelcome.editable
                             ? "Editing updates the earlier post with the current team, so a fix doesn't add a second message."
                             : "The earlier post can't be edited, so finalizing posts a new one."}
@@ -405,7 +414,7 @@ export function FinalizeModal({
                   <div className="mt-2">
                     <label
                       htmlFor="finalize-github-slug"
-                      className="block text-[11px] font-medium text-foreground"
+                      className="block text-xs font-medium text-foreground"
                     >
                       Team slug
                     </label>
@@ -418,7 +427,7 @@ export function FinalizeModal({
                       placeholder="project-team"
                       className="mt-1"
                     />
-                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Shared with the project page. Save to sync; the team is get-or-created
                       when this automation runs.
                     </p>
@@ -426,16 +435,14 @@ export function FinalizeModal({
                 )}
                 {r && (
                   <p
-                    className={`text-xs mt-1.5 ${
-                      r.status === "ok"
-                        ? "text-os-green"
-                        : r.status === "error"
-                          ? "text-destructive"
-                          : "text-muted-foreground"
-                    }`}
+                    className={cn(
+                      "mt-1.5 flex items-start gap-1.5 text-xs",
+                      r.status === "error" ? "text-destructive" : "text-muted-foreground",
+                    )}
                   >
-                    {r.status === "ok" ? "✓ " : r.status === "error" ? "✗ " : "– "}
-                    {r.message}
+                    {r.status === "ok" && <Check className="size-icon-sm shrink-0 text-os-green" aria-label="Went through" />}
+                    {r.status === "error" && <X className="size-icon-sm shrink-0" aria-label="Failed" />}
+                    <span>{r.message}</span>
                   </p>
                 )}
               </div>
@@ -462,39 +469,38 @@ export function FinalizeModal({
         <div className="flex items-center gap-2 min-h-[1.75rem]">
           {fieldsDirty && (
             <>
-              <button
-                type="button"
-                disabled={savingFields || running}
+              <Button
+                pending={savingFields} disabled={running}
                 onClick={saveFields}
-                className={buttonClasses("primary", "sm")}
+                
               >
-                {savingFields ? "Saving…" : "Save fields"}
-              </button>
+                Save fields
+              </Button>
               <button
                 type="button"
                 disabled={savingFields || running}
                 onClick={cancelFields}
-                className="px-3 py-1.5 text-sm font-medium rounded-md border border-border hover:bg-muted disabled:opacity-60 transition-colors"
+                className={buttonClasses("ghost")}
               >
                 Cancel
               </button>
             </>
           )}
           {savedNote && !fieldsDirty && (
-            <span className="text-xs text-os-green">{savedNote}</span>
+            <span role="status" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Check className="size-icon-sm text-os-green" aria-hidden />
+              {savedNote}
+            </span>
           )}
         </div>
 
         <div className="flex gap-2">
           <Button
             variant="primary"
-            size="sm"
-            disabled={running || savingFields || selected.size === 0}
+            pending={running} disabled={savingFields || selected.size === 0}
             onClick={() => void run([...selected])}
           >
-            {running
-              ? "Running…"
-              : selected.size === AUTOMATIONS.filter((a) => a.configured).length
+            {selected.size === AUTOMATIONS.filter((a) => a.configured).length
                 ? "Finalize"
                 : `Finalize (${selected.size})`}
           </Button>

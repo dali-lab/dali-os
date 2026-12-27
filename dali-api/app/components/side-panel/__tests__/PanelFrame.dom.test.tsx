@@ -19,9 +19,7 @@ function Contribution() {
       <PageBarPortal slot="actions">
         <span>Edited today</span>
       </PageBarPortal>
-      <PageBarMenuItems>
-        <Menu.Item>Download PDF</Menu.Item>
-      </PageBarMenuItems>
+      <PageBarMenuItems items={[{ group: "contents", key: "pdf", label: "Download PDF", onSelect: () => {} }]} />
     </>
   );
 }
@@ -132,7 +130,7 @@ describe("PanelFrame header", () => {
     expect(container.textContent).not.toContain("Esc");
     const header = container.querySelector("aside > div:nth-of-type(2)")!;
     const labels = [...header.querySelectorAll("a, button")].map((el) => el.getAttribute("aria-label"));
-    expect(labels).toEqual(["Close panel", "Open full page", "Copy link", "More actions"]);
+    expect(labels).toEqual(["Close panel", "Open full page", "More actions"]);
     const link = container.querySelector("a[aria-label='Open full page']");
     expect(link?.getAttribute("href")).toBe("/documents/p1");
   });
@@ -141,7 +139,7 @@ describe("PanelFrame header", () => {
     mount();
     const aside = container.querySelector("aside")!;
     expect(aside.querySelector("span.truncate")?.textContent).toBe("Notes");
-    expect(aside.querySelector("span.truncate")?.parentElement?.className).toContain("text-os-grey");
+    expect(aside.querySelector("span.truncate")?.parentElement?.className).toContain("text-muted-foreground");
     expect(aside.textContent).not.toContain("📓");
     act(() => root.unmount());
     root = createRoot(container);
@@ -149,9 +147,10 @@ describe("PanelFrame header", () => {
     expect(container.querySelector("aside")!.textContent).toContain("📓");
   });
 
-  it("leaves out the overflow menu when nothing has added to it", () => {
+  it("keeps the overflow menu, with Copy link, when nothing has added to it", async () => {
     mount();
-    expect(container.querySelector("[aria-label='More actions']")).toBeNull();
+    await act(async () => container.querySelector<HTMLElement>("[aria-label='More actions']")!.click());
+    expect([...document.body.querySelectorAll("[role='menuitem']")].map((el) => el.textContent)).toEqual(["Copy link"]);
   });
 
   it("runs the full height of the main area from the page bar's top", () => {
@@ -184,10 +183,10 @@ describe("PanelFrame header", () => {
     root = createRoot(container);
   });
 
-  it("is a raised white layer over the page", () => {
+  it("is a raised layer over the page", () => {
     mount();
     const cls = container.querySelector("aside")!.className;
-    expect(cls).toContain("bg-os-bg");
+    expect(cls).toContain("bg-popover");
     expect(cls).toContain("md:shadow-[-8px_0_24px_var(--color-os-hover)]");
     expect(cls).toContain("md:border-l");
   });
@@ -222,7 +221,7 @@ describe("PanelFrame header", () => {
     await act(async () => {
       container.querySelector<HTMLElement>("[aria-label='More actions']")!.click();
     });
-    expect(document.body.querySelector("[role='menuitem']")?.textContent).toContain("Download PDF");
+    expect([...document.body.querySelectorAll("[role='menuitem']")].map((el) => el.textContent)).toEqual(["Copy link", "Download PDF"]);
   });
 
   it("closes on Escape", () => {
@@ -487,7 +486,8 @@ describe("PanelFrame record panels", () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     mountRecord();
-    await act(async () => container.querySelector<HTMLButtonElement>("[aria-label='Copy link']")!.click());
+    await act(async () => container.querySelector<HTMLElement>("[aria-label='More actions']")!.click());
+    await act(async () => document.body.querySelector<HTMLElement>("[role='menuitem']")!.click());
     expect(writeText).toHaveBeenCalledWith(window.location.href);
   });
 });

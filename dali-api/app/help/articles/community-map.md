@@ -36,16 +36,16 @@ The page has a list on the left and the map filling the rest. On a small screen 
 
 ### Filters
 
-Click **Filters** next to the search box. Each tab has its own panel, and a number on the button says how many filters are on. **Reset** in the panel turns them all off.
+Click **Filter** under the search box, pick what to filter by, then choose. Each tab has its own filters. What is on shows as a chip beside the button. Click the **x** on a chip to remove it, or **Clear** to remove them all.
 
 On the **People** tab:
 
-- **Who**: **Everyone**, **Alumni** or **Students**.
+- **Who**: **Alumni** or **Students**. Leave it off to see everyone.
 - **Class**: one or more class years.
 - **Role at DALI**: Design, Development, Product management and Core team, taken from their DALI terms.
 - **Project**: people who were on a project.
 - **Open to**: coffee chats, resume reviews, or both.
-- **Active this week**: people who signed in during the last 7 days.
+- **Active**, then **This week**: people who signed in during the last 7 days.
 
 ### The list follows the map
 
@@ -74,7 +74,7 @@ A person who signed in within the last day shows **Active today** with a filled 
 
 ## Events
 
-The **Events** tab lists upcoming events in the map view, plus those that are **Online**. Times show in your time zone. In **Filters**, narrow the list by date (the next 7 days, 30 days or 3 months), by alumni or DALI events, and by in person or online. While you are on this tab, people on the map are dimmed.
+The **Events** tab lists upcoming events in the map view, plus those that are **Online**. Times show in your time zone. It opens on the next 3 months. Use **Filter** to change the date (the next 7 days, 30 days or 3 months, or any time with the chip removed), or to show only alumni or DALI events, or events in person or online. While you are on this tab, people on the map are dimmed.
 
 - Each row shows the date, title, day, time and place, who is going, and an **RSVP** button. After you RSVP it reads **Going**.
 - Click an event, or its date marker on the map, to open it. You see the full date and time, the place, the host, the description, and who is going, with the people you know first.
@@ -111,7 +111,7 @@ Every request shows who sent it, with their name, class and current DALI role. M
 
 1. Open the profile of someone who has coffee chats turned on. A **Coffee chat** button shows in the header only for those people, and never on your own profile.
 2. Click it and read the prompt. The person gets a notification and an email with your name, class and role.
-3. Click **Send invite**.
+3. Click **Send**.
 
 The button then reads **Coffee chat invite sent** and stays that way while the request is waiting. The same declined rules as resume reviews apply.
 
@@ -119,7 +119,7 @@ The button then reads **Coffee chat invite sent** and stays that way while the r
 
 1. Open the profile of someone who has resume reviews turned on. A **Resume review** button shows in the header only for those people.
 2. Click it and read the prompt. The person gets a notification and an email with your name, class and role.
-3. Click **Send request**.
+3. Click **Send**.
 
 The button then reads **Resume review requested** and stays that way. You can't send another to the same person while one is waiting. If they decline, you are told, along with the reason when they gave one. You can't ask again for 30 days, and the button shows the date it opens again, such as "Another coffee chat can be requested on Jan 2." The other kind of request is not affected.
 

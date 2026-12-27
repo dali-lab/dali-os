@@ -1,10 +1,13 @@
+import { Notice } from "~/components/ui/Notice";
 // Admin → Infrastructure. The Core console: what needs a person across every
 // project's Fly apps, Neon databases and Vaultwarden groups, and one row per
 // project. Renders from the cached sweeps, never from live provider calls;
 // "Check now" runs the sweep again.
 
+import { FilterBar } from "~/components/FilterBar";
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData } from "react-router";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import type { Route } from "./+types/admin.infrastructure";
 import { adminHandle } from "~/admin/adminNav";
 import { ConsoleFigures } from "~/components/infra/ConsoleFigures";
@@ -66,14 +69,14 @@ function ConfigWarnings({ warnings }: { warnings: Data["warnings"] }) {
   }
   if (lines.length === 0) return null;
   return (
-    <div className="flex items-start gap-2 rounded-os-item bg-os-amber/10 px-4 py-3 text-sm text-os-amber">
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+    <Notice tone="warning">
+      
       <ul className="flex flex-col gap-0.5">
         {lines.map((l) => (
           <li key={l}>{l}</li>
         ))}
       </ul>
-    </div>
+    </Notice>
   );
 }
 
@@ -83,19 +86,22 @@ export default function AdminInfrastructure() {
   const checked = relativeAgo(data.lastSweep, new Date(data.now));
 
   return (
-    <div className="flex max-w-6xl flex-col gap-8">
-      <h1 className="sr-only">Infrastructure</h1>
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm text-os-grey">{checked ? `Checked ${checked}` : "Not checked yet"}</p>
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => run({ intent: "refresh" }, "The check finished", { endpoint: "/api/infra/registry" })}
-        >
-          <RefreshCw className={busy ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden />
-          Check now
-        </Button>
-      </header>
+    <div className="flex flex-col gap-6">
+      <PageTitle hidden>Infrastructure</PageTitle>
+      <FilterBar
+        columns={[]}
+        count={checked ? `Checked ${checked}` : "Not checked yet"}
+        end={
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => run({ intent: "refresh" }, "The check finished", { endpoint: "/api/infra/registry" })}
+          >
+            <RefreshCw className={busy ? "size-icon animate-spin" : "size-icon"} aria-hidden />
+            Check now
+          </Button>
+        }
+      />
 
       <ConfigWarnings warnings={data.warnings} />
       <ConsoleFigures figures={data.view.figures} />

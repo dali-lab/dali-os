@@ -1,6 +1,10 @@
+import { LISTS } from "~/lib/page-trails";
+import { useFormDirty } from "~/hooks/useFormDirty";
+import { SaveBar } from "~/components/ui/SaveBar";
+import { PageTitle } from "~/components/PageTitle";
 import { useRef, useState } from "react";
 import { buttonClasses } from "~/components/ui/Button";
-import { Form, redirect, useLoaderData, useNavigation } from "react-router";
+import { Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
 import { Select } from "~/components/ui/floating";
 import { TextInput } from "~/components/ui/TextInput";
@@ -26,26 +30,19 @@ export const meta: Route.MetaFunction = ({ data }) => {
 };
 
 export const handle = {
-  // breadcrumbTrail, not breadcrumb: a leaf label can only rename its OWN
-  // segment, and this route's path has an id segment in the middle. Breadcrumbs
-  // drops a mid-path id only when it looks opaque (a cuid); project ids here are
-  // human-slugged, so `project-dali-os` survived the walk and titlecased itself
-  // into a crumb — leaving "Projects › Project Dali Os › DALI OS", the project
-  // nested inside a mangled copy of its own id. Declaring the whole trail skips
-  // the segment walk entirely and gives the same two crumbs the project page
-  // itself renders, icon included.
   breadcrumbTrail: (data: unknown) => {
     const p = (
       data as { project?: { id: string; name: string; iconEmoji: string | null } } | undefined
     )?.project;
     if (!p) return null;
     return [
-      { label: "Projects", to: "/projects" },
+      LISTS.projects,
       {
         label: p.name,
         to: `/projects/${p.id}`,
         icon: <ProjectIcon iconEmoji={p.iconEmoji} />,
       },
+      { label: "Public view" },
     ];
   },
   headerAction: (data: unknown) => {
@@ -74,8 +71,8 @@ const STATUSES: ProjectShowcaseStatus[] = [
 const STATUS_LABELS: Record<ProjectShowcaseStatus, string> = {
   NotStarted: "Not started",
   InProgress: "In progress",
-  NeedsReview: "Needs review",
-  Published: "Published — live on dali.website",
+  NeedsReview: "In review",
+  Published: "Live",
   Archive: "Archived",
 };
 
@@ -260,7 +257,7 @@ function ChipList({
         {label}
       </span>
       {rows.length === 0 && (
-        <span className="text-muted-foreground/50 italic">{hint}</span>
+        <span className="text-os-muted italic">{hint}</span>
       )}
       {rows.map((row, i) => (
         <span key={row.key} className={`inline-flex items-center gap-0.5 ${className}`}>
@@ -271,7 +268,7 @@ function ChipList({
             defaultValue={row.value}
             placeholder={placeholder}
             disabled={!canEdit}
-            className="rounded px-1 py-0 text-[length:inherit] text-inherit"
+            className="rounded-md px-1 py-0 text-[length:inherit] text-inherit"
             style={{ width: `${Math.max(row.value.length || placeholder.length, 4) + 1}ch` }}
             onChange={(e) => {
               e.currentTarget.style.width = `${Math.max(e.currentTarget.value.length, 4) + 1}ch`;
@@ -284,7 +281,7 @@ function ChipList({
               onClick={() => setRows(rows.filter((_, j) => j !== i))}
               className="opacity-50 hover:opacity-100"
             >
-              <X className="w-3 h-3" />
+              <X className="size-icon-sm" />
             </button>
           )}
         </span>
@@ -297,9 +294,9 @@ function ChipList({
             setNextKey(nextKey + 1);
           }}
           aria-label={`Add ${label.toLowerCase()}`}
-          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-xs rounded border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-solid"
+          className={buttonClasses("secondary", "sm")}
         >
-          <Plus className="w-3 h-3" />
+          <Plus className="size-icon-sm" />
           {label}
         </button>
       )}
@@ -320,6 +317,9 @@ export default function ProjectPublicView() {
   } = data;
   const navigation = useNavigation();
   const saving = navigation.state !== "idle";
+  const actionData = useActionData<typeof action>();
+  const error = actionData && "error" in actionData ? actionData.error : null;
+  const cardForm = useFormDirty({ saving, error });
   const dialog = useDialog();
 
   // Seed the three default sections when nothing's been written yet — they're
@@ -353,10 +353,10 @@ export default function ProjectPublicView() {
     <div className="flex flex-col gap-4 p-4 sm:p-6 w-full">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="font-heading text-xl font-bold text-foreground inline-flex items-center gap-2">
-            <Globe className="w-5 h-5 text-os-accent" />
+          <PageTitle className="inline-flex items-center gap-2">
+            <Globe className="size-icon-lg text-os-accent-ink" />
             Public view
-          </h1>
+          </PageTitle>
           <p className="text-sm text-muted-foreground">
             This is the page as dali.website renders it. Edit it in place.
           </p>
@@ -368,12 +368,11 @@ export default function ProjectPublicView() {
               name="status"
               defaultValue={s?.status ?? "NotStarted"}
               options={STATUSES.map((v) => ({ value: v, label: STATUS_LABELS[v] }))}
-              buttonClassName="px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
               onChange={(v) => setPendingStatus(v)}
             />
             <button
               type="submit"
-              className="px-3 py-1.5 text-sm font-medium rounded-md border border-border hover:bg-muted/50 transition-colors"
+              className={buttonClasses("secondary")}
             >
               Set
             </button>
@@ -389,6 +388,8 @@ export default function ProjectPublicView() {
       <div className="flex flex-col xl:flex-row gap-6 items-start">
         <Form
           method="post"
+          key={cardForm.formKey}
+          ref={cardForm.formRef}
           className="flex flex-col w-full xl:w-[440px] xl:shrink-0 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto"
         >
           <input type="hidden" name="intent" value="showcase-card" />
@@ -415,7 +416,7 @@ export default function ProjectPublicView() {
                 placeholder={project.name}
                 disabled={!canEdit}
                 aria-label="Public project name"
-                className="px-1 py-0.5 text-xl font-semibold"
+                className="px-1 py-0.5 text-lg font-semibold"
               />
               <TextInput
                 variant="quiet"
@@ -429,7 +430,7 @@ export default function ProjectPublicView() {
               />
 
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Calendar className="w-4 h-4 shrink-0" />
+                <Calendar className="size-icon shrink-0" />
                 <TextInput
                   variant="quiet"
                   size="sm"
@@ -451,7 +452,7 @@ export default function ProjectPublicView() {
                   values={s?.products ?? []}
                   canEdit={canEdit}
                   placeholder="Product"
-                  className="px-2 py-0.5 rounded border border-border text-foreground"
+                  className="px-2 py-0.5 rounded-md border border-border text-foreground"
                 />
                 <ChipList
                   name="sectors"
@@ -460,7 +461,7 @@ export default function ProjectPublicView() {
                   values={s?.sectors ?? []}
                   canEdit={canEdit}
                   placeholder="Sector"
-                  className="px-2 py-0.5 rounded border border-border text-foreground"
+                  className="px-2 py-0.5 rounded-md border border-border text-foreground"
                 />
                 <ChipList
                   name="techStack"
@@ -469,7 +470,7 @@ export default function ProjectPublicView() {
                   values={s?.techStack ?? []}
                   canEdit={canEdit}
                   placeholder="Tech"
-                  className="px-2 py-0.5 rounded border border-border text-foreground"
+                  className="px-2 py-0.5 rounded-md border border-border text-foreground"
                 />
                 <ChipList
                   name="partners"
@@ -478,13 +479,13 @@ export default function ProjectPublicView() {
                   values={s?.partners ?? []}
                   canEdit={canEdit}
                   placeholder="Partner"
-                  className="px-2 py-0.5 rounded border border-border text-muted-foreground"
+                  className="px-2 py-0.5 rounded-md border border-border text-muted-foreground"
                 />
               </div>
 
               {teamMembers.length > 0 && (
                 <div className="border-t border-border pt-3 flex items-center gap-2 text-sm text-muted-foreground">
-                  <Users className="w-4 h-4" />
+                  <Users className="size-icon" />
                   <span className="line-clamp-1">
                     {teamMembers.slice(0, 2).join(", ")}
                     {teamMembers.length > 2 && ` +${teamMembers.length - 2} more`}
@@ -504,8 +505,8 @@ export default function ProjectPublicView() {
                 ).map(([field, label, value]) => (
                   <label key={field} className="flex items-center gap-2">
                     <span className="text-xs shrink-0 w-28">
-                      <span className="text-os-accent">{label}</span>
-                      <span className="text-muted-foreground/60"> (optional)</span>
+                      <span className="text-os-accent-ink">{label}</span>
+                      <span className="text-os-muted"> (optional)</span>
                     </span>
                     <TextInput
                       variant="quiet"
@@ -523,18 +524,10 @@ export default function ProjectPublicView() {
           </div>
 
           {canEdit && (
-            <div className="flex items-center gap-2 pt-3">
-              <button
-                type="submit"
-                disabled={saving}
-                className={buttonClasses("primary", "sm")}
-              >
-                {saving ? "Saving…" : "Save card"}
-              </button>
-              <span className="text-xs text-muted-foreground">
-                The hero image saves on upload; everything else saves here.
-              </span>
-            </div>
+            <>
+              <p className="pt-3 text-xs text-muted-foreground">The hero image saves as soon as it uploads.</p>
+              <SaveBar className="mt-3" changed={cardForm.changed} dirty={cardForm.dirty} saving={saving} error={cardForm.error} onDiscard={cardForm.discard} />
+            </>
           )}
         </Form>
 
@@ -544,11 +537,11 @@ export default function ProjectPublicView() {
         <section className="flex flex-col gap-6 flex-1 min-w-0 w-full">
           <div className="flex flex-col gap-2">
             <div>
-              <h2 className="font-heading font-semibold text-foreground">
+              <h2 className="font-semibold text-foreground">
                 Project details
               </h2>
               <p className="text-xs text-muted-foreground">
-                Shown under the card on dali.website as headed cards — The
+                Shown under the card on dali.website as headed cards: The
                 Problem, Our Solution, The Impact, and any sections you add.
               </p>
             </div>
@@ -557,7 +550,7 @@ export default function ProjectPublicView() {
 
           <div className="flex flex-col gap-2">
             <div>
-              <h2 className="font-heading font-semibold text-foreground">Media</h2>
+              <h2 className="font-semibold text-foreground">Media</h2>
               <p className="text-xs text-muted-foreground">
                 Images and videos, shown as a gallery beneath the details.
               </p>

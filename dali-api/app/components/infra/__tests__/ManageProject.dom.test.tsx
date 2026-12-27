@@ -69,7 +69,7 @@ describe("ManageProject Fly", () => {
   it("asks for the app's name before destroying it", async () => {
     await mount();
     await click(aria("Destroy app") ?? undefined);
-    expect(text()).toContain('Destroy app "deserto-web"?');
+    expect(text()).toContain("Destroy app “deserto-web”?");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -97,7 +97,7 @@ describe("ManageProject Neon", () => {
   it("deletes a branch only after its name is typed", async () => {
     await mount();
     await click(aria("Delete branch feature-x") ?? undefined);
-    expect(text()).toContain('Delete branch "feature-x"?');
+    expect(text()).toContain("Delete branch “feature-x”?");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -118,9 +118,46 @@ describe("ManageProject Neon", () => {
       compute.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await click(button("Save limits"));
-    await click(confirmButton("Set limits"));
+    await click(confirmButton("Set"));
     expect(bodies()[0]).toEqual({ intent: "neon.quota", projectId: "p1", neonProjectId: "np-1", quota: { compute_time_seconds: 5_400_000 } });
     expect(text()).toContain("Saved the limits for Deserto db");
+  });
+
+  const limited = () =>
+    project({
+      neon: {
+        orgId: "org",
+        projects: [
+          neonProject({
+            name: "Deserto db",
+            branches: [branch("b0", "main", { default: true })],
+            endpoints: [endpoint("b0", "active")],
+            quota: { activeTimeSeconds: null, computeTimeSeconds: 3_600_000, writtenDataBytes: null, dataTransferBytes: null, logicalSizeBytes: 5e9 },
+          }),
+        ],
+      },
+    });
+
+  it("clears a limit that is emptied and leaves the others alone", async () => {
+    await mount(limited());
+    await click(aria("Set limits") ?? undefined);
+    const compute = [...document.body.querySelectorAll<HTMLInputElement>("input")].find((i) => i.closest("label")?.textContent?.includes("Compute"))!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(compute, "");
+      compute.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click(button("Save limits"));
+    await click(confirmButton("Set"));
+    expect(bodies()[0].quota).toEqual({ compute_time_seconds: 0 });
+  });
+
+  it("closes the limits without asking or posting when nothing changed", async () => {
+    await mount(limited());
+    await click(aria("Set limits") ?? undefined);
+    await click(button("Save limits"));
+    expect(text()).not.toContain("Set project limits?");
+    expect(button("Save limits")).toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("keeps limits and deletes away from protected databases", async () => {
@@ -137,5 +174,10 @@ describe("stateTone", () => {
     expect(stateTone("active")).toBe("ok");
     for (const s of ["idle", "stopped", "suspended"]) expect(stateTone(s)).toBe("idle");
     expect(stateTone("init")).toBe("warn");
+  });
+
+  it("says when a database project has no computes", async () => {
+    await mount(project({ neon: { orgId: "org", projects: [neonProject({ name: "Deserto db", branches: [branch("b0", "main", { default: true })], endpoints: [] })] } }));
+    expect(text()).toContain("No computes on this project.");
   });
 });

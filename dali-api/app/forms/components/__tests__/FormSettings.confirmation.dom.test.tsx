@@ -8,15 +8,11 @@ import { createRoot, type Root } from "react-dom/client";
 const submit = vi.fn();
 vi.mock("react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => children,
-  useFetcher: () => ({ submit, data: undefined, formData: undefined, Form: "form" }),
+  useRouteLoaderData: () => undefined,
+  useFetcher: () => ({ state: "idle", submit, data: undefined, formData: undefined, Form: "form" }),
 }));
 vi.mock("~/components/os-chrome", () => ({
   useOsChrome: () => ({ heading: "" }),
-  modalCardClass: () => "",
-}));
-vi.mock("~/components/Modal", () => ({
-  Modal: ({ open, children }: { open: boolean; children: React.ReactNode }) => (open ? children : null),
-  ModalHeader: ({ title }: { title: string }) => createElement("h2", null, title),
 }));
 vi.mock("~/components/ui/floating", () => ({
   Tooltip: ({ children }: { children: React.ReactNode }) => children,
@@ -30,7 +26,7 @@ vi.mock("~/components/doc", () => ({
   },
 }));
 
-import { FormSettingsDialog } from "~/forms/components/FormSettings";
+import { FormSettingsView } from "~/forms/components/FormSettings";
 
 let root: Root;
 let container: HTMLDivElement;
@@ -43,9 +39,7 @@ function mount(over: Record<string, unknown> = {}) {
   root = createRoot(container);
   act(() => {
     root.render(
-      createElement(FormSettingsDialog, {
-        open: true,
-        onClose: () => {},
+      createElement(FormSettingsView, {
         managing: null,
         usages: [],
         hiringLinks: [],

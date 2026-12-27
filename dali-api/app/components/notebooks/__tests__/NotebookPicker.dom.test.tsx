@@ -63,7 +63,7 @@ describe("NotebookPicker with a preloaded list", () => {
   it("says it is loading while the caller's list loads, still without fetching", async () => {
     mount({ preloaded: { rows: [], status: "loading" } });
     await act(async () => vi.runAllTimersAsync());
-    expect(document.body.textContent).toContain("Loading notebooks");
+    expect(document.querySelector('[role="status"][aria-label="Loading notebooks"]')).not.toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

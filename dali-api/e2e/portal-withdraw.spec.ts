@@ -26,9 +26,9 @@ test.describe('portal: withdraw application', () => {
     await page.waitForLoadState('networkidle');
 
     // The hiring tracker should show the withdrawn state too.
-    await page.getByRole('link', { name: /back to portal/i }).click();
+    await page.getByRole('link', { name: 'Status' }).click();
     // The tracker link carries ?cycle= now that a portal can list several cycles.
     await page.waitForURL(/\/portal\/hiring(\?|$)/);
-    await expect(page.getByRole('heading', { name: 'Application withdrawn' })).toBeVisible();
+    await expect(page.getByText(/you withdrew your application for/i)).toBeVisible();
   });
 });

@@ -35,11 +35,11 @@ export const HOUR_PX = 54;
 // and midday in the middle of it keeps morning and evening equally close. The
 // rest of the 24h day stays reachable by scrolling up/down.
 export const INITIAL_SCROLL_CENTER_HOUR = 12;
+/** Where a phone's day view opens, close to what the desktop shows first. */
+export const PHONE_DAY_START_HOUR = 6;
 // Grid is snapped/subdivided into 15-minute cells.
 export const SUBDIVISIONS_PER_HOUR = 4; // 60 / 15
 export const SNAP_HOURS = 1 / SUBDIVISIONS_PER_HOUR; // 15 minutes as a fraction of an hour
-
-export const DAY_KEYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 export const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -47,7 +47,7 @@ export const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 // badge on every row. Pending is a hollow ring — nothing to report yet.
 export const ATTENDEE_DOT: Record<EventAttendeeDTO["status"], string> = {
   Accepted: "bg-os-green",
-  Declined: "bg-os-red",
+  Declined: "bg-destructive",
   Tentative: "bg-os-amber",
   Pending: "border border-muted-foreground/60",
 };
@@ -64,35 +64,26 @@ export const OFFHOURS_STYLE: React.CSSProperties = {
   backgroundColor: "rgba(100,116,139,0.06)",
 };
 
-// datetime-local strings: "YYYY-MM-DDTHH:mm" in the user's local timezone.
-export function durationMinutesBetween(startLocal: string, endLocal: string): number {
-  if (!startLocal || !endLocal) return 30;
-  const s = new Date(startLocal).getTime();
-  const e = new Date(endLocal).getTime();
+export function durationMinutesBetween(startIso: string, endIso: string): number {
+  if (!startIso || !endIso) return 30;
+  const s = new Date(startIso).getTime();
+  const e = new Date(endIso).getTime();
   if (isNaN(s) || isNaN(e) || e <= s) return 30;
   return Math.round((e - s) / 60_000);
-}
-
-// Format a Date as the "YYYY-MM-DDTHH:mm" string a datetime-local input expects,
-// in the browser's local timezone (no UTC offset suffix).
-export function toDatetimeLocal(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return (
-    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
-    `T${pad(d.getHours())}:${pad(d.getMinutes())}`
-  );
 }
 
 // Map a grid day column (UTC-midnight anchored, as the WeekGrid stores its days)
 // + a fractional hour into the "YYYY-MM-DDTHH:mm" datetime-local string. Shared
 // by the schedule grid and the availability drag-to-create handler.
 export function dayHourToLocal(dayDateUtc: Date, hour: number): string {
-  const y = dayDateUtc.getUTCFullYear();
-  const m = dayDateUtc.getUTCMonth();
-  const d = dayDateUtc.getUTCDate();
-  const h = Math.floor(hour);
-  const mins = Math.round((hour - h) * 60);
-  return toDatetimeLocal(new Date(y, m, d, h, mins));
+  const wall = Date.UTC(
+    dayDateUtc.getUTCFullYear(),
+    dayDateUtc.getUTCMonth(),
+    dayDateUtc.getUTCDate(),
+    0,
+    Math.round(hour * 60),
+  );
+  return new Date(wall).toISOString().slice(0, 16);
 }
 
 // Small fixed palette for coloring Timesheet blocks by role — accent-coral is

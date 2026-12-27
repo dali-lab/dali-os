@@ -1,3 +1,4 @@
+import { IconButton } from "~/components/ui/IconButton";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Z } from "~/components/ui/z";
 import { ChevronLeft, ChevronRight, RotateCw } from "lucide-react";
@@ -129,13 +130,6 @@ function HistoryNavButtons({ tabs }: { tabs: boolean }) {
   const canBack = backStack.length > 0;
   const canFwd = forwardStack.length > 0;
 
-  const navBtn = (enabled: boolean) =>
-    `flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
-      enabled
-        ? "text-os-muted hover:text-foreground hover:bg-os-card"
-        : "text-os-muted/30 cursor-default"
-    }`;
-
   useEffect(() => {
     if (!historyMenu) return;
     const dismiss = (e: MouseEvent) => {
@@ -152,19 +146,19 @@ function HistoryNavButtons({ tabs }: { tabs: boolean }) {
 
   return (
     <div className="flex flex-shrink-0 items-center gap-1">
-      <button
-        type="button"
+      <IconButton
+        label="Refresh"
+        icon={RotateCw}
+        size="md"
+        iconClassName={revalidator.state === "loading" ? "motion-safe:animate-spin" : undefined}
         onClick={() => void revalidator.revalidate()}
-        title="Refresh"
-        aria-label="Refresh"
-        className={navBtn(true)}
-      >
-        <RotateCw
-          className={`h-4 w-4 ${revalidator.state === "loading" ? "motion-safe:animate-spin" : ""}`}
-        />
-      </button>
-      <button
-        type="button"
+      />
+      <IconButton
+        label="Back"
+        tooltip={canBack ? "Back (right-click for history)" : undefined}
+        icon={ChevronLeft}
+        size="md"
+        iconClassName="size-icon-lg"
         disabled={!canBack}
         onClick={() => {
           if (!canBack) return;
@@ -180,14 +174,13 @@ function HistoryNavButtons({ tabs }: { tabs: boolean }) {
               : { side: "back", x: e.clientX, y: e.clientY },
           );
         }}
-        title={canBack ? "Back (right-click for history)" : "Back"}
-        aria-label="Back"
-        className={navBtn(canBack)}
-      >
-        <ChevronLeft className="h-5 w-5" />
-      </button>
-      <button
-        type="button"
+      />
+      <IconButton
+        label="Forward"
+        tooltip={canFwd ? "Forward (right-click for history)" : undefined}
+        icon={ChevronRight}
+        size="md"
+        iconClassName="size-icon-lg"
         disabled={!canFwd}
         onClick={() => {
           if (!canFwd) return;
@@ -203,17 +196,12 @@ function HistoryNavButtons({ tabs }: { tabs: boolean }) {
               : { side: "forward", x: e.clientX, y: e.clientY },
           );
         }}
-        title={canFwd ? "Forward (right-click for history)" : "Forward"}
-        aria-label="Forward"
-        className={navBtn(canFwd)}
-      >
-        <ChevronRight className="h-5 w-5" />
-      </button>
+      />
 
       {historyMenu && entries.length > 0 && (
         <div
           data-floating-menu
-          className={`fixed ${Z.popover} bg-card border border-border rounded-md shadow-lg py-1 min-w-[260px] max-w-[440px] text-xs`}
+          className={`fixed ${Z.popover} bg-popover border border-border rounded-md shadow-lg py-1 min-w-[260px] max-w-[440px] text-xs`}
           style={{ left: historyMenu.x, top: historyMenu.y }}
           onClick={(e) => e.stopPropagation()}
         >

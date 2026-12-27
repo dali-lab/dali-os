@@ -1,3 +1,4 @@
+import { withBookingTransaction } from "~/hiring/lib/booking-transaction.server";
 import type { Interview } from "~/generated/prisma/client";
 import { emit, memberActor, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { createRoomBooking } from "~/rooms/lib/rooms.server";
@@ -139,7 +140,7 @@ export async function changeInterviewLocation(args: {
   request?: Request;
 }): Promise<Interview> {
   const { interview, roomId } = args;
-  return withEvents(
+  return withBookingTransaction(
     async (tx) => {
       if (roomId) {
         const room = await tx.room.findUnique({ where: { id: roomId }, select: { id: true, archivedAt: true } });
@@ -186,7 +187,6 @@ export async function changeInterviewLocation(args: {
       });
       return updated;
     },
-    { isolationLevel: "Serializable" },
   );
 }
 
@@ -202,7 +202,7 @@ export async function reassignInterviewSeat(args: {
   request?: Request;
 }): Promise<string> {
   const { interview, assignment } = args;
-  return withEvents(
+  return withBookingTransaction(
     async (tx) => {
       const config = await tx.interviewConfig.findUnique({
         where: {
@@ -256,7 +256,6 @@ export async function reassignInterviewSeat(args: {
       });
       return created.id;
     },
-    { isolationLevel: "Serializable" },
   );
 }
 
@@ -270,7 +269,7 @@ export async function rescheduleInterview(args: {
   newStart: Date;
   request?: Request;
 }) {
-  return withEvents(
+  return withBookingTransaction(
     async (tx) => {
       const current = await tx.interview.findFirst({
         where: {
@@ -348,6 +347,5 @@ export async function rescheduleInterview(args: {
         oldInterviewerUserIds,
       };
     },
-    { isolationLevel: "Serializable" },
   );
 }

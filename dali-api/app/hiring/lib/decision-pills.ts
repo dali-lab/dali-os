@@ -1,3 +1,4 @@
+import { isInReviewPipeline, isReopenedDraft, isWithdrawn } from "./application-pipeline-filter";
 import type { DecisionStage, DecisionType } from "~/types";
 
 // Append-only Decision rows mean "current decision per type" is just the row at
@@ -89,47 +90,59 @@ export function currentDecisionId(decisions: DecisionRow[]): string | null {
   return best?.id ?? null;
 }
 
-// The Draft waiting to be finalized, if any: a Draft with no Final or Released
-// sibling of the same type (and, for invites, the same Interviews round). Decision is append-only, so finalizing doesn't edit
-// the Draft — it writes a Final row whose parent is the Draft — which is why
-// "already finalized" is a question about siblings rather than about this row.
-//
-// One definition, shared by every surface that offers the action: the domain
-// lead dashboard's Interviews and Reviews tables, and the Decisions card on an
-// application's own page.
-export function findFinalizableDraft<T extends DecisionRow>(
-  decisions: T[],
-): T | null {
-  return (
-    decisions.find(
-      (d) =>
-        d.stage === "Draft" &&
-        !decisions.some(
-          (other) =>
-            decisionKey(other) === decisionKey(d) &&
-            (other.stage === "Final" || other.stage === "Released"),
-        ),
-    ) ?? null
+type LineageRow = {
+  id?: string;
+  type: DecisionType;
+  stage: DecisionStage;
+  interviewRoundId?: string | null;
+  parentDecisionId: string | null;
+  createdAt: Date | string;
+};
+
+export type DecisionStanding =
+  | { state: "current" }
+  | { state: "replaced" }
+  | { state: "outcomeReleased"; outcome: "Accepted" | "Rejected" };
+
+/** When this decision was last made: finalizing one doesn't make it newer, so a Final counts from its Draft. */
+function madeAt(decisions: LineageRow[], key: string): number {
+  return Math.max(
+    ...decisions
+      .filter((d) => decisionKey(d) === key && (d.stage === "Draft" || d.parentDecisionId === null))
+      .map((d) => toDate(d.createdAt).getTime()),
   );
 }
 
-// The rows still waiting on the hiring lead: per (domain application, type,
-// and Interviews round for invites),
-// the newest row at the highest stage reached, unless that stage is Released.
-// Decision is append-only, so a finalized Draft and a released Final both keep
-// their own stage; what marks them as handled is the later sibling. Reading
-// siblings (rather than the parent link) also retires a Draft that delibs
-// re-created after the Final was written, which the finalize route refuses
-// with "already finalized".
-export function pendingForHiringLead<
-  T extends {
-    domainApplicationId: string;
-    type: DecisionType;
-    stage: DecisionStage;
-    interviewRoundId?: string | null;
-    createdAt: Date | string;
-  },
->(rows: T[]): T[] {
+/** Whether a decision still stands among every decision on its domain application. Only the newest one made does, and none do once another outcome is released. */
+export function decisionStanding(decision: LineageRow, decisions: LineageRow[]): DecisionStanding {
+  const key = decisionKey(decision);
+  const released = decisions.find(
+    (d) => d.stage === "Released" && (d.type === "Accepted" || d.type === "Rejected") && decisionKey(d) !== key,
+  );
+  if (released) return { state: "outcomeReleased", outcome: released.type as "Accepted" | "Rejected" };
+  const made = madeAt(decisions, key);
+  const replaced = decisions.some((d) => decisionKey(d) !== key && madeAt(decisions, decisionKey(d)) > made);
+  return { state: replaced ? "replaced" : "current" };
+}
+
+/** The Draft waiting to be finalized: the newest one that still stands and has no Final or Released row of its own. */
+export function findFinalizableDraft<T extends LineageRow>(decisions: T[]): T | null {
+  const open = decisions.filter(
+    (d) =>
+      d.stage === "Draft" &&
+      !decisions.some((other) => decisionKey(other) === decisionKey(d) && other.stage !== "Draft") &&
+      decisionStanding(d, decisions).state === "current",
+  );
+  return open.reduce<T | null>(
+    (newest, d) => (!newest || toDate(d.createdAt) > toDate(newest.createdAt) ? d : newest),
+    null,
+  );
+}
+
+/** The rows still waiting on the hiring lead: for each domain application, the decision that still stands, at the highest stage it reached, unless it is out. */
+export function pendingForHiringLead<T extends LineageRow & { domainApplicationId: string }>(rows: T[]): T[] {
+  const byApplication = new Map<string, T[]>();
+  for (const row of rows) byApplication.set(row.domainApplicationId, [...(byApplication.get(row.domainApplicationId) ?? []), row]);
   const best = new Map<string, T>();
   const keyOf = (row: T) => `${row.domainApplicationId}:${decisionKey(row)}`;
   for (const row of rows) {
@@ -142,14 +155,19 @@ export function pendingForHiringLead<
       best.set(key, row);
     }
   }
-  return rows.filter((row) => best.get(keyOf(row)) === row && row.stage !== "Released");
+  return rows.filter(
+    (row) =>
+      best.get(keyOf(row)) === row &&
+      row.stage !== "Released" &&
+      decisionStanding(row, byApplication.get(row.domainApplicationId)!).state === "current",
+  );
 }
 
 export type PrePipelinePill = "Reviewing" | "InterviewScheduled" | "PostInterview";
 
 type PrePipelineInput = {
   closureReason?: string | null;
-  application: { statusUpdates: Array<{ newStatus: string }> };
+  application: { statusUpdates: Array<{ newStatus: string; createdAt?: Date | string }> };
   interviews: Array<{ status: string }>;
   decisions: unknown[];
 };
@@ -163,12 +181,7 @@ export function synthesizePrePipelinePill(
   if (da.decisions.length > 0) return null;
   if (da.closureReason) return null;
 
-  // Withdrawn applications drop out of the active review pipeline, so the
-  // pre-pipeline pill ("Reviewing"/"PostInterview"/etc.) should not surface.
-  const hasWithdrawn = da.application.statusUpdates.some(
-    (u) => u.newStatus === "Withdrawn",
-  );
-  if (hasWithdrawn) return null;
+  if (isWithdrawn(da.application.statusUpdates) || isReopenedDraft(da.application.statusUpdates)) return null;
 
   if (da.interviews.some((i) => i.status === "Scheduled")) {
     return "InterviewScheduled";
@@ -177,10 +190,7 @@ export function synthesizePrePipelinePill(
     return "PostInterview";
   }
 
-  const hasSubmitted = da.application.statusUpdates.some(
-    (u) => u.newStatus === "Submitted",
-  );
-  if (hasSubmitted) return "Reviewing";
+  if (isInReviewPipeline(da.application.statusUpdates)) return "Reviewing";
 
   return null;
 }

@@ -34,12 +34,12 @@ function stepDescription(s: SetupStepState): string {
 }
 
 function StepIcon({ status }: { status: SetupStepState["status"] }) {
-  const base = "h-[18px] w-[18px] shrink-0";
+  const base = "size-icon-lg shrink-0";
   if (status === "done") return <CheckCircle2 aria-hidden className={cn(base, "text-os-green")} />;
-  if (status === "running") return <Loader2 aria-hidden className={cn(base, "animate-spin text-os-accent")} />;
+  if (status === "running") return <Loader2 aria-hidden className={cn(base, "animate-spin text-os-accent-ink")} />;
   if (status === "failed") return <AlertTriangle aria-hidden className={cn(base, "text-os-amber")} />;
-  if (status === "skipped") return <CircleSlash aria-hidden className={cn(base, "text-os-grey")} />;
-  return <Circle aria-hidden className={cn(base, "text-os-grey")} />;
+  if (status === "skipped") return <CircleSlash aria-hidden className={cn(base, "text-muted-foreground")} />;
+  return <Circle aria-hidden className={cn(base, "text-muted-foreground")} />;
 }
 
 function heading(run: SetupRunView, doneCount: number): { title: string; subtitle: string } {
@@ -167,15 +167,15 @@ export function SetupProgress({
     <section aria-label="Infrastructure setup" className="flex flex-col gap-4 rounded-os-card bg-os-hover p-8">
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h2 className="font-heading text-2xl font-medium text-foreground">{title}</h2>
-          <p className="text-sm text-os-grey">{run.status === "running" ? `${subtitle} ${formatAgo(run.createdAt, now)}` : subtitle}</p>
+          <h2 className="text-2xl font-medium text-foreground">{title}</h2>
+          <p className="text-sm text-muted-foreground">{run.status === "running" ? `${subtitle} ${formatAgo(run.createdAt, now)}` : subtitle}</p>
         </div>
-        <span className="shrink-0 pt-2 text-xs font-medium text-os-grey">
+        <span className="shrink-0 pt-2 text-xs font-medium text-muted-foreground">
           {doneCount} of {total} done
         </span>
       </div>
 
-      <ol className="overflow-hidden rounded-os-card bg-os-card">
+      <ol className="overflow-hidden rounded-os-card bg-card border border-border">
         {steps.map(({ key, state }) => {
           const failed = state.status === "failed";
           const muted = state.status === "not_started" || state.status === "skipped";
@@ -187,42 +187,41 @@ export function SetupProgress({
               key={key}
               data-step={key}
               data-status={state.status}
-              className={cn("flex items-center gap-3 border-b border-os-container px-5 py-3 last:border-b-0", failed && "bg-os-amber/10")}
+              className={cn("flex items-center gap-3 border-b border-border px-5 py-3 last:border-b-0", failed && "bg-os-amber/10")}
             >
               <StepIcon status={state.status} />
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className={cn("text-sm font-medium", muted ? "text-os-grey" : "text-foreground")}>{stepTitle(key, state)}</span>
-                <span className="text-xs text-os-grey">{stepDescription(state)}</span>
+                <span className={cn("text-sm font-medium", muted ? "text-muted-foreground" : "text-foreground")}>{stepTitle(key, state)}</span>
+                <span className="text-xs text-muted-foreground">{stepDescription(state)}</span>
                 {failed && state.error && <span className="mt-0.5 text-xs text-foreground">{state.error}</span>}
               </div>
               {state.link && (
-                <a href={state.link.href} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-medium text-os-accent">
+                <a href={state.link.href} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-medium text-os-accent-ink">
                   {state.link.label}
                 </a>
               )}
               {failed && canManage && (
                 <div className="flex shrink-0 items-center gap-2">
-                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => send({ intent: "skip", step: key })}>
+                  <Button variant="ghost" disabled={busy} onClick={() => send({ intent: "skip", step: key })}>
                     Skip
                   </Button>
-                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => send({ intent: "retry", step: key })}>
+                  <Button variant="secondary" disabled={busy} onClick={() => send({ intent: "retry", step: key })}>
                     Retry
                   </Button>
                 </div>
               )}
-              {took && <span className="shrink-0 text-xs text-os-grey">{took}</span>}
+              {took && <span className="shrink-0 text-xs text-muted-foreground">{took}</span>}
             </li>
           );
         })}
       </ol>
 
       {run.flyInvite && run.steps.team.status !== "not_started" && (
-        <div className="flex flex-wrap items-center gap-3 text-sm text-os-grey">
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <span>Fly invites are sent from Fly.</span>
           {run.flyInvite.emails.length > 0 && (
             <Button
               variant="secondary"
-              size="sm"
               onClick={() => {
                 void navigator.clipboard?.writeText(run.flyInvite!.emails.join(", "));
                 toast.success("Copied the team's email addresses.");
@@ -231,7 +230,7 @@ export function SetupProgress({
               Copy emails
             </Button>
           )}
-          <a href={run.flyInvite.membersUrl} target="_blank" rel="noreferrer" className="font-medium text-os-accent">
+          <a href={run.flyInvite.membersUrl} target="_blank" rel="noreferrer" className="font-medium text-os-accent-ink">
             Invite in Fly ↗
           </a>
         </div>
@@ -239,27 +238,27 @@ export function SetupProgress({
 
       <div className="flex flex-wrap items-center justify-end gap-3">
         {canManage && run.status === "running" && (
-          <Button variant="ghost" size="sm" disabled={busy || run.cancelRequested} onClick={() => send({ intent: "cancel" })}>
+          <Button variant="ghost" disabled={busy || run.cancelRequested} onClick={() => send({ intent: "cancel" })}>
             {run.cancelRequested ? "Stopping after this step" : "Cancel setup"}
           </Button>
         )}
         {canRemove && (
-          <Button variant="ghost" size="sm" tone="danger" disabled={busy} onClick={remove}>
+          <Button variant="ghost" tone="danger" disabled={busy} onClick={remove}>
             Remove what setup created
           </Button>
         )}
         {canManage && run.status === "cancelled" && (
-          <Button variant="primary" size="sm" disabled={busy} onClick={() => send({ intent: "resume" })}>
+          <Button variant="primary" disabled={busy} onClick={() => send({ intent: "resume" })}>
             Resume setup
           </Button>
         )}
         {run.status === "finished" &&
           (infrastructureHref ? (
-            <a href={infrastructureHref} className={buttonClasses("primary", "sm")}>
+            <a href={infrastructureHref} className={buttonClasses("primary")}>
               View infrastructure
             </a>
           ) : (
-            <Button variant="primary" size="sm" onClick={onViewInfrastructure}>
+            <Button variant="primary" onClick={onViewInfrastructure}>
               View infrastructure
             </Button>
           ))}

@@ -9,8 +9,8 @@ it("passes the server's answer through", async () => {
   expect(await run("lab-files-save", vi.fn().mockResolvedValue({ ok: true }))).toEqual({ ok: true });
 });
 
-it("turns a dropped lab save into an offline result", async () => {
-  expect(await run("lab-files-save", dropped)).toEqual({ ok: false, offline: true });
+it.each(["lab-files-save", "lab-save"])("turns a dropped %s into an offline result", async (intent) => {
+  expect(await run(intent, dropped)).toEqual({ ok: false, offline: true });
 });
 
 it("leaves redirects and other actions alone", async () => {

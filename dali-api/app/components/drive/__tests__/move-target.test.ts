@@ -29,6 +29,11 @@ const rows: PickerRows = {
 };
 
 describe("resolveMoveTarget", () => {
+  it.each(["favorites", "shared"])("has no place to put anything in %s", (id) => {
+    const withVirtual = { ...rows, drives: [...rows.drives, { id, label: id }] };
+    expect(resolveMoveTarget({ driveId: id, folderId: null }, withVirtual)).toBeNull();
+  });
+
   it("sends the Lab top level to the Lab workspace root", () => {
     expect(resolveMoveTarget({ driveId: "lab", folderId: null }, rows)).toEqual({
       workspaceType: "Lab",

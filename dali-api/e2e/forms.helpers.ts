@@ -15,7 +15,7 @@ export async function createForm(page: Page, name: string): Promise<string> {
 
 /** Adds a question from the "Add question" menu and fills its label. */
 export async function addQuestion(page: Page, menuLabel: string, label: string) {
-  await page.getByRole('button', { name: 'Add a question' }).click();
+  await page.getByRole('button', { name: 'Add question' }).click();
   await page.getByRole('menuitem', { name: menuLabel }).click();
   await page.getByPlaceholder('e.g. What is your major?').fill(label);
 }
@@ -36,6 +36,6 @@ export async function fillTokenFor(formId: string): Promise<string> {
 /** Opens the builder and waits for the collaborative editor to finish loading before anything is typed. */
 export async function openBuilder(page: Page, formId: string) {
   await page.goto(`/forms/edit/${formId}`);
-  await expect(page.getByText('Loading editor…')).toHaveCount(0, { timeout: 30_000 });
-  await expect(page.getByRole('button', { name: 'Add a question' })).toBeEnabled();
+  await expect(page.getByRole('status', { name: 'Loading editor' })).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Add question' })).toBeEnabled();
 }

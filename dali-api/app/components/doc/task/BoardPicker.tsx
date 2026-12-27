@@ -54,7 +54,6 @@ export function BoardPicker({
       {(close) => (
         <div className="flex w-64 flex-col gap-1">
           <SearchInput
-            size="xs"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -62,7 +61,7 @@ export function BoardPicker({
             aria-label="Search boards"
           />
           <div role="listbox" aria-label="Boards" className="flex max-h-72 flex-col gap-1 overflow-y-auto">
-            {sections.length === 0 && <p className="px-2 py-1.5 text-[13px] text-muted-foreground">No boards match.</p>}
+            {sections.length === 0 && <p className="px-2 py-1.5 text-sm text-muted-foreground">No boards match.</p>}
             {sections.map((section) => (
               <div key={section.key} role="group" aria-label={section.label} className="flex flex-col">
                 <p className="px-2 pb-0.5 pt-1.5 text-xs font-semibold text-muted-foreground">{section.label}</p>
@@ -77,11 +76,11 @@ export function BoardPicker({
                       setQuery("");
                       close();
                     }}
-                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] font-medium text-foreground hover:bg-os-container"
+                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-medium text-foreground hover:bg-muted"
                   >
                     <Swatch board={board} />
                     <span className="min-w-0 flex-1 truncate">{board.name}</span>
-                    {board.id === value && <Check className="h-3.5 w-3.5 shrink-0 text-os-accent" aria-hidden />}
+                    {board.id === value && <Check className="size-icon-sm shrink-0 text-os-accent-ink" aria-hidden />}
                   </button>
                 ))}
               </div>

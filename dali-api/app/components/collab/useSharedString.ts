@@ -30,7 +30,13 @@ export function useSharedString(
   const initialRef = useRef(initialValue);
   initialRef.current = initialValue;
 
+  const openedRef = useRef(documentName);
+
   useEffect(() => {
+    if (openedRef.current !== documentName) {
+      openedRef.current = documentName;
+      setLocalValue(initialRef.current);
+    }
     if (!token) return;
     const ydoc = new Y.Doc();
     const provider = new HocuspocusProvider({
@@ -64,6 +70,7 @@ export function useSharedString(
       provider.off("synced", handleSynced);
       ymap.unobserve(handleChange);
       ymapRef.current = null;
+      setSynced(false);
       provider.destroy();
       ydoc.destroy();
     };

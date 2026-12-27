@@ -1,14 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronDown, FileText, Folder, ListChecks, Lock, PlayCircle, Presentation } from "lucide-react";
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { activityKey, getLabInfo, getModuleStatus, hasSlides, moduleItemCount, moduleTitle, richDocHas, slidesLabel } from "~/journeys/lib/journey";
 import type { Journey, JourneyModule } from "~/journeys/lib/types";
 import { StatusChip } from "./StatusChip";
 
 export function SectionLabel({ children }: { children: ReactNode }) {
-  return <h3 className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-os-muted">{children}</h3>;
+  return <h3 className="px-2 pb-1 text-sm font-semibold text-foreground">{children}</h3>;
 }
 
 export function ItemRow({
@@ -32,16 +32,16 @@ export function ItemRow({
 }) {
   const body = (
     <>
-      <span className="shrink-0 text-os-muted">{locked ? <Lock className="h-4 w-4" aria-hidden /> : icon}</span>
+      <span className="shrink-0 text-os-muted">{locked ? <Lock className="size-icon" aria-hidden /> : icon}</span>
       <span className="min-w-0 flex-1 truncate">
         <span className={cn("font-semibold", locked ? "text-os-muted" : "text-foreground")}>{kind}:</span>{" "}
-        <span className={locked ? "text-os-muted" : href ? "text-foreground" : "text-os-grey"}>{title}</span>
+        <span className={locked ? "text-os-muted" : href ? "text-foreground" : "text-muted-foreground"}>{title}</span>
         {meta && <span className="ml-2 text-xs text-os-muted">{meta}</span>}
       </span>
-      {done && <Pill dot="success">Completed</Pill>}
+      {done && <StatusTag word="Done" />}
     </>
   );
-  const cls = "flex items-center gap-3 rounded-os-item px-2 py-2.5 text-[13px]";
+  const cls = "flex items-center gap-3 rounded-os-item px-2 py-2.5 text-sm";
   if (onSelect) {
     return (
       <button type="button" onClick={onSelect} className={cn(cls, "w-full text-left transition-colors hover:bg-os-hover")}>
@@ -75,7 +75,7 @@ function ModuleSections({
   const at = (query: string) => (locked ? null : `${basePath}/${mod.id}?${query}`);
   const hasContent = mod.pages.length > 0 || hasSlides(mod);
   const hasAssignments = Boolean(lab || mod.quiz);
-  const icon = "h-4 w-4";
+  const icon = "size-icon";
   return (
     <div className="space-y-5">
       {hasContent && (
@@ -163,25 +163,25 @@ export function ModuleListView({
         const open = !collapsed.has(mod.id);
         const count = moduleItemCount(mod);
         return (
-          <li key={mod.id} className={cn("overflow-hidden os-glass rounded-os-card", status === "locked" && "border-dashed bg-transparent opacity-70 saturate-50")}>
+          <li key={mod.id} className={cn("overflow-hidden border border-border bg-card rounded-os-card", status === "locked" && "border-dashed bg-transparent opacity-70 saturate-50")}>
             <button
               type="button"
               onClick={() => toggle(mod.id)}
               aria-expanded={open}
               className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-os-hover"
             >
-              <ChevronDown className={cn("h-4 w-4 shrink-0 text-os-grey transition-transform", !open && "-rotate-90")} aria-hidden />
-              <span className="grid w-6 shrink-0 place-items-center text-center text-sm font-semibold tabular-nums text-os-grey">{status === "locked" ? <Lock className="h-4 w-4" aria-hidden /> : i + 1}</span>
-              <span className="h-6 w-px shrink-0 bg-os-container" aria-hidden />
-              <span className={cn("min-w-0 flex-1 truncate text-sm font-semibold", status === "locked" && "text-os-grey")}>{moduleTitle(mod)}</span>
-              <span className="shrink-0 text-xs text-os-grey">
+              <ChevronDown className={cn("size-icon shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} aria-hidden />
+              <span className="grid w-6 shrink-0 place-items-center text-center text-sm font-semibold tabular-nums text-muted-foreground">{status === "locked" ? <Lock className="size-icon" aria-hidden /> : i + 1}</span>
+              <span className="h-6 w-px shrink-0 bg-muted" aria-hidden />
+              <span className={cn("min-w-0 flex-1 truncate text-sm font-semibold", status === "locked" && "text-muted-foreground")}>{moduleTitle(mod)}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">
                 {count} {count === 1 ? "item" : "items"}
               </span>
               <StatusChip status={status} />
             </button>
             {open && (
-              <div className="space-y-4 border-t border-os-container px-4 pb-4 pt-3">
-                {mod.summary && <p className="px-2 text-[13px] leading-5 text-os-grey">{mod.summary}</p>}
+              <div className="space-y-4 border-t border-border px-4 pb-4 pt-3">
+                {mod.summary && <p className="px-2 text-sm leading-5 text-muted-foreground">{mod.summary}</p>}
                 <ModuleSections mod={mod} basePath={basePath} locked={status === "locked"} completed={completed} />
               </div>
             )}

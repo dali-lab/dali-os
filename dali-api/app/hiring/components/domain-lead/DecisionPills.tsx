@@ -14,9 +14,9 @@ export const STAGE_TREATMENT: Record<DecisionPill["stage"], string> = {
 };
 
 export const DECISION_TOOLTIPS: Record<DecisionPill["stage"], (typeLabel: string) => string> = {
-  Draft: (t) => `Draft ${t} — not yet finalized. Click Finalize to lock in.`,
-  Final: (t) => `Final ${t} — decision locked. Will be released to the applicant by the hiring lead.`,
-  Released: (t) => `Released ${t} — applicant has been notified.`,
+  Draft: (t) => `Draft ${t}. Finalize it to lock it in.`,
+  Final: (t) => `Final ${t}. The hiring lead releases it to the applicant.`,
+  Released: (t) => `Released ${t}. The applicant has been told.`,
 };
 
 export function DecisionPillBadge({ pill, isCurrent = false }: { pill: DecisionPill; isCurrent?: boolean }) {
@@ -34,7 +34,7 @@ export function DecisionPillBadge({ pill, isCurrent = false }: { pill: DecisionP
   return (
     <Tooltip content={tooltip} variant="rich">
       <span aria-label={tooltip} className={cn("inline-flex rounded-full", STAGE_TREATMENT[pill.stage], accent)}>
-        <Pill dot={DECISION_TONES[pill.type] ?? "neutral"}>
+        <Pill dot={DECISION_TONES[pill.type] ?? "unset"}>
           {baseLabel}{rankSuffix}{stageSuffix}
         </Pill>
       </span>
@@ -58,7 +58,7 @@ export function PrePipelinePillBadge({ pill }: { pill: PrePipelinePill }) {
   return (
     <Tooltip content={PRE_PIPELINE_TOOLTIPS[pill]} variant="rich">
       <span aria-label={PRE_PIPELINE_TOOLTIPS[pill]} className="inline-flex">
-        <Pill dot="neutral">{PRE_PIPELINE_LABELS[pill]}</Pill>
+        <Pill dot="unset">{PRE_PIPELINE_LABELS[pill]}</Pill>
       </span>
     </Tooltip>
   );

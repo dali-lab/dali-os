@@ -38,7 +38,7 @@ describe("loadFormHiringLinks", () => {
     expect(links).toEqual([
       {
         linkType: "application",
-        label: "26F — application form",
+        label: "26F, application form",
         cycleId: "c1",
         cycleName: "26F",
         cycleStatus: "Open",
@@ -47,7 +47,7 @@ describe("loadFormHiringLinks", () => {
       },
       {
         linkType: "application",
-        label: "27W — application form",
+        label: "27W, application form",
         cycleId: "c2",
         cycleName: "27W",
         cycleStatus: "Draft",
@@ -56,7 +56,7 @@ describe("loadFormHiringLinks", () => {
       },
       {
         linkType: "challenge",
-        label: "26F — Design challenge",
+        label: "26F, Design challenge",
         cycleId: "c1",
         cycleName: "26F",
         cycleStatus: "Draft",
@@ -113,7 +113,7 @@ describe("unlinkHiringForm, application form", () => {
     db.applicationCycleStatusUpdate.findFirst.mockResolvedValue({ newStatus: "Open" });
 
     expect(await unlinkHiringForm({ formId: "f1", linkType: "application", cycleId: "c1" }, "u1")).toEqual({
-      error: "Cannot unlink — cycle is no longer a draft",
+      error: "Can't unlink this form because the cycle is no longer a draft.",
     });
     expect(updateCycle).not.toHaveBeenCalled();
   });
@@ -162,7 +162,7 @@ describe("unlinkHiringForm, challenge form", () => {
 
     const res = await unlinkHiringForm({ formId: "f1", linkType: "challenge", cycleDomainFormId: "cdf1" }, "u1");
 
-    expect(res).toEqual({ error: "Cannot unlink — cycle is no longer a draft" });
+    expect(res).toEqual({ error: "Can't unlink this form because the cycle is no longer a draft." });
     expect(unlinkChallengeForm).not.toHaveBeenCalled();
   });
 
@@ -171,7 +171,7 @@ describe("unlinkHiringForm, challenge form", () => {
 
     const res = await unlinkHiringForm({ formId: "f1", linkType: "challenge", cycleDomainFormId: "cdf1" }, "u1");
 
-    expect(res).toEqual({ error: "Cannot unlink — this challenge form has already been answered by applicants" });
+    expect(res).toEqual({ error: "Can't unlink this challenge form because applicants have already answered it." });
     expect(db.domainApplication.count).toHaveBeenCalledWith({
       where: { challengeFormVersion: { formId: "f1" }, application: { applicationCycleId: "c1" } },
     });

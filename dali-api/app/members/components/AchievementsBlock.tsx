@@ -33,9 +33,9 @@ const MEDAL: Record<
   },
   "first-term": {
     Icon: Rocket,
-    ring: "ring-os-accent/30",
-    fill: "bg-os-accent/15",
-    ink: "text-os-accent",
+    ring: "ring-os-accent-ink/30",
+    fill: "bg-os-accent-ink/15",
+    ink: "text-os-accent-ink",
     // Rounded square.
     shape: "rounded-xl",
   },
@@ -81,9 +81,9 @@ const MEDAL: Record<
   },
   "big-period": {
     Icon: Flame,
-    ring: "ring-os-accent/30",
-    fill: "bg-os-accent/15",
-    ink: "text-os-accent",
+    ring: "ring-os-accent-ink/30",
+    fill: "bg-os-accent-ink/15",
+    ink: "text-os-accent-ink",
     // Diamond.
     shape: "[clip-path:polygon(50%_0%,100%_50%,50%_100%,0%_50%)]",
   },
@@ -101,7 +101,7 @@ const MEDAL: Record<
     fill: "bg-muted",
     ink: "text-foreground",
     // Page with a folded corner.
-    shape: "rounded-sm [clip-path:polygon(0%_0%,78%_0%,100%_22%,100%_100%,0%_100%)]",
+    shape: "rounded-md [clip-path:polygon(0%_0%,78%_0%,100%_22%,100%_100%,0%_100%)]",
   },
 };
 
@@ -120,7 +120,7 @@ export function AchievementsBlock({ achievements }: { achievements: Achievement[
 
       <div className={cn(panel, "p-5")}>
         {earned.length === 0 && (
-          <p className="text-sm text-os-muted italic">No achievements yet.</p>
+          <p className="text-sm text-muted-foreground">No achievements yet.</p>
         )}
 
         <ul className="grid grid-cols-4 gap-4 sm:grid-cols-6 lg:grid-cols-8">
@@ -129,15 +129,15 @@ export function AchievementsBlock({ achievements }: { achievements: Achievement[
             const { Icon } = m;
             return (
               <li key={a.key} className="flex flex-col items-center gap-1.5">
-                <Tooltip content={`${a.title} — ${a.description}`} variant="rich">
+                <Tooltip content={`${a.title}: ${a.description}`} variant="rich">
                   <span
                     aria-hidden
                     className={`flex h-11 w-11 items-center justify-center ring-1 ${m.shape} ${m.fill} ${m.ring}`}
                   >
-                    <Icon className={`h-5 w-5 ${m.ink}`} strokeWidth={2} />
+                    <Icon className={`size-icon-lg ${m.ink}`} />
                   </span>
                 </Tooltip>
-                <span className="text-center text-[11px] font-medium leading-tight text-foreground">
+                <span className="text-center text-xs font-medium leading-tight text-foreground">
                   {a.title}
                 </span>
                 <span className="sr-only">{a.description}</span>

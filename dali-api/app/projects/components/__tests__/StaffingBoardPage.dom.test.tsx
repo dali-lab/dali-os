@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { appliedFilters, filterOptions, openFilter, pickFilter } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -139,25 +140,7 @@ async function mount(board: (typeof BOARDS)[number], entry: string = board.path)
   await act(async () => {});
 }
 
-const domainPicker = () =>
-  document.querySelector<HTMLButtonElement>("button[aria-label='Filter by domain']");
-
 const text = () => document.body.textContent ?? "";
-
-async function pick(label: string, trigger: () => HTMLElement | null) {
-  await act(async () => {
-    trigger()!.click();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-  const option = Array.from(
-    document.querySelectorAll<HTMLElement>("[role='option']"),
-  ).find((o) => o.textContent?.includes(label));
-  await act(async () => {
-    option!.click();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-  await act(async () => {});
-}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -240,17 +223,19 @@ describe.each(BOARDS)("$name domain filter", (board) => {
     } as never);
   });
 
-  it("lists every domain and starts on All domains", async () => {
+  it("lists every domain and starts unfiltered", async () => {
     await mount(board);
-    expect(domainPicker()?.textContent).toContain("All domains");
+    expect(appliedFilters()).toEqual({});
+    await openFilter("Domain");
+    expect(filterOptions()).toEqual(["Design", "Engineering"]);
     expect(text()).toContain("Ada Example");
     expect(text()).toContain("Grace Example");
   });
 
   it("keeps only members eligible in the picked domain", async () => {
     await mount(board);
-    await pick("Engineering", domainPicker);
-    expect(domainPicker()?.textContent).toContain("Engineering");
+    await pickFilter("Domain", "Engineering");
+    expect(appliedFilters()).toEqual({ Domain: "Engineering" });
     expect(text()).not.toContain("Ada Example");
     expect(text()).toContain("Grace Example");
   });
@@ -258,19 +243,19 @@ describe.each(BOARDS)("$name domain filter", (board) => {
   it("filters client side without reloading the board", async () => {
     await mount(board);
     const loads = vi.mocked(buildSubmissionView).mock.calls.length;
-    await pick("Design", domainPicker);
+    await pickFilter("Domain", "Design");
     expect(vi.mocked(buildSubmissionView).mock.calls.length).toBe(loads);
   });
 
   it("saves the picked domain in the URL", async () => {
     await mount(board);
-    await pick("Engineering", domainPicker);
+    await pickFilter("Domain", "Engineering");
     expect(new URLSearchParams(search).get("domain")).toBe("d-eng");
   });
 
   it("opens on the domain in the URL", async () => {
     await mount(board, `${board.path}?domain=d-eng`);
-    expect(domainPicker()?.textContent).toContain("Engineering");
+    expect(appliedFilters()).toEqual({ Domain: "Engineering" });
     expect(text()).not.toContain("Ada Example");
     expect(text()).toContain("Grace Example");
   });

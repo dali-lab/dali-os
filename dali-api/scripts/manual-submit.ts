@@ -413,6 +413,10 @@ for (const row of rows) {
           await tx.domainApplication.update({ where: { id: state.da.id }, data: { answers: state.next } });
         }
       }
+      await tx.domainApplication.updateMany({
+        where: { applicationId: app.id, selected: true, submittedAt: null },
+        data: { submittedAt: new Date() },
+      });
       await tx.applicationStatusUpdate.create({
         data: { newStatus: "Submitted", applicationId: app.id, userId: app.user.id },
       });

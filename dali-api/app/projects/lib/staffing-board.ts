@@ -2,6 +2,7 @@
 // means the route loader/action stay thin and we can iterate on board shape
 // without dragging Prisma + React in.
 
+import type { StatusMeaning } from "~/lib/status-meaning";
 import type { Level } from "~/lib/level";
 export type { Level };
 
@@ -557,7 +558,7 @@ export function listNames(names: string[]): string {
 
 export type FinalizeStatus = {
   label: string;
-  dot: "neutral" | "warning" | "success";
+  dot: StatusMeaning;
   /** Set when a possible hire has to be accepted or removed first. */
   blocked: string | null;
   /** Ticked by default when finalizing several projects. */
@@ -574,7 +575,7 @@ export function finalizeStatus(
     const n = possibleHires.length;
     return {
       label: `${n} possible hire${n === 1 ? "" : "s"}`,
-      dot: "warning",
+      dot: "waiting",
       blocked: `Accept or remove ${listNames(possibleHires)} to finalize`,
       due: false,
       finalized: false,
@@ -582,18 +583,18 @@ export function finalizeStatus(
   }
   const { state, pending } = projectFinalizeState(assignments, projectId);
   if (state === "finalized") {
-    return { label: "Finalized", dot: "success", blocked: null, due: false, finalized: true };
+    return { label: "Finalized", dot: "done", blocked: null, due: false, finalized: true };
   }
   if (state === "drifted") {
     return {
       label: `${pending} change${pending === 1 ? "" : "s"} to finalize`,
-      dot: "warning",
+      dot: "waiting",
       blocked: null,
       due: true,
       finalized: false,
     };
   }
-  return { label: "Not finalized", dot: "neutral", blocked: null, due: state === "unfinalized", finalized: false };
+  return { label: "Not finalized", dot: "unset", blocked: null, due: state === "unfinalized", finalized: false };
 }
 
 /** Undo one member's failed save without touching anyone else's rows, which may have changed since. */

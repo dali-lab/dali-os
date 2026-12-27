@@ -1,13 +1,16 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export function MentorshipGridEmpty({
   termSelected,
   hasMentors,
   query,
+  onClear,
 }: {
   termSelected: boolean;
   hasMentors: boolean;
   query: string;
+  onClear?: () => void;
 }) {
   if (!termSelected) {
     return (
@@ -16,11 +19,16 @@ export function MentorshipGridEmpty({
       </EmptyState>
     );
   }
+  if (hasMentors) {
+    return (
+      <NoResults title="No pairs match" onClear={onClear}>
+        {query.trim() && `No mentors or mentees match "${query.trim()}".`}
+      </NoResults>
+    );
+  }
   return (
-    <EmptyState art={hasMentors ? "search" : "pairs"} title={hasMentors ? "No pairs match" : "No pairs this term"}>
-      {hasMentors
-        ? `No mentors or mentees match "${query.trim()}".`
-        : "Mentors and mentees paired this term show up here."}
+    <EmptyState art="pairs" title="No pairs this term">
+      Mentors and mentees paired this term show up here.
     </EmptyState>
   );
 }

@@ -5,6 +5,7 @@ import { prisma, Prisma } from "~/lib/db.server";
 import { withEvents } from "~/lib/events/emit.server";
 import { createDomainApplication, updateDomainApplication } from "~/hiring/lib/domain-application-write.server";
 import type { Question } from "~/types";
+import type { BlindView } from "~/hiring/lib/blind-review.server";
 import { presignAnswers } from "~/hiring/lib/presign";
 import { answersForQuestions } from "~/hiring/lib/form-version-answers";
 
@@ -87,10 +88,11 @@ export async function reuseWaitlistedApplication(args: {
   userId: string;
   cycle: { id: string; continuedInterestFormId: string | null; applicationFormId: string | null };
   waitlistedDomainApplicationId: string;
+  closedDomainIds: Set<string>;
   /** Recorded only when this call creates the draft. */
   startTermId: string | null;
   request?: Request;
-}): Promise<"not-offered" | "not-found" | null> {
+}): Promise<"not-offered" | "not-found" | { closedDomain: string } | null> {
   const { userId, cycle, waitlistedDomainApplicationId, startTermId } = args;
   const by = { cycleId: cycle.id, actorId: userId, request: args.request };
   if (!cycle.continuedInterestFormId) return "not-offered";
@@ -98,9 +100,17 @@ export async function reuseWaitlistedApplication(args: {
   if (!continuedInterestFormVersionId) return "not-offered";
 
   const offered = await listWaitlistedApplications(userId, cycle.id);
-  if (!offered.some((o) => o.domainApplicationId === waitlistedDomainApplicationId)) {
-    return "not-found";
-  }
+  const option = offered.find((o) => o.domainApplicationId === waitlistedDomainApplicationId);
+  if (!option) return "not-found";
+  const leftDomain = await prisma.domainApplication.findFirst({
+    where: {
+      domainId: option.domainId,
+      closureReason: { not: null },
+      application: { userId, applicationCycleId: cycle.id },
+    },
+    select: { id: true },
+  });
+  if (leftDomain || args.closedDomainIds.has(option.domainId)) return { closedDomain: option.domainName };
   const source = await prisma.domainApplication.findUniqueOrThrow({
     where: { id: waitlistedDomainApplicationId },
     select: {
@@ -235,11 +245,15 @@ export type ContinuedInterestView = {
  * A DA's continued interest form and answers for the reviewer-side viewers
  * (file answers presigned), or null when the DA isn't a reused application.
  */
-export async function loadContinuedInterestView(da: {
-  continuedFromId: string | null;
-  continuedInterestFormVersionId: string | null;
-  continuedInterestAnswers: unknown;
-}): Promise<ContinuedInterestView | null> {
+export async function loadContinuedInterestView(
+  da: {
+    id: string;
+    continuedFromId: string | null;
+    continuedInterestFormVersionId: string | null;
+    continuedInterestAnswers: unknown;
+  },
+  blind: BlindView | null = null,
+): Promise<ContinuedInterestView | null> {
   if (!da.continuedFromId) return null;
   const [source, version] = await Promise.all([
     prisma.domainApplication.findUnique({
@@ -254,8 +268,15 @@ export async function loadContinuedInterestView(da: {
       : null,
   ]);
   const questions = (version?.questions as unknown as Question[]) ?? [];
+  const fromCycleName = source?.application.applicationCycle.name ?? "an earlier cycle";
+  if (blind) {
+    return {
+      fromCycleName,
+      ...blind.answers({ domainApplicationId: da.id, continuedInterest: true }, questions, da.continuedInterestAnswers),
+    };
+  }
   return {
-    fromCycleName: source?.application.applicationCycle.name ?? "an earlier cycle",
+    fromCycleName,
     questions,
     answers: await presignAnswers(
       questions,

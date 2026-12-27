@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   AREA_TONES,
+  accentAreaKey,
   NAV_AREAS,
   areaForPath,
   areasFor,
@@ -12,16 +13,24 @@ import {
   pinnedNavItems,
   HOME_NAV_ITEM,
   owningSubtab,
-  ROOM_BOOKING_NAV_ITEM,
+  ROOMS_NAV_ITEM,
   shellPageIcon,
   visibleAreas,
   visibleSubtabs,
   type RoleFlags,
 } from "~/lib/nav-areas";
 import { ADMIN_SECTIONS } from "~/admin/adminNav";
-import { Bell, Calendar, HardDrive, HelpCircle, Home, Mail, Settings } from "lucide-react";
+import { Bell, Calendar, HardDrive, Library, HelpCircle, Home, Mail, Settings } from "lucide-react";
 
 const projects = NAV_AREAS.find((a) => a.key === "projects")!;
+
+describe("accentAreaKey", () => {
+  it("follows the sidebar on every page, also those in no section, and leaves Home alone", () => {
+    for (const path of ["/documents/d1", "/slides/s1", "/whiteboard/w1", "/forms/edit/f1", "/drive", "/settings/general", "/core"])
+      expect(accentAreaKey(path, "core")).toBe("core");
+    expect(accentAreaKey("/", "core")).toBeUndefined();
+  });
+});
 
 describe("areaForPath", () => {
   it("resolves hubs, sub-tabs and detail routes", () => {
@@ -48,6 +57,11 @@ describe("areaForPath", () => {
 });
 
 describe("activeSubtabHref", () => {
+  it.each(["/education/certificate-templates", "/education/certificate-templates/t1", "/education/manage/new"])("lights Offerings on %s", (path) => {
+    const education = NAV_AREAS.find((a) => a.key === "education")!;
+    expect(activeSubtabHref(education, path)).toBe("/education/offerings");
+  });
+
   it("highlights the sub-tab owning the path", () => {
     expect(activeSubtabHref(projects, "/projects")).toBe("/projects");
     expect(activeSubtabHref(projects, "/core/staffing")).toBe("/core/staffing");
@@ -227,7 +241,8 @@ describe("Admin area", () => {
     const admin = areasFor(REGROUP).find((a) => a.key === "admin")!;
     expect(admin.subtabs.map((t) => t.label)).toEqual([
       "Overview",
-      "Payroll",
+      "Hire setup",
+      "Reconcile",
       "Accounts",
       "Messaging",
       "Insights",
@@ -238,10 +253,10 @@ describe("Admin area", () => {
     ]);
   });
 
-  it("hides Payroll from Core members who aren't admins", () => {
+  it("hides the payroll pages from Core members who aren't admins", () => {
     const admin = areasFor(REGROUP).find((a) => a.key === "admin")!;
-    expect(visibleSubtabs(admin, CORE).map((t) => t.label)).not.toContain("Payroll");
-    expect(visibleSubtabs(admin, { ...CORE, isAdmin: true }).map((t) => t.label)).toContain("Payroll");
+    expect(visibleSubtabs(admin, CORE).map((t) => t.label)).not.toEqual(expect.arrayContaining(["Reconcile"]));
+    expect(visibleSubtabs(admin, { ...CORE, isAdmin: true }).map((t) => t.label)).toEqual(expect.arrayContaining(["Hire setup", "Reconcile"]));
   });
 
   it("carries the attention counts on Messaging, Platform and Infrastructure only", () => {
@@ -260,7 +275,7 @@ describe("Admin area", () => {
     const admin = areasFor(REGROUP).find((a) => a.key === "admin")!;
     expect(activeSubtabHref(admin, "/admin")).toBe("/admin");
     expect(activeSubtabHref(admin, "/admin/messaging/outbox")).toBe("/admin/messaging");
-    expect(activeSubtabHref(admin, "/admin/payroll/reconcile")).toBe("/admin/payroll");
+    expect(activeSubtabHref(admin, "/admin/payroll/reconcile")).toBe("/admin/payroll/reconcile");
     expect(activeSubtabHref(admin, "/admin/onboarding/abc")).toBe("/admin/onboarding");
   });
 });
@@ -399,6 +414,15 @@ describe("isPinnedActive", () => {
   it("is false for unrelated paths", () => {
     expect(isPinnedActive("/projects", "/drive", REGROUP)).toBe(false);
     expect(isPinnedActive("/core/staffing", "/drive", REGROUP)).toBe(false);
+  });
+
+  it("keeps the Drive pin lit on anything opened from Drive, but not on a form being filled in", () => {
+    for (const path of ["/documents/d1", "/documents/file/f1", "/slides/s1", "/whiteboard/w1", "/forms/edit/f1?tab=summary"]) {
+      expect(isPinnedActive(path, "/drive"), path).toBe(true);
+      expect(shellPageIcon(path, "/"), path).toBe(HardDrive);
+    }
+    expect(isPinnedActive("/forms/fill/tok", "/drive")).toBe(false);
+    expect(isPinnedActive("/documents/d1", "/resources")).toBe(false);
   });
 
   it("keeps the Drive pin lit behind the community flag", () => {
@@ -591,9 +615,9 @@ describe("pinnedNavItems", () => {
     expect(areaForPath("/stories", COMMUNITY)?.key).toBe("community");
   });
 
-  it("puts Room booking in the calendar header, not the pinned rail", () => {
+  it("makes Rooms a tab of Calendar, not the pinned rail", () => {
     expect(pinnedNavItems().map((i) => i.href)).not.toContain("/rooms");
-    expect(ROOM_BOOKING_NAV_ITEM.href).toBe("/rooms");
+    expect(ROOMS_NAV_ITEM.href).toBe("/calendar/rooms");
     const areas = areasFor();
     expect(areas.find((a) => a.key === "projects")!.subtabs.map((t) => t.href)).not.toContain("/rooms");
     expect(areas.find((a) => a.key === "core")!.subtabs.map((t) => t.href)).not.toContain("/core/rooms");
@@ -664,6 +688,7 @@ describe("shellPageIcon", () => {
     ["/email?folder=inbox", Mail],
     ["/drive", HardDrive],
     ["/drive/folder/abc?scope=lab", HardDrive],
+    ["/resources/abc", Library],
     ["/settings/notifications", Settings],
     ["/help", HelpCircle],
   ])("gives %s its sidebar glyph", (path, icon) => {

@@ -8,6 +8,7 @@ import { StaticRouter } from "react-router";
 import { SidePanelContent, type SidePanelContentProps } from "~/components/side-panel/SidePanelContent";
 import { SidePanelHost } from "~/components/side-panel/SidePanel";
 import { SidePanelSlotProvider, SidePanelSlotVisibility } from "~/components/side-panel/slot";
+import { LeaveGuard } from "~/components/leave-guard";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 
@@ -76,6 +77,7 @@ async function mount({ url = "/?side=task:t1", hidden = false, panel }: Opts = {
               <SidePanelSlotProvider>
                 <SidePanelSlotVisibility hidden={hidden}>
                   <Page panel={panel} />
+                  <LeaveGuard />
                 </SidePanelSlotVisibility>
               </SidePanelSlotProvider>
             </DialogProvider>

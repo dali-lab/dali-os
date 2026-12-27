@@ -35,7 +35,7 @@ A test fails when a header names an audience, flag or path that doesn't exist.
 - Write for a member using the platform. Say what they can do and where, not how it was built.
 - Plain language, sentence case, second person. No em dashes, no marketing.
 - Name buttons, tabs and menu items exactly as the UI shows them, in **bold**.
-- Link to pages with their path, like `[Rooms](/rooms)`.
+- Link to pages with their path, like `[Rooms](/calendar/rooms)`.
 - Say who can do what: "Only Core can close a cycle."
 - Lead with a short paragraph on what the area is for, then `##` sections named for tasks ("Book a room", "Change a booking").
 - Only describe what the code does today. Leave out anything behind a flag unless the article itself has that `flag`.

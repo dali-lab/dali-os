@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DndContext } from "@dnd-kit/core";
@@ -193,8 +194,8 @@ describe("ScopeContents on touch and narrow screens", () => {
     const cls = classOf(out, "drive-item-actions-d1");
     expect(cls).toContain("group-hover:opacity-100");
     expect(cls).toContain("touch:opacity-100");
-    expect(cls).toContain("touch:min-h-[40px]");
-    expect(cls).toContain("touch:min-w-[40px]");
+    expect(cls).toContain("os-icon-btn");
+    expect(readFileSync("app/app.css", "utf8")).toMatch(/@media \(hover: none\) \{\s*\.os-icon-btn \{\s*min-width: 40px;\s*min-height: 40px;/);
   });
 
   it("shows Open to the side on touch tablets and leaves it to the menu on phones", () => {
@@ -241,10 +242,10 @@ describe("ScopeContents on touch and narrow screens", () => {
   it("waits for a wider listing before showing the spaces layout's Owner and Who can see it columns", () => {
     const out = render([doc("d1")], { atScopeTop: false, spaces: true });
     for (const cls of [classOf(out, "drive-list-header"), classOf(out, "drive-item-doc-d1")]) {
-      expect(cls).toContain("@2xl:grid-cols-[minmax(0,1fr)_8rem_11rem_5.5rem_3.75rem]");
+      expect(cls).toContain("@2xl:grid-cols-[minmax(0,1fr)_7rem_7.5rem_9.5rem_7.5rem_3.75rem]");
       expect(cls).not.toContain("@lg:grid-cols");
     }
     expect(classOf(out, "drive-sort-modified")).toContain("hidden @2xl:inline-flex");
-    expect(classOf(out, "drive-item-owner")).toContain("hidden @2xl:block");
+    expect(classOf(out, "drive-item-owner")).toContain("hidden truncate text-muted-foreground @2xl:block");
   });
 });

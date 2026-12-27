@@ -56,18 +56,6 @@ export function reorder<T extends PositionedItem>(items: T[], id: string, toInde
   return next;
 }
 
-export function termLabel(term: { season: string; year: number }): string {
-  const names: Record<string, string> = { W: "Winter", S: "Spring", X: "Summer", F: "Fall" };
-  return `${names[term.season] ?? term.season} ${String(term.year % 100).padStart(2, "0")}`;
-}
-
-export function nextTermLabel(term: { season: string; year: number }): string {
-  const order = ["W", "S", "X", "F"];
-  const i = order.indexOf(term.season);
-  if (i === order.length - 1) return termLabel({ season: "W", year: term.year + 1 });
-  return termLabel({ season: order[i + 1], year: term.year });
-}
-
 export type MilestoneItem = {
   id: string;
   week: number;

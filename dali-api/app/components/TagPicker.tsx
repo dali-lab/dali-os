@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { useEffect, useState } from "react";
 import { buttonClasses } from "~/components/ui/Button";
 import { X, Plus, Check } from "lucide-react";
@@ -25,6 +26,7 @@ export function TagPicker({
   allTags: allTagsProp,
   canEdit,
   canCreate,
+  addClassName,
   onChange,
 }: {
   targetType: "doc" | "file";
@@ -34,6 +36,7 @@ export function TagPicker({
   canEdit: boolean;
   // Core-only: may create brand-new lab tags from the popover.
   canCreate: boolean;
+  addClassName?: string;
   onChange?: () => void;
 }) {
   const [applied, setApplied] = useState<DocTag[]>(appliedProp);
@@ -110,7 +113,7 @@ export function TagPicker({
       {applied.map((t) => (
         <span
           key={t.id}
-          className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded bg-os-accent/10 text-os-accent border border-os-accent/20"
+          className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-md bg-os-accent-ink/10 text-os-accent-ink border border-os-accent-ink/20"
         >
           {t.label}
           {canEdit && (
@@ -121,7 +124,7 @@ export function TagPicker({
               className={cn("hover:text-foreground disabled:opacity-50", TOUCH_HIT_AREA)}
               aria-label={`Remove ${t.label}`}
             >
-              <X className="w-3 h-3" />
+              <X className="size-icon-sm" />
             </button>
           )}
         </span>
@@ -134,19 +137,19 @@ export function TagPicker({
       {canEdit && (
         <Popover
           ariaLabel="Add tag"
-          panelClassName={`${Z.popover} w-56 max-h-72 overflow-auto rounded-md border border-border bg-card shadow-lg p-1.5`}
+          panelClassName={`${Z.popover} w-56 max-h-72 overflow-auto rounded-md border border-border bg-popover shadow-lg p-1.5`}
           trigger={
             <button
               type="button"
-              className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"
+              className={buttonClasses("secondary", "sm", addClassName)}
             >
-              <Plus className="w-3 h-3" /> Tag
+              <Plus className="size-icon-sm" /> Tag
             </button>
           }
         >
           <>
             {error && (
-              <div className="px-2 py-1 text-[11px] text-destructive">{error}</div>
+              <div className="px-2 py-1 text-xs text-destructive">{error}</div>
             )}
             {available.length === 0 ? (
               <p className="px-2 py-1 text-xs text-muted-foreground italic">
@@ -159,10 +162,10 @@ export function TagPicker({
                   type="button"
                   disabled={busy}
                   onClick={() => apply(t, "add")}
-                  className="w-full text-left px-2 py-1 text-xs rounded hover:bg-muted disabled:opacity-50 flex items-center justify-between"
+                  className="w-full text-left px-2 py-1 text-xs rounded-md hover:bg-muted disabled:opacity-50 flex items-center justify-between"
                 >
                   {t.label}
-                  <Check className="w-3 h-3 opacity-0" />
+                  <Check className="size-icon-sm opacity-0" />
                 </button>
               ))
             )}
@@ -174,7 +177,7 @@ export function TagPicker({
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") {
+                    if (e.key === "Enter" && !isComposing(e)) {
                       e.preventDefault();
                       void createTag();
                     }
@@ -186,7 +189,7 @@ export function TagPicker({
                   type="button"
                   disabled={busy || !newLabel.trim()}
                   onClick={() => void createTag()}
-                  className={buttonClasses("primary", "xs")}
+                  className={buttonClasses("primary", "sm")}
                 >
                   Add
                 </button>

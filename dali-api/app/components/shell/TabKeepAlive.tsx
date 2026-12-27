@@ -14,6 +14,7 @@ import { SidePanelSlotVisibility } from '~/components/side-panel/slot'
 import { sameUrl } from '~/lib/desktop-tabs'
 import { getTabsSnapshot } from '~/lib/desktop-tabs-store'
 import { scrollPageTo } from '~/drive/lib/page-scroll'
+import { PageTabContext } from '~/components/leave-guard'
 import { useDesktopTabsState } from '~/components/DesktopTabs'
 import { publishDisplayedTab } from '~/components/shell/displayed-tab'
 
@@ -40,9 +41,11 @@ export function TabKeepAlive({ children }: { children: ReactNode }) {
 }
 
 const Slot = memo(function Slot({
+  tabId,
   snapshot,
   visible,
 }: {
+  tabId: string
   snapshot: Snapshot
   visible: boolean
 }) {
@@ -52,7 +55,9 @@ const Slot = memo(function Slot({
         <UNSAFE_LocationContext.Provider value={snapshot.location}>
           <UNSAFE_RouteContext.Provider value={snapshot.route}>
             <PageBarVisibility hidden={!visible}>
-              <SidePanelSlotVisibility hidden={!visible}>{snapshot.page}</SidePanelSlotVisibility>
+              <SidePanelSlotVisibility hidden={!visible}>
+                <PageTabContext.Provider value={tabId}>{snapshot.page}</PageTabContext.Provider>
+              </SidePanelSlotVisibility>
             </PageBarVisibility>
           </UNSAFE_RouteContext.Provider>
         </UNSAFE_LocationContext.Provider>
@@ -129,7 +134,7 @@ function KeepAliveHost({ children }: { children: ReactNode }) {
   return (
     <>
       {[...snapshots.current].map(([id, snapshot]) => (
-        <Slot key={reactKeys.current.get(id) ?? id} snapshot={snapshot} visible={id === showId} />
+        <Slot key={reactKeys.current.get(id) ?? id} tabId={id} snapshot={snapshot} visible={id === showId} />
       ))}
     </>
   )

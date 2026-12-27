@@ -149,9 +149,9 @@ describe("InterviewScheduledView", () => {
     await act(async () => buttonNamed("Cancel and withdraw from Developer").click());
 
     const opts = confirm.mock.calls[0][0];
-    expect(opts.title).toBe("Cancel and withdraw from Developer?");
+    expect(opts.title).toBe("Withdraw from Developer?");
     expect(opts.description).toContain("withdraws you from Developer");
     expect(opts.description).toContain("can't book another interview");
-    expect(opts.confirmLabel).toBe("Cancel and withdraw");
+    expect(opts.confirmLabel).toBe("Withdraw");
   });
 });

@@ -8,7 +8,8 @@ import {
   groupRenewals,
 
   isNextStepOverdue,
-  matchesRenewalQuery,
+  matchesRenewal,
+  NO_PI,
   nextTerm,
   normalizeNextStep,
   dueToInput,
@@ -133,10 +134,13 @@ describe("warnings", () => {
 
 describe("board helpers", () => {
   it("matches query on project or partner name", () => {
-    expect(matchesRenewalQuery(card({}), "acm")).toBe(true);
-    expect(matchesRenewalQuery(card({}), "alp")).toBe(true);
-    expect(matchesRenewalQuery(card({}), "zzz")).toBe(false);
-    expect(matchesRenewalQuery(card({}), "  ")).toBe(true);
+    expect(matchesRenewal(card({}), "acm")).toBe(true);
+    expect(matchesRenewal(card({}), "alp")).toBe(true);
+    expect(matchesRenewal(card({}), "zzz")).toBe(false);
+    expect(matchesRenewal(card({}), "  ")).toBe(true);
+    expect(matchesRenewal(card({ piUserId: "u1" }), "acm", ["u1"])).toBe(true);
+    expect(matchesRenewal(card({ piUserId: "u1" }), "acm", ["u2", NO_PI])).toBe(false);
+    expect(matchesRenewal(card({ piUserId: null }), "", [NO_PI])).toBe(true);
   });
   it("groups by column sorted by name", () => {
     const g = groupRenewals([

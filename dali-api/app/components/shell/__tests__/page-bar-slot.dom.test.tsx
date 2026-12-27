@@ -8,7 +8,7 @@ import {
   PageBarPortal,
   PageBarSlotProvider,
   SHELL_HEADER_VAR,
-  usePageBarMenuItems,
+  usePageMenu,
   usePageBarSlot,
   usePageBarTargetSetters,
   useShellHeaderHeight,
@@ -184,8 +184,10 @@ describe("useShellHeaderHeight", () => {
   });
 });
 
+const entry = (key: string) => ({ group: "contents", key, label: key, onSelect: () => {} }) as const;
+
 function ItemsProbe() {
-  return <span data-items>{usePageBarMenuItems().length}</span>;
+  return <span data-items>{usePageMenu().items.length}</span>;
 }
 
 describe("page bar menu items", () => {
@@ -193,8 +195,8 @@ describe("page bar menu items", () => {
     const tree = (show: boolean) => (
       <PageBarSlotProvider>
         <ItemsProbe />
-        {show && <PageBarMenuItems>a</PageBarMenuItems>}
-        {show && <PageBarMenuItems>b</PageBarMenuItems>}
+        {show && <PageBarMenuItems items={[entry("a")]} />}
+        {show && <PageBarMenuItems items={[entry("b")]} />}
       </PageBarSlotProvider>
     );
     await render(tree(true));
@@ -206,7 +208,7 @@ describe("page bar menu items", () => {
   it("is a no-op outside a page bar", async () => {
     await render(
       <NoPageBar>
-        <PageBarMenuItems>a</PageBarMenuItems>
+        <PageBarMenuItems items={[entry("a")]} />
         <ItemsProbe />
       </NoPageBar>,
     );

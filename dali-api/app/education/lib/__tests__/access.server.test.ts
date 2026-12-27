@@ -189,7 +189,7 @@ describe("requireEnrollment", () => {
   it("moves a non-manager Dartmouth user off the member shell to the portal hub", async () => {
     authAs("dartmouth");
     m.educationApplication.findUnique.mockResolvedValue(approved);
-    expect(await redirectOf(requireEnrollment(req, "off1", "member"))).toBe("/portal/education/off1/hub");
+    expect(await redirectOf(requireEnrollment(req, "off1", "member"))).toBe("/portal/education/off1");
   });
 
   it("lets a Dartmouth-auth manager stay on the member shell", async () => {
@@ -199,7 +199,7 @@ describe("requireEnrollment", () => {
   });
 
   it("moves a member who lands on the portal surface to the member hub, and never grants portal users manager", async () => {
-    expect(await redirectOf(requireEnrollment(req, "off1", "portal"))).toBe("/education/off1/hub");
+    expect(await redirectOf(requireEnrollment(req, "off1", "portal"))).toBe("/education/off1");
     authAs("dartmouth");
     vi.mocked(isCore).mockResolvedValue(true);
     m.educationApplication.findUnique.mockResolvedValue(approved);

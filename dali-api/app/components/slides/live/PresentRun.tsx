@@ -119,7 +119,7 @@ export function PresentDriver({ pageId, title, viewerId, deck, startSlideId, vie
             <>
               {hasCustomCode && <PauseCustomCodeButton />}
               {desktop && (
-                <Link to={presentUrl(pageId, slideIds[pos.index])} className="text-xs text-os-accent underline">
+                <Link to={presentUrl(pageId, slideIds[pos.index])} className="text-xs text-os-accent-ink underline">
                   Open slide show
                 </Link>
               )}
@@ -158,10 +158,10 @@ export function PresentFollower({ pageId, deck, onLeave }: { pageId: string; dec
   const follow = useFollowDeck(pageId);
   if (!follow.active || !follow.presenter) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-os-grey" role="status">
+      <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground" role="status">
         <p>{follow.ready ? "Nobody is presenting right now." : "Checking for a presentation..."}</p>
         <Link to={deckUrl(pageId)}>
-          <Button variant="secondary" size="sm">
+          <Button variant="secondary">
             Back to the deck
           </Button>
         </Link>

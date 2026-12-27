@@ -71,7 +71,7 @@ export function CommentComposer({
       className={cn(OS_SURFACE_CLASS, "dali-comment-composer flex w-[340px] max-w-[calc(100vw-2rem)] flex-col gap-3 p-3")}
       onKeyDown={onKeyDown}
     >
-      <div className="rounded-[10px] bg-os-well px-3 py-2 text-sm">
+      <div className="rounded-lg bg-popover px-3 py-2 text-sm border border-border">
         <Components.Comments.Editor
           autoFocus
           editable
@@ -80,10 +80,10 @@ export function CommentComposer({
         />
       </div>
       <div className="flex items-center justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={cancel}>
+        <Button variant="ghost" onClick={cancel}>
           Cancel
         </Button>
-        <Button size="sm" disabled={isEmpty || saving} onClick={() => void save()}>
+        <Button disabled={isEmpty || saving} onClick={() => void save()}>
           Comment
         </Button>
       </div>

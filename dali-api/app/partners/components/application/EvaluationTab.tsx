@@ -34,6 +34,8 @@ export function EvaluationTab({
   const [rating, setRating] = useState<number | null>(interviewRating);
   const [notes, setNotes] = useState(rubric.notes ?? "");
   const [saving, setSaving] = useState(false);
+  // Remounts the saved notes, so the dialog stops counting their text as unsaved.
+  const [saves, setSaves] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
@@ -53,6 +55,7 @@ export function EvaluationTab({
       setError(res.error ?? "Couldn't save the evaluation.");
       return;
     }
+    setSaves((n) => n + 1);
     onChanged();
   }
 
@@ -62,7 +65,7 @@ export function EvaluationTab({
         Score each criterion 1 (low) – 5 (high) after the discovery meeting.
       </p>
 
-      <div className="mb-4 rounded-md bg-muted/30 p-3">
+      <div className="mb-4 rounded-lg bg-os-well p-3">
         <p className="mb-2 text-xs font-medium text-muted-foreground">Discovery meeting prompts</p>
         <ol className="list-inside list-decimal space-y-1">
           {FIRST_MEETING_PROMPTS.map((p, i) => (
@@ -100,6 +103,7 @@ export function EvaluationTab({
         <label className="flex flex-col gap-1 text-xs">
           <span className="text-muted-foreground">Eval notes</span>
           <TextArea
+            key={saves}
             size="sm"
             resize="none"
             value={notes}
@@ -114,8 +118,8 @@ export function EvaluationTab({
 
         {canEdit && (
           <div className="flex justify-end">
-            <Button variant="primary" size="sm" onClick={() => void save()} disabled={saving}>
-              {saving ? "Saving…" : "Save evaluation"}
+            <Button variant="primary" onClick={() => void save()} pending={saving}>
+              Save evaluation
             </Button>
           </div>
         )}

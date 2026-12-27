@@ -342,7 +342,7 @@ export async function finalizeStaffing(
           recipients: newlyConfirmed.map((a) => ({
             userId: a.userId,
             vars: {
-              itemDetail: `${domainNameById.get(a.domainId) ?? "Unknown domain"} — ${a.level}, ${cycle.name}.`,
+              itemDetail: `${domainNameById.get(a.domainId) ?? "Unknown domain"}, ${a.level}, ${cycle.name}.`,
             },
           })),
         }).catch((err) =>
@@ -380,7 +380,7 @@ export async function finalizeStaffing(
               return `${domain} (${names})`;
             })
             .join("; ") +
-          " — needs a P3/Mentor";
+          ", needs a P3/Mentor";
       }
 
       results.assignments = {
@@ -646,7 +646,7 @@ export async function finalizeStaffing(
     ) {
       results.github = {
         status: "skipped",
-        message: `Slug "${slug}" belongs to another project — set a unique one.`,
+        message: `Slug "${slug}" belongs to another project. Set a unique one.`,
       };
     } else {
       try {
@@ -701,7 +701,7 @@ export async function finalizeStaffing(
             missing.length > 0 && `${missing.length} no GitHub username: ${missing.join(", ")}`,
             needs2fa.length > 0 &&
               `${needs2fa.length} must enable two-factor auth on GitHub before they can join: ${needs2fa.join(", ")}`,
-            failed.length > 0 && `${failed.length} failed — ${failed.join("; ")}`,
+            failed.length > 0 && `${failed.length} failed: ${failed.join("; ")}`,
             repoErrors.length > 0 &&
               `${repoErrors.length} repo error${repoErrors.length === 1 ? "" : "s"}: ${repoErrors
                 .map((r) => r.message)

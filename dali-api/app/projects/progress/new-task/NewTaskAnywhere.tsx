@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Modal } from "~/components/Modal";
@@ -51,12 +52,12 @@ export function NewTaskAnywhere() {
   return (
     <Modal open onClose={() => setOpen(false)} labelledBy="new-task-anywhere-title" placement="top">
       <div className="flex flex-col gap-3">
-        <h2 id="new-task-anywhere-title" className="font-heading text-lg font-medium text-foreground">
+        <h2 id="new-task-anywhere-title" className="text-lg font-medium text-foreground">
           New task
         </h2>
         <p className="text-sm text-muted-foreground">Choose where the task goes.</p>
         {failed && <p className="text-sm text-destructive">Projects could not be loaded.</p>}
-        {!failed && !loaded && <p className="text-sm text-muted-foreground">Loading projects</p>}
+        {!failed && !loaded && <SkeletonRows rows={1} lines={1} label="Loading your projects" />}
         {loaded && options.length === 0 && <p className="text-sm text-muted-foreground">You are not on a project yet.</p>}
         {options.length > 0 && (
           <Combobox

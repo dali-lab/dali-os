@@ -60,7 +60,7 @@ describe("CommandPalette Ask row", () => {
     mount({ onAsk: () => {} });
     type("What did we decide about the launch?");
     expect(rows()[0]).toBe(askRow());
-    expect(askRow()!.className).toContain("bg-os-accent/15");
+    expect(askRow()!.className).toContain("bg-os-accent-ink/15");
   });
 
   it("goes last for a plain search, so Enter still opens the top result", () => {

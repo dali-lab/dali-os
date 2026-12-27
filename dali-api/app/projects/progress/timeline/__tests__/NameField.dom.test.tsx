@@ -41,6 +41,17 @@ function key(el: Element, k: string): KeyboardEvent {
   return ev;
 }
 
+it("does not add the name with the Enter that accepts a composed word", () => {
+  const { input, onSubmit, onClose } = setup();
+  type(input, "にほん");
+  act(() => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true }));
+  });
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(onClose).not.toHaveBeenCalled();
+});
+
 async function settle() {
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0));

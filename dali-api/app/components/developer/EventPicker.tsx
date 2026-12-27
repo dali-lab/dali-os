@@ -22,10 +22,10 @@ export function EventPicker({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between">
-        <span className="text-sm font-semibold text-os-grey">Events</span>
+        <span className="text-sm font-semibold text-muted-foreground">Events</span>
         <span className="text-xs text-os-muted">{value.length} chosen</span>
       </div>
-      <div className="divide-y divide-os-container/70 rounded-os-card bg-os-card" role="group" aria-label="Events">
+      <div className="divide-y divide-border rounded-os-card bg-card border border-border" role="group" aria-label="Events">
         {groups.map((group) => {
           const chosen = group.events.filter((e) => value.includes(e.type)).length;
           const expanded = open[group.area] ?? false;
@@ -38,7 +38,7 @@ export function EventPicker({
                 onClick={() => setOpen((o) => ({ ...o, [group.area]: !expanded }))}
                 className="flex w-full items-center gap-2 px-4 py-3 text-left"
               >
-                <Chevron className="h-3.5 w-3.5 text-os-grey" aria-hidden />
+                <Chevron className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
                 <span className="flex-1 text-sm font-semibold text-foreground">{group.label}</span>
                 <span className="text-xs text-os-muted">
                   {chosen} of {group.events.length}
@@ -54,7 +54,7 @@ export function EventPicker({
                         checked={value.includes(event.type)}
                         onChange={(e) => onChange(toggleEvent(value, event.type, e.target.checked))}
                       />
-                      <code className="font-mono text-[11px] text-os-muted">{event.type}</code>
+                      <code className="font-mono text-xs text-os-muted">{event.type}</code>
                     </li>
                   ))}
                 </ul>

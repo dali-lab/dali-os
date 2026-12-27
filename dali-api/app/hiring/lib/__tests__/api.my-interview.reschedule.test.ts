@@ -39,6 +39,8 @@ import { getActiveInterviewerUserIds, notifyInterviewCancelled } from "~/hiring/
 import { loadApplicantInterview } from "~/hiring/lib/applicant-interview.server";
 import { action } from "~/hiring/routes/api.my-interview.reschedule";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 const USER_ID = "user-1";
 const DA_ID_A = "da-design";
 const DA_ID_B = "da-engineering";

@@ -67,7 +67,7 @@ The photo is changed by clicking it on a profile you can edit. "Based in" feeds 
 
 ## Ask for a resume review
 
-When a member has turned on resume reviews, a **Resume review** button shows on their profile. Click it and confirm with **Send request**. They get a notification and see your name only if they accept. See [Community](/help/articles/community-map).
+When a member has turned on resume reviews, a **Resume review** button shows on their profile. Click it and confirm with **Send**. They get a notification and see your name only if they accept. See [Community](/help/articles/community-map).
 
 ## Add a new member
 

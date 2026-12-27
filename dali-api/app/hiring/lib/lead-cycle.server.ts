@@ -21,6 +21,7 @@ import { roundsWithBoards } from "~/hiring/lib/cycle-timeline.server";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { getPresenceUser } from "~/lib/presence-user.server";
 import { CONTINUED_INTEREST_SLOT } from "~/hiring/lib/email-variables";
+import { inReviewWhere } from "~/hiring/lib/application-pipeline.server";
 import { pendingForHiringLead } from "~/hiring/lib/decision-pills";
 import { type HiringEventRow, type EventCheckIn } from "~/hiring/components/cycle-setup/ApplicationEventsCard";
 import { confidentialityBlock, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
@@ -38,6 +39,7 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
   // panels would be.
   const confState = await getCycleConfidentialityState(auth.user.sub, params.id);
   const confidentialityRequired = confidentialityBlock(confState);
+  const inReview = await inReviewWhere({ applicationCycleId: params.id });
 
   // The reads below only need params.id / confidentialityRequired (already
   // known) — none of them depend on another's result — so they run as one
@@ -168,7 +170,8 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
           .findMany({
             where: {
               domainApplication: {
-                application: { applicationCycleId: params.id },
+                closureReason: null,
+                application: inReview,
               },
             },
             include: {

@@ -1,33 +1,23 @@
-import { termCodeLabel } from "~/lib/display";
+import type { StatusMeaning } from "~/lib/status-meaning";
+import { termCodeLabel, formatDateShort, formatDeadline } from "~/lib/display";
 import { labWeeks, utcDayMs } from "~/lib/lab-weeks.shared";
 import type { PartnerStage } from "./partner-application";
 
 const TZ = "America/New_York";
 
 export function formatDay(iso: string | Date): string {
-  return new Date(iso).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: TZ,
-  });
+  return formatDateShort(iso, TZ);
 }
 
 // A value at exactly 00:00 UTC is a calendar day (milestone and term dates), not an instant.
 export function formatShortDay(iso: string | Date): string {
   const d = new Date(iso);
   const calendarDay = d.getTime() % 86_400_000 === 0;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: calendarDay ? "UTC" : TZ });
+  return formatDateShort(d, calendarDay ? "UTC" : TZ);
 }
 
 export function formatMeetingWhen(iso: string | Date): string {
-  const d = new Date(iso);
-  const day = d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: TZ });
-  const time = d
-    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ })
-    .replace(" AM", " am")
-    .replace(" PM", " pm");
-  return `${day}, ${time}`;
+  return formatDeadline(iso);
 }
 
 export function formatCents(cents: number): string {
@@ -60,7 +50,7 @@ export function applicationStatusPhrase(a: ApplicationStatusInput): string {
     case "Interview":
       return "Meeting being arranged";
     case "Deciding":
-      return "Under review";
+      return "In review";
     case "Accepted":
       return "Accepted";
     default:
@@ -116,7 +106,7 @@ export function sowAgreementLabel(
   editedSinceApproval: boolean,
 ): string | null {
   if (sowState === "Draft") return null;
-  if (sowState === "Shared") return "Ready for review";
+  if (sowState === "Shared") return "In review";
   return editedSinceApproval ? "Changed since approval" : "Approved";
 }
 
@@ -129,11 +119,11 @@ export function milestoneLine(
   return `Next: ${milestone.title} on ${formatShortDay(new Date(milestone.startsOn))}`;
 }
 
-export const STAGE_TONE: Record<PartnerStage, "neutral" | "accent" | "success" | "danger"> = {
-  Backlog: "neutral",
-  New: "neutral",
-  Interview: "accent",
-  Deciding: "accent",
-  Accepted: "success",
-  Rejected: "danger",
+export const STAGE_TONE: Record<PartnerStage, StatusMeaning> = {
+  Backlog: "unset",
+  New: "active",
+  Interview: "queued",
+  Deciding: "waiting",
+  Accepted: "done",
+  Rejected: "stopped",
 };

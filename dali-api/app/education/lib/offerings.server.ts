@@ -2,6 +2,7 @@ import { isUploadedCover } from "~/education/lib/offering-cover.server";
 import { prisma } from "~/lib/db.server";
 import { termCodeOnOrAfter, termWindows, type TermWindow } from "~/lib/terms";
 import { currentTerm, isCore } from "~/lib/roles";
+import { isForeignKeyViolation } from "~/lib/prisma-errors";
 import { afterCommit, emit, emitMany, memberActor, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { emitOfferingUpdated, emitSessionUpdated } from "~/lib/offering-events.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
@@ -189,14 +190,14 @@ export async function listTeaching(userId: string) {
   if (offerings.length === 0) return [];
   const pastSessions = await prisma.educationSession.findMany({
     where: { offeringId: { in: offerings.map((o) => o.id) }, datetime: { lt: new Date() } },
-    select: { offeringId: true, sequence: true, _count: { select: { attendances: true } } },
+    select: { id: true, offeringId: true, sequence: true, _count: { select: { attendances: true } } },
     orderBy: { sequence: "asc" },
   });
   const pastCount = new Map<string, number>();
-  const unmarked = new Map<string, number>();
+  const unmarked = new Map<string, { id: string; sequence: number }>();
   for (const s of pastSessions) {
     pastCount.set(s.offeringId, (pastCount.get(s.offeringId) ?? 0) + 1);
-    if (s._count.attendances === 0 && !unmarked.has(s.offeringId)) unmarked.set(s.offeringId, s.sequence);
+    if (s._count.attendances === 0 && !unmarked.has(s.offeringId)) unmarked.set(s.offeringId, { id: s.id, sequence: s.sequence });
   }
   return offerings.map((o) => ({
     ...o,
@@ -446,8 +447,11 @@ const bad = (error: string, status = 400): ActionResult => ({ error, status });
 // is a lab-local wall time, so anchor it to APPLICATION_TZ (ET) rather than the
 // host zone (UTC on Fly). Displays already render in the viewer's zone, so this
 // makes the round trip match what the instructor typed.
+const DATE_TEXT = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:Z|[+-]\d{2}:?\d{2})?)?$/i;
+
 function parseDate(value: FormDataEntryValue | null): Date | null {
-  return zonedDateTimeLocalToUtc(typeof value === "string" ? value : null, APPLICATION_TZ);
+  if (typeof value !== "string" || !DATE_TEXT.test(value.trim())) return null;
+  return zonedDateTimeLocalToUtc(value, APPLICATION_TZ);
 }
 
 function validateRegistrationWindow(o: {
@@ -724,7 +728,7 @@ export async function runOfferingAction(
         registrationOpensAt,
         registrationClosesAt,
         requiresReview: formData.get("requiresReview") === "true",
-        calendarEmail: String(formData.get("calendarEmail") ?? "").trim() || null,
+        ...(formData.has("calendarEmail") ? { calendarEmail: String(formData.get("calendarEmail")).trim() || null } : {}),
         ...completionRule,
       };
       await withEvents(async (db) => {
@@ -768,11 +772,30 @@ export async function runOfferingAction(
       return { ok: true, id: offeringId };
     }
 
+    case "close-sign-up": {
+      const now = new Date();
+      if (offering.status !== "Published" || offering.registrationOpensAt >= now)
+        return bad("Sign-up isn't open");
+      if (offering.registrationClosesAt <= now) return { ok: true, id: offeringId };
+      await withEvents(async (db) => {
+        await db.educationOffering.update({ where: { id: offeringId }, data: { registrationClosesAt: now } });
+        await emitOfferingUpdated(db, { offeringId, fields: ["registrationClosesAt"], actorId, request });
+      });
+      return { ok: true, id: offeringId };
+    }
+
     case "delete-offering": {
       if (!(await isCore(actorId))) return bad("Core only", 403);
       if (offering.status !== "Draft")
-        return bad("Only Draft offerings can be deleted — archive instead");
-      await withEvents(async (db) => {
+        return bad("Only a draft can be deleted");
+      const inUse = bad("This course has sign-ups, announcements or attendance, so it can't be deleted.");
+      const [applied, announced, attended] = await Promise.all([
+        prisma.educationApplication.count({ where: { offeringId } }),
+        prisma.educationAnnouncement.count({ where: { offeringId } }),
+        prisma.educationAttendance.count({ where: { session: { offeringId } } }),
+      ]);
+      if (applied + announced + attended > 0) return inUse;
+      const deleted = await withEvents(async (db) => {
         await db.instructorAssignment.deleteMany({ where: { offeringId } });
         const invited = await db.educationSession.findMany({
           where: { offeringId, inviteEventId: { not: null } },
@@ -789,8 +812,12 @@ export async function runOfferingAction(
           request,
           auditMetadata: { title: offering.title },
         });
+        return true;
+      }).catch((err) => {
+        if (isForeignKeyViolation(err)) return false;
+        throw err;
       });
-      return { ok: true };
+      return deleted ? { ok: true } : inUse;
     }
 
     case "add-session": {
@@ -1109,7 +1136,7 @@ export async function runOfferingAction(
       // peopleByNetId returns null on 404 and throws on transport errors.
       const person = await peopleByNetId(netId).catch(() => undefined);
       if (person === undefined)
-        return bad("Couldn't reach the Dartmouth directory — try again", 502);
+        return bad("Couldn't reach the Dartmouth directory. Try again.", 502);
       if (person === null)
         return bad(`No Dartmouth account found for NetID "${netId}"`, 404);
 

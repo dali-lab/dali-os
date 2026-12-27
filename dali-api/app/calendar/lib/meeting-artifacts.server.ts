@@ -1,8 +1,8 @@
+import { APPLICATION_TZ, formatDateShortInZone } from "~/lib/timezone";
 import { prisma } from "~/lib/db.server";
 import { emitPageMoved } from "~/drive/lib/page-moved.server";
 import { patchScheduledMeeting, recordNoteAttached, recordWhiteboardAttached } from "~/calendar/lib/meeting-events.server";
 import { withEvents } from "~/lib/events/emit.server";
-import { formatDateShort } from "~/lib/display";
 import {
   createProjectPage,
   createLabMeetingPage,
@@ -105,7 +105,7 @@ export async function buildMeetingArtifactPage(
   },
 ): Promise<BuiltArtifactPage> {
   const noteDate = input.startDate ?? new Date();
-  const dateLabel = formatDateShort(noteDate);
+  const dateLabel = formatDateShortInZone(noteDate, APPLICATION_TZ);
   const isBoard = input.artifact === "whiteboard";
   const occurrenceStart = input.occurrenceStart ?? noteDate;
   if (!isBoard && input.notebookId) {
@@ -314,7 +314,7 @@ export async function resolveNotebookChoice(
       await resolveArtifactFiling(
         { ...filingBySpace(filingFor(choice.title), choice.space), labAudience: choice.audience },
         false,
-        formatDateShort(new Date()),
+        formatDateShortInZone(new Date(), APPLICATION_TZ),
       )
     ).dest;
   const created = await createNotebook({
@@ -848,7 +848,7 @@ async function refileMeetingArtifactToProject(input: {
   authorId: string;
   startDate: Date | null;
 }): Promise<string | null> {
-  const dateLabel = formatDateShort(input.startDate ?? new Date());
+  const dateLabel = formatDateShortInZone(input.startDate ?? new Date(), APPLICATION_TZ);
   const noun = input.isBoard ? "whiteboard" : "meeting note";
   const { folderId: parentPageId } = await resolveFilingFolder(projectSlot(input.projectId), input.authorId);
   let title: string;

@@ -22,7 +22,7 @@ function SkillsGrid({ value }: { value: string }) {
       {ratings.map(([skill, rating]) => (
         <div key={skill} className="flex items-center justify-between gap-2">
           <span className="truncate text-sm text-foreground">{skill}</span>
-          <span className="w-8 shrink-0 rounded border border-border bg-card py-0.5 text-center text-sm font-semibold text-foreground">
+          <span className="w-8 shrink-0 rounded-md border border-border bg-card py-0.5 text-center text-sm font-semibold text-foreground">
             {rating}
           </span>
         </div>
@@ -31,7 +31,7 @@ function SkillsGrid({ value }: { value: string }) {
   );
 }
 
-const LINK = "break-all text-os-accent underline-offset-2 hover:underline";
+const LINK = "break-all text-os-accent-ink underline-offset-2 hover:underline";
 
 export function AnswerValue({ value, files, kind }: AnswerValueProps) {
   if (files?.length) {
@@ -47,12 +47,12 @@ export function AnswerValue({ value, files, kind }: AnswerValueProps) {
               rel="noreferrer"
               className={`inline-flex items-center gap-1.5 ${LINK}`}
             >
-              <FileText className="size-4 shrink-0" aria-hidden />
+              <FileText className="size-icon shrink-0" aria-hidden />
               {file.name}
             </a>
           ) : (
             <span key={file.key} className="inline-flex items-center gap-1.5 text-foreground">
-              <FileText className="size-4 shrink-0 text-os-accent" aria-hidden />
+              <FileText className="size-icon shrink-0 text-os-accent-ink" aria-hidden />
               {file.name}
             </span>
           );

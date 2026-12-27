@@ -34,7 +34,7 @@ export function SlideThumbnail({
           aria-label={`Slide ${index + 1}${slide.title.trim() ? `: ${slide.title}` : ""}`}
           className={cn(
             "min-w-0 flex-1 overflow-hidden rounded-lg ring-2 transition-shadow",
-            active ? "ring-os-accent-ink" : "ring-transparent hover:ring-os-container",
+            active ? "ring-os-accent-ink" : "ring-transparent hover:ring-border",
           )}
         >
           <SlideCanvas slide={slide} className="pointer-events-none" />

@@ -22,7 +22,7 @@ export function buildPartnerNav(orgGroups: OrgGroup[]): PortalNavItem[] {
     })),
   );
   return [
-    { label: "Home", href: "/partner", icon: Home },
+    { label: "Home", href: "/partner", icon: Home, matches: ["/partner/apply", "/partner/applications", "/partner/survey"] },
     { label: "Documents", href: "/partner/documents", icon: FileText },
     ...projectRows,
   ];

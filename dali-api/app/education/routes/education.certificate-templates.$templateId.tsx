@@ -1,3 +1,5 @@
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useFetcher, type ShouldRevalidateFunctionArgs } from "react-router";
 import { useState } from "react";
 import { requireAuth, forbidden } from "~/lib/auth";
@@ -18,7 +20,15 @@ import { useDialog } from "~/components/ui/dialog";
 // Route types aren't generated until the route is registered in routes.ts, so
 // we use loose arg types here rather than importing from ./+types/...
 
-export const meta = () => [{ title: "Edit Certificate Template · DALI OS" }];
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.offerings,
+    LISTS.certificateTemplates,
+    { label: (data as { template?: { name?: string } }).template?.name || "Template" },
+  ],
+};
+
+export const meta = () => [{ title: "Edit certificate template · DALI OS" }];
 
 export async function loader({
   request,
@@ -35,9 +45,7 @@ export async function loader({
   if (!t) throw new Response("Not found", { status: 404 });
 
   const background = await getCertificateTemplateBackground(t.backgroundFileId);
-  if (!background) throw new Response("Not found", { status: 404 });
-
-  return { template: t, ...background };
+  return { template: t, ...(background ?? { bgUrl: null, bgIssue: "missing" as const }) };
 }
 
 export function shouldRevalidate({ formData, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
@@ -110,11 +118,11 @@ export default function CertificateTemplateEditorRoute() {
   }
 
   return (
-    <div className="flex flex-col gap-6 px-4 py-6 max-w-5xl mx-auto">
+    <div className="flex flex-col gap-6">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <h1 className="text-xl font-semibold text-foreground">{name}</h1>
-        <Button type="button" variant="ghost" size="sm" onClick={handleRename}>
+        <PageTitle>{name}</PageTitle>
+        <Button type="button" variant="ghost" onClick={handleRename}>
           Rename
         </Button>
         {renameFetcher.data && "error" in renameFetcher.data && (

@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { meetingPlaceLabel, meetingSubtitle } from "./meeting-strip-model";
+
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
 describe("meeting strip model", () => {
   it("prefers room names over free-text location", () => {

@@ -4,6 +4,8 @@ vi.mock("~/lib/db.server", () => ({
   prisma: {
     page: { findMany: vi.fn(), findUnique: vi.fn(), groupBy: vi.fn() },
     projectFile: { findMany: vi.fn(), findUnique: vi.fn(), groupBy: vi.fn() },
+    project: { findMany: vi.fn() },
+    educationOffering: { findMany: vi.fn() },
   },
 }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccessBulk: vi.fn() }));
@@ -48,6 +50,8 @@ import {
 const db = prisma as unknown as {
   page: Record<"findMany" | "findUnique" | "groupBy", ReturnType<typeof vi.fn>>;
   projectFile: Record<"findMany" | "findUnique" | "groupBy", ReturnType<typeof vi.fn>>;
+  project: Record<"findMany", ReturnType<typeof vi.fn>>;
+  educationOffering: Record<"findMany", ReturnType<typeof vi.fn>>;
 };
 
 const AT = new Date("2026-09-30T07:20:00.000Z");
@@ -88,6 +92,8 @@ beforeEach(() => {
   db.page.groupBy.mockResolvedValue([]);
   db.projectFile.findMany.mockResolvedValue([]);
   db.projectFile.groupBy.mockResolvedValue([]);
+  db.project.findMany.mockResolvedValue([]);
+  db.educationOffering.findMany.mockResolvedValue([]);
   accessFor({});
   vi.mocked(canEditFile).mockResolvedValue(true);
   vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
@@ -99,6 +105,18 @@ beforeEach(() => {
 const list = (args: Partial<Parameters<typeof listTrash>[0]> = {}) => listTrash({ userId: "u1", ...args });
 
 describe("listTrash: what is listed", () => {
+  it("names the project or course each item was in", async () => {
+    db.page.findMany.mockResolvedValueOnce([
+      page("plan", { workspaceType: "Project", workspaceId: "p1" }),
+      page("sheet", { workspaceType: "EducationOffering", workspaceId: "o1" }),
+      page("note"),
+    ]);
+    db.project.findMany.mockResolvedValue([{ id: "p1", name: "Bike Share" }]);
+    db.educationOffering.findMany.mockResolvedValue([{ id: "o1", title: "Intro to Design" }]);
+    const names = Object.fromEntries((await list()).items.map((i) => [i.id, i.driveName]));
+    expect(names).toEqual({ plan: "Bike Share", sheet: "Intro to Design", note: undefined });
+  });
+
   it("lists only what the viewer can edit, looking past the archive", async () => {
     db.page.findMany.mockResolvedValueOnce([page("mine"), page("view-only")]);
     accessFor({ "view-only": VIEW_ONLY });

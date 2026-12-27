@@ -1,6 +1,5 @@
-import { Eye, X } from "lucide-react";
 import type { Question } from "~/types";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalHeader } from "~/components/Modal";
 import { MemberFormCard, MemberFormFillView } from "~/forms/components/MemberFormFillView";
 import { modalCardClass } from "~/components/os-chrome";
 
@@ -31,27 +30,21 @@ export function FormPreviewModal({
     <Modal
       open
       onClose={onClose}
+      isDirty={false}
       labelledBy={headingId}
-      containerClassName={modalCardClass("max-w-2xl mx-4 max-h-[90vh]")}
+      containerClassName={modalCardClass("large", "max-h-[90vh]")}
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-os-accent text-os-on-accent px-5 py-3 rounded-t-2xl">
-        <div id={headingId} className="flex items-center gap-2 text-sm font-medium">
-          <Eye className="w-4 h-4 flex-shrink-0" />
-          Preview of what respondents will see once published
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close preview"
-          className="text-os-bg/80 hover:text-os-bg rounded p-1 hover:bg-os-bg/10 flex-shrink-0"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
+      <ModalHeader
+        titleId={headingId}
+        title="Preview"
+        subtitle="What people see once this is published."
+        onClose={onClose}
+        closeLabel="Close preview"
+      />
 
       <div className="p-4 sm:p-8">
         {questions.length === 0 ? (
-          <p className="text-sm text-muted-foreground/70 italic">No questions yet.</p>
+          <p className="text-sm text-muted-foreground">No questions yet.</p>
         ) : (
           <MemberFormCard flush>
             <MemberFormFillView

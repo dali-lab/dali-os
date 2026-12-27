@@ -6,7 +6,7 @@ import { releaseSlot } from "~/hiring/lib/email-variables";
 import { FIRST_INTERVIEW_ROUND_ID, findInterviewRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { applicantGroup } from "~/hiring/lib/applicant-groups.server";
-import { releaseDecision } from "~/hiring/lib/decisions.server";
+import { AlreadyReleasedError, closedToDecisionsReason, DecisionReplacedError, releaseDecision } from "~/hiring/lib/decisions.server";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 import {
   credentialTokensProblem,
@@ -48,6 +48,7 @@ export async function action({ request, params }: Route.ActionArgs) {
             },
           },
           startTerm: { select: { code: true } },
+          statusUpdates: { select: { newStatus: true, createdAt: true } },
           applicationCycle: {
             select: {
               applicants: true,
@@ -78,18 +79,14 @@ export async function action({ request, params }: Route.ActionArgs) {
           { status: 409 }
         );
   }
-  if (domainApp.closureReason === "WithdrawnByApplicant") {
-    return Response.json(
-      { error: "The applicant withdrew from this domain, so there's no decision to release." },
-      { status: 409 },
-    );
-  }
+  const closed = closedToDecisionsReason(domainApp);
+  if (closed) return Response.json({ error: closed }, { status: 409 });
 
   // Resolve the target Domain via the direct relation (always set).
   const targetDomain = domainApp.domain ?? null;
   if (!targetDomain) {
     return Response.json(
-      { error: "Domain application has no linked domain — cannot release." },
+      { error: "Domain application has no linked domain, so it can't be released." },
       { status: 409 },
     );
   }
@@ -145,17 +142,29 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   const dateVars = decisionEmailVars(decision.type, emailDates);
 
-  const released = await releaseDecision({
-    decision,
-    domainApp,
-    targetDomain,
-    config,
-    slot,
-    binding,
-    dateVars,
-    actorId: auth.user.sub,
-    request,
-  });
-
-  return Response.json(released, { status: 201 });
+  try {
+    const released = await releaseDecision({
+      decision,
+      domainApp,
+      targetDomain,
+      config,
+      slot,
+      binding,
+      dateVars,
+      actorId: auth.user.sub,
+      request,
+    });
+    return Response.json(released, { status: 201 });
+  } catch (err) {
+    if (err instanceof AlreadyReleasedError) {
+      return Response.json(
+        { error: "This decision has already been released.", alreadyReleased: true },
+        { status: 409 },
+      );
+    }
+    if (err instanceof DecisionReplacedError) {
+      return Response.json({ error: err.message }, { status: 409 });
+    }
+    throw err;
+  }
 }

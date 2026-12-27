@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { applicationState } from "./application-pipeline-filter";
 import {
   domainApplicationStatusInclude,
   inferDomainApplicationStatus,
@@ -22,21 +23,6 @@ export type HiringHistoryEntry = {
   domains: { id: string; domainName: string; status: DomainApplicationStatus }[];
 };
 
-type StatusUpdate = { newStatus: string; createdAt: Date };
-
-/**
- * An application's overall status from its update log. Withdrawn always follows
- * Submitted, so the newest entry wins over "has ever been submitted".
- */
-export function overallApplicationStatus(
-  updates: StatusUpdate[],
-): HiringHistoryEntry["applicationStatus"] {
-  const latest = updates
-    .slice()
-    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]?.newStatus;
-  if (latest === "Withdrawn") return "Withdrawn";
-  return updates.some((u) => u.newStatus === "Submitted") ? "Submitted" : "Draft";
-}
 
 export async function listMyHiringApplications(
   userId: string,
@@ -74,7 +60,7 @@ export async function listMyHiringApplications(
       id: a.id,
       cycleId: a.applicationCycle.id,
       cycleName: a.applicationCycle.name,
-      applicationStatus: overallApplicationStatus(a.statusUpdates),
+      applicationStatus: applicationState(a.statusUpdates),
       submittedAt: submitted?.createdAt ?? null,
       applicationType: a.applicationType,
       domains: a.domainApplications.map((da) => ({

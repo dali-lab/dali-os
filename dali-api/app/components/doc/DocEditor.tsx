@@ -1,3 +1,4 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 // THE app editor — SSR-safe public entry point.
 //
 // ── How to use (Wave-2 surfaces): import { DocEditor } from "~/components/doc"
@@ -30,9 +31,7 @@ const DocEditorImpl = lazy(() => import("./DocEditorImpl"));
 export function DocEditorFallback({ className }: { className?: string }) {
   return (
     <div className={className}>
-      <div className="min-h-[6rem] px-3 py-2 text-sm italic text-muted-foreground">
-        Loading editor…
-      </div>
+      <SkeletonText lines={3} label="Loading editor" className="min-h-[6rem] px-3 py-3" />
     </div>
   );
 }

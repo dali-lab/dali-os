@@ -8,6 +8,7 @@ import { defaultEpicSpan, loadBoardSprintContext } from "../lib/task-sprint.serv
 
 type Body = {
   title: string;
+  description?: string | null;
   startsAt?: string | null;
   endsAt?: string | null;
 };
@@ -16,6 +17,7 @@ function isBody(x: unknown): x is Body {
   if (!x || typeof x !== "object") return false;
   const o = x as Record<string, unknown>;
   if (typeof o.title !== "string") return false;
+  if (o.description != null && typeof o.description !== "string") return false;
   if (o.startsAt != null && typeof o.startsAt !== "string") return false;
   if (o.endsAt != null && typeof o.endsAt !== "string") return false;
   return true;
@@ -83,6 +85,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     projectId: params.id,
     fields: {
       title,
+      description: body.description?.trim() || null,
       startsAt: startsAt ?? span?.startsAt ?? null,
       endsAt: endsAt ?? span?.endsAt ?? null,
       ownerId,

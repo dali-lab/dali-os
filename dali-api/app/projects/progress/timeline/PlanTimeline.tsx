@@ -1,4 +1,5 @@
 import {
+  startTransition,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -40,10 +41,9 @@ import { MilestoneChip } from "./MilestoneChip";
 import { carryLabel, isUnscheduled, type TimelineMilestone, type TimelineRow } from "./sources";
 import { TONE_EDGE, TONE_FILL, TONE_INK } from "./tones";
 import { EmptyState, type EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { movedOrder, type PlanKind } from "./actions";
 import { NameField } from "./NameField";
-import { NewStoryRow } from "./NewStoryRow";
-import { storyTargetEpic } from "./planning";
 import {
   PlanRowMenuItems,
   deleteCounts,
@@ -59,8 +59,6 @@ export type TimelinePlanning = {
   tasks: PlanTaskRef[];
   emptyTitle: string;
   emptyBody: string;
-  request: { kind: "epic" | "story"; nonce: number } | null;
-  onRequestHandled: () => void;
   onCreateEpic: (title: string) => Promise<boolean>;
   onCreateStory: (epicId: string, title: string) => Promise<boolean>;
   onRename: (kind: PlanKind, id: string, title: string) => void;
@@ -75,7 +73,10 @@ export type TimelinePlanning = {
 
 export const NEW_EPIC_HINT = "Press Enter to add it. It starts this sprint and runs for two sprints.";
 
-type Line = { type: "row"; row: TimelineRow; epic: TimelineRow | null } | { type: "add-story"; epicId: string } | { type: "pick-story" } | { type: "group"; label: string };
+const INLINE_ADD =
+  "flex items-center gap-1.5 rounded-lg px-1 py-1 text-xs text-muted-foreground hover:text-foreground touch:min-h-[40px]";
+
+type Line = { type: "row"; row: TimelineRow; epic: TimelineRow | null } | { type: "add-story"; epicId: string } | { type: "group"; label: string };
 
 export type TimelineOverrun = {
   weeksOver: number;
@@ -102,11 +103,14 @@ export type PlanTimelineProps = {
   columnHover: (column: TimelineColumn) => HoverModel;
   onOpen?: (kind: TimelineRow["kind"], id: string) => void;
   onColumnClick?: (column: TimelineColumn) => void;
-  onReschedule?: (id: string, span: Span) => void;
+  /** Resolves once the new dates are saved and loaded, or refused. */
+  onReschedule?: (id: string, span: Span, edge: "start" | "end") => Promise<void>;
   onToggleCheck?: (itemId: string, done: boolean) => void;
   onAddStory?: (epicId: string) => void;
   emptyText: string;
   emptyArt?: EmptyStateArt;
+  /** Set when there are epics and filters could be hiding them. */
+  onClearFilters?: () => void;
   measuredWidth?: number;
   planning?: TimelinePlanning;
   groupUnscheduled?: boolean;
@@ -119,27 +123,26 @@ export type PlanTimelineProps = {
 };
 
 const ROW_H = 60;
-const STORY_ROW_H = 46;
+const STORY_ROW_H = 44;
 const BAR_H = 36;
 const STORY_BAR_H = 28;
-const MILESTONE_LANE_H = 60;
+const MILESTONE_LANE_H = 68;
 const GROUP_H = 28;
 
 function useElementWidth(override: number | undefined) {
-  const ref = useRef<HTMLDivElement | null>(null);
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
-    const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     setWidth(el.getBoundingClientRect().width);
     const ro = new ResizeObserver((entries) => setWidth(entries[0]?.contentRect.width ?? 0));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-  return { ref, width: override ?? width };
+  }, [el]);
+  return { ref: setEl, width: override ?? width };
 }
 
-type Drag = { id: string; edge: "start" | "end"; span: Span };
+type Drag = { id: string; edge: "start" | "end"; from: Span; span: Span };
 
 export function PlanTimeline(props: PlanTimelineProps) {
   const { columns, rows, milestones, audience, selected, editable } = props;
@@ -158,6 +161,8 @@ export function PlanTimeline(props: PlanTimelineProps) {
   }, [expandAll]);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
+  const [dropped, setDropped] = useState<ReadonlyMap<string, Span>>(() => new Map());
+  const liveSpan = (id: string): Span | null => (drag?.id === id ? drag.span : (dropped.get(id) ?? null));
 
   const total = totalWeight(columns);
   const starts = useMemo(() => columnStarts(columns), [columns]);
@@ -173,7 +178,6 @@ export function PlanTimeline(props: PlanTimelineProps) {
   const planEdit = !!plan && editable && audience === "team";
   const [addingEpic, setAddingEpic] = useState(false);
   const [addingStory, setAddingStory] = useState<string | null>(null);
-  const [pickingStory, setPickingStory] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [focusNonce, setFocusNonce] = useState(0);
 
@@ -211,14 +215,12 @@ export function PlanTimeline(props: PlanTimelineProps) {
   }, [columnsKey, scrolls, gridPx, columns, todayFrac]);
 
   const firstUnscheduled = props.groupUnscheduled ? rows.findIndex(isUnscheduled) : -1;
-  const rowLines: Line[] = rows.flatMap((r, i): Line[] => [
+  const lines: Line[] = rows.flatMap((r, i): Line[] => [
     ...(i === firstUnscheduled ? [{ type: "group" as const, label: "Not scheduled" }] : []),
     { type: "row", row: r, epic: null },
     ...(isOpen(r.id) ? r.children.map((c): Line => ({ type: "row", row: c, epic: r })) : []),
-    ...(planEdit && addingStory === r.id ? [{ type: "add-story" as const, epicId: r.id }] : []),
+    ...(planEdit && (addingStory === r.id || (isOpen(r.id) && r.children.length > 0)) ? [{ type: "add-story" as const, epicId: r.id }] : []),
   ]);
-
-  const lines: Line[] = planEdit && pickingStory ? [{ type: "pick-story" }, ...rowLines] : rowLines;
 
   const blockersFor = (id: string): DependencyNode[] => {
     const node = props.dependencies?.get(id);
@@ -229,7 +231,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
     if (line.type === "group") return { h: GROUP_H, row: null };
     if (line.type !== "row") return { h: STORY_ROW_H, row: null };
     const row = line.row;
-    const live = drag?.id === row.id ? drag.span : null;
+    const live = liveSpan(row.id);
     return {
       h: row.kind === "story" ? STORY_ROW_H : ROW_H,
       row: { ...row, startMs: live?.startMs ?? row.startMs, endMs: live?.endMs ?? row.endMs },
@@ -254,15 +256,8 @@ export function PlanTimeline(props: PlanTimelineProps) {
   }
 
   function startStory(epicId: string) {
-    setPickingStory(false);
     openEpic(epicId);
     setAddingStory(epicId);
-    setFocusNonce((n) => n + 1);
-  }
-
-  function startStoryPicker() {
-    setAddingStory(null);
-    setPickingStory(true);
     setFocusNonce((n) => n + 1);
   }
 
@@ -270,23 +265,6 @@ export function PlanTimeline(props: PlanTimelineProps) {
     setAddingEpic(true);
     setFocusNonce((n) => n + 1);
   }
-
-  const answerRequest = useRef<(kind: "epic" | "story") => void>(() => {});
-  answerRequest.current = (kind) => {
-    plan?.onRequestHandled();
-    if (!planEdit) return;
-    if (kind === "story" && rows.length > 0) {
-      const target = storyTargetEpic(selected, rows, plan?.tasks ?? []);
-      if (target) startStory(target);
-      else startStoryPicker();
-    } else startEpic();
-  };
-  const requestNonce = plan?.request?.nonce;
-  const requestKind = plan?.request?.kind;
-  useEffect(() => {
-    if (requestNonce === undefined || !requestKind) return;
-    answerRequest.current(requestKind);
-  }, [requestNonce, requestKind]);
 
   function menuFor(row: TimelineRow, epic: TimelineRow | null): ReactNode {
     if (!plan) return null;
@@ -344,7 +322,8 @@ export function PlanTimeline(props: PlanTimelineProps) {
     e.stopPropagation();
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    const next = { id: row.id, edge, span: { startMs: row.startMs, endMs: row.endMs } };
+    const from = dropped.get(row.id) ?? { startMs: row.startMs, endMs: row.endMs };
+    const next = { id: row.id, edge, from, span: from };
     dragRef.current = next;
     setDrag(next);
   }
@@ -364,12 +343,31 @@ export function PlanTimeline(props: PlanTimelineProps) {
     setDrag(null);
   }
 
-  function endDrag(origin: TimelineRow) {
+  function endDrag() {
     const cur = dragRef.current;
     dragRef.current = null;
     setDrag(null);
-    if (!cur) return;
-    if (cur.span.startMs !== origin.startMs || cur.span.endMs !== origin.endMs) props.onReschedule?.(origin.id, cur.span);
+    if (!cur || !props.onReschedule) return;
+    if (cur.span.startMs === cur.from.startMs && cur.span.endMs === cur.from.endMs) return;
+    setDropped((prev) => new Map(prev).set(cur.id, cur.span));
+    void props.onReschedule(cur.id, cur.span, cur.edge).finally(() =>
+      startTransition(() =>
+        setDropped((prev) => {
+          if (prev.get(cur.id) !== cur.span) return prev;
+          const next = new Map(prev);
+          next.delete(cur.id);
+          return next;
+        }),
+      ),
+    );
+  }
+
+  if (rows.length === 0 && props.onClearFilters && !newEpicField) {
+    return (
+      <NoResults title="No epics match" onClear={props.onClearFilters}>
+        Epics show up here when their stories or tasks match the filters.
+      </NoResults>
+    );
   }
 
   if (rows.length === 0 && plan) {
@@ -381,11 +379,11 @@ export function PlanTimeline(props: PlanTimelineProps) {
           actions={
             planEdit ? (
               <>
-                <Button size="sm" onClick={startEpic}>
+                <Button onClick={startEpic}>
                   New epic
                 </Button>
                 {plan.onBringOver && (
-                  <Button size="sm" variant="secondary" onClick={plan.onBringOver}>
+                  <Button variant="secondary" onClick={plan.onBringOver}>
                     Bring over unfinished epics
                   </Button>
                 )}
@@ -427,34 +425,25 @@ export function PlanTimeline(props: PlanTimelineProps) {
         )}
         {lines.map((line) =>
           line.type === "group" ? (
-            <div key="group-unscheduled" data-group="unscheduled" style={{ height: GROUP_H }} className="flex items-end border-t border-border/60 pb-1 text-xs font-medium text-muted-foreground">
+            <div key="group-unscheduled" data-group="unscheduled" style={{ height: GROUP_H }} className="flex items-end border-t border-border pb-1 text-xs font-medium text-muted-foreground">
               {line.label}
             </div>
-          ) : line.type === "pick-story" ? (
-            <div key="pick-story" data-pick-story style={{ height: STORY_ROW_H }} className="flex items-center gap-1 pl-5 pr-1">
-              <NewStoryRow
-                key={`pick-${focusNonce}`}
-                epics={rows.map((r) => ({ id: r.id, title: r.title }))}
-                onCreate={async (epicId, title) => {
-                  const ok = await plan!.onCreateStory(epicId, title);
-                  if (ok) {
-                    openEpic(epicId);
-                    setPickingStory(false);
-                  }
-                  return ok;
-                }}
-                onClose={() => setPickingStory(false)}
-              />
-            </div>
           ) : line.type === "add-story" ? (
-            <div key={`add-${line.epicId}`} data-add-story={line.epicId} style={{ height: STORY_ROW_H }} className="flex items-center border-t border-border/60 pl-5 pr-1">
-              <NameField
-                key={`story-${focusNonce}`}
-                label="New story"
-                placeholder="Story name"
-                onSubmit={(title) => plan!.onCreateStory(line.epicId, title)}
-                onClose={() => setAddingStory(null)}
-              />
+            <div key={`add-${line.epicId}`} data-add-story={line.epicId} style={{ height: STORY_ROW_H }} className="flex items-center border-t border-border pl-5 pr-1">
+              {addingStory === line.epicId ? (
+                <NameField
+                  key={`story-${focusNonce}`}
+                  label="New story"
+                  placeholder="Story name"
+                  onSubmit={(title) => plan!.onCreateStory(line.epicId, title)}
+                  onClose={() => setAddingStory(null)}
+                />
+              ) : (
+                <button type="button" onClick={() => startStory(line.epicId)} className={INLINE_ADD}>
+                  <Plus className="size-icon-sm" aria-hidden />
+                  Add story
+                </button>
+              )}
             </div>
           ) : (
             <LabelCell
@@ -484,14 +473,14 @@ export function PlanTimeline(props: PlanTimelineProps) {
           ),
         )}
         {planEdit && (
-          <div data-new-epic style={{ height: ROW_H }} className="flex items-center gap-1 border-t border-border/60 pr-1">
+          <div data-new-epic style={{ height: ROW_H }} className="flex items-center gap-1 border-t border-border pr-1">
             {newEpicField || (
               <button
                 type="button"
                 onClick={startEpic}
-                className="flex items-center gap-1.5 rounded px-1 py-1 text-xs text-muted-foreground hover:text-foreground touch:min-h-[40px]"
+                className={INLINE_ADD}
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden />
+                <Plus className="size-icon-sm" aria-hidden />
                 New epic
               </button>
             )}
@@ -518,7 +507,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                   style={{ flexGrow: c.weight, flexBasis: 0 }}
                   className={cn(
                     "min-w-0 snap-start border-l border-border px-1 pb-1.5 pt-1 text-center text-xs",
-                    c.current ? "bg-os-accent/15 font-semibold text-foreground" : "text-muted-foreground",
+                    c.current ? "bg-os-accent-ink/15 font-semibold text-foreground" : "text-muted-foreground",
                     c.muted && "opacity-60",
                     props.onColumnClick && "cursor-pointer hover:bg-muted/40",
                   )}
@@ -556,16 +545,13 @@ export function PlanTimeline(props: PlanTimelineProps) {
 
           {lines.map((line) => {
             if (line.type === "group") {
-              return <div key="group-unscheduled" style={{ height: GROUP_H }} className="relative border-t border-border/60" />;
-            }
-            if (line.type === "pick-story") {
-              return <div key="pick-story" style={{ height: STORY_ROW_H }} className="relative" />;
+              return <div key="group-unscheduled" style={{ height: GROUP_H }} className="relative border-t border-border" />;
             }
             if (line.type === "add-story") {
-              return <div key={`add-${line.epicId}`} style={{ height: STORY_ROW_H }} className="relative border-t border-border/60" />;
+              return <div key={`add-${line.epicId}`} style={{ height: STORY_ROW_H }} className="relative border-t border-border" />;
             }
             const row = line.row;
-            const live = drag?.id === row.id ? drag.span : null;
+            const live = liveSpan(row.id);
             const startMs = live?.startMs ?? row.startMs;
             const endMs = live?.endMs ?? row.endMs;
             const placement = startMs !== null && endMs !== null ? placeBar(columns, startMs, endMs) : null;
@@ -583,7 +569,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
               .filter(Boolean)
               .join("  ");
             return (
-              <div key={row.id} data-row={row.id} style={{ height: h }} className="relative border-t border-border/60">
+              <div key={row.id} data-row={row.id} style={{ height: h }} className="relative border-t border-border">
                 {placement && (
                   <HoverCard model={row.hover}>
                     <div
@@ -614,9 +600,9 @@ export function PlanTimeline(props: PlanTimelineProps) {
                           row.tone === "done" ? TONE_INK.done : "text-foreground",
                         )}
                       >
-                        {placement.clippedStart && <ChevronLeft aria-hidden className="h-3 w-3 shrink-0" />}
+                        {placement.clippedStart && <ChevronLeft aria-hidden className="size-icon-sm shrink-0" />}
                         {!compact && barPx >= MIN_BAR_LABEL_PX && <span className="truncate">{text}</span>}
-                        {(placement.clippedEnd || carry) && <ChevronRight aria-hidden className="ml-auto h-3 w-3 shrink-0" />}
+                        {(placement.clippedEnd || carry) && <ChevronRight aria-hidden className="ml-auto size-icon-sm shrink-0" />}
                       </button>
                       {draggable && (
                         <>
@@ -624,7 +610,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                             data-handle="start"
                             onPointerDown={(e) => startDrag(e, row, "start")}
                             onPointerMove={moveDrag}
-                            onPointerUp={() => endDrag(row)}
+                            onPointerUp={endDrag}
                             onPointerCancel={cancelDrag}
                             className="absolute inset-y-0 left-0 z-[1] w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20 touch:w-4"
                           />
@@ -632,7 +618,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                             data-handle="end"
                             onPointerDown={(e) => startDrag(e, row, "end")}
                             onPointerMove={moveDrag}
-                            onPointerUp={() => endDrag(row)}
+                            onPointerUp={endDrag}
                             onPointerCancel={cancelDrag}
                             className="absolute inset-y-0 right-0 z-[1] w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20 touch:w-4"
                           />
@@ -647,12 +633,12 @@ export function PlanTimeline(props: PlanTimelineProps) {
                     actions={
                       <>
                         {overrun.onExtend && (
-                          <Button variant="secondary" size="xs" onClick={overrun.onExtend}>
+                          <Button variant="secondary" size="sm" onClick={overrun.onExtend}>
                             {overrun.extendLabel ?? "Extend"}
                           </Button>
                         )}
                         {overrun.onMarkDone && (
-                          <Button variant="secondary" size="xs" onClick={overrun.onMarkDone}>
+                          <Button variant="secondary" size="sm" onClick={overrun.onMarkDone}>
                             Mark done
                           </Button>
                         )}
@@ -668,7 +654,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                       }}
                       className="absolute top-1/2 z-[1] flex -translate-y-1/2 items-center gap-1 overflow-hidden rounded-md border border-dashed border-os-amber bg-os-amber/[0.08] px-1.5 text-xs text-os-amber"
                     >
-                      <Clock aria-hidden className="h-3 w-3 shrink-0" />
+                      <Clock aria-hidden className="size-icon-sm shrink-0" />
                       <span className="truncate">{weeksOverLabel(overrun.weeksOver)}</span>
                     </div>
                   </HoverCard>
@@ -693,7 +679,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
             >
               <defs>
                 <marker id="dep-arrow-ok" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
-                  <path d="M0 0 L9 4.5 L0 9 Z" className="fill-os-grey" />
+                  <path d="M0 0 L9 4.5 L0 9 Z" className="fill-muted-foreground" />
                 </marker>
                 <marker id="dep-arrow-conflict" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
                   <path d="M0 0 L9 4.5 L0 9 Z" className="fill-os-amber" />
@@ -706,7 +692,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                 const copy = conflict ? conflictCopy(dependent, blocker, columns) : null;
                 return (
                   <g key={a.key} data-arrow={a.state} data-blocker={a.blockerId} data-dependent={a.dependentId}>
-                    <path d={a.d} fill="none" strokeWidth={5} strokeLinejoin="round" className="stroke-os-bg" data-arrow-halo />
+                    <path d={a.d} fill="none" strokeWidth={5} strokeLinejoin="round" className="stroke-background" data-arrow-halo />
                     <path
                       d={a.d}
                       fill="none"
@@ -714,7 +700,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                       strokeLinejoin="round"
                       strokeDasharray={conflict ? "6 4" : undefined}
                       markerEnd={`url(#dep-arrow-${a.state})`}
-                      className={conflict ? "stroke-os-amber" : "stroke-os-grey"}
+                      className={conflict ? "stroke-os-amber" : "stroke-muted-foreground"}
                       data-arrow-line
                     />
                     <circle
@@ -722,7 +708,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                       cy={a.start.y}
                       r={3}
                       strokeWidth={1.5}
-                      className={cn("stroke-os-bg", conflict ? "fill-os-amber" : "fill-os-grey")}
+                      className={cn("stroke-background", conflict ? "fill-os-amber" : "fill-muted-foreground")}
                       data-arrow-start
                     />
                     {copy && (
@@ -745,8 +731,12 @@ export function PlanTimeline(props: PlanTimelineProps) {
           )}
 
           {planEdit && (
-            <div style={{ height: ROW_H }} className="relative z-[1] flex items-center border-t border-border/60 px-2 text-xs text-muted-foreground">
-              {addingEpic && NEW_EPIC_HINT}
+            <div style={{ height: ROW_H }} className="relative z-[1] flex items-center border-t border-border px-2 text-xs text-muted-foreground">
+              {addingEpic && (
+                <span className="sticky left-2" style={width > 0 ? { maxWidth: width - labelPx - 16 } : undefined}>
+                  {NEW_EPIC_HINT}
+                </span>
+              )}
             </div>
           )}
 
@@ -754,7 +744,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
             {columns.map((c, i) => (
               <span
                 key={c.key}
-                className="absolute inset-y-0 border-l border-border/50"
+                className="absolute inset-y-0 border-l border-border"
                 style={{ left: `${(starts[i]! / total) * 100}%`, width: `${(c.weight / total) * 100}%` }}
               />
             ))}
@@ -822,7 +812,7 @@ function LabelCell({
       style={{ height: nested ? STORY_ROW_H : ROW_H }}
       onKeyDown={plan ? openContextMenuFromKeyboard : undefined}
       className={cn(
-        "group/label flex items-center gap-1 border-t border-border/60 pr-1",
+        "group/label flex items-center gap-1 border-t border-border pr-1",
         nested && "pl-5",
         selected && "bg-muted/40",
       )}
@@ -833,9 +823,9 @@ function LabelCell({
           aria-label={open ? `Collapse ${row.title}` : `Expand ${row.title}`}
           aria-expanded={open}
           onClick={onToggle}
-          className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground"
+          className="shrink-0 rounded-md p-0.5 text-muted-foreground hover:text-foreground"
         >
-          {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+          {open ? <ChevronDown className="size-icon-sm" /> : <ChevronRight className="size-icon-sm" />}
         </button>
       ) : (
         <span className="w-[22px] shrink-0" />
@@ -868,17 +858,17 @@ function LabelCell({
       {plan && !compact && !plan.renaming && (
         <span className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/label:opacity-100 touch:opacity-100">
           {row.kind === "epic" && <IconButton label="Add story" icon={Plus} onClick={plan.onAddStory} />}
-          <Menu ariaLabel={`${row.title} actions`} trigger={<IconButton label="More" icon={MoreHorizontal} />}>
+          <Menu ariaLabel={`Actions for ${row.title}`} trigger={<IconButton label={`Actions for ${row.title}`} icon={MoreHorizontal} />}>
             {plan.items}
           </Menu>
         </span>
       )}
       {!plan && canEdit && row.kind === "epic" && !compact && (
-        <span className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/label:opacity-100">
+        <span className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/label:opacity-100 touch:opacity-100">
           <IconButton label="Add story" icon={Plus} onClick={() => onAddStory?.(row.id)} />
           <Menu
-            ariaLabel={`${row.title} actions`}
-            trigger={<IconButton label="More" icon={MoreHorizontal} />}
+            ariaLabel={`Actions for ${row.title}`}
+            trigger={<IconButton label={`Actions for ${row.title}`} icon={MoreHorizontal} />}
           >
             <MenuItem onSelect={onOpen}>Open epic</MenuItem>
             <MenuItem onSelect={() => onAddStory?.(row.id)}>Add story</MenuItem>
@@ -889,7 +879,7 @@ function LabelCell({
   );
   if (!plan) return cell;
   return (
-    <ContextMenu ariaLabel={`${row.title} actions`} items={plan.items}>
+    <ContextMenu ariaLabel={`Actions for ${row.title}`} items={plan.items}>
       {cell}
     </ContextMenu>
   );

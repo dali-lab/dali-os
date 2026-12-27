@@ -87,7 +87,7 @@ export function ColumnScopeRow({
   const drop = useScopeDrop(scope.id, isDragging);
 
   const audienceChip = scope.scopeAudience ? (
-    <span className="shrink-0 text-[10px] tracking-wide text-muted-foreground opacity-0 group-hover:opacity-100 focus-within:opacity-100 touch:opacity-100 transition-opacity">
+    <span className="shrink-0 text-xs text-muted-foreground opacity-0 group-hover:opacity-100 focus-within:opacity-100 touch:opacity-100 transition-opacity">
       {scope.scopeAudience}
     </span>
   ) : null;
@@ -102,11 +102,11 @@ export function ColumnScopeRow({
       onClick={(e) => { e.stopPropagation(); onClick(); }}
       className={`group flex items-center rounded-lg ${t.itemRow} ${t.row} cursor-default select-none ${
         drop.isOver
-          ? `${DROP_RING} text-os-accent`
+          ? `${DROP_RING} text-os-accent-ink`
           : isOpen
-            ? "bg-os-container text-foreground"
+            ? "bg-muted text-foreground"
             : "text-foreground hover:bg-os-hover"
-      } ${isFocused && !drop.isOver ? "ring-1 ring-inset ring-os-accent/50" : ""}`}
+      } ${isFocused && !drop.isOver ? "ring-1 ring-inset ring-os-accent-ink/50" : ""}`}
     >
       {scopeIcon(scope, "sm")}
       <span className="min-w-0 flex-1 truncate font-medium">{scopeLabel(scope)}</span>
@@ -190,13 +190,13 @@ export function ColumnItemRow({
         drop.isOver || fileDrop.over ? DROP_RING : ""
       } ${
         isSelected
-          ? "bg-os-container text-os-accent"
+          ? "bg-muted text-os-accent-ink"
           : isOpen
-            ? "bg-os-container text-foreground"
+            ? "bg-muted text-foreground"
             : besideActive
-              ? "bg-os-accent/10 text-foreground"
+              ? "bg-os-accent-ink/10 text-foreground"
               : "text-foreground hover:bg-os-hover"
-      } ${isFocused && !drop.isOver && !fileDrop.over ? "ring-1 ring-inset ring-os-accent/50" : ""}`}
+      } ${isFocused && !drop.isOver && !fileDrop.over ? "ring-1 ring-inset ring-os-accent-ink/50" : ""}`}
     >
       <ItemGlyphTip item={item} scopeId={scopeId} />
       <ItemTitle item={item} className="flex-1" />
@@ -213,7 +213,7 @@ export function ColumnItemRow({
         (item as { partnerVisible?: boolean | null }).partnerVisible && (
           <Tooltip content="Shared with partner">
             <span className="flex items-center text-accent-teal shrink-0">
-              <Handshake className="w-3.5 h-3.5" />
+              <Handshake className="size-icon-sm" />
             </span>
           </Tooltip>
         )}

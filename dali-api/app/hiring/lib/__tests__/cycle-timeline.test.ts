@@ -291,7 +291,7 @@ describe("openTimelineChange", () => {
   it("words the close confirmation for the round", () => {
     const t: Timeline = [...base, round("a", 6), round("b", 8), ph("decisions", 9)];
     const [advance, final] = delibRounds(t);
-    expect(closeSummary(advance, { Advance: ["x"] })).toBe('1 advance, 0 reject. Anyone left in "No Decision" or "Advance" gets no decision.');
-    expect(closeSummary(final, { Accept: ["x", "y"] })).toBe('2 accept, 0 waitlist, 0 reject. Anyone left in "No Decision" gets no decision.');
+    expect(closeSummary(advance, { Advance: ["x"] })).toBe('1 advance, 0 reject. Anyone left in "No decision" or "Advance" gets no decision.');
+    expect(closeSummary(final, { Accept: ["x", "y"] })).toBe('2 accept, 0 waitlist, 0 reject. Anyone left in "No decision" gets no decision.');
   });
 });

@@ -1,3 +1,6 @@
+import { SectionHeading } from "~/components/SectionHeading";
+import { PageTitle } from "~/components/PageTitle";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import {
@@ -18,7 +21,7 @@ import {
 } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import type { AnytimeTile, Paperwork, PaperworkStatus, SetupItem, TermRow, WaitingItem } from "../lib/paperwork";
 
@@ -36,20 +39,17 @@ const SETUP_ICONS: Record<SetupItem["id"], LucideIcon> = {
   onboarding: UserRound,
   desktop: Monitor,
 };
-const STATUS: Record<PaperworkStatus, { label: string; tone: PillTone }> = {
-  todo: { label: "To do", tone: "warning" },
-  open: { label: "Open", tone: "accent" },
-  done: { label: "Done", tone: "success" },
+const STATUS: Record<PaperworkStatus, { label: string; tone: StatusMeaning }> = {
+  todo: { label: "To do", tone: "queued" },
+  open: { label: "To do", tone: "queued" },
+  done: { label: "Done", tone: "done" },
 };
 
 function Section({ title, meta, children }: { title: string; meta?: string; children: ReactNode }) {
-  const { sectionShell, sectionTitle } = useOsChrome();
+  const { sectionShell } = useOsChrome();
   return (
     <section className={sectionShell} aria-label={title}>
-      <div className="flex items-baseline gap-2">
-        <h2 className={sectionTitle}>{title}</h2>
-        {meta && <span className="text-sm text-os-muted">{meta}</span>}
-      </div>
+      <SectionHeading title={title} hint={meta} />
       {children}
     </section>
   );
@@ -64,12 +64,12 @@ function Waiting({ items }: { items: WaitingItem[] }) {
           const Icon = WAITING_ICONS[item.kind];
           return (
             <li key={item.id} className={cn(panel, "flex items-center gap-4 p-4")}>
-              <Icon className="h-5 w-5 shrink-0 text-os-grey" aria-hidden />
+              <Icon className="size-icon-lg shrink-0 text-muted-foreground" aria-hidden />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-semibold text-foreground">{item.title}</span>
-                <span className="text-sm text-os-grey">{item.detail}</span>
+                <span className="text-sm text-muted-foreground">{item.detail}</span>
               </div>
-              <Link to={item.action.href} className={buttonClasses(i === 0 ? "primary" : "secondary", "sm")}>
+              <Link to={item.action.href} className={buttonClasses(i === 0 ? "primary" : "secondary")}>
                 {item.action.label}
               </Link>
             </li>
@@ -89,7 +89,7 @@ function ThisTerm({ heading, label, rows }: { heading: Paperwork["termHeading"];
       {rows.length === 0 ? (
         <div className="rounded-os-card border border-dashed border-os-container-hi p-5">
           <p className="text-sm font-semibold text-foreground">Nothing open for {heading.toLowerCase()} yet</p>
-          <p className="text-sm text-os-grey">Staffing forms and applications appear here once Core opens them.</p>
+          <p className="text-sm text-muted-foreground">Staffing forms and applications appear here once Core opens them.</p>
         </div>
       ) : (
         <ul className={cn(panel, "divide-y divide-os-well")}>
@@ -98,11 +98,11 @@ function ThisTerm({ heading, label, rows }: { heading: Paperwork["termHeading"];
             const status = STATUS[row.status];
             return (
               <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 sm:flex-nowrap">
-                <Icon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
-                <span className="min-w-0 flex-1 basis-[calc(100%-2rem)] truncate text-sm font-semibold text-foreground sm:basis-auto">{row.title}</span>
-                <span className="hidden w-44 shrink-0 text-sm text-os-grey sm:block">{row.detail}</span>
+                <Icon className="size-icon shrink-0 text-muted-foreground" aria-hidden />
+                <span className="min-w-0 flex-1 basis-[calc(100%-3rem)] truncate text-sm font-semibold text-foreground sm:basis-auto">{row.title}</span>
+                <span className="hidden w-44 shrink-0 text-sm text-muted-foreground sm:block">{row.detail}</span>
                 <span className="ml-8 shrink-0 sm:ml-0 sm:w-24">
-                  <Pill size="sm" dot={status.tone}>
+                  <Pill dot={status.tone}>
                     {status.label}
                   </Pill>
                 </span>
@@ -110,7 +110,7 @@ function ThisTerm({ heading, label, rows }: { heading: Paperwork["termHeading"];
                   to={row.action.href}
                   className={cn(
                     "ml-auto shrink-0 text-right text-sm font-semibold hover:underline sm:ml-0 sm:w-24",
-                    row.status === "done" ? "text-os-grey" : "text-os-accent",
+                    row.status === "done" ? "text-muted-foreground" : "text-os-accent-ink",
                   )}
                 >
                   {row.action.label}
@@ -134,9 +134,9 @@ function Anytime({ tiles }: { tiles: AnytimeTile[] }) {
           return (
             <li key={tile.id}>
               <Link to={tile.href} className={cn(panel, "flex h-full flex-col gap-2 p-4 transition-colors hover:bg-os-card-hover")}>
-                <Icon className="h-5 w-5 text-foreground" aria-hidden />
+                <Icon className="size-icon-lg text-foreground" aria-hidden />
                 <span className="text-sm font-semibold text-foreground">{tile.title}</span>
-                <span className="text-sm text-os-grey">{tile.detail}</span>
+                <span className="text-sm text-muted-foreground">{tile.detail}</span>
               </Link>
             </li>
           );
@@ -157,22 +157,19 @@ function SetUpOnce({ items }: { items: SetupItem[] }) {
           return (
             <li
               key={item.id}
-              className={cn(
-                "flex items-center gap-3 rounded-os-card p-4",
-                item.done ? panel : "border border-os-container",
-              )}
+              className={cn(panel, "flex items-center gap-3 p-4")}
             >
               {item.done ? (
-                <Check className="h-5 w-5 shrink-0 text-os-green" aria-label="Done" />
+                <Check className="size-icon-lg shrink-0 text-os-green" aria-label="Done" />
               ) : (
-                <Icon className="h-5 w-5 shrink-0 text-os-grey" aria-hidden />
+                <Icon className="size-icon-lg shrink-0 text-muted-foreground" aria-hidden />
               )}
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className={cn("text-sm font-semibold", item.done ? "text-os-grey" : "text-foreground")}>{item.title}</span>
-                {!item.done && <span className="text-sm text-os-grey">{item.detail}</span>}
+                <span className={cn("text-sm font-semibold", item.done ? "text-muted-foreground" : "text-foreground")}>{item.title}</span>
+                {!item.done && <span className="text-sm text-muted-foreground">{item.detail}</span>}
               </div>
               {!item.done && (
-                <Link to={item.action.href} className="text-sm font-semibold text-os-accent hover:underline">
+                <Link to={item.action.href} className="text-sm font-semibold text-os-accent-ink hover:underline">
                   {item.action.label}
                 </Link>
               )}
@@ -186,8 +183,8 @@ function SetUpOnce({ items }: { items: SetupItem[] }) {
 
 export function PaperworkPage({ data }: { data: Paperwork }) {
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
-      <h1 className="sr-only">Paperwork</h1>
+    <div className="flex max-w-reading flex-col gap-6">
+      <PageTitle hidden>Paperwork</PageTitle>
       {data.waiting.length > 0 && <Waiting items={data.waiting} />}
       <ThisTerm heading={data.termHeading} label={data.termLabel} rows={data.term} />
       {data.anytime.length > 0 && <Anytime tiles={data.anytime} />}

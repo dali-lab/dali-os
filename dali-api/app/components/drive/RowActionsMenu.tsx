@@ -13,9 +13,10 @@ import { type ReactNode } from "react";
 import { Copy, Handshake, MoreHorizontal, Pencil, Trash2, Download, FolderInput, Star, FolderOpen, Share2, SlidersHorizontal } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { Menu, Tooltip } from "~/components/ui/floating";
+import { iconButtonClass } from "~/components/ui/IconButton";
 import { entryDisabledReason, menuEntries, type MenuEntry } from "~/components/drive/item-menu";
 import { isPageFolder } from "~/components/drive/receiver-options";
-import { OpenBesideButton, OpenBesideMenuItem, ROW_ACTION_BUTTON } from "./beside";
+import { OpenBesideButton, OpenBesideMenuItem, ROW_ACTION_REVEAL } from "./beside";
 import type { RowActions } from "./row-types";
 
 // Menu.Item nodes shared by the row "⋯" dropdown and the right-click menu.
@@ -59,65 +60,65 @@ export function itemMenuItems(
   if (entries.length === 1 && canDelete) {
     return guarded(
       "delete",
-      <Menu.Item icon={<Trash2 className="h-3.5 w-3.5" />} disabled={off("delete")} onSelect={() => actions.onDelete(item)}>
+      <Menu.Item icon={<Trash2 className="size-icon-sm" />} destructive disabled={off("delete")} onSelect={() => actions.onDelete(item)}>
         Delete
       </Menu.Item>,
     );
   }
   return (
     <>
-      <Menu.Item icon={<FolderOpen className="h-3.5 w-3.5" />} onSelect={onOpen}>
+      <Menu.Item icon={<FolderOpen className="size-icon-sm" />} onSelect={onOpen}>
         Open
       </Menu.Item>
       <OpenBesideMenuItem item={item} />
       {has("download") && actions.onDownload && (
-        <Menu.Item icon={<Download className="h-3.5 w-3.5" />} onSelect={() => actions.onDownload!(item)}>
+        <Menu.Item icon={<Download className="size-icon-sm" />} onSelect={() => actions.onDownload!(item)}>
           Download
         </Menu.Item>
       )}
       {canFavorite && onToggleFavorite && (
         <Menu.Item
-          icon={<Star className={`h-3.5 w-3.5 ${item.favorited ? "fill-current text-os-accent" : ""}`} />}
+          icon={<Star className={`size-icon-sm ${item.favorited ? "fill-current text-os-accent-ink" : ""}`} />}
           onSelect={() => onToggleFavorite(item)}
         >
           {item.favorited ? "Remove from favorites" : "Add to favorites"}
         </Menu.Item>
       )}
       {canShare && (
-        <Menu.Item icon={<Share2 className="h-3.5 w-3.5" />} onSelect={() => actions.onShare!(item)}>
+        <Menu.Item icon={<Share2 className="size-icon-sm" />} onSelect={() => actions.onShare!(item)}>
           Share…
         </Menu.Item>
       )}
       {canTogglePartner && (
         <Menu.Item
-          icon={<Handshake className={`h-3.5 w-3.5 ${itemPartnerVisible ? "text-accent-teal" : ""}`} />}
+          icon={<Handshake className={`size-icon-sm ${itemPartnerVisible ? "text-accent-teal" : ""}`} />}
           onSelect={() => onTogglePartnerVisible!(item, !itemPartnerVisible)}
         >
           {itemPartnerVisible ? "Stop sharing with partner" : "Share with partner"}
         </Menu.Item>
       )}
       {item.type === "folder" && isPageFolder(item) && actions.onFolderSettings && actions.canFolderSettings?.(item) && (
-        <Menu.Item icon={<SlidersHorizontal className="h-3.5 w-3.5" />} onSelect={() => actions.onFolderSettings!(item)}>
+        <Menu.Item icon={<SlidersHorizontal className="size-icon-sm" />} onSelect={() => actions.onFolderSettings!(item)}>
           Folder settings…
         </Menu.Item>
       )}
       {(canRename || canMove || canCopy) && <Menu.Separator />}
       {canCopy && (
-        <Menu.Item icon={<Copy className="h-3.5 w-3.5" />} onSelect={() => actions.onRequestCopy!(item)}>
+        <Menu.Item icon={<Copy className="size-icon-sm" />} onSelect={() => actions.onRequestCopy!(item)}>
           Copy to…
         </Menu.Item>
       )}
       {canRename &&
         guarded(
           "rename",
-          <Menu.Item icon={<Pencil className="h-3.5 w-3.5" />} disabled={off("rename")} onSelect={() => setTimeout(() => actions.onRename(item), 0)}>
+          <Menu.Item icon={<Pencil className="size-icon-sm" />} disabled={off("rename")} onSelect={() => setTimeout(() => actions.onRename(item), 0)}>
             Rename
           </Menu.Item>,
         )}
       {canMove &&
         guarded(
           "move",
-          <Menu.Item icon={<FolderInput className="h-3.5 w-3.5" />} disabled={off("move")} onSelect={() => actions.onRequestMove(item)}>
+          <Menu.Item icon={<FolderInput className="size-icon-sm" />} disabled={off("move")} onSelect={() => actions.onRequestMove(item)}>
             Move to…
           </Menu.Item>,
         )}
@@ -126,7 +127,7 @@ export function itemMenuItems(
           <Menu.Separator />
           {guarded(
             "delete",
-            <Menu.Item icon={<Trash2 className="h-3.5 w-3.5" />} disabled={off("delete")} onSelect={() => actions.onDelete(item)}>
+            <Menu.Item icon={<Trash2 className="size-icon-sm" />} destructive disabled={off("delete")} onSelect={() => actions.onDelete(item)}>
               Delete
             </Menu.Item>,
           )}
@@ -162,9 +163,9 @@ export function RowActionsMenu({
           data-testid={`drive-item-actions-${item.id}`}
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
-          className={ROW_ACTION_BUTTON}
+          className={iconButtonClass("sm", ROW_ACTION_REVEAL)}
         >
-          <MoreHorizontal className="h-4 w-4" />
+          <MoreHorizontal className="size-icon" />
         </button>
       }
     >

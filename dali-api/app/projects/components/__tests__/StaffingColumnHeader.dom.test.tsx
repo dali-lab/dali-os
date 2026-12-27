@@ -4,7 +4,7 @@ import { renderDom, click } from "~/test-utils/render";
 import type { FinalizeStatus } from "../../lib/staffing-board";
 import { ProjectFinalizeRow } from "../StaffingColumnHeader";
 
-const open: FinalizeStatus = { label: "Not finalized", dot: "neutral", blocked: null, due: true, finalized: false };
+const open: FinalizeStatus = { label: "Not finalized", dot: "unset", blocked: null, due: true, finalized: false };
 const byLabel = (label: string) => document.body.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 
 describe("ProjectFinalizeRow", () => {
@@ -33,7 +33,7 @@ describe("ProjectFinalizeRow", () => {
     renderDom(
       <ProjectFinalizeRow
         projectName="Atlas"
-        status={{ ...open, label: "Finalized", dot: "success", finalized: true }}
+        status={{ ...open, label: "Finalized", dot: "done", finalized: true }}
         onFinalize={onFinalize}
       />,
     );

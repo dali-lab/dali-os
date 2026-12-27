@@ -97,7 +97,7 @@ export type PartnerCardSort = (typeof CARD_SORTS)[number];
 export const CARD_SORT_LABELS: Record<PartnerCardSort, string> = {
   manual: "Manual",
   "next-step": "Next step",
-  "last-contact": "Last contact",
+  "last-contact": "Last activity",
   fee: "Fee",
 };
 
@@ -203,7 +203,7 @@ export const DEFAULT_FILTERS: PartnerFilters = {
   showRejectedPastTerms: false,
 };
 
-/** Board display options, edited in Partner settings and kept in the URL. */
+/** Board display options, changed from the Display button and kept in the URL. */
 export type PartnerBoardPrefs = {
   sort: PartnerCardSort;
   showPaused: boolean;
@@ -252,16 +252,41 @@ export function partnerFiltersFromColumns(
   };
 }
 
+type CardFilterOptions = { staleDays: number; currentTermStartIso: string | null; now?: Date };
+
+function isRejectedInPastTerm(card: PartnerCardModel, currentTermStartIso: string | null): boolean {
+  return (
+    card.stage === "Rejected" &&
+    currentTermStartIso !== null &&
+    new Date(card.lastActivityAt).getTime() < new Date(currentTermStartIso).getTime()
+  );
+}
+
+/** The cards that match the search and filters: how many show, how many the display options hide, and each kind they can hide. */
+export function countPartnerCards(
+  cards: PartnerCardModel[],
+  filters: PartnerFilters,
+  query: string,
+  opts: CardFilterOptions,
+): { shown: number; hidden: number; paused: number; rejectedPastTerms: number } {
+  const matching = filterPartnerCards(cards, { ...filters, showPaused: true, showRejectedPastTerms: true }, query, opts);
+  const shown = filterPartnerCards(matching, filters, query, opts).length;
+  const now = opts.now ?? new Date();
+  return {
+    shown,
+    hidden: matching.length - shown,
+    paused: matching.filter((c) => isPaused(c.holdUntil, now)).length,
+    rejectedPastTerms: matching.filter((c) => isRejectedInPastTerm(c, opts.currentTermStartIso)).length,
+  };
+}
+
 export function filterPartnerCards<T extends PartnerCardModel>(
   cards: T[],
   filters: PartnerFilters,
   query: string,
-  opts: { staleDays: number; currentTermStartIso: string | null; now?: Date },
+  opts: CardFilterOptions,
 ): T[] {
   const now = opts.now ?? new Date();
-  const currentTermStartMs = opts.currentTermStartIso
-    ? new Date(opts.currentTermStartIso).getTime()
-    : null;
   return cards.filter((c) => {
     if (filters.terms.length && !c.targetTerms.some((t) => filters.terms.includes(t.code)))
       return false;
@@ -274,13 +299,7 @@ export function filterPartnerCards<T extends PartnerCardModel>(
     )
       return false;
     if (!filters.showPaused && isPaused(c.holdUntil, now)) return false;
-    if (
-      !filters.showRejectedPastTerms &&
-      currentTermStartMs !== null &&
-      c.stage === "Rejected" &&
-      new Date(c.lastActivityAt).getTime() < currentTermStartMs
-    )
-      return false;
+    if (!filters.showRejectedPastTerms && isRejectedInPastTerm(c, opts.currentTermStartIso)) return false;
     return partnerMatchesQuery(c, query);
   });
 }

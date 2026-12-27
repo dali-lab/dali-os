@@ -98,7 +98,7 @@ export function HubCoverStudio({
         />
       </div>
       {domainOptions && (
-        <div className="mt-4 flex flex-col gap-1.5 text-sm text-os-grey">
+        <div className="mt-4 flex flex-col gap-1.5 text-sm text-muted-foreground">
           Domain
           {firstFree ? (
             <Select value={domainId} options={domainOptions} onChange={setDomainId} ariaLabel="Domain" placeholder="Pick a domain" />

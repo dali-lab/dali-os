@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { createElement, act } from "react";
+import { createElement, act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { TimeField } from "./TimeField";
 import { isInFloatingLayer } from "./floating/outside";
@@ -38,9 +38,24 @@ function type(el: HTMLInputElement, text: string) {
   el.dispatchEvent(new Event("input", { bubbles: true }));
 }
 const list = () => document.querySelector("[data-field-popover]") as HTMLElement | null;
-const openList = () => act(() => input().focus());
+const openList = () => act(() => {
+  input().focus();
+  input().click();
+});
 
 describe("TimeField dropdown", () => {
+  it("stays closed when a dialog focuses it, and opens on a click, the down arrow or typing", () => {
+    mount(createElement(TimeField, { value: "14:00", onChange: () => {} }));
+    act(() => input().focus());
+    expect(list()).toBeNull();
+    act(() => void input().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
+    expect(list()).not.toBeNull();
+    act(() => input().blur());
+    act(() => input().focus());
+    act(() => type(input(), "3"));
+    expect(list()).not.toBeNull();
+  });
+
   it("scrolls the selected time into view on open, rather than opening on 12:00 AM", () => {
     mount(createElement(TimeField, { value: "14:00", onChange: () => {} }));
     openList();
@@ -84,5 +99,36 @@ describe("TimeField dropdown", () => {
     openList();
     act(() => input().blur());
     expect(seen).toEqual([]);
+  });
+});
+
+describe("TimeField with a time already chosen", () => {
+  function Nine() {
+    const [value, setValue] = useState("21:00");
+    return createElement(TimeField, { value, onChange: setValue });
+  }
+  const rows = () => [...list()!.querySelectorAll("button")];
+  const press = (key: string) => act(() => void input().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+
+  it("lists every time, and only the matches once someone types", () => {
+    mount(createElement(Nine));
+    openList();
+    expect(rows()).toHaveLength(96);
+    act(() => type(input(), "3"));
+    expect(new Set(rows().map((r) => r.textContent!.split(":")[0]))).toEqual(new Set(["3"]));
+    act(() => rows()[0]!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })));
+    act(() => rows()[0]?.click());
+    act(() => input().blur());
+    openList();
+    expect(rows()).toHaveLength(96);
+  });
+
+  it.each([["ArrowDown", "9:15 PM"], ["ArrowUp", "8:45 PM"]])("%s goes on from the chosen time", (key, label) => {
+    mount(createElement(Nine));
+    openList();
+    press(key);
+    expect(scrolledTo.at(-1)).toBe(label);
+    press("Enter");
+    expect(input().value).toBe(label);
   });
 });

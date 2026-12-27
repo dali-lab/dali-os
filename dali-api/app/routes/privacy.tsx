@@ -4,7 +4,7 @@ import type { Route } from "./+types/privacy";
 import { useOsShellRoot } from "~/lib/os-shell";
 
 export const meta: Route.MetaFunction = () => [
-  { title: "Privacy Policy · DALI OS" },
+  { title: "Privacy policy · DALI OS" },
 ];
 
 const LAST_UPDATED = "December 26, 2026";
@@ -12,15 +12,15 @@ const LAST_UPDATED = "December 26, 2026";
 export default function PrivacyPolicy() {
   useOsShellRoot(true);
   return (
-    <main className="os-shell min-h-screen bg-os-bg mx-auto max-w-3xl px-6 py-12 text-foreground">
-      <h1 className="font-heading text-3xl font-bold">Privacy Policy</h1>
-      <p className="mt-1 text-sm text-os-grey">
+    <main className="os-shell min-h-screen bg-background mx-auto max-w-reading px-6 py-12 text-foreground">
+      <h1 className="font-heading text-3xl font-bold">Privacy policy</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
         Last updated: {LAST_UPDATED}
       </p>
 
       <Section title="Who this applies to">
         <p>
-          DALI OS is operated by the <a href="https://dali.dartmouth.edu" className="text-accent-coral underline">DALI Lab</a> at Dartmouth College. This policy covers the data it holds about members, alumni, applicants, students, partners, and guests, across the website, apps, and Chrome extensions.
+          DALI OS is operated by the <a href="https://dali.dartmouth.edu" className="text-os-accent-ink underline">DALI Lab</a> at Dartmouth College. This policy covers the data it holds about members, alumni, applicants, students, partners, and guests, across the website, apps, and Chrome extensions.
         </p>
       </Section>
 
@@ -89,7 +89,7 @@ export default function PrivacyPolicy() {
           OAuth tokens are encrypted with AES-256-GCM before being saved, and the key is kept outside the database. Disconnecting an account deletes its token.
         </p>
         <p>
-          Our use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" className="text-accent-coral underline">Google API Services User Data Policy</a>, including the Limited Use requirements.
+          Our use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" className="text-os-accent-ink underline">Google API Services User Data Policy</a>, including the Limited Use requirements.
         </p>
       </Section>
 
@@ -205,7 +205,7 @@ export default function PrivacyPolicy() {
 
       <Section title="How to revoke access">
         <p>
-          Disconnect Google Calendar and connected apps under <a href="/settings/connections" className="text-accent-coral underline">Settings → Connections</a>, and inboxes from the Email tab. You can also revoke access from <a href="https://myaccount.google.com/permissions" className="text-accent-coral underline">your Google account</a>. Connections are not removed automatically when you leave the Lab.
+          Disconnect Google Calendar and connected apps under <a href="/settings/connections" className="text-os-accent-ink underline">Settings → Connections</a>, and inboxes from the Email tab. You can also revoke access from <a href="https://myaccount.google.com/permissions" className="text-os-accent-ink underline">your Google account</a>. Connections are not removed automatically when you leave the Lab.
         </p>
       </Section>
 
@@ -217,7 +217,7 @@ export default function PrivacyPolicy() {
 
       <Section title="How to request deletion">
         <p>
-          To request deletion of your data, email <a href="mailto:staff@dali.dartmouth.edu" className="text-accent-coral underline">staff@dali.dartmouth.edu</a>. We will remove identifying account information within 30 days, subject to records the Lab is required to retain for academic or administrative reasons.
+          To request deletion of your data, email <a href="mailto:staff@dali.dartmouth.edu" className="text-os-accent-ink underline">staff@dali.dartmouth.edu</a>. We will remove identifying account information within 30 days, subject to records the Lab is required to retain for academic or administrative reasons.
         </p>
       </Section>
 
@@ -235,7 +235,7 @@ export default function PrivacyPolicy() {
           Questions about this policy or how DALI OS handles your data:{" "}
           <a
             href="mailto:staff@dali.dartmouth.edu"
-            className="text-accent-coral underline"
+            className="text-os-accent-ink underline"
           >
             staff@dali.dartmouth.edu
           </a>

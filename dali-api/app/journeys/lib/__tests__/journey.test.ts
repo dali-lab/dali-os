@@ -132,11 +132,11 @@ describe("durations", () => {
   });
 
   it("describes counts with singular and plural forms, leaving out zero labs and quizzes", () => {
-    expect(describeJourney({ modules: [mod("a")] })).toBe("1 module · about 20 min");
+    expect(describeJourney({ modules: [mod("a")] })).toBe("1 module, about 20 min");
     const lab = { title: "", intro: "", files: {}, steps: [] };
     const quiz = { title: "", intro: "", passingScore: 80, questions: [] };
     expect(describeJourney({ modules: [mod("a", [], { lab, quiz }), mod("b", [], { lab })] })).toBe(
-      "2 modules · 2 labs · 1 quiz · about 40 min",
+      "2 modules, 2 labs, 1 quiz, about 40 min",
     );
   });
 });

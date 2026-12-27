@@ -12,25 +12,21 @@ export type CheckboxTone = "brand" | "os" | "success" | "warning";
 
 const CHECKED_TONE: Record<CheckboxTone, string> = {
   brand: "peer-checked:border-accent-coral peer-checked:bg-accent-coral peer-focus-visible:ring-accent-coral/40",
-  os: "peer-checked:border-os-accent peer-checked:bg-os-accent peer-focus-visible:ring-os-focus",
+  os: "peer-checked:border-os-accent-ink peer-checked:bg-os-accent peer-focus-visible:ring-ring",
   success: "peer-checked:border-os-green peer-checked:bg-os-green peer-focus-visible:ring-os-green/40",
   warning: "peer-checked:border-os-amber peer-checked:bg-os-amber peer-focus-visible:ring-os-amber/40",
 };
 
-export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "size"> {
+export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   label?: ReactNode;
   description?: ReactNode;
   /** className goes on the wrapping <label>. */
   className?: string;
   /** "os" fills the checked state with the dali.os accent instead of brand coral; "success" and "warning" use the status colors. */
   tone?: CheckboxTone;
-  /** "lg" is the dali.os page scale: a 20px round check and a 16px label. */
-  size?: "md" | "lg";
-  /** "square" keeps a 4px corner at any size (a table's status box). */
-  shape?: "auto" | "square";
 }
 
-export function Checkbox({ label, description, className, disabled, tone = "brand", size = "md", shape = "auto", ...props }: CheckboxProps) {
+export function Checkbox({ label, description, className, disabled, tone = "brand", ...props }: CheckboxProps) {
   const statusTone = tone === "success" || tone === "warning";
   return (
     <label
@@ -38,19 +34,18 @@ export function Checkbox({ label, description, className, disabled, tone = "bran
         if (e.shiftKey) e.preventDefault();
       }}
       className={cn(
-        cn("inline-flex items-start", size === "lg" ? "gap-3" : "gap-2"),
+        "inline-flex items-start gap-2",
         disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
         className,
       )}
     >
-      <span className={cn("relative mt-0.5 shrink-0", size === "lg" ? "h-5 w-5" : "h-4 w-4")}>
+      <span className={"relative mt-px h-[16px] w-[16px] shrink-0"}>
         <input type="checkbox" disabled={disabled} className="peer sr-only" {...props} />
         <span
           aria-hidden="true"
           data-tone={statusTone ? tone : undefined}
           className={cn(
-            "dali-check absolute inset-0 border border-border bg-background transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-offset-1",
-            shape === "square" ? "rounded-[4px]" : size === "lg" ? "rounded-full" : "rounded",
+            "dali-check absolute inset-0 rounded-[4px] border-[1.5px] border-os-field-edge bg-os-field transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-offset-1",
             CHECKED_TONE[tone],
           )}
         />
@@ -65,7 +60,7 @@ export function Checkbox({ label, description, className, disabled, tone = "bran
       </span>
       {(label || description) && (
         <span className="flex min-w-0 flex-col">
-          {label && <span className={cn(size === "lg" ? "text-base" : "text-sm", "text-foreground")}>{label}</span>}
+          {label && <span className={"text-sm text-foreground"}>{label}</span>}
           {description && <span className="text-xs text-muted-foreground">{description}</span>}
         </span>
       )}

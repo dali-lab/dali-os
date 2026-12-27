@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display"
 export type ExcuseRequestState = "Pending" | "Approved" | "Declined" | "Withdrawn";
 
 export type OwnExcuseRequest = { id: string; reason: string; state: ExcuseRequestState };
@@ -9,7 +10,7 @@ export const CANT_MAKE_IT_DESCRIPTION =
 
 export function excuseErrorMessage(status: number, body: { error?: string; endsAt?: string; state?: string } | null): string {
   if (body?.error === "change_window_closed" && body.endsAt) {
-    const day = new Date(body.endsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const day = formatDateShort(body.endsAt);
     return `Changes closed ${day}. Core can still change this.`;
   }
   if (body?.error === "already_decided") {

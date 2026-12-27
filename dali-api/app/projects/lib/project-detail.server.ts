@@ -703,6 +703,8 @@ export async function loadProjectDetail({
         title: st.title,
         epicId: e.id,
         archived: st.archivedAt != null || e.archivedAt != null,
+        startsAt: st.startsAt?.toISOString() ?? null,
+        endsAt: st.endsAt?.toISOString() ?? null,
         owner: ownerOf(st.owner),
       })),
     ),

@@ -2,7 +2,6 @@ import { CalendarDays } from "lucide-react";
 import { Menu, Tooltip } from "~/components/ui/floating";
 import { Avatar } from "~/components/ui/Avatar";
 import { BoardCard, BoardCardChip, BoardCardMeta, BoardCardMetaRow } from "~/components/board/BoardCard";
-import { osStatusAccent, type OsStatusToken } from "~/components/board/status-accent";
 import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { cn } from "~/lib/cn";
 import type { TaskReason } from "~/projects/lib/attention";
@@ -16,17 +15,6 @@ import { BlockedMark } from "../BlockedMark";
 import { StatusDot } from "../PropertyChip";
 import { StatusMenuItem } from "../StatusMenuItem";
 import { useBlockers } from "../dependencies";
-
-const TOKENS: Record<TaskStatus, OsStatusToken> = {
-  Backlog: "backlog",
-  Todo: "todo",
-  InProgress: "progress",
-  InReview: "review",
-  Done: "done",
-  Cancelled: "cancelled",
-};
-
-export const statusAccentFor = (status: TaskStatus) => osStatusAccent(TOKENS[status]);
 
 const CHIP_STATUSES: TaskStatus[] = ["Todo", "InProgress", "InReview", "Done", "Cancelled"];
 
@@ -56,7 +44,7 @@ export function StatusChip({
           <button
             type="button"
             aria-label={`Status: ${label}`}
-            className="rounded px-0.5 hover:bg-os-container"
+            className="rounded-md px-0.5 hover:bg-muted"
           >
             {body}
           </button>
@@ -129,7 +117,7 @@ export function BoardTaskCard({
       testId="progress-card"
       attention={!!attention}
     >
-      <div className={cn("text-sm leading-snug text-foreground [overflow-wrap:anywhere]", task.status === "Done" && "text-os-grey")}>{task.title}</div>
+      <div className={cn("text-sm leading-snug text-foreground [overflow-wrap:anywhere]", task.status === "Done" && "text-muted-foreground")}>{task.title}</div>
       {blockers.length > 0 && (
         <div className="mt-1.5 flex">
           <BlockedMark blockers={blockers} />
@@ -156,7 +144,7 @@ export function BoardTaskCard({
         {parent && !statusInParent && !parentEmpty && parentArchived && <ArchivedTag />}
         {showStatusChip && !statusInParent && chip}
         {carry && (
-          <BoardCardChip tone={carry.heavy ? "warn" : "neutral"} title="Moved from an earlier sprint">
+          <BoardCardChip dot={carry.heavy ? "waiting" : undefined} title="Moved from an earlier sprint">
             {carry.label}
           </BoardCardChip>
         )}
@@ -165,9 +153,9 @@ export function BoardTaskCard({
         )}
         {deadline && (
           <BoardCardMeta
-            icon={<CalendarDays aria-hidden className="h-3.5 w-3.5" />}
+            icon={<CalendarDays aria-hidden className="size-icon-sm" />}
             className={cn(
-              deadline.tone === "late" && "text-destructive",
+              deadline.tone === "late" && "text-os-danger",
               deadline.tone === "soon" && "text-os-amber",
             )}
           >

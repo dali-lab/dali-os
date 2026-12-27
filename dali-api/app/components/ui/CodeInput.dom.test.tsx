@@ -88,14 +88,16 @@ describe("CodeInput", () => {
     vi.unstubAllGlobals();
   });
 
-  it("keeps the sign-in and booking looks distinct", () => {
-    const auth = mount(createElement(CodeInput, {}));
-    expect(boxes(auth)[0].className).toContain("h-12");
-    expect(boxes(auth)[0].className).toContain("bg-os-well");
-    expect(boxes(auth)[0].style.animationDelay).toBe("80ms");
-    const guest = mount(createElement(CodeInput, { tone: "guest" }));
-    expect(boxes(guest)[0].className).toContain("h-[52px]");
-    expect(boxes(guest)[0].className).toContain("bg-guest-bg");
-    expect(boxes(guest)[0].style.animationDelay).toBe("");
+  it("draws each digit as the shared field", () => {
+    for (const box of boxes(mount(createElement(CodeInput, {})))) expect(box.className).toContain("os-input--field");
   });
+});
+
+it("replaces only the box a second digit is typed in", () => {
+  const onChange = vi.fn();
+  const c = mount(createElement(CodeInput, { value: "123457", onChange }));
+  typeInto(boxes(c)[5], "76");
+  expect(onChange).toHaveBeenLastCalledWith("123456");
+  typeInto(boxes(c)[3], "48");
+  expect(onChange).toHaveBeenLastCalledWith("123857");
 });

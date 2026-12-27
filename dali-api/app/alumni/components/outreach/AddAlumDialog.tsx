@@ -1,7 +1,8 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
 import { useRevalidator } from "react-router";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { MultiSelect, Select } from "~/components/ui/floating";
@@ -80,7 +81,7 @@ export function AddAlumDialog({
   }
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("max-w-[520px]")}>
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId={titleId} title="Add alum" onClose={onClose} />
       <div className="os-form flex flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
@@ -119,11 +120,13 @@ export function AddAlumDialog({
           </label>
         )}
         {warnings.length > 0 && (
-          <ul role="status" className="flex flex-col gap-1 rounded-os-item bg-os-amber/10 p-2.5 text-sm text-os-amber">
+          <Notice tone="warning">
+            <ul className="flex flex-col gap-1">
             {warnings.map((w) => (
               <li key={w}>{w}</li>
             ))}
           </ul>
+          </Notice>
         )}
         <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
           Owner
@@ -137,9 +140,7 @@ export function AddAlumDialog({
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </div>
       <div className="mt-6 flex items-center gap-2">
-        <Button variant="ghost" className="ml-auto" onClick={onClose} disabled={busy}>
-          Cancel
-        </Button>
+        <ModalCancel onCancel={onClose} disabled={busy} className="ml-auto" />
         <Button onClick={() => void submit()} disabled={!canSubmit}>
           Add alum
         </Button>

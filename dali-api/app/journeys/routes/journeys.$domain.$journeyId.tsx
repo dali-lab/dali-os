@@ -1,3 +1,4 @@
+import { journeyTrail } from "~/journeys/lib/journey-trail";
 import { redirect } from "react-router";
 import type { Route } from "./+types/journeys.$domain.$journeyId";
 import { findDomain, loadLearnerJourney, requireJourneyViewer, toDomain } from "~/journeys/lib/journeys.server";
@@ -10,7 +11,7 @@ export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${data ? journeyTitle(data.journey) : "Journey"} · DALI OS` },
 ];
 
-export const handle = { hideBreadcrumbs: true, plainGround: true };
+export const handle = { breadcrumbTrail: (data: unknown) => journeyTrail(data as Parameters<typeof journeyTrail>[0]) };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireJourneyViewer(request);
@@ -34,7 +35,6 @@ export default function JourneyMap({ loaderData }: Route.ComponentProps) {
       data={loaderData}
       links={{
         base: preview ? previewPath(domain.slug, journey.id) : journeyPath(domain.slug, journey.id),
-        back: { to: domainPath(domain.slug), label: `${domain.name} journeys` },
         edit: editPath(domain.slug, journey.id),
       }}
     />

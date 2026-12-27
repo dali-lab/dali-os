@@ -16,13 +16,13 @@ export function OpenRoleCard({
   return (
     <div
       data-testid="open-role-card"
-      className="flex flex-col gap-1.5 rounded-os-item border border-dashed border-os-container p-3 text-sm"
+      className="flex flex-col gap-1.5 rounded-os-item border border-dashed border-border p-3 text-sm"
     >
       {showInitiative && <span className="truncate text-xs text-muted-foreground">{openRole.initiative.title}</span>}
       <span className="font-medium text-foreground">{openRoleLabel(openRole)}</span>
       {editable && (
-        <Button variant="ghost" size="xs" className="self-start" onClick={onAdd}>
-          <Plus className="h-3.5 w-3.5" aria-hidden />
+        <Button variant="ghost" size="sm" className="self-start" onClick={onAdd}>
+          <Plus className="size-icon-sm" aria-hidden />
           {openRole.open === 1 ? "Add alum" : "Add alums"}
         </Button>
       )}

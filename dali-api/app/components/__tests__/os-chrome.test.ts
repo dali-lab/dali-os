@@ -6,11 +6,11 @@ describe("useOsChrome", () => {
     expect(useOsChrome()).not.toHaveProperty("os");
   });
 
-  it("sets the page title in the body face, so an h1 does not pick up the heading font", () => {
-    expect(useOsChrome().pageTitle.split(" ")).toContain("font-os");
+  it("sets the page title at the 24px step", () => {
+    expect(useOsChrome().pageTitle.split(" ")).toEqual(expect.arrayContaining(["text-2xl", "font-bold"]));
   });
 
-  it("keeps section titles in the heading face", () => {
-    expect(useOsChrome().sectionTitle.split(" ")).toContain("font-heading");
+  it("sets section titles at the 15px step", () => {
+    expect(useOsChrome().sectionTitle.split(" ")).toContain("text-base");
   });
 });

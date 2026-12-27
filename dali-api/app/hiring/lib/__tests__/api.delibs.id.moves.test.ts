@@ -27,6 +27,7 @@ const CYCLE_ID = "cycle-1";
 const DOMAIN_ID = "domain-1";
 
 const mockTx: any = {
+  $queryRaw: vi.fn(),
   delibsSession: {
     findUnique: vi.fn(),
     update: vi.fn(),

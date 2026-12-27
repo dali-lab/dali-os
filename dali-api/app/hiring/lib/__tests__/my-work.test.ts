@@ -98,7 +98,7 @@ describe("getMyWorkData — which work shows", () => {
     expect(res.interviews).toBeNull();
   });
 
-  it("returns email engagement keyed by applicant user id for the reviewed applicants", async () => {
+  it("returns email engagement keyed by application, so the payload needs no applicant user id", async () => {
     vi.mocked(getActiveCycles).mockResolvedValue([STANDARD] as any);
     vi.mocked(getCycleConfidentialityState).mockResolvedValue({
       status: "signed",
@@ -107,7 +107,7 @@ describe("getMyWorkData — which work shows", () => {
     });
     mockPrisma.cycleReviewer.findMany.mockResolvedValue([{ id: "cr-1", domainId: "dom-1" }]);
     mockPrisma.applicationReview.findMany.mockResolvedValue([
-      { id: "rev-1", domainApplication: { id: "da-1", application: { userId: "applicant-1" } } },
+      { id: "rev-1", domainApplication: { id: "da-1", application: { id: "app-1", userId: "applicant-1" } } },
     ]);
     const summary = { fromThem: 2, threadsStarted: 1, lastFromThemAt: "2026-01-02T00:00:00.000Z" };
     vi.mocked(getEngagementSummaries).mockResolvedValue(new Map([["applicant-1", summary]]));
@@ -115,7 +115,7 @@ describe("getMyWorkData — which work shows", () => {
     const res = await getMyWorkData(USER, req());
 
     expect(getEngagementSummaries).toHaveBeenCalledWith(["applicant-1"]);
-    expect(res.reviews?.emailEngagement).toEqual({ "applicant-1": summary });
+    expect(res.reviews?.emailEngagement).toEqual({ "app-1": summary });
   });
 
   it("replaces a blinded applicant's identity on the review board", async () => {
@@ -130,19 +130,23 @@ describe("getMyWorkData — which work shows", () => {
     const application = {
       id: "app-1",
       userId: "applicant-1",
+      answers: { name: "Ada Lovelace" },
+      hiringNote: "Ada is great",
       user: { firstName: "Ada", lastName: "Lovelace", photoUrl: "s3://ada" },
     };
     mockPrisma.applicationReview.findMany.mockResolvedValue([
-      { id: "rev-1", domainApplication: { id: "da-1", application } },
+      { id: "rev-1", domainApplication: { id: "da-1", answers: { link: "https://ada.dev" }, application } },
     ]);
 
-    await getMyWorkData(USER, req());
+    const res = await getMyWorkData(USER, req());
 
     expect(domainApplicationBlindLabels).toHaveBeenCalledWith({
       cycleId: STANDARD.id,
       domainApplicationIds: ["da-1"],
     });
-    expect(application.user).toEqual({ firstName: "Applicant 4", lastName: "", photoUrl: null });
+    const shown = res.reviews?.myReviews[0].domainApplication;
+    expect(shown.application.user).toEqual({ firstName: "Applicant 4", lastName: "", photoUrl: null });
+    expect(JSON.stringify(res)).not.toMatch(/ada|lovelace|applicant-1/i);
   });
 
   it("gates an unsigned cycle by name while still loading the signed one", async () => {

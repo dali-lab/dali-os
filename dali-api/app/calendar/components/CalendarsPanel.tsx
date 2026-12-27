@@ -19,18 +19,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useConfirmSubmit } from "~/components/ui/dialog";
-import { Popover, Tooltip } from "~/components/ui/floating";
+import { Popover } from "~/components/ui/floating";
 import { useFetcher, useRevalidator } from "react-router";
 import { pendingForm, useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { CalendarDays, ChevronDown, ChevronRight, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { GoogleIcon } from "~/calendar/components/GoogleIcon";
 import { GeneralCalendarPrompt, SectionHeader } from "~/calendar/components/settings-cards";
 import { SyncErrorNotice } from "~/calendar/components/SyncErrorNotice";
 import type { LoaderData, CalendarLinkDTO, SubCalendarDTO } from "~/calendar/lib/types";
 import { perCalendarLegend, type CalendarLegendGroup } from "~/calendar/lib/layers";
 import { TextInput } from "~/components/ui/TextInput";
 import { buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
+import { Toggle } from "~/components/ui/Toggle";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -77,7 +80,7 @@ export function CalendarsPanel({
   const card = cn(panel, cardPad);
   // The design's rounded action pill, one size down — these sit beside a section
   // heading and inside a card, not on a page header.
-  const action = buttonClasses("primary", "sm", "shrink-0");
+  const action = buttonClasses("primary", "md", "shrink-0");
 
   return (
     <div className="flex w-full flex-col gap-7">
@@ -89,7 +92,7 @@ export function CalendarsPanel({
             /* `target="_top"` — Google's auth page sends X-Frame-Options: DENY,
                so it can't render inside the workspace iframe. */
             <a href="/oauth/calendar/google/start" target="_top" rel="noopener" className={action}>
-              <Plus className="h-3.5 w-3.5" /> Add account
+              <Plus className="size-icon-sm" /> Add account
             </a>
           }
         />
@@ -155,12 +158,12 @@ export function AccountSection({
 
   if (pendingForm(removeFetcher)) return null;
   const colHead =
-    "w-[4.5rem] text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground";
+    "w-[4.5rem] text-center text-xs font-semibold text-muted-foreground";
 
   return (
     <div className="overflow-hidden rounded-lg border border-border">
       {/* Account header */}
-      <div className="flex items-center justify-between bg-os-accent/10 pr-2">
+      <div className="flex items-center justify-between bg-os-accent-ink/10 pr-2">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
@@ -173,7 +176,7 @@ export function AccountSection({
             {link.displayName ?? link.externalEmail}
           </span>
           {link.syncError && (
-            <span className="shrink-0 text-[11px] text-destructive">Sync error</span>
+            <span className="shrink-0 text-xs text-destructive">Sync error</span>
           )}
         </button>
         <removeFetcher.Form
@@ -188,15 +191,7 @@ export function AccountSection({
         >
           <input type="hidden" name="intent" value="remove-calendar-link" />
           <input type="hidden" name="linkId" value={link.id} />
-          <Tooltip content={`Disconnect ${link.externalEmail}`}>
-            <button
-              type="submit"
-              aria-label={`Disconnect ${link.externalEmail}`}
-              className="rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          </Tooltip>
+          <IconButton label={`Disconnect ${link.externalEmail}`} icon={Trash2} tone="destructive" type="submit" />
         </removeFetcher.Form>
       </div>
 
@@ -207,7 +202,7 @@ export function AccountSection({
           {link.subCalendars === null ? (
             <p className="text-xs italic text-muted-foreground">Couldn't load calendars.</p>
           ) : link.subCalendars.length === 0 ? (
-            <p className="text-xs italic text-muted-foreground">No calendars found.</p>
+            <p className="text-sm text-muted-foreground">No calendars found.</p>
           ) : (
             <>
               {/* Column headers. The name column is self-evident and its
@@ -264,7 +259,7 @@ function AddCalendarForm({ linkId }: { linkId: string }) {
         <button
           type="submit"
           disabled={name.trim() === "" || fetcher.state !== "idle"}
-          className="rounded-md border border-border px-2 py-1 text-xs text-foreground hover:bg-muted disabled:opacity-50"
+          className={buttonClasses("secondary", "sm")}
         >
           Add
         </button>
@@ -294,23 +289,24 @@ function CalendarColorSwatch({ linkId, cal }: { linkId: string; cal: SubCalendar
           type="button"
           aria-label={`Change the color of ${cal.summary}`}
           title="Change color"
-          className="flex shrink-0 items-center gap-0.5 rounded-[5px] p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+          className="flex shrink-0 items-center gap-0.5 rounded-md p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span
             className="block h-3 w-3 rounded-[3px] ring-1 ring-inset ring-black/10"
             style={{ backgroundColor: color }}
           />
-          <ChevronDown className="h-3 w-3 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+          <ChevronDown className="size-icon-sm text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 touch:opacity-100" />
         </button>
       }
     >
       {(close) => (
         <div className="grid grid-cols-4 gap-1.5">
-          {CALENDAR_SWATCHES.map((hex) => (
+          {CALENDAR_SWATCHES.map((hex, i) => (
             <button
               key={hex}
               type="button"
-              aria-label={hex}
+              aria-label={`Color ${i + 1}`}
+              aria-pressed={hex === color}
               onClick={() => {
                 colorFetcher.submit(
                   { intent: "cal-recolor", linkId, calendarId: cal.id, color: hex },
@@ -319,8 +315,8 @@ function CalendarColorSwatch({ linkId, cal }: { linkId: string; cal: SubCalendar
                 close();
               }}
               className={cn(
-                "h-5 w-5 rounded-[4px] ring-1 ring-inset ring-black/15",
-                hex === color && "outline outline-2 outline-offset-1 outline-os-accent",
+                "h-5 w-5 rounded-md ring-1 ring-inset ring-black/15",
+                hex === color && "outline outline-2 outline-offset-1 outline-os-accent-ink",
               )}
               style={{ backgroundColor: hex }}
             />
@@ -406,12 +402,12 @@ function SubCalendarPanelRow({
         <span className="min-w-0 flex-1 truncate text-sm text-foreground">
           {summary}
           {cal.primary && (
-            <span className="ml-1.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+            <span className="ml-1.5 text-xs text-muted-foreground">
               Primary
             </span>
           )}
           {cal.writable === false && (
-            <span className="ml-1.5 text-[10px] text-muted-foreground">read-only</span>
+            <span className="ml-1.5 text-xs text-muted-foreground">read-only</span>
           )}
         </span>
       )}
@@ -436,48 +432,35 @@ function SubCalendarPanelRow({
             }
             onClick={() => setMain(`${linkId}:${cal.id}`)}
             className={cn(
-              "rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
-              isMain ? "text-os-accent" : "text-muted-foreground/40 hover:text-muted-foreground",
+              "rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              isMain ? "text-os-accent-ink" : "text-os-muted hover:text-muted-foreground",
             )}
           >
-            <Star className={cn("h-4 w-4", isMain && "fill-current")} />
+            <Star className={cn("size-icon", isMain && "fill-current")} />
           </button>
         ) : (
-          <span className="text-[10px] text-muted-foreground/50">—</span>
+          <span className="text-xs text-os-muted">—</span>
         )}
       </div>
 
       {/* Show on grid toggle (localStorage, client-side) */}
       <div className="flex w-[4.5rem] justify-center">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={gridVisible}
-          aria-label={`${gridVisible ? "Hide" : "Show"} ${cal.summary} on grid`}
-          onClick={() => toggleHiddenCal(cal.id)}
-          className={cn(
-            "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
-            gridVisible ? "bg-os-accent" : "bg-muted-foreground/30 ring-1 ring-inset ring-black/10",
-          )}
-        >
-          <span
-            className={cn(
-              "pointer-events-none absolute h-4 w-4 rounded-full bg-white shadow transition-transform",
-              gridVisible ? "translate-x-4" : "translate-x-0.5",
-            )}
-          />
-        </button>
+        <Toggle
+          tone="os"
+          checked={gridVisible}
+          aria-label={`Show ${cal.summary} on grid`}
+          onChange={() => toggleHiddenCal(cal.id)}
+        />
       </div>
 
       {/* Counts toward availability toggle (server, subCalendarIds) */}
       {showAvailabilityToggle && (
         <div className="flex w-24 justify-center">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={availEnabled}
-            aria-label={`${availEnabled ? "Remove" : "Include"} ${cal.summary} in availability`}
-            onClick={() =>
+          <Toggle
+            tone="os"
+            checked={availEnabled}
+            aria-label={`Count ${cal.summary} in availability`}
+            onChange={() =>
               availFetcher.submit(
                 {
                   intent: "toggle-sub-calendar",
@@ -488,18 +471,7 @@ function SubCalendarPanelRow({
                 { method: "post" },
               )
             }
-            className={cn(
-              "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
-              availEnabled ? "bg-os-accent" : "bg-muted-foreground/30 ring-1 ring-inset ring-black/10",
-            )}
-          >
-            <span
-              className={cn(
-                "pointer-events-none absolute h-4 w-4 rounded-full bg-white shadow transition-transform",
-                availEnabled ? "translate-x-4" : "translate-x-0.5",
-              )}
-            />
-          </button>
+          />
         </div>
       )}
 
@@ -511,48 +483,42 @@ function SubCalendarPanelRow({
           <button
             type="submit"
             form={renameFormId}
-            className="rounded-md border border-border px-2 py-0.5 text-xs text-foreground hover:bg-muted"
+            className={buttonClasses("secondary", "sm")}
           >
             Save
           </button>
         )}
         {cal.writable !== false && !renaming && (
           <>
-            <Tooltip content={`Rename ${summary}`}>
-              <button
-                type="button"
-                aria-label={`Rename ${summary}`}
-                onClick={() => {
+            <IconButton
+              label={`Rename ${summary}`}
+              icon={Pencil}
+              className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
+              onClick={() => {
                   setRenaming(true);
                   setRenameVal(summary);
                 }}
-                className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-            </Tooltip>
+            />
             {!cal.primary && (
               <deleteFetcher.Form
                 method="post"
                 onSubmit={confirmSubmit({
-                  title: `Delete "${summary}"?`,
+                  title: `Delete “${summary}”?`,
                   description: "Deletes this calendar and every event on it from Google.",
                   tone: "destructive",
-                  confirmLabel: "Delete calendar",
+                  confirmLabel: "Delete",
                 })}
               >
                 <input type="hidden" name="intent" value="cal-delete" />
                 <input type="hidden" name="linkId" value={linkId} />
                 <input type="hidden" name="calendarId" value={cal.id} />
-                <Tooltip content={`Delete ${summary}`}>
-                  <button
-                    type="submit"
-                    aria-label={`Delete ${summary}`}
-                    className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  label={`Delete ${summary}`}
+                  icon={Trash2}
+                  tone="destructive"
+                  className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
+                  type="submit"
+                />
               </deleteFetcher.Form>
             )}
           </>
@@ -561,28 +527,5 @@ function SubCalendarPanelRow({
     </div>
     {manageError && <p className="pl-6 text-xs text-destructive">{manageError}</p>}
     </div>
-  );
-}
-
-function GoogleIcon() {
-  return (
-    <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none">
-      <path
-        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"
-        fill="#4285F4"
-      />
-      <path
-        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-        fill="#34A853"
-      />
-      <path
-        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18A10.96 10.96 0 001 12c0 1.77.42 3.45 1.18 4.93l3.66-2.84z"
-        fill="#FBBC05"
-      />
-      <path
-        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-        fill="#EA4335"
-      />
-    </svg>
   );
 }

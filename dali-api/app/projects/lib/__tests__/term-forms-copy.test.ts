@@ -1,27 +1,8 @@
-import { describe, expect, it } from "vitest";
-import {
-  changeFormWarning,
-  lockMissingNote,
-  lockPillLabel,
-  undoOpeningDescription,
-  combineLocal,
-  dayBefore,
-  formsSummary,
-  nameList,
-  pageSubtitle,
-  pickerCount,
-  rowActions,
-  rowChip,
-  rowDetail,
-  rowProgress,
-  seasonName,
-  splitLocal,
-  termFormHref,
-  termLabel,
-  toast,
-  TERM_SLOT_CONFIG,
-  type CopyRow,
-} from "../term-forms-copy";
+import { termSeason, termCodeLabel } from "~/lib/display";
+import { describe, expect, it, vi } from "vitest";
+import { changeFormWarning, lockMissingNote, lockPillLabel, undoOpeningDescription, combineEastern, dayBefore, formsSummary, nameList, pageSubtitle, pickerCount, rowActions, rowChip, rowDetail, rowProgress, splitEastern, termFormHref, toast, TERM_SLOT_CONFIG, type CopyRow } from "../term-forms-copy";
+
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
 const row = (over: Partial<CopyRow> = {}): CopyRow => ({
   slot: "intent-to-work",
@@ -49,11 +30,11 @@ const counts = (over: Partial<NonNullable<CopyRow["counts"]>> = {}) => ({
 
 describe("term names", () => {
   it("spells a term code out", () => {
-    expect(termLabel("27W")).toBe("Winter 2027");
-    expect(termLabel("26F")).toBe("Fall 2026");
-    expect(termLabel("26X")).toBe("Summer 2026");
-    expect(termLabel("odd")).toBe("odd");
-    expect(seasonName("27S")).toBe("spring");
+    expect(termCodeLabel("27W")).toBe("Winter 2027");
+    expect(termCodeLabel("26F")).toBe("Fall 2026");
+    expect(termCodeLabel("26X")).toBe("Summer 2026");
+    expect(termCodeLabel("odd")).toBe("odd");
+    expect(termSeason("27S")).toBe("spring");
   });
 });
 
@@ -95,8 +76,8 @@ describe("rowDetail", () => {
 
 describe("rowChip and rowProgress", () => {
   it("names each state", () => {
-    expect(rowChip(row({ state: "closed" }))).toEqual({ label: "Closed", tone: "success" });
-    expect(rowChip(row({ state: "open" }))).toEqual({ label: "Open", tone: "accent" });
+    expect(rowChip(row({ state: "closed" }))).toEqual({ label: "Closed", tone: "unset" });
+    expect(rowChip(row({ state: "open" }))).toEqual({ label: "Open", tone: "done" });
     expect(rowChip(row({ state: "scheduled" })).label).toBe("Scheduled");
     expect(rowChip(row()).label).toBe("Not open");
   });
@@ -228,10 +209,26 @@ describe("toasts and lists", () => {
 
 describe("dates", () => {
   it("round-trips a local date and time", () => {
-    const iso = combineLocal("2026-11-21", "23:59")!;
-    expect(splitLocal(iso, "09:00")).toEqual({ date: "2026-11-21", time: "23:59" });
-    expect(combineLocal("", "23:59")).toBeNull();
-    expect(splitLocal(null, "09:00")).toEqual({ date: "", time: "09:00" });
+    const iso = combineEastern("2026-11-21", "23:59")!;
+    expect(splitEastern(iso, "09:00")).toEqual({ date: "2026-11-21", time: "23:59" });
+    expect(combineEastern("", "23:59")).toBeNull();
+    expect(splitEastern(null, "09:00")).toEqual({ date: "", time: "09:00" });
+  });
+
+  it.each(["America/Los_Angeles", "Asia/Tokyo"])("means Eastern time on a device in %s, in the fields and the text", (zone) => {
+    const device = process.env.TZ;
+    process.env.TZ = zone;
+    try {
+      const iso = combineEastern("2027-01-12", "23:59")!;
+      expect(iso).toBe("2027-01-13T04:59:00.000Z");
+      expect(splitEastern(iso, "09:00")).toEqual({ date: "2027-01-12", time: "23:59" });
+      expect(toast.open("Bids", iso, null)).toBe("Bids is open until Tue, Jan 12.");
+      const open = row({ state: "open", binding: { opensAt: null, closesAt: iso, openedAt: null, closedAt: null } });
+      expect(rowDetail(open)).toContain("Open until Jan 12");
+      expect(pageSubtitle(open, "Bids")).toContain("loses Jan 12");
+    } finally {
+      process.env.TZ = device;
+    }
   });
 
   it("finds the day before", () => {

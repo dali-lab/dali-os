@@ -7,6 +7,7 @@
 
 import { IssueIcon } from "./IssueIcon";
 
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { cn } from "~/lib/cn";
 import { eventSkin } from "~/calendar/lib/event-block";
 import type { GridDay } from "~/calendar/lib/layers";
@@ -42,7 +43,7 @@ function AgendaRow({ block, onDrill }: { block: EventBlock; onDrill: () => void 
         block.dimmed && "opacity-30",
       )}
     >
-      <span className="w-24 shrink-0 text-xs tabular-nums text-muted-foreground">
+      <span className="w-16 shrink-0 text-xs md:w-24 tabular-nums text-muted-foreground">
         {block.allDay ? "All day" : fmtHour(block.startHour)}
       </span>
       <span
@@ -100,16 +101,15 @@ export function AgendaView({
 
   if (rows.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 py-16 text-sm text-muted-foreground">
-        <EmptyRangeArt />
-        <p>Nothing scheduled in this range.</p>
-      </div>
+      <EmptyState art="week-slot" title="Nothing scheduled">
+        Your events and meetings for the month show up here.
+      </EmptyState>
     );
   }
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex max-w-2xl flex-col gap-4 py-2">
+      <div className="flex max-w-3xl flex-col gap-4 px-2 py-3">
         {rows.map(({ day, idx, blocks }) => {
           const dayKey = `${day.dateUtc.getUTCFullYear()}-${String(day.dateUtc.getUTCMonth() + 1).padStart(2, "0")}-${String(
             day.dateUtc.getUTCDate(),
@@ -126,7 +126,7 @@ export function AgendaView({
                 onClick={() => onSelectDay(day.dateUtc)}
                 className="flex w-14 shrink-0 flex-col items-center pt-1.5"
               >
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <span className="text-xs font-semibold text-muted-foreground">
                   {weekday}
                 </span>
                 <span
@@ -147,19 +147,6 @@ export function AgendaView({
             </div>
           );
         })}
-      </div>
-    </div>
-  );
-}
-
-function EmptyRangeArt() {
-  return (
-    <div data-empty-agenda-art className="w-20 overflow-hidden rounded-md border border-os-container bg-os-nav" aria-hidden>
-      <div className="h-2.5 bg-os-accent/70" />
-      <div className="grid grid-cols-5 gap-0.5 p-1.5">
-        {Array.from({ length: 10 }, (_, i) => (
-          <div key={i} className="h-2.5 rounded-[2px] bg-os-container/70" />
-        ))}
       </div>
     </div>
   );

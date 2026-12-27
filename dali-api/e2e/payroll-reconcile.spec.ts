@@ -93,7 +93,7 @@ test.describe('payroll: reconcile', () => {
 
     // Header + empty state before any upload for this term.
     await expect(
-      page.getByRole('heading', { name: 'Payroll' }),
+      page.getByRole('heading', { name: 'Reconcile', level: 1 }),
     ).toBeVisible();
     await expect(
       page.getByText('No timesheet data for this term yet'),
@@ -119,13 +119,13 @@ test.describe('payroll: reconcile', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
 
     // Payroll data tab: the reconciled row for our student appears.
-    await page.getByRole('tab', { name: 'Payroll data' }).click();
+    await page.getByRole('link', { name: 'Payroll data' }).click();
     const dataRow = page.getByRole('row', { name: new RegExp(STUDENT_NETID) });
     await expect(dataRow).toBeVisible();
     await expect(dataRow.getByText('Ada Lovelace')).toBeVisible();
 
     // Budget tab: edit the revenue cell for our chart string on blur.
-    await page.getByRole('tab', { name: 'Budget' }).click();
+    await page.getByRole('link', { name: 'Budget' }).click();
     const revenue = page.getByLabel(`Revenue for ${CHART_STRING}`);
     await expect(revenue).toBeVisible();
     await revenue.fill('1000.00');

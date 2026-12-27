@@ -17,9 +17,8 @@ test.describe('calendar settings', () => {
   test('Add Google Account link is present and points at OAuth start', async ({ page }) => {
     await page.goto('/calendar');
     // Linked accounts live in the Calendars section of the one Settings dialog,
-    // opened from the "Settings" pill in the page toolbar. Calendars is the
-    // section it opens on, so no nav click is needed.
-    await page.getByRole('button', { name: 'Settings' }).click();
+    // and Calendars is the section it opens on.
+    await page.getByRole('link', { name: 'Calendar settings' }).click();
     const link = page.getByRole('link', { name: /Add account/i });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href', '/oauth/calendar/google/start');

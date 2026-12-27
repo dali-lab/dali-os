@@ -1,3 +1,4 @@
+import { IconButton } from "~/components/ui/IconButton";
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { TOGGLE_SIDEBAR_SHORTCUT } from '~/lib/shortcuts'
 import { readStorage, writeStorage } from '~/lib/safe-storage'
@@ -28,16 +29,18 @@ import { DesktopTabStrip, useDesktopTabs } from '~/components/DesktopTabs'
 import { TabsShowingProvider } from '~/components/shell/TabKeepAlive'
 import { tabActions } from '~/lib/desktop-tabs-store'
 import type { DesktopTabsState } from '~/lib/desktop-tabs'
-import { buildPageLink, cleanTabUrl, COPY_PAGE_LINK_EVENT, stripHash, writePageLink } from '~/drive/lib/page-link'
-import { useToast } from '~/components/ui/toast'
+import { cleanTabUrl, stripHash } from '~/drive/lib/page-link'
+import { useCopyPageLink } from '~/components/shell/useCopyPageLink'
 import { TOGGLE_FAVORITE_EVENT, useCurrentPageFavorite } from '~/components/favorites-live'
 import { setFocusPreference } from '~/lib/focus-mode'
 import { useOsShellRoot } from '~/lib/os-shell'
 import { cn } from '~/lib/cn'
 import {
+  accentAreaKey,
   areaForPath,
   areaInk,
   areaTint,
+  areaToneVars,
   pinnedNavItems,
   HOME_NAV_ITEM,
   shellPageIcon,
@@ -90,6 +93,8 @@ interface LayoutOSProps {
   impersonating?: boolean
   impersonationAllowsWrites?: boolean
   focusMode?: boolean
+  /** Sent with the page, so it is there from the first paint. */
+  desktopBanner?: boolean
   desktopHintDismissed?: boolean
   /** The routed page fills the shell's main column instead of growing past it
    *  (see `handle.fitViewport`) — the shell is then bounded to the window and
@@ -126,6 +131,7 @@ export function LayoutOS({
   impersonating = false,
   impersonationAllowsWrites = false,
   focusMode = false,
+  desktopBanner = false,
   desktopHintDismissed = false,
   fitViewport = false,
   tabStripHint = false,
@@ -151,25 +157,7 @@ export function LayoutOS({
   const { paletteOpen, setPaletteOpen, openInWorkspace, openFromPalette, tabClickProps } =
     useShellNav({ tabs: showTabs, sidePanel: true })
 
-  const toast = useToast()
-
-  const copyCurrentPageLink = useCallback(
-    async (opts: { native?: boolean; url?: string } = {}) => {
-      const url = opts.url ?? buildPageLink(window.location, window.location.origin)
-      if (await writePageLink(url, opts)) toast.success('Link copied')
-      else toast.error(<span>Couldn&apos;t copy. {url}</span>)
-    },
-    [toast],
-  )
-
-  useEffect(() => {
-    const onCopy = (e: Event) => {
-      const detail = (e as CustomEvent<{ native?: boolean; url?: string } | undefined>).detail
-      void copyCurrentPageLink({ native: detail?.native === true, url: detail?.url })
-    }
-    window.addEventListener(COPY_PAGE_LINK_EVENT, onCopy)
-    return () => window.removeEventListener(COPY_PAGE_LINK_EVENT, onCopy)
-  }, [copyCurrentPageLink])
+  const copyCurrentPageLink = useCopyPageLink()
   const starUrl = stripHash(cleanTabUrl(location.pathname + location.search))
   // Titles are "<page> · DALI OS"; keep the page part.
   const starLabel =
@@ -238,23 +226,13 @@ export function LayoutOS({
   const pinned = pinnedNavItems(roleFlags)
   const home = HOME_NAV_ITEM
   const activeArea = routeArea ?? areas.find((a) => a.key === lastAreaKey) ?? areas[0]
-  // Calendar, email and drive have no area of their own, so their page accent
-  // follows the rail's selected mode (home keeps the default accent).
-  const accentArea =
-    routeArea ??
-    (['/calendar', '/email', '/drive', '/resources'].some((p) => path.startsWith(p)) ? activeArea : undefined)
-  const accentKey = accentArea?.key
+  const accentKey = accentAreaKey(path, activeArea?.key)
   useEffect(() => {
     if (!accentKey) return
-    const vars: Record<string, string> = {
-      '--mode-accent': areaTint(accentKey),
-      '--mode-accent-hover': `color-mix(in srgb, ${areaTint(accentKey)} 78%, white)`,
-      '--mode-accent-ink': areaInk(accentKey),
-      '--mode-accent-ink-hover': `color-mix(in srgb, ${areaInk(accentKey)} 82%, black)`,
-    }
-    for (const [name, value] of Object.entries(vars)) document.body.style.setProperty(name, value)
+    const vars = areaToneVars(accentKey)
+    for (const [name, value] of Object.entries(vars)) document.documentElement.style.setProperty(name, value)
     return () => {
-      for (const name of Object.keys(vars)) document.body.style.removeProperty(name)
+      for (const name of Object.keys(vars)) document.documentElement.style.removeProperty(name)
     }
   }, [accentKey])
   const adminAttention = useAdminAttention(activeArea?.key === 'admin', path)
@@ -293,7 +271,7 @@ export function LayoutOS({
   // rendered inline (see TasksDrawer), plus assigned project work.
   const [bellOpen, setBellOpen] = useState(false)
   const closeBellPanel = useCallback(() => setBellOpen(false), [])
-  const seeAllProps = tabClickProps({ url: '/notifications', label: 'My Tasks' })
+  const seeAllProps = tabClickProps({ url: '/notifications', label: 'My tasks' })
 
   /* ---------------- Rail ---------------- */
 
@@ -328,26 +306,17 @@ export function LayoutOS({
             seeAllProps.onClick(e)
             closeBellPanel()
           }}
-          className="inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-2 text-[13.5px] font-semibold text-os-accent hover:bg-os-container"
+          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-os-accent-ink hover:bg-muted"
         >
           See all
-          <ArrowRight strokeWidth={1.5} className="h-[15px] w-[15px]" aria-hidden />
+          <ArrowRight className="size-icon" aria-hidden />
         </button>
       }
     />
   )
 
   const railToggle = (
-    <Tooltip content={`Show sidebar · ${TOGGLE_SIDEBAR_SHORTCUT}`}>
-      <button
-        type="button"
-        onClick={toggleRail}
-        aria-label="Show sidebar"
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
-      >
-        <PanelLeft strokeWidth={1.5} className="h-[18px] w-[18px]" />
-      </button>
-    </Tooltip>
+    <IconButton label="Show sidebar" tooltip={`Show sidebar · ${TOGGLE_SIDEBAR_SHORTCUT}`} icon={PanelLeft} iconClassName="size-icon-lg" onClick={toggleRail} />
   )
 
   const renderRail = (hideable: boolean) => (
@@ -395,21 +364,12 @@ export function LayoutOS({
           '--area-tint': areaTint(activeArea?.key),
           '--area-ink': areaInk(activeArea?.key),
           // The page accent (--color-os-accent resolves from these) follows the
-          // page's own mode. Keyed on accentArea: the page's
-          // own area, or the rail's selected mode on the shared pages
-          // (calendar, email, drive); home keeps the default accent.
-          ...(accentArea
-            ? {
-                '--mode-accent': areaTint(accentArea.key),
-                '--mode-accent-hover': `color-mix(in srgb, ${areaTint(accentArea.key)} 78%, white)`,
-                '--mode-accent-ink': areaInk(accentArea.key),
-                '--mode-accent-ink-hover': `color-mix(in srgb, ${areaInk(accentArea.key)} 82%, black)`,
-              }
-            : {}),
+          // section the sidebar shows; home keeps the default accent.
+          ...(accentKey ? areaToneVars(accentKey) : {}),
         } as React.CSSProperties
       }
       className={cn(
-        'os-shell flex min-h-screen min-h-dvh flex-col bg-os-bg pt-os-topbar text-foreground md:flex-row md:pt-0',
+        'os-shell flex min-h-screen min-h-dvh flex-col bg-background pt-os-topbar text-foreground md:flex-row md:pt-0',
         // `min-h-dvh` alone is a floor, so a page taller than the window still
         // grows the document — every `min-h-0`/`flex-1` below here can only
         // shrink against a *definite* height. A `fitViewport` page gets one, so
@@ -421,7 +381,7 @@ export function LayoutOS({
       )}
     >
       {!hideRail && (
-        <aside className={`fixed inset-y-0 left-0 ${Z.shell} hidden w-[264px] flex-col border-r border-os-container bg-os-nav md:flex`}>
+        <aside className={`fixed inset-y-0 left-0 ${Z.shell} hidden w-[264px] flex-col border-r border-border bg-os-nav md:flex`}>
           <div className="os-rail-scale h-full">{renderRail(true)}</div>
           <RailEdgeHandle onToggle={toggleRail} />
         </aside>
@@ -432,18 +392,18 @@ export function LayoutOS({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileNavOpen}
             aria-controls="os-mobile-nav"
             onClick={() => setMobileNavOpen((v) => !v)}
           >
-            {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileNavOpen ? <X className="size-icon-lg" /> : <Menu className="size-icon-lg" />}
           </button>
           <button
             type="button"
             {...tabClickProps({ url: home.href, label: home.label })}
-            className="font-os-logo text-xl font-semibold text-os-accent"
+            className="font-os-logo text-lg font-semibold text-os-accent-ink"
           >
             dali.os
           </button>
@@ -453,21 +413,21 @@ export function LayoutOS({
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            className="inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label="Search"
             title="Search (⌘K)"
           >
-            <Search className="h-5 w-5" />
+            <Search className="size-icon-lg" />
           </button>
           <button
             type="button"
-            {...tabClickProps({ url: '/notifications', label: 'My Tasks' })}
-            className="relative inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
-            aria-label={`My Tasks, ${taskCount} open`}
+            {...tabClickProps({ url: '/notifications', label: 'My tasks' })}
+            className="relative inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            aria-label={`My tasks, ${taskCount} open`}
           >
-            <Bell className="h-5 w-5" />
+            <Bell className="size-icon-lg" />
             {taskCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-accent px-1 text-[10px] font-black text-os-on-accent">
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-accent px-1 text-[10px] font-bold text-os-on-accent">
                 {taskCount > 9 ? '9+' : taskCount}
               </span>
             )}
@@ -503,7 +463,7 @@ export function LayoutOS({
       <main
         className={cn(
           'flex min-w-0 flex-1 flex-col',
-          'transition-[padding] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+          'transition-[padding] duration-slide motion-reduce:transition-none',
           fitViewport && 'min-h-0',
           !hideRail && 'md:pl-[264px]',
         )}
@@ -517,7 +477,7 @@ export function LayoutOS({
         )}
         {/* Sticky because the page bar carries the document toolbar, which used
             to stick on its own (.doc-topbar). */}
-        <div ref={shellHeaderRef} className={`relative sticky top-os-topbar ${Z.shell} shrink-0 bg-os-bg md:top-0`}>
+        <div ref={shellHeaderRef} className={`relative sticky top-os-topbar ${Z.shell} shrink-0 bg-background md:top-0`}>
           {showTabs && (
             <div className="hidden md:block">
               <DesktopTabStrip leading={hideRail ? railToggle : undefined} initial={tabsSnapshot} />
@@ -528,7 +488,7 @@ export function LayoutOS({
             leading={
               hideRail && !showTabs ? <div className="hidden md:block">{railToggle}</div> : undefined
             }
-            areaKey={accentArea?.key}
+            areaKey={accentKey}
             icon={routeArea ? undefined : shellPageIcon(path, home.href)}
             star={pageStar}
             onCopyLink={() => void copyCurrentPageLink()}
@@ -537,7 +497,7 @@ export function LayoutOS({
           {showTabs && <DockedNavigationProgress />}
         </div>
         {tasksDrawer}
-        <DesktopBanner />
+        <DesktopBanner shown={desktopBanner} />
         <ActivityLauncher />
         <div
           className="flex min-h-0 flex-1 flex-col"
@@ -549,13 +509,6 @@ export function LayoutOS({
           <TabsShowingProvider value={showTabs}>{children}</TabsShowingProvider>
         </div>
       </main>
-      </PageBarSlotProvider>
-
-      <FeedbackButton
-        mobileSlot={feedbackSlot}
-        pagePath={path}
-        onOpenFeed={() => openInWorkspace({ url: '/feedback', label: 'Feedback' })}
-      />
 
       <CommandPalette
         open={paletteOpen}
@@ -565,8 +518,17 @@ export function LayoutOS({
         flags={navFlags}
         onOpen={openFromPalette}
         onOpenInDesktop={browserDesktop ? openCurrentPageInDesktop : undefined}
+        onCopyLink={() => void copyCurrentPageLink()}
         onAsk={openAsk}
       />
+      </PageBarSlotProvider>
+
+      <FeedbackButton
+        mobileSlot={feedbackSlot}
+        pagePath={path}
+        onOpenFeed={() => openInWorkspace({ url: '/feedback', label: 'Feedback' })}
+      />
+
       <OpenInDesktopRedirect />
       <NewTaskAnywhere />
     </div>

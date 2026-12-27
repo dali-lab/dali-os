@@ -1,3 +1,5 @@
+import { Notice } from "~/components/ui/Notice";
+import { PageTitle } from "~/components/PageTitle";
 import { useOsChrome } from "~/components/os-chrome";
 import { useState } from "react";
 import { Link, useActionData, useLoaderData, useNavigation, useSubmit } from "react-router";
@@ -17,7 +19,7 @@ const heading = (data: unknown) =>
 export const meta: Route.MetaFunction = ({ data }) => [{ title: `${heading(data)} · DALI OS` }];
 
 export const handle = {
-  breadcrumb: heading,
+  breadcrumbTrail: (data: unknown) => [{ label: heading(data) }],
 };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -65,23 +67,23 @@ export default function CoffeeChat() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className={pageTitle}>{KIND_HEADINGS[chat.kind]}</h1>
-      <article className="flex flex-col gap-4 rounded-os-card bg-os-card p-5">
+      <PageTitle>{KIND_HEADINGS[chat.kind]}</PageTitle>
+      <article className="flex flex-col gap-4 rounded-os-card bg-card p-5 border border-border">
         <div className="flex items-start gap-3">
-          <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-os-accent/15 text-os-accent">
-            <Icon className="h-[17px] w-[17px]" />
+          <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg bg-os-accent-ink/15 text-os-accent-ink">
+            <Icon className="size-icon" />
           </span>
           <div className="min-w-0">
             <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-            <p className="mt-1 text-sm text-os-grey">{detail}</p>
-            <p className="mt-1 text-xs text-os-grey">{chat.other.detail}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{detail}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{chat.other.detail}</p>
           </div>
         </div>
 
         {actionData && "error" in actionData && actionData.error && (
-          <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <Notice tone="danger">
             {actionData.error}
-          </p>
+          </Notice>
         )}
 
         {chat.role === "recipient" && chat.status === "Pending" && (
@@ -97,11 +99,11 @@ export default function CoffeeChat() {
         )}
 
         <div className="flex flex-wrap gap-2">
-          <Link to={`/members/${chat.other.id}`} className={buttonClasses(chat.status === "Accepted" ? "primary" : "secondary", "md")}>
+          <Link to={`/members/${chat.other.id}`} className={buttonClasses(chat.status === "Accepted" ? "primary" : "secondary")}>
             View profile
           </Link>
           {chat.status === "Accepted" && chat.other.email && (
-            <a href={`mailto:${chat.other.email}`} className={buttonClasses("secondary", "md")}>
+            <a href={`mailto:${chat.other.email}`} className={buttonClasses("secondary")}>
               Email {firstName}
             </a>
           )}

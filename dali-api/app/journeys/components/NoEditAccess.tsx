@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Lock } from "lucide-react";
@@ -20,21 +21,21 @@ export function NoEditAccess({
 }) {
   return (
     <div className="max-w-md">
-      <Lock className="h-8 w-8 text-os-muted" aria-hidden />
-      <h1 className="mt-4 font-heading text-2xl font-semibold">You can't edit this journey</h1>
-      <p className="mt-2 leading-7 text-os-grey">
+      <Lock className="size-icon-xl text-os-muted" aria-hidden />
+      <PageTitle className="mt-4">You can't edit this journey</PageTitle>
+      <p className="mt-2 leading-7 text-muted-foreground">
         Only its owners and the people they add can edit <span className="text-foreground">{journeyName}</span>.
         {owners.length > 0 && " Ask an owner to add you:"}
       </p>
       {owners.length > 0 && (
-        <ul className="mt-4 divide-y divide-os-container">
+        <ul className="mt-4 divide-y divide-border">
           {owners.map((o) => (
             <li key={o.id} className="flex items-center gap-3 py-3">
               <Avatar photoUrl={o.photoUrl} name={o.name} size="sm" />
               <span className="min-w-0">
                 <span className="block truncate text-sm text-foreground">{o.name}</span>
                 {o.email && (
-                  <a href={`mailto:${o.email}`} className="block truncate text-xs text-os-accent hover:underline">
+                  <a href={`mailto:${o.email}`} className="block truncate text-xs text-os-accent-ink hover:underline">
                     {o.email}
                   </a>
                 )}
@@ -45,12 +46,12 @@ export function NoEditAccess({
       )}
       <div className="mt-8 flex flex-wrap gap-3">
         {viewHref && (
-          <Link to={viewHref} className={buttonClasses("primary", "md")}>
+          <Link to={viewHref} className={buttonClasses("primary")}>
             Open journey
           </Link>
         )}
         {duplicate}
-        <Link to={backHref} className={buttonClasses(viewHref ? "ghost" : "secondary", "md")}>
+        <Link to={backHref} className={buttonClasses(viewHref ? "ghost" : "secondary")}>
           Back to journeys
         </Link>
       </div>

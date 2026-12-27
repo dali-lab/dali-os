@@ -4,6 +4,7 @@ import { setFormBinding } from "~/education/lib/feedback.server";
 import { isCore } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { toDatetimeLocal } from "~/education/lib/datetime-local";
+import { isoDatetime } from "./dates";
 import {
   requireForAction,
   McpNotFoundError,
@@ -122,6 +123,11 @@ export async function runManageEducationOffering(ctx: McpCtx, args: Args) {
     duplicate: ["offeringId"],
     set_form_binding: ["offeringId", "slot"],
   });
+
+  args = { ...args };
+  for (const field of ["registrationOpensAt", "registrationClosesAt", "startsAt", "endsAt", "firstSessionDate"] as const) {
+    if (args[field]) args[field] = isoDatetime(args[field], field);
+  }
 
   if (
     args.action === "update" ||

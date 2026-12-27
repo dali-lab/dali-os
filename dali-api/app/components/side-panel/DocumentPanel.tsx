@@ -1,6 +1,6 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { useEffect, type ReactNode } from "react";
 import { Link, useFetcher } from "react-router";
-import { Loader2 } from "lucide-react";
 import { DocumentEditor } from "~/components/DocumentEditor";
 import { PanelFrame } from "~/components/side-panel/PanelFrame";
 import { type PanelLoad, type SidePanel } from "~/lib/side-panel";
@@ -43,15 +43,11 @@ export default function DocumentPanel({ panel, onClose }: { panel: SidePanel; on
   let body: ReactNode;
   if (!result) {
     body = cached ? (
-      <div data-testid="panel-body-placeholder" aria-busy="true" className="space-y-3 px-6 py-8">
-        <div className="h-4 w-2/3 animate-pulse rounded bg-os-hover motion-reduce:animate-none" />
-        <div className="h-4 w-full animate-pulse rounded bg-os-hover motion-reduce:animate-none" />
-        <div className="h-4 w-5/6 animate-pulse rounded bg-os-hover motion-reduce:animate-none" />
+      <div data-testid="panel-body-placeholder" aria-busy="true">
+        <SkeletonText lines={5} label="Loading document" className="px-6 py-8" />
       </div>
     ) : (
-      <div className="flex justify-center py-12">
-        <Loader2 className="h-5 w-5 animate-spin text-os-accent motion-reduce:animate-none" />
-      </div>
+      <SkeletonText lines={5} label="Loading document" className="px-6 py-8" />
     );
   } else if (doc) {
     body = (
@@ -88,7 +84,7 @@ export default function DocumentPanel({ panel, onClose }: { panel: SidePanel; on
     body = (
       <p className="py-12 text-center text-sm text-muted-foreground">
         This can&apos;t open in the panel.{" "}
-        <Link to={result.href} className="font-medium text-os-accent hover:underline">
+        <Link to={result.href} className="font-medium text-os-accent-ink hover:underline">
           Open it as a page
         </Link>
       </p>

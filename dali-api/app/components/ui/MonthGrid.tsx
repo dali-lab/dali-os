@@ -81,13 +81,13 @@ export function MonthGrid({
         onClick={() => onPick(year, month, d)}
         aria-current={isToday ? "date" : undefined}
         className={cn(
-          "aspect-square rounded text-sm transition-colors",
+          "aspect-square rounded-md text-sm transition-colors",
           isSelected
             ? "bg-os-accent text-os-on-accent"
             : isToday
-              ? "font-semibold text-os-accent ring-1 ring-inset ring-os-accent/60 hover:bg-muted"
+              ? "font-semibold text-os-accent-ink ring-1 ring-inset ring-os-accent-ink/60 hover:bg-muted"
               : isShaded?.(k)
-                ? "bg-os-accent/10 text-foreground hover:bg-muted"
+                ? "bg-os-accent-ink/10 text-foreground hover:bg-muted"
                 : "text-foreground hover:bg-muted",
           disabled && "cursor-not-allowed opacity-30 hover:bg-transparent",
         )}

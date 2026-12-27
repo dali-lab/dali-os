@@ -9,6 +9,8 @@ import type { ProvisionResult } from "~/members/lib/provisioning.server";
 import type { AcceptContext, applicantGroup } from "~/hiring/lib/applicant-groups.server";
 import type { TemplateSlot } from "~/hiring/lib/email-variables";
 import type { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
+import { isReopenedDraft, isWithdrawn, type StatusUpdateLike } from "~/hiring/lib/application-pipeline-filter";
+import { decisionStanding } from "~/hiring/lib/decision-pills";
 
 export async function createDecision(
   args: {
@@ -102,6 +104,50 @@ export async function createDraftDecisions(
 }
 
 export class AlreadyFinalizedError extends Error {}
+export class AlreadyReleasedError extends Error {}
+export class DecisionReplacedError extends Error {}
+
+export function releasedOutcomeReason(outcome: "Accepted" | "Rejected"): string {
+  return outcome === "Accepted"
+    ? "An acceptance was already released to this applicant, so no other decision can go out."
+    : "A rejection was already released to this applicant, so no other decision can go out.";
+}
+
+async function assertStillStands(db: EventTx, decision: Decision): Promise<void> {
+  const decisions = await db.decision.findMany({ where: { domainApplicationId: decision.domainApplicationId } });
+  const standing = decisionStanding(decision, decisions);
+  if (standing.state === "outcomeReleased") throw new DecisionReplacedError(releasedOutcomeReason(standing.outcome));
+  if (standing.state === "replaced") {
+    throw new DecisionReplacedError("A newer decision replaced this one. Reload the page to see it.");
+  }
+}
+
+export function closedToDecisionsReason(da: {
+  closureReason: string | null;
+  application: { statusUpdates: StatusUpdateLike[] };
+}): string | null {
+  if (isWithdrawn(da.application.statusUpdates)) {
+    return "The applicant withdrew their application, so there's no decision to make.";
+  }
+  if (isReopenedDraft(da.application.statusUpdates)) {
+    return "The applicant reopened their application and hasn't submitted it again.";
+  }
+  if (da.closureReason === "WithdrawnByApplicant") {
+    return "The applicant withdrew from this domain, so there's no decision to make.";
+  }
+  if (da.closureReason === "AcceptedElsewhere") {
+    return "They were accepted to another domain, so this one is closed.";
+  }
+  return da.closureReason ? "This application is closed." : null;
+}
+
+// Locks sibling domains too, in id order: an acceptance closes them, so two releases for one applicant could deadlock.
+async function lockApplicationDomains(db: EventTx, domainApplicationId: string): Promise<void> {
+  await db.$queryRaw`
+    SELECT "id" FROM "DomainApplication"
+    WHERE "applicationId" = (SELECT "applicationId" FROM "DomainApplication" WHERE "id" = ${domainApplicationId})
+    ORDER BY "id" FOR UPDATE`;
+}
 
 export async function finalizeDecision(
   args: { decision: Decision; cycleId: string; actorId: string; request?: Request },
@@ -109,6 +155,7 @@ export async function finalizeDecision(
 ): Promise<Decision> {
   const { decision } = args;
   return withEventsTx(tx, async (db) => {
+    await lockApplicationDomains(db, decision.domainApplicationId);
     const existing = await db.decision.findFirst({
       where: {
         domainApplicationId: decision.domainApplicationId,
@@ -119,6 +166,7 @@ export async function finalizeDecision(
       select: { id: true },
     });
     if (existing) throw new AlreadyFinalizedError();
+    await assertStillStands(db, decision);
     const finalized = await db.decision.create({
       data: {
         domainApplicationId: decision.domainApplicationId,
@@ -281,6 +329,18 @@ export async function releaseDecision(input: ReleaseInput): Promise<Decision> {
   const applicantId = domainApp.application.userId;
 
   const released = await withEvents(async (tx) => {
+    await lockApplicationDomains(tx, decision.domainApplicationId);
+    const existing = await tx.decision.findFirst({
+      where: {
+        domainApplicationId: decision.domainApplicationId,
+        type: decision.type,
+        interviewRoundId: decision.interviewRoundId,
+        stage: "Released",
+      },
+      select: { id: true },
+    });
+    if (existing) throw new AlreadyReleasedError();
+    await assertStillStands(tx, decision);
     const rel = await tx.decision.create({
       data: {
         domainApplicationId: decision.domainApplicationId,
@@ -319,12 +379,16 @@ export async function releaseDecision(input: ReleaseInput): Promise<Decision> {
   let provision: ProvisionResult | null = null;
   if (decision.type === "Accepted") {
     const u = domainApp.application.user;
-    const result = await config.onAccept({
-      userId: applicantId,
-      actorId,
-      domainId: targetDomain.id,
-      firstName: u?.firstName ?? "",
-      candidateEmail: u?.dartmouthEmail ?? (u?.netId ? `${u.netId}@dartmouth.edu` : null),
+    const result = await runAcceptEffects({
+      config,
+      ctx: {
+        userId: applicantId,
+        actorId,
+        domainId: targetDomain.id,
+        firstName: u?.firstName ?? "",
+        candidateEmail: u?.dartmouthEmail ?? (u?.netId ? `${u.netId}@dartmouth.edu` : null),
+      },
+      label: "decision release",
     });
     acceptAuditMeta = result.auditMeta;
     provision = result.provision;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ANSWER_TO_CLEAR_EVENTS,
   DECLINE_REASON_MAX,
@@ -18,6 +18,8 @@ import {
   type CoffeeChatKind,
   type CoffeeChatStatus,
 } from "../coffee-chat";
+
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
 const invite = (status: CoffeeChatStatus, kind: CoffeeChatKind = "CoffeeChat") => ({
   id: "i1",

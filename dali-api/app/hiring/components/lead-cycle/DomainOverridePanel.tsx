@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useState, useEffect } from "react";
 import { Form, useFetcher } from "react-router";
 import { Select, type SelectOption, Tooltip } from "~/components/ui/floating";
@@ -10,11 +11,11 @@ import { buttonClasses } from "~/components/ui/Button";
 import { DomainSubRow, SubRowEmpty, SubRowVersion } from "~/hiring/components/cycle-setup/DomainSubRow";
 import { ChallengeLine, NotReadyIcon, type DomainChallenge } from "~/hiring/components/cycle-setup/ChallengeLine";
 import { Pill } from "~/components/ui/Pill";
-import { rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
 import { formatVersionLabel } from "~/lib/formatVersion";
-import { getZonedYMD, formatInTimeZone, APPLICATION_TZ } from "~/lib/timezone";
+import { getZonedYMD, APPLICATION_TZ } from "~/lib/timezone";
 import { RubricPreviewModal } from "~/hiring/components/lead-cycle/EmailStatusSection";
 import type { LeadCycleDomain, RubricVersionOption } from "~/hiring/lib/lead-cycle-types";
+import { IconButton } from "~/components/ui/IconButton";
 
 export function toYmd(d: Date | string | null): string {
   if (!d) return '';
@@ -24,7 +25,7 @@ export function toYmd(d: Date | string | null): string {
 
 export function formatMonD(d: Date | string | null): string {
   if (!d) return '';
-  return formatInTimeZone(new Date(d), APPLICATION_TZ, { month: 'short', day: 'numeric' });
+  return formatDateShort(d);
 }
 
 export function joinNames(names: string[]): string {
@@ -128,20 +129,20 @@ export function DomainOverridePanel({
         type="button"
         onClick={() => setShowRubricPreview(true)}
         aria-label="Preview"
-        className={buttonClasses('secondary', 'sm', 'px-2')}
+        className={buttonClasses('secondary', "md")}
       >
-        <Eye className="w-3.5 h-3.5" />
+        <Eye className="size-icon-sm" />
       </button>
     </Tooltip>
   );
 
   return (
-    <div className="flex flex-col gap-3 rounded-os-item bg-os-well p-4">
+    <div className="flex flex-col gap-3 rounded-os-item bg-popover p-4 border border-border">
       <div className="flex items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {!isReady && <NotReadyIcon />}
           <span className="text-sm font-semibold text-foreground">{domainName}</span>
-          {staged && <Pill tone="warning">Not visible to applicants yet</Pill>}
+          {staged && <Pill dot="waiting">Not visible to applicants yet</Pill>}
         </div>
         <div className="flex items-center gap-1">
           {!readyLocked && (
@@ -179,7 +180,7 @@ export function DomainOverridePanel({
               />
               <input type="hidden" name="domainId" value={domain.domainId} />
               <input type="hidden" name="confirm" value="true" />
-              <button type="submit" className={buttonClasses(isReady ? 'ghost' : 'secondary', 'sm')}>
+              <button type="submit" className={buttonClasses(isReady ? 'ghost' : 'secondary')}>
                 {isReady ? 'Unmark ready' : 'Force ready'}
               </button>
             </Form>
@@ -203,7 +204,7 @@ export function DomainOverridePanel({
               <input type="hidden" name="intent" value="notify-domain-added" />
               <input type="hidden" name="domainId" value={domain.domainId} />
               <input type="hidden" name="confirm" value="true" />
-              <button type="submit" className={buttonClasses('secondary', 'sm')}>
+              <button type="submit" className={buttonClasses('secondary')}>
                 Email applicants
               </button>
             </Form>
@@ -223,15 +224,7 @@ export function DomainOverridePanel({
             >
               <input type="hidden" name="intent" value="remove-domain" />
               <input type="hidden" name="domainId" value={domain.domainId} />
-              <Tooltip content="Remove domain">
-                <button
-                  type="submit"
-                  className={os.iconBtn}
-                  aria-label={`Remove ${domainName}`}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </Tooltip>
+              <IconButton label={`Remove ${domainName}`} tooltip="Remove domain" icon={Trash2} type="submit" />
             </Form>
           )}
         </div>
@@ -256,7 +249,7 @@ export function DomainOverridePanel({
           closeDateEditable &&
           !editingClose && (
             <>
-              <button type="button" onClick={() => setEditingClose(true)} className={buttonClasses('secondary', 'sm')}>
+              <button type="button" onClick={() => setEditingClose(true)} className={buttonClasses('secondary')}>
                 {domain.closeDate ? 'Change' : 'Set'}
               </button>
               {domain.closeDate && (
@@ -269,7 +262,7 @@ export function DomainOverridePanel({
                       { method: 'post', preventScrollReset: true },
                     )
                   }
-                  className={buttonClasses('ghost', 'sm')}
+                  className={buttonClasses('ghost')}
                 >
                   Clear
                 </button>
@@ -289,9 +282,9 @@ export function DomainOverridePanel({
                 onChange={setCloseValue}
                 ariaLabel={`${domainName} closes`}
                 className="w-44"
-                buttonClassName={rowTrigger(os.formTrigger)}
+                buttonClassName="w-full"
               />
-              <button type="submit" disabled={closeFetcher.state !== 'idle'} className={buttonClasses('primary', 'sm', 'h-9')}>
+              <button type="submit" disabled={closeFetcher.state !== 'idle'} className={buttonClasses('primary', "md")}>
                 Save
               </button>
               <button
@@ -300,7 +293,7 @@ export function DomainOverridePanel({
                   setCloseValue(toYmd(domain.closeDate));
                   setEditingClose(false);
                 }}
-                className={buttonClasses('secondary', 'sm', 'h-9')}
+                className={buttonClasses('secondary', "md")}
               >
                 Cancel
               </button>
@@ -321,7 +314,7 @@ export function DomainOverridePanel({
               {rubricLocked && <Pill>Locked, reviews assigned</Pill>}
               {currentRubric && !editingRubric && previewButton}
               {!rubricLocked && !editingRubric && rubricOptions.length > 0 && (
-                <button type="button" onClick={() => setEditingRubric(true)} className={buttonClasses('secondary', 'sm')}>
+                <button type="button" onClick={() => setEditingRubric(true)} className={buttonClasses('secondary')}>
                   {currentRubric ? 'Change' : 'Set rubric'}
                 </button>
               )}
@@ -353,11 +346,11 @@ export function DomainOverridePanel({
                         label: formatVersionLabel(rubricVersion(rv)),
                       })),
                     ]}
-                    buttonClassName={rowTrigger(os.formTrigger)}
+                    buttonClassName="w-full"
                   />
                 </div>
                 {selectedRubricId && previewButton}
-                <button type="submit" className={buttonClasses('primary', 'md', 'h-9')}>
+                <button type="submit" className={buttonClasses('primary', 'md')}>
                   Save
                 </button>
                 <button
@@ -366,7 +359,7 @@ export function DomainOverridePanel({
                     setSelectedRubricId(domain.rubricVersionId ?? '');
                     setEditingRubric(false);
                   }}
-                  className={buttonClasses('secondary', 'md', 'h-9')}
+                  className={buttonClasses('secondary', 'md')}
                 >
                   Cancel
                 </button>

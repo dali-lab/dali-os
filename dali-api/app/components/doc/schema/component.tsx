@@ -7,7 +7,7 @@ import { createReactBlockSpec } from "@blocknote/react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "~/components/ui/IconButton";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { isEmptyComponent, kindDef, parseComponentData, type ComponentData, type KindDef } from "../components/kinds";
 import { ComponentView } from "../components/views";
 import { CardsEditor } from "../components/editors/CardsEditor";
@@ -36,6 +36,8 @@ function ComponentForm({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(initial);
+  const [uploads, setUploads] = useState(0);
+  const onUploading = (uploading: boolean) => setUploads((n) => n + (uploading ? 1 : -1));
   const itemFields = def.itemFields ?? [];
 
   const setItems = (items: ComponentData["items"]) => setDraft((d) => ({ ...d, items }));
@@ -76,7 +78,7 @@ function ComponentForm({
         className="dali-cmp-panel dali-cmp-inline"
         onSubmit={(e) => {
           e.preventDefault();
-          onSave(draft);
+          if (uploads === 0) onSave(draft);
         }}
       >
         <span className="dali-cmp-eyebrow">{def.title}</span>
@@ -86,6 +88,7 @@ function ComponentForm({
             def={f}
             value={draft.fields[f.key] ?? ""}
             onChange={(v) => setDraft((d) => ({ ...d, fields: { ...d.fields, [f.key]: v } }))}
+            onUploading={onUploading}
           />
         ))}
         {itemFields.length > 0 && (
@@ -117,8 +120,9 @@ function ComponentForm({
                       def={f}
                       value={item[f.key] ?? ""}
                       onChange={(v) =>
-                        setItems(draft.items.map((it, j) => (j === i ? { ...it, [f.key]: v } : it)))
+                        setDraft((d) => ({ ...d, items: d.items.map((it, j) => (j === i ? { ...it, [f.key]: v } : it)) }))
                       }
+                      onUploading={onUploading}
                     />
                   ))}
                 </div>
@@ -126,10 +130,10 @@ function ComponentForm({
             ))}
             <button
               type="button"
-              className="os-add-btn os-add-btn--sm self-start"
+              className={buttonClasses("secondary", "sm", "self-start")}
               onClick={() => setItems([...draft.items, {}])}
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="size-icon" />
               Add {def.itemLabel?.toLowerCase()}
             </button>
           </div>
@@ -138,9 +142,9 @@ function ComponentForm({
           <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className={buttonClasses("primary", "sm", "dali-cmp-done")}>
+          <Button type="submit" className="dali-cmp-done" pending={uploads > 0}>
             Done
-          </button>
+          </Button>
         </div>
       </form>
   );
@@ -264,7 +268,7 @@ export function ComponentBlock({
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setEditing(true)}
         >
-          <Plus size={14} strokeWidth={1.5} aria-hidden />
+          <Plus className="size-icon-sm" aria-hidden />
           Add to {def.title.toLowerCase()}
         </button>
       ) : (

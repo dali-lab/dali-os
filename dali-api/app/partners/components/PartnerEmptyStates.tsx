@@ -1,10 +1,11 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
-export function PartnerDirectoryEmpty({ filtered }: { filtered: boolean }) {
+export function PartnerDirectoryEmpty({ filtered, onClear }: { filtered: boolean; onClear?: () => void }) {
   return filtered ? (
-    <EmptyState art="search" title="No partners match this search">
-      Clearing a filter or searching by contact name widens the list.
-    </EmptyState>
+    <NoResults title="No partners match" onClear={onClear}>
+      Search looks at contact names too.
+    </NoResults>
   ) : (
     <EmptyState art="buildings" title="No partners yet">
       Organizations, individual partners and their contacts show up here.
@@ -12,9 +13,9 @@ export function PartnerDirectoryEmpty({ filtered }: { filtered: boolean }) {
   );
 }
 
-export function ReferralsEmpty({ filtered }: { filtered: boolean }) {
+export function ReferralsEmpty({ filtered, onClear }: { filtered: boolean; onClear?: () => void }) {
   return filtered ? (
-    <EmptyState art="search" title="No referrals match this search" />
+    <NoResults title="No referrals match" onClear={onClear} />
   ) : (
     <EmptyState art="referral" title="No referrals yet">
       Partners that members refer from Community show up here for review.

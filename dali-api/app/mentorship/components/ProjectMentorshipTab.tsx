@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { ChevronRight } from "lucide-react";
@@ -112,7 +113,7 @@ export function ProjectMentorshipTab({
           object that earns a card. */}
       <section className="flex flex-col gap-3">
         {pairsFetcher.state !== "idle" && pairs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <SkeletonRows rows={3} label="Loading pairs" />
         ) : pairs.length === 0 ? (
           <EmptyState
             art="pairs"
@@ -121,7 +122,7 @@ export function ProjectMentorshipTab({
               canOpenStaffing ? (
                 <Link
                   to={staffingHref(projectId, currentTermId)}
-                  className={buttonClasses("secondary", "sm")}
+                  className={buttonClasses("secondary")}
                 >
                   Open staffing
                 </Link>
@@ -136,16 +137,16 @@ export function ProjectMentorshipTab({
           <div className="flex flex-col gap-7">
             {[...grouped.values()].map(({ domain, mentees }) => (
               <div key={domain.id} className="flex flex-col gap-2">
-                <h3 className="text-sm font-semibold text-muted-foreground">
+                <h2 className="text-sm font-semibold text-muted-foreground">
                   {domain.displayName} ({domain.code})
-                </h3>
+                </h2>
                 <ul className="divide-y divide-border">
                   {[...mentees.values()].map(({ mentee, pairs: menteePairs }) => (
                     <li key={mentee.id}>
                       <Link
                         to={notesHref(projectId, domain.id, currentTermId, mentee)}
                         title={`Open ${fullName(mentee)}'s mentorship notes`}
-                        className="group -mx-2 flex items-center justify-between gap-3 rounded-os-item px-2 py-2 text-sm transition-colors hover:bg-os-container"
+                        className="group -mx-2 flex items-center justify-between gap-3 rounded-os-item px-2 py-2 text-sm transition-colors hover:bg-muted"
                       >
                         <span className="font-medium text-foreground">
                           {fullName(mentee)}
@@ -153,7 +154,7 @@ export function ProjectMentorshipTab({
                         <span className="inline-flex items-center gap-1 text-muted-foreground group-hover:text-foreground">
                           Mentor:{" "}
                           {menteePairs.map((p) => fullName(p.mentor)).join(", ")}
-                          <ChevronRight className="h-4 w-4" aria-hidden />
+                          <ChevronRight className="size-icon" aria-hidden />
                         </span>
                       </Link>
                     </li>

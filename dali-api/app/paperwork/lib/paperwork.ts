@@ -1,3 +1,6 @@
+import { termCodeLabel, termCodeOf } from "~/lib/display";
+import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
+
 export type PaperworkStatus = "todo" | "open" | "done";
 
 export type PaperworkAction = { label: string; href: string };
@@ -62,11 +65,8 @@ export type PaperworkInput = {
   desktop: { done: boolean };
 };
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 export function shortDate(iso: string): string {
-  const d = new Date(iso);
-  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  return formatInTimeZone(iso, APPLICATION_TZ, { month: "short", day: "numeric" });
 }
 
 function dollars(cents: number): string {
@@ -217,8 +217,6 @@ export function buildPaperwork(input: PaperworkInput): Paperwork {
   };
 }
 
-export const SEASON_NAMES = { W: "Winter", S: "Spring", X: "Summer", F: "Fall" } as const;
-
-export function termLabel(term: { season: keyof typeof SEASON_NAMES; year: number } | null): string | null {
-  return term ? `${SEASON_NAMES[term.season]} ${term.year}` : null;
+export function termLabel(term: { season: string; year: number } | null): string | null {
+  return term ? termCodeLabel(termCodeOf(term)) : null;
 }

@@ -20,9 +20,9 @@ export function PlanningApplicationPanel({
   return (
     <div className="flex flex-col gap-4">
       {info.continues && (
-        <p className="rounded-os-card bg-os-container/40 p-3 text-sm text-foreground">
+        <p className="rounded-os-card bg-os-well p-3 text-sm text-foreground">
           Return of{" "}
-          <Link to={`/projects/${info.continues.projectId}`} className="font-medium text-os-accent hover:underline">
+          <Link to={`/projects/${info.continues.projectId}`} className="font-medium text-os-accent-ink hover:underline">
             {info.continues.name}
           </Link>
           {info.continues.lastTermCode && <span className="text-muted-foreground"> (last ran {info.continues.lastTermCode})</span>}
@@ -45,7 +45,7 @@ export function PlanningApplicationPanel({
       />
 
       <section className="flex flex-col gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">If it goes ahead</h3>
+        <h3 className="text-sm font-semibold text-foreground">If it goes ahead</h3>
         <PlanBlock
           key={spotsKey(info.spots)}
           title={terms.length > 0 ? `Wants ${terms.join(", ")}` : "No target terms yet"}

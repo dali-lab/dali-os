@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 import { Check, Coffee, MoreHorizontal } from "lucide-react";
 import type { OpportunityFeedPost } from "~/community/lib/opportunities-feed.server";
@@ -12,7 +12,7 @@ import { LogoBlock } from "~/community/components/opportunities/LogoBlock";
 import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
 import { useOsChrome } from "~/components/os-chrome";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
@@ -20,6 +20,7 @@ import { FormField } from "~/components/ui/FormField";
 import { IconButton } from "~/components/ui/IconButton";
 import { Menu, MenuItem } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
 import { PostComments } from "~/components/PostComments";
 import { ReactionBar, useReactionToggle } from "~/components/ReactionBar";
 
@@ -29,7 +30,7 @@ function Byline({ post }: { post: Post }) {
   return (
     <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
       <span className="font-semibold text-foreground">{post.author.name}</span>
-      <span className="text-xs text-os-grey" suppressHydrationWarning>
+      <span className="text-xs text-muted-foreground" suppressHydrationWarning>
         {relativeTime(post.createdAt)}
       </span>
       {post.author.classYear && <span className="text-xs text-os-muted">Class of {post.author.classYear}</span>}
@@ -39,19 +40,32 @@ function Byline({ post }: { post: Post }) {
 
 function DoneButton({ label }: { label: string }) {
   return (
-    <Button variant="secondary" size="sm" disabled className="shrink-0">
-      <Check className="h-4 w-4" aria-hidden />
+    <Button variant="secondary" disabled className="shrink-0">
+      <Check className="size-icon" aria-hidden />
       {label}
     </Button>
   );
 }
 
+function useRespond(onSent?: () => void) {
+  const fetcher = useFetcher<{ ok: boolean }>();
+  const toast = useToast();
+  useEffect(() => {
+    if (!fetcher.data) return;
+    if (fetcher.data.ok) onSent?.();
+    else toast.error("Couldn't send that. The post may be closed.");
+  }, [fetcher.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  return fetcher;
+}
+
 function InterestedDialog({
   open,
+  pending,
   onClose,
   onSubmit,
 }: {
   open: boolean;
+  pending: boolean;
   onClose: () => void;
   onSubmit: (note: string) => void;
 }) {
@@ -59,7 +73,7 @@ function InterestedDialog({
   const { formClass } = useOsChrome();
   const [note, setNote] = useState("");
   return (
-    <Modal open={open} onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-md")}>
+    <Modal open={open} onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("small")}>
       <form
         className={cn(formClass, "flex flex-col gap-4")}
         onSubmit={(e) => {
@@ -67,7 +81,7 @@ function InterestedDialog({
           onSubmit(note.trim());
         }}
       >
-        <h2 id={titleId} className="font-heading text-xl font-semibold text-foreground">
+        <h2 id={titleId} className="text-lg font-semibold text-foreground">
           Say you're interested
         </h2>
         <FormField
@@ -79,10 +93,8 @@ function InterestedDialog({
           placeholder="Anything you want them to know"
         />
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit">Send</Button>
+          <ModalCancel onCancel={onClose} />
+          <Button type="submit" pending={pending}>Send</Button>
         </div>
       </form>
     </Modal>
@@ -91,12 +103,12 @@ function InterestedDialog({
 
 function JobAttachment({ post }: { post: Post }) {
   const job = post.job!;
-  const respond = useFetcher();
   const [asking, setAsking] = useState(false);
+  const respond = useRespond(() => setAsking(false));
   const responded = post.viewerResponded || respond.formData?.get("intent") === "interested";
   const meta = [job.companyName, job.location, job.jobType, job.willRefer ? "Will refer" : null].filter(Boolean);
   return (
-    <div className="flex items-center gap-3 rounded-os-item border border-os-container bg-os-well p-3">
+    <div className="flex items-center gap-3 rounded-os-item border border-border bg-popover p-3">
       <LogoBlock name={job.companyName ?? "?"} logoUrl={job.logoUrl} color={job.blockColor} size={40} />
       <div className="min-w-0 flex-1">
         {job.url ? (
@@ -106,13 +118,13 @@ function JobAttachment({ post }: { post: Post }) {
         ) : (
           <p className="truncate font-semibold text-foreground">{job.role}</p>
         )}
-        <p className="truncate text-xs text-os-grey">{meta.join(" · ")}</p>
+        <p className="truncate text-xs text-muted-foreground">{meta.join(" · ")}</p>
       </div>
       {!post.isOwn && post.author.id !== null && (
         responded ? (
           <DoneButton label="Interested" />
         ) : (
-          <Button size="sm" className="shrink-0" onClick={() => setAsking(true)}>
+          <Button variant="secondary" className="shrink-0" onClick={() => setAsking(true)}>
             I'm interested
           </Button>
         )
@@ -120,11 +132,9 @@ function JobAttachment({ post }: { post: Post }) {
       {asking && (
         <InterestedDialog
           open
+          pending={respond.state !== "idle"}
           onClose={() => setAsking(false)}
-          onSubmit={(note) => {
-            setAsking(false);
-            respond.submit({ intent: "interested", postId: post.id, note }, { method: "post" });
-          }}
+          onSubmit={(note) => respond.submit({ intent: "interested", postId: post.id, note }, { method: "post" })}
         />
       )}
     </div>
@@ -132,27 +142,27 @@ function JobAttachment({ post }: { post: Post }) {
 }
 
 function ChatAttachment({ post }: { post: Post }) {
-  const respond = useFetcher();
+  const respond = useRespond();
   const responded = post.viewerResponded || respond.formData?.get("intent") === "offer-chat";
   const detail = [
     post.matchReason ? CHAT_MATCH_REASON_COPY[post.matchReason] : null,
     post.responseCount > 0 ? `${post.responseCount} offered` : null,
   ].filter(Boolean);
   return (
-    <div className="flex items-center gap-3 rounded-os-item border border-os-container bg-os-well p-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-os-card text-os-accent">
-        <Coffee className="h-5 w-5" aria-hidden />
+    <div className="flex items-center gap-3 rounded-os-item border border-border bg-popover p-3">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-card text-os-accent-ink">
+        <Coffee className="size-icon-lg" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-foreground">Coffee chat · {post.topic}</p>
-        {detail.length > 0 && <p className="truncate text-xs text-os-grey">{detail.join(" · ")}</p>}
+        <p className="truncate font-semibold text-foreground">{["Coffee chat", post.topic].filter(Boolean).join(" · ")}</p>
+        {detail.length > 0 && <p className="truncate text-xs text-muted-foreground">{detail.join(" · ")}</p>}
       </div>
       {!post.isOwn &&
         (responded ? (
           <DoneButton label="Offered" />
         ) : (
           <Button
-            size="sm"
+            variant="secondary"
             className="shrink-0"
             onClick={() => respond.submit({ intent: "offer-chat", postId: post.id }, { method: "post" })}
           >
@@ -163,10 +173,27 @@ function ChatAttachment({ post }: { post: Post }) {
   );
 }
 
-function PostMenu({ post }: { post: Post }) {
+/** Takes the post down for good, once the person says yes. */
+function useClosePost(post: Post) {
   const dialog = useDialog();
   const act = useFetcher();
   const closeLabel = post.kind === "Job" ? "Mark as filled" : "Mark as done";
+  async function closePost() {
+    const ok = await dialog.confirm({
+      title: `${closeLabel}?`,
+      description: "The post comes off Opportunities for everyone, and it can't be reopened.",
+      confirmLabel: closeLabel,
+      tone: "destructive",
+    });
+    if (ok) act.submit({ intent: "close", postId: post.id }, { method: "post" });
+  }
+  return { closeLabel, closePost, closing: act.state !== "idle" };
+}
+
+function PostMenu({ post }: { post: Post }) {
+  const dialog = useDialog();
+  const act = useFetcher();
+  const { closeLabel, closePost } = useClosePost(post);
   if (!post.canDelete && !post.canClose) return null;
 
   async function onDelete() {
@@ -180,9 +207,9 @@ function PostMenu({ post }: { post: Post }) {
   }
 
   return (
-    <Menu trigger={<IconButton label="More" icon={MoreHorizontal} />} align="right">
+    <Menu ariaLabel="Actions for this post" trigger={<IconButton label="Actions for this post" icon={MoreHorizontal} />} align="right">
       {post.canClose && (
-        <MenuItem onSelect={() => act.submit({ intent: "close", postId: post.id }, { method: "post" })}>
+        <MenuItem onSelect={() => void closePost()}>
           {closeLabel}
         </MenuItem>
       )}
@@ -197,17 +224,18 @@ function PostMenu({ post }: { post: Post }) {
 
 function StillOpenPrompt({ post }: { post: Post }) {
   const act = useFetcher();
+  const { closePost, closing } = useClosePost(post);
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-os-item bg-os-well px-3 py-2 text-sm text-foreground">
+    <div className="flex flex-wrap items-center gap-2 rounded-os-item bg-popover px-3 py-2 text-sm text-foreground border border-border">
       <span className="mr-auto">Is this still open?</span>
       <Button
-        size="xs"
+        size="sm"
         variant="secondary"
         onClick={() => act.submit({ intent: "keep-open", postId: post.id }, { method: "post" })}
       >
         Still open
       </Button>
-      <Button size="xs" variant="secondary" onClick={() => act.submit({ intent: "close", postId: post.id }, { method: "post" })}>
+      <Button size="sm" variant="secondary" pending={closing} onClick={() => void closePost()}>
         Filled
       </Button>
     </div>
@@ -227,7 +255,7 @@ export function OpportunityPostCard({ post }: { post: Post }) {
         <Avatar size="md" name={post.author.name} photoUrl={post.author.photoUrl} />
         <div className="min-w-0 flex-1">
           <Byline post={post} />
-          <p className="mt-1 whitespace-pre-wrap break-words text-[15px] text-foreground">{post.body}</p>
+          <p className="mt-1 whitespace-pre-wrap break-words text-base text-foreground">{post.body}</p>
         </div>
         <PostMenu post={post} />
       </div>
@@ -238,7 +266,7 @@ export function OpportunityPostCard({ post }: { post: Post }) {
           src={post.imageUrl}
           alt=""
           loading="lazy"
-          className="max-h-[420px] w-full rounded-os-item border border-os-container bg-os-well object-contain"
+          className="max-h-[420px] w-full rounded-os-item border border-border bg-os-well object-contain"
         />
       )}
       {post.askStillOpen && <StillOpenPrompt post={post} />}

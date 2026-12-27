@@ -2,15 +2,12 @@ import { describe, expect, it } from "vitest";
 import { pickedValue, staffingFilterState } from "../StaffingFilters";
 
 describe("staffingFilterState", () => {
-  it("lists the picked domain and term as separate columns", () => {
-    expect(staffingFilterState("d1", "t26s")).toEqual([
-      { columnKey: "domain", values: ["d1"] },
-      { columnKey: "term", values: ["t26s"] },
-    ]);
+  it("lists the picked domain", () => {
+    expect(staffingFilterState("d1")).toEqual([{ columnKey: "domain", values: ["d1"] }]);
   });
 
   it("has no domain pill when no domain is picked", () => {
-    expect(staffingFilterState("", "t26s")).toEqual([{ columnKey: "term", values: ["t26s"] }]);
+    expect(staffingFilterState("")).toEqual([]);
   });
 });
 
