@@ -45,6 +45,11 @@ describe("Menu rows", () => {
     }
   });
 
+  it("scroll with the page unless the menu is pinned", () => {
+    openMenu();
+    expect(document.body.querySelector<HTMLElement>("[role=menu]")!.style.position).toBe("absolute");
+  });
+
   it("colour a destructive row with the destructive token and nothing else", () => {
     const del = openMenu()[2];
     expect(del.classList.contains("text-destructive")).toBe(true);

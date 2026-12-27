@@ -77,6 +77,7 @@ export function OverflowMenu({ shellItems = [] }: { shellItems?: PageMenuItems }
     <Menu
       align="right"
       tall
+      pinned
       ariaLabel="More actions"
       trigger={
         <Tooltip content="More">
