@@ -81,4 +81,4 @@ Core can also send one mentor a reminder with the **Nudge** button on their card
 
 ### Fix a pairing
 
-Core can review and change who mentors whom under **Review pairings** when finalizing a project's staffing. Mentors and Core can also see a project's pairings on that project's **Mentorship** tab.
+Core can review and change who mentors whom under **Review pairings** when finalizing a project's staffing. Mentors and Core can also see a project's pairings, with this term's weekly notes, on that project's **Mentorship** tab. **View project notes** there opens [Mentorship notes](/mentorship/browse) for that project. Between terms the tab lists the pairings only.
