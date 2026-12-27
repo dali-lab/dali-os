@@ -62,7 +62,7 @@ describe("buttons", () => {
     ];
     const raw = FIXED.flatMap((f) => elementsOf(parseAppFile(f))).filter((e) => e.name === "button" && /busy|pending|submitting|revoking|state !== "idle"/i.test(e.attr("disabled") ?? "")).map((e) => e.file);
     expect(raw, "Use Button with pending.").toEqual([]);
-    expect(readAppFile("members/components/MemberProfileView.tsx")).toContain("pending={revoking}");
+    expect(readAppFile("members/components/WalletPassRow.tsx")).toContain("pending={revoking}");
   });
 
   it("ring a pressed grey button", () => {

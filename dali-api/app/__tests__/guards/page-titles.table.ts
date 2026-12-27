@@ -136,7 +136,7 @@ export const NAMED: Record<string, string> = {
   "journeys/routes/journeys.$domain.$journeyId.preview.tsx": "journeys/components/JourneyMapView.tsx",
   "journeys/routes/journeys.$domain.$journeyId.tsx": "journeys/components/JourneyMapView.tsx",
   "members/routes/coffee-chats.$id.tsx": "members/routes/coffee-chats.$id.tsx",
-  "members/routes/members.$id.tsx": "members/components/MemberProfileView.tsx",
+  "members/routes/members.$id.tsx": "members/components/ProfileIdCard.tsx",
   "mentorship/routes/mentorship.notes.$id.tsx": "mentorship/components/MentorNoteView.tsx",
   "partners/routes/core.partners.applications.$id.tsx": "partners/routes/core.partners.applications.$id.tsx",
   "partners/routes/core.partners.contacts.$contactId.tsx": "partners/routes/core.partners.contacts.$contactId.tsx",

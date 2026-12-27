@@ -41,7 +41,7 @@ test('profile: activity lists every term a member was staffed', async ({ page, s
 
   await page.goto(`/members/${userId}?tab=activity`);
   const section = page.locator('#project-assignments');
-  await expect(section.getByText('This term', { exact: false })).toBeVisible();
+  await expect(section.getByRole('heading', { name: 'History' })).toBeVisible();
   await stage.pause(800);
   await stage.zoomTo(section, 1.4);
   await stage.pause(2400);

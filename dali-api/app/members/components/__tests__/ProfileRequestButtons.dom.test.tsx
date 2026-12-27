@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ProfileRequestButtons } from "../ProfileRequestButtons";
+import { RequestHistory } from "../RequestHistory";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -26,7 +27,7 @@ async function mount(overrides: Partial<Props>) {
     requests: { coffeeChat: { state: "open" }, resumeReview: { state: "open" }, history: [] },
     ...overrides,
   };
-  const Stub = createRoutesStub([{ path: "/", Component: () => createElement(DialogProvider, null, createElement(ProfileRequestButtons, props)) }]);
+  const Stub = createRoutesStub([{ path: "/", Component: () => createElement(DialogProvider, null, createElement(ProfileRequestButtons, props), createElement(RequestHistory, { entries: props.requests.history, firstName: props.firstName })) }]);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);

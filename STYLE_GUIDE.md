@@ -424,6 +424,11 @@ so the page still belongs here.
 - **Not for**: a photo or a list of people, which use `Avatar`, or any other button on a page.
 - It keeps the game's art, font and colors, and holds still under reduced motion.
 
+### Member card: `ProfileIdCard`
+
+- **For**: who a member is, beside the tabs of their profile. Edit turns its lines into fields in place.
+- **Not for**: lists of people, which use `Avatar`. Nothing else uses its `os-id-*` colors.
+
 ### Learner pages: `JourneyGround`
 
 - **For**: a journey's lesson, slides and quiz. A soft glow sits behind the page so learning has a

@@ -72,4 +72,12 @@ describe("TimeZoneField", () => {
     expect(hidden().value).toBe("Etc/Unlisted_Zone");
     expect(combobox().value).toBe("Etc/Unlisted Zone");
   });
+
+  it("takes the width it is given, so it fits a narrow card", () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => root.render(createElement(TimeZoneField, { defaultValue: null, className: "w-full" })));
+    expect(container.querySelector(".w-full")?.contains(combobox())).toBe(true);
+  });
 });

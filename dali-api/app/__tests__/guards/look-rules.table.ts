@@ -330,6 +330,7 @@ export const RULES = {
       "components/DocumentEditor.tsx": "held for the bar of whichever page or panel shows the document",
       "hiring/components/ReviewForm.tsx": "a form beside the application, with its own footer",
       "mentorship/components/TemplatesModal.tsx": "inside a dialog",
+      "mentorship/components/MentorNoteView.tsx": "in the week pop-up, beside the rating it saves",
     },
     breaks: ["<main><SaveStatus state={state} /></main>"],
     allows: ['<PageBarPortal slot="actions"><SaveStatus state={state} /></PageBarPortal>'],
@@ -505,7 +506,7 @@ export const RULES = {
       has(e.cls, "bg-(?:os-green|os-amber|os-red|destructive|os-dot-\\w+)") && !/animate-pulse/.test(e.cls)),
     except: {
       "members/components/CommunityColumn.tsx": "who has been online",
-      "members/components/MemberProfileView.tsx": "who is online",
+      "members/components/ProfileIdCard.tsx": "who is online",
       "components/ui/": "the shared parts themselves",
       "components/meeting-recorder/": "the red light of a recording",
       "components/meeting/MeetingStrip.tsx": "the red light of a recording",

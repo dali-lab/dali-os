@@ -52,8 +52,8 @@ test.describe('profile edit and privacy', () => {
     await page.goto('/profile');
     await expect(page).toHaveURL(new RegExp(`/members/${ownerId}$`));
 
-    const about = page.locator('article').filter({ has: page.getByRole('heading', { name: 'About' }) });
-    await about.getByRole('button', { name: 'Edit' }).click();
+    const about = page.getByRole('complementary', { name: /profile card$/ });
+    await about.getByRole('button', { name: /^Edit/ }).click();
     await about.locator('input[name="pronouns"]').fill(pronouns);
     await about.locator('input[name="majors"]').fill(major);
 
@@ -75,7 +75,7 @@ test.describe('profile edit and privacy', () => {
     await page.goto(`/members/${ownerId}`);
     await expect(about.getByText(pronouns)).toBeVisible();
     await expect(about.getByText(major)).toBeVisible();
-    await expect(about.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+    await expect(about.getByRole('button', { name: /^Edit/ })).toHaveCount(0);
   });
 
   test('a member cannot edit someone else profile', async ({ page, loginAs }) => {
@@ -83,7 +83,7 @@ test.describe('profile edit and privacy', () => {
     await loginAs({ daliEmail: PEER });
     await page.goto(`/members/${ownerId}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Marcus Bell' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Edit/ })).toHaveCount(0);
 
     const res = await page.request.post(`/members/${ownerId}`, {
       form: { intent: 'profile', firstName: 'Marcus', lastName: 'Bell', pronouns: 'hijacked', majors: 'hijacked' },
@@ -96,14 +96,14 @@ test.describe('profile edit and privacy', () => {
     await loginAs({ daliEmail: OWNER });
     await page.goto(`/members/${ownerId}`);
     await page.getByRole('link', { name: 'Activity' }).click();
-    await expect(page.getByRole('heading', { name: 'Standing' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /standing$/ })).toBeVisible();
 
     await loginAs({ daliEmail: PEER });
     await page.goto(`/members/${ownerId}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Marcus Bell' })).toBeVisible();
     await page.getByRole('link', { name: 'Activity' }).click();
     await expect(page.getByRole('link', { name: 'Activity' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('heading', { name: 'Standing' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /standing$/ })).toHaveCount(0);
   });
 });
 

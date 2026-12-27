@@ -230,6 +230,11 @@
 
   /* A status is a grey tag with one of these dots (lib/status-meaning.ts). */
   --color-os-tag:          rgba(255, 255, 255, 0.09);
+  --color-os-id-card:      #2f3a63;  /* the ID card on a profile */
+  --color-os-id-ink:       #ffffff;
+  --color-os-id-sub:       #c3cdee;
+  --color-os-id-chip:      #ffffff;
+  --color-os-id-chip-ink:  #1b2437;
   --color-os-dot-unset:    #9a9aa8;
   --color-os-dot-queued:   #a48bf0;
   --color-os-dot-active:   #2fc7c4;
@@ -1422,6 +1427,9 @@ html.light .os-shell,
   --color-os-overlay:      rgba(19, 41, 58, 0.38);
   --color-os-switch-thumb: #ffffff;
   --color-os-tag:          #dfe6ee;
+  --color-os-id-card:      #b9c8f2;
+  --color-os-id-ink:       #1b2437;
+  --color-os-id-sub:       #3d4a6b;
   --color-os-dot-unset:    #6d7f91;
   --color-os-dot-queued:   #7c5ce0;
   --color-os-dot-active:   #00908e;

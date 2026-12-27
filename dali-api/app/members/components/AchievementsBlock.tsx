@@ -3,6 +3,7 @@ import {
   Flame,
   GraduationCap,
   Layers,
+  Lock,
   NotebookPen,
   Rocket,
   TrendingUp,
@@ -10,12 +11,14 @@ import {
   UserSearch,
   Users,
 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { SectionHeading } from "~/components/SectionHeading";
 import { Tooltip } from "~/components/ui/floating";
-import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import type { Achievement, AchievementKey } from "~/members/lib/achievements.server";
+import { PROFILE_CARD, TEXT_ACTION, TOUCH_TARGET } from "./profile-styles";
 
-// Medals for the profile's Activity tab. Each milestone gets its own shape and
+// Medals for the profile. Each milestone gets its own shape and
 // palette rather than one badge in four colours — they're read as a group, and
 // silhouette separates them faster than hue does.
 
@@ -105,47 +108,106 @@ const MEDAL: Record<
   },
 };
 
-export function AchievementsBlock({ achievements }: { achievements: Achievement[] }) {
-  // Earned medals only — an unearned one is a list of things you haven't done,
-  // which is worse to look at than nothing on your own profile and nobody
-  // else's business on someone else's. The section itself always renders, so
-  // the tab keeps its shape and the first medal appears in a place the member
-  // has already seen.
+export function AchievementsBlock({
+  achievements,
+  showLocked = false,
+}: {
+  achievements: Achievement[];
+  showLocked?: boolean;
+}) {
   const earned = achievements.filter((a) => a.earned);
-  const { panel, sectionShell, sectionTitle } = useOsChrome();
-
+  const shown = showLocked ? [...earned, ...achievements.filter((a) => !a.earned)] : earned;
+  const listRef = useRef<HTMLUListElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  const [rowHeight, setRowHeight] = useState<number | null>(null);
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const measure = () => {
+      const first = el.firstElementChild as HTMLElement | null;
+      const items = [...el.children] as HTMLElement[];
+      setOverflows(!!first && items.some((c) => c.offsetTop > first.offsetTop));
+      if (first) {
+        const row = items.filter((c) => c.offsetTop === first.offsetTop);
+        setRowHeight(Math.max(...row.map((c) => c.offsetTop + c.offsetHeight)) + first.offsetTop);
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [shown.length]);
+  if (shown.length === 0) return null;
   return (
-    <section className={sectionShell}>
-      <h2 className={sectionTitle}>Achievements</h2>
+    <section className={PROFILE_CARD}>
+      <SectionHeading
+        title="Achievements"
+        actions={
+          (overflows || expanded) && (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              aria-controls="achievements-list"
+              onClick={() => setExpanded((v) => !v)}
+              className={cn("text-sm", TEXT_ACTION, TOUCH_TARGET)}
+            >
+              {expanded ? "See less" : "See more"}
+            </button>
+          )
+        }
+      />
 
-      <div className={cn(panel, "p-5")}>
-        {earned.length === 0 && (
-          <p className="text-sm text-muted-foreground">No achievements yet.</p>
-        )}
-
-        <ul className="grid grid-cols-4 gap-4 sm:grid-cols-6 lg:grid-cols-8">
-          {earned.map((a) => {
-            const m = MEDAL[a.key];
-            const { Icon } = m;
-            return (
-              <li key={a.key} className="flex flex-col items-center gap-1.5">
-                <Tooltip content={`${a.title}: ${a.description}`} variant="rich">
-                  <span
-                    aria-hidden
-                    className={`flex h-11 w-11 items-center justify-center ring-1 ${m.shape} ${m.fill} ${m.ring}`}
-                  >
-                    <Icon className={`size-icon-lg ${m.ink}`} />
-                  </span>
-                </Tooltip>
-                <span className="text-center text-xs font-medium leading-tight text-foreground">
-                  {a.title}
-                </span>
-                <span className="sr-only">{a.description}</span>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      <ul
+        ref={listRef}
+        id="achievements-list"
+        style={!expanded && rowHeight ? { maxHeight: rowHeight } : undefined}
+        className={cn("relative flex flex-wrap items-start gap-4 p-0.5", !expanded && "max-h-[76px] overflow-hidden")}
+      >
+        {shown.map((a) => (
+          <li key={a.key} className="flex w-24 flex-col items-center gap-1.5">
+            <Tooltip variant="rich" openOnTap content={<MedalCard achievement={a} />}>
+              <span tabIndex={0} aria-label={`${a.title}: ${a.description}`} className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                {a.earned ? <Medal achievementKey={a.key} /> : <LockedMedal />}
+              </span>
+            </Tooltip>
+            <span className={`text-center text-xs font-medium leading-tight ${a.earned ? "text-foreground" : "text-os-muted"}`}>
+              {a.title}
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
+  );
+}
+
+function LockedMedal() {
+  return (
+    <span
+      aria-hidden
+      className="flex h-11 w-11 items-center justify-center rounded-os-item bg-os-well"
+    >
+      <Lock className="size-icon text-os-muted" />
+    </span>
+  );
+}
+
+function Medal({ achievementKey }: { achievementKey: AchievementKey }) {
+  const m = MEDAL[achievementKey];
+  const { Icon } = m;
+  return (
+    <span aria-hidden className={`flex h-11 w-11 items-center justify-center ring-1 ${m.shape} ${m.fill} ${m.ring}`}>
+      <Icon className={`size-icon-lg ${m.ink}`} />
+    </span>
+  );
+}
+
+export function MedalCard({ achievement }: { achievement: Achievement }) {
+  return (
+    <div className="flex max-w-[220px] flex-col gap-0.5">
+      <span className="font-semibold">{achievement.title}</span>
+      <span>{achievement.description}</span>
+    </div>
   );
 }

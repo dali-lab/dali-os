@@ -3,7 +3,6 @@ import { Coffee, FileText } from "lucide-react";
 import { useFetcher } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
 import { cooldownCopy, type CoffeeChatKind, type RequestState, type RequestsBetween } from "~/members/lib/coffee-chat";
-import { RequestHistory } from "./RequestHistory";
 
 const REQUEST_BUTTONS = {
   CoffeeChat: {
@@ -55,7 +54,7 @@ function RequestButton({
   }
 
   return (
-    <div className="mt-1 flex shrink-0 flex-col items-end gap-1">
+    <div className="flex flex-col items-start gap-1">
       <button
         type="button"
         onClick={() => void send()}
@@ -65,8 +64,8 @@ function RequestButton({
         <Icon className="size-icon-sm" />
         {done ? copy.sentLabel : copy.label}
       </button>
-      {state.state === "cooldown" && <p className="max-w-[16rem] text-right text-xs text-muted-foreground">{cooldownCopy(kind, state.opensAt)}</p>}
-      {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
+      {state.state === "cooldown" && <p className="text-xs text-os-id-sub">{cooldownCopy(kind, state.opensAt)}</p>}
+      {fetcher.data?.error && <p role="alert" className="text-xs">{fetcher.data.error}</p>}
     </div>
   );
 }
@@ -82,15 +81,11 @@ export function ProfileRequestButtons({
   firstName: string;
   requests: RequestsBetween;
 }) {
-  const hasHistory = requests.history.length > 0;
-  if (isSelf || !(openTo.coffeeChats || openTo.resumeReviews || hasHistory)) return null;
+  if (isSelf || !(openTo.coffeeChats || openTo.resumeReviews)) return null;
   return (
-    <div className="flex flex-col gap-3 sm:shrink-0 sm:items-end">
-      <div className="flex flex-wrap gap-1.5 sm:justify-end">
-        {openTo.coffeeChats && <RequestButton kind="CoffeeChat" firstName={firstName} state={requests.coffeeChat} />}
-        {openTo.resumeReviews && <RequestButton kind="ResumeReview" firstName={firstName} state={requests.resumeReview} />}
-      </div>
-      {hasHistory && <RequestHistory entries={requests.history} firstName={firstName} />}
-    </div>
+    <>
+      {openTo.coffeeChats && <RequestButton kind="CoffeeChat" firstName={firstName} state={requests.coffeeChat} />}
+      {openTo.resumeReviews && <RequestButton kind="ResumeReview" firstName={firstName} state={requests.resumeReview} />}
+    </>
   );
 }

@@ -59,7 +59,7 @@ test.describe('members, core and admin on a phone @mobile', () => {
       await sql(`DELETE FROM "User" WHERE id = $1`, [userId]);
     });
 
-    test('fits on a phone with both request buttons reachable, and stays one row on desktop', async ({ page, loginAs, browser }) => {
+    test('fits on a phone with both request buttons reachable, and the card sits beside the tabs on desktop', async ({ page, loginAs, browser }) => {
       await loginAs({ daliEmail: ADMIN });
       await page.goto(`/members/${userId}`, { waitUntil: 'domcontentloaded' });
       const heading = page.getByRole('heading', { level: 1, name: /Alexandria/ });
@@ -79,12 +79,11 @@ test.describe('members, core and admin on a phone @mobile', () => {
 
       const desktop = await desktopPage(browser);
       await desktop.goto(`/members/${userId}`, { waitUntil: 'domcontentloaded' });
-      const header = desktop.locator('header', { has: desktop.getByRole('heading', { level: 1, name: /Alexandria/ }) });
-      await header.waitFor({ timeout: 60_000 });
-      expect(await header.evaluate((el) => getComputedStyle(el).flexDirection)).toBe('row');
-      const photo = (await header.locator(':scope > *').first().boundingBox())!;
-      const name = (await desktop.getByRole('heading', { level: 1, name: /Alexandria/ }).boundingBox())!;
-      expect(name.x).toBeGreaterThan(photo.x + photo.width);
+      const card = desktop.getByRole('complementary', { name: /profile card$/ });
+      await card.waitFor({ timeout: 60_000 });
+      const tabs = (await desktop.getByRole('link', { name: 'Activity' }).boundingBox())!;
+      const cardBox = (await card.boundingBox())!;
+      expect(tabs.x).toBeGreaterThan(cardBox.x + cardBox.width);
       await desktop.context().close();
     });
   });

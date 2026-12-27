@@ -37,6 +37,7 @@ export function TimeZoneField({
         ariaLabel="Time zone"
         placeholder="Choose a time zone"
         displayValue={value ? undefined : ""}
+        className={className}
       />
     </>
   );

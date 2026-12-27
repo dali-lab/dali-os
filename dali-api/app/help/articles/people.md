@@ -34,36 +34,31 @@ Tick the box at the start of a row to select someone. Hold Shift and tick anothe
 
 Click a row, or go to your own profile at [My profile](/profile), which takes you to your member page. A profile has up to three tabs, **Profile**, **Activity** and **Mentorship**.
 
-At the top you see the photo, name, @handle, and badges such as **Staff**, **Alumni**, a graduate program, **New**, and a birthday badge on the day. If the person made a pixel self and the [pixel lab](/help/articles/alumni-game) is open to you, their character stands at the right end of the header. A small dot and line show when the person was last active ("Active now" if seen in the last minute). People can hide it with the **Appear away** switch in their settings.
+The card beside the tabs is who they are: photo, name, pronouns and @handle, majors, class year, where they're based, their local time, email and links. **Show more** has the rest they filled in, such as phone, NetID, hometown and birthday. Below that are their domains with levels, **Staff**, **Alumni** or a graduate program, and their groups. New members have a **New** badge, and there's a birthday badge on the day. Buttons at the bottom ask for a coffee chat or a resume review if they're open to it. If the person made a pixel self and the [pixel lab](/help/articles/alumni-game) is open to you, their character is on the card too. Only Core, Admin and Instructors see groups. See [Member groups](/help/articles/groups). Core and Admin also see **Check-in pass**, with **Revoke** for a lost or shared pass. A personal email shows only when it's the address the person uses, or the only one they have. A small dot and line show when the person was last active ("Active now" if seen in the last minute). People can hide it with the **Appear away** switch in their settings.
 
 ### Profile tab
 
-Cards on this tab:
-
-- **About**: pronouns, handle, NetID, major, class year, hometown, based in, birthday and dietary restrictions.
-- **Contact**: email, phone, personal site, time zone, GitHub username and LinkedIn URL.
-- **Roles, domains & levels**: Core or lead roles and the domains the person is eligible for, with their level. Only Core or Admin can change eligibility levels.
-- **Groups**: the groups the person is in. Only Core, Admin and Instructors see this card. See [Member groups](/help/articles/groups).
-- **Work experience**: jobs, current ones first.
-- **Membership pass**: shown on someone else's profile only to Core and Admin, who can reset or revoke a lost or shared wallet pass.
+- **Work experience**: jobs, current ones first. It's hidden when there's nothing in it.
+- **Roles**: Core or lead roles, and each domain with a bar for its level: P1 Learner, P2 Doer or P3 Mentor. Core and Admin can add a domain with **Add domain**, and use the menu on a domain to promote, demote or remove it. Nobody can change their own. When someone has asked to level up, the level they asked for is marked, and **View response** opens their answers for them and Core.
+- **Achievements**: the medals they've earned. On your own profile, and for Core, the ones still locked show too.
 
 ### Activity tab
 
-Achievements, project history grouped by term, and pending reviews. On your own profile it reads **My activity**. Core and the member themselves also see education history (taught, CE credits, attended) and compliance status.
+**History** lists every project, term by term, along with when they joined DALI. The member and Core also see courses taken and taught, CE credits and signed agreements there, and a card with this term's standing: staffing forms and the CE credit. Core can open what someone submitted with **View**, change this term's project level beside the project, and send a reminder about a missing CE credit with **Nudge**. You see your own reviews in progress at the top.
 
 ### Mentorship tab
 
-Appears only when you are viewing someone else and you are Core, Admin or a lab mentor. It lists that person's mentorship pairings and links to their notes. See [Mentorship](/help/articles/mentorship).
+Shows who mentors them and who they mentor. It appears on your own profile when you have a pairing, and on someone else's if you are Core, Admin or a lab mentor. See [Mentorship](/help/articles/mentorship).
 
 ## Edit a profile
 
 You can edit your own profile. Admins can edit anyone's.
 
-1. Open the profile and click **Edit** on the **About** or **Contact** card.
+1. Open the profile and click **Edit** on the card. Its lines turn into fields.
 2. Change the fields and click **Save**, or **Cancel** to discard.
-3. To add a job, click **Add** on **Work experience**. Use **Edit** or **Remove** on an existing job.
+3. To add a job, click **Add** on **Work experience**. The menu on a job has **Edit** and **Remove**.
 
-The photo is changed by clicking it on a profile you can edit. "Based in" feeds the Community map for alumni, so keep it current. Pick a city from the list, or use **Use "your text"** for anything else. See [Community](/help/articles/community-map).
+The photo is changed with the camera button on it. "Based in" feeds the Community map for alumni, so keep it current. Pick a city from the list, or use **Use "your text"** for anything else. See [Community](/help/articles/community-map).
 
 ## Ask for a resume review
 

@@ -13,20 +13,25 @@ Open either from the account menu at the bottom of the sidebar: click your name,
 
 ## Your profile
 
-[Profile](/profile) opens your own member page, the same page other members see at their own address. It has two tabs: **Profile** and **Activity**. Mentors and Core also see a **Mentorship** tab when they open someone else's profile.
+[Profile](/profile) opens your own member page, the same page other members see at their own address. A card on the page shows who you are, and beside it are two tabs: **Profile** and **Activity**. If you have a mentor or mentees, there's a **Mentorship** tab too. See [Mentorship](/help/articles/mentorship).
+
+To change the card, click **Edit** on it. Its lines turn into fields: pronouns, handle, majors and minors, class year, where you are based, time zone, emails, phone, NetID, hometown, birthday, dietary restrictions, GitHub username, LinkedIn URL and personal site. Click **Save** when you're done, or **Cancel** to drop the changes. To change your photo, click the camera button on it and choose a file.
+
+- **Emails**: DALI writes to the address you mark. Your personal email should be one you'll keep after Dartmouth.
+- **Phone**: include the area code.
+- **GitHub username**: enter just the username (a pasted github.com link works too). Every project member gets access to their project's repos through it.
 
 On the **Profile** tab:
 
-- **About**: pronouns, handle, NetID, major, class year, hometown, where you are based, birthday and dietary restrictions.
-- **Contact**: email, phone, personal site, time zone, GitHub username and LinkedIn URL. Enter just your GitHub username (a pasted github.com link works too); every project member gets access to their project's repos through it. Your personal email should be one you'll keep after Dartmouth, and your phone number needs its area code.
-- **Work experience**: past jobs. Use **Add** to add one, and the edit and remove buttons on a job to change it.
-- **Roles, domains & levels**, and **Groups** (Core, admins and instructors see groups).
+- **Work experience**: past jobs. Use **Add** to add one, or **Import** to fill it in from your resume. The menu on a job has **Edit** and **Remove**.
+- **Roles**: your roles, and your level in each domain. If you've asked to level up, **View response** shows what you sent.
+- **Achievements**: the medals you've earned, and the ones still locked.
 
-To change About or Contact, click **Edit** on the card, make your changes, and click **Save**. **Cancel** drops them. To change your photo, click the camera button on it and choose a file. Roles, domains and levels are set by Core, so you cannot edit them yourself. Once your NetID is set, only Core can change it. Alumni can correct their class year to another graduated year; a change that would make an alum a current member again needs Core, and alumni cannot add or change a NetID.
+Roles, domains and levels are set by Core, so you cannot edit them yourself. Once your NetID is set, only Core can change it. Alumni can correct their class year to another graduated year; a change that would make an alum a current member again needs Core, and alumni cannot add or change a NetID.
 
-The **Activity** tab shows your project history, reviews waiting on you, education history, and compliance items. When you view someone else's profile, you only see what your role allows.
+The **Activity** tab shows reviews waiting on you, this term's standing (staffing forms and your CE credit), and a **History** of your projects, courses and signed agreements. When you view someone else's profile, you only see what your role allows.
 
-Admins can edit any member's About and Contact cards. Everyone else can edit only their own.
+Admins can edit any member's profile. Everyone else can edit only their own.
 
 ## Settings tabs
 
