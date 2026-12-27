@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireAuth, forbidden, isLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
-import { computeUserFreeBusy } from "~/calendar/lib/availability.server";
+import { computeGroupFreeBusy } from "~/calendar/lib/availability.server";
 import { buildAvailabilityDays } from "~/calendar/lib/availability-buckets.server";
 
 const Schema = z.object({
@@ -40,10 +40,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   const userIds = Array.from(new Set(body.userIds));
 
-  // Per-user: load availability inputs and compute busy/free.
-  const perUser = await Promise.all(
-    userIds.map((uid) => computeUserFreeBusy(uid, windowStart, windowEnd, body.timezone)),
-  );
+  const perUser = await computeGroupFreeBusy(userIds, windowStart, windowEnd, body.timezone);
 
   const days = buildAvailabilityDays(perUser, {
     durationMinutes: body.durationMinutes,

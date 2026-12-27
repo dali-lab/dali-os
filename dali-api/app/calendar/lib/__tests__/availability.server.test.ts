@@ -5,12 +5,13 @@ vi.mock("~/calendar/lib/google-calendar.server");
 
 import {
   computeFreeIntervals,
+  computeGroupFreeBusy,
   computeUserFreeBusy,
   type ComputeInput,
   type Interval,
 } from "~/calendar/lib/availability.server";
 import { prisma } from "~/lib/db.server";
-import { fetchBusyEvents } from "~/calendar/lib/google-calendar.server";
+import { fetchBusyFromLinks } from "~/calendar/lib/google-calendar.server";
 
 // Helpers ------------------------------------------------------------------
 
@@ -132,9 +133,9 @@ describe("computeUserFreeBusy — calendar coverage", () => {
   const w = weekWindow();
 
   beforeEach(() => {
-    vi.mocked(fetchBusyEvents).mockResolvedValue([]);
-    vi.mocked(prisma.userAvailabilitySettings.findUnique).mockResolvedValue(null);
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ timeZone: TZ } as never);
+    vi.mocked(fetchBusyFromLinks).mockResolvedValue([]);
+    vi.mocked(prisma.userAvailabilitySettings.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: "u1", timeZone: TZ }] as never);
     vi.mocked(prisma.workingHoursDay.findMany).mockResolvedValue([]);
   });
 
@@ -147,7 +148,7 @@ describe("computeUserFreeBusy — calendar coverage", () => {
 
   it("reports hasCalendar=true for a linked, healthy calendar", async () => {
     vi.mocked(prisma.userCalendarLink.findMany).mockResolvedValue([
-      { syncError: null },
+      { userId: "u1", syncError: null },
     ] as never);
     const out = await computeUserFreeBusy("u1", w.start, w.end);
     expect(out.hasCalendar).toBe(true);
@@ -156,11 +157,60 @@ describe("computeUserFreeBusy — calendar coverage", () => {
 
   it("flags calendarError when a linked calendar's last sync failed", async () => {
     vi.mocked(prisma.userCalendarLink.findMany).mockResolvedValue([
-      { syncError: "token expired" },
+      { userId: "u1", syncError: "token expired" },
     ] as never);
     const out = await computeUserFreeBusy("u1", w.start, w.end);
     expect(out.hasCalendar).toBe(true);
     expect(out.calendarError).toBe(true);
+  });
+});
+
+describe("computeGroupFreeBusy", () => {
+  const w = weekWindow();
+  const ids = Array.from({ length: 24 }, (_, i) => `u${i}`);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(fetchBusyFromLinks).mockResolvedValue([]);
+    vi.mocked(prisma.userAvailabilitySettings.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.user.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.workingHoursDay.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.userCalendarLink.findMany).mockResolvedValue(
+      ids.map((userId) => ({ id: `link-${userId}`, userId, syncError: null })) as never,
+    );
+  });
+
+  it("asks the database once per table however many people there are", async () => {
+    await computeGroupFreeBusy(ids, w.start, w.end);
+    for (const table of [prisma.userAvailabilitySettings, prisma.user, prisma.workingHoursDay, prisma.userCalendarLink]) {
+      expect(table.findMany).toHaveBeenCalledOnce();
+    }
+  });
+
+  it("starts everyone's calendar read before any of them answers", async () => {
+    let answer = () => {};
+    const held = new Promise<never[]>((resolve) => (answer = () => resolve([])));
+    vi.mocked(fetchBusyFromLinks).mockReturnValue(held);
+    const reading = computeGroupFreeBusy(ids, w.start, w.end);
+    await vi.waitFor(() => expect(fetchBusyFromLinks).toHaveBeenCalledTimes(24));
+    answer();
+    expect((await reading).map((p) => p.userId)).toEqual(ids);
+  });
+
+  it("keeps each person's hours, buffer and busy time their own", async () => {
+    vi.mocked(prisma.workingHoursDay.findMany).mockResolvedValue(
+      defaultWorkingHours().map((h) => ({ ...h, userId: "u1" })) as never,
+    );
+    vi.mocked(prisma.userAvailabilitySettings.findMany).mockResolvedValue([
+      { userId: "u0", defaultEventBufferMin: 0 },
+    ] as never);
+    vi.mocked(fetchBusyFromLinks).mockImplementation(async ([link]) =>
+      link!.id === "link-u0" ? ([{ start: "2026-05-13T14:00:00Z", end: "2026-05-13T15:00:00Z" }] as never) : [],
+    );
+    const [first, second] = await computeGroupFreeBusy(["u0", "u1"], w.start, w.end, TZ);
+    expect(totalMinutes(first!.busy)).toBe(60);
+    expect(second!.busy).toEqual([]);
+    expect(totalMinutes(second!.working)).toBeLessThan(totalMinutes(first!.working));
   });
 });
 
