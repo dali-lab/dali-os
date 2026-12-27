@@ -36,6 +36,29 @@ beforeEach(() => {
   db.projectFileVersion.findMany.mockResolvedValue([]);
 });
 
+describe("stored content type", () => {
+  const typeWritten = () => db.projectFileVersion.create.mock.calls[0][0].data.contentType;
+
+  it("stores the type the file name implies when the upload sent a generic one", async () => {
+    await createFileWithVersion({
+      actorId: "u1",
+      file: { title: "Notes" },
+      version: { ...VERSION, fileName: "notes.md", contentType: "application/octet-stream" },
+    });
+    expect(typeWritten()).toBe("text/markdown");
+  });
+
+  it("does the same for a new version", async () => {
+    await addFileVersion({ actorId: "u1", fileId: "f1", version: { ...VERSION, fileName: "data.csv", contentType: "application/vnd.ms-excel" } });
+    expect(typeWritten()).toBe("text/csv");
+  });
+
+  it("falls back to octet-stream when neither the type nor the name says anything", async () => {
+    await addFileVersion({ actorId: "u1", fileId: "f1", version: { ...VERSION, fileName: "blob", contentType: "" } });
+    expect(typeWritten()).toBe("application/octet-stream");
+  });
+});
+
 describe("createFileWithVersion", () => {
   it("creates the file, its first version and the current-version pointer, then emits file.uploaded", async () => {
     const out = await createFileWithVersion({

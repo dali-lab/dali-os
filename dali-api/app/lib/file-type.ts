@@ -43,7 +43,9 @@ const EXT_TYPE: Record<string, string> = {
   // text
   txt: "text/plain",
   md: "text/markdown",
+  markdown: "text/markdown",
   csv: "text/csv",
+  tsv: "text/tab-separated-values",
   json: "application/json",
   // office (classified for icons + fallback; no viewer today)
   doc: "application/msword",
@@ -100,17 +102,43 @@ export function getExtension(name: string): string {
   return name.slice(idx).toLowerCase();
 }
 
-/**
- * Best-effort content type: prefer a real stored type, but fall back to the
- * extension map when it's missing or the generic "application/octet-stream"
- * (which uploads default to when the browser reports no File.type — so a
- * perfectly-viewable PDF can arrive as octet-stream).
- */
+const baseType = (contentType: string) => contentType.split(";")[0].trim().toLowerCase();
+
+const UNKNOWN_TYPES = new Set(["", "application/octet-stream", "binary/octet-stream"]);
+// Windows with Excel installed reports a CSV as application/vnd.ms-excel.
+const VAGUE_TEXT_TYPES = new Set(["text/plain", "application/vnd.ms-excel"]);
+const TEXT_FORMAT_EXTENSIONS = new Set(["csv", "tsv", "md", "markdown"]);
+
+/** The reported type, or the one the extension implies when the reported type says too little. */
 export function resolveContentType(fileName: string, provided?: string | null): string {
   const p = (provided ?? "").trim();
-  if (p && p.toLowerCase() !== "application/octet-stream") return p;
+  const base = baseType(p);
   const ext = getExtension(fileName).slice(1);
-  return EXT_TYPE[ext] ?? p;
+  const vague = UNKNOWN_TYPES.has(base) || (VAGUE_TEXT_TYPES.has(base) && TEXT_FORMAT_EXTENSIONS.has(ext));
+  return vague ? (EXT_TYPE[ext] ?? p) : p;
+}
+
+/** A stored version's content type, judged with the name it was uploaded under. */
+export function versionContentType(
+  version: { fileName: string; contentType?: string | null } | null | undefined,
+): string | null {
+  return version ? resolveContentType(version.fileName, version.contentType) || null : null;
+}
+
+/** The type to serve a file with inside a frame. Browsers download a text/csv response instead of showing it. */
+export function inlineContentType(fileName: string, provided?: string | null): string | undefined {
+  const ct = resolveContentType(fileName, provided);
+  const base = baseType(ct);
+  if (base.startsWith("text/") && base !== "text/html") return "text/plain; charset=utf-8";
+  return ct || undefined;
+}
+
+export type TextFormat = "table" | "markdown" | "plain";
+
+export function textFormat(input: { fileName: string; contentType?: string | null }): TextFormat {
+  const base = baseType(resolveContentType(input.fileName, input.contentType));
+  if (base === "text/csv" || base === "text/tab-separated-values") return "table";
+  return base === "text/markdown" ? "markdown" : "plain";
 }
 
 export function categorize(input: {

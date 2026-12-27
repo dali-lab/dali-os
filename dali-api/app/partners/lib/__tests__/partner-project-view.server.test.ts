@@ -35,6 +35,7 @@ vi.mock("~/partners/lib/partner-progress.server", () => ({ loadPartnerProgress: 
 import { prisma } from "~/lib/db.server";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import { loadPartnerProgress } from "~/partners/lib/partner-progress.server";
+import { getDownloadUrl } from "~/lib/s3.server";
 import { currentTerm } from "~/lib/roles";
 import { listPartnerProjectMeetings, listPartnerMeetingRequests } from "~/partners/lib/partner-meetings.server";
 import { hasOpenReturn } from "~/partners/lib/partner-returns.server";
@@ -300,6 +301,14 @@ describe("loadPartnerProjectView drive", () => {
         saveUrl: "save:uploads/brief:Brief.pdf",
       },
     ]);
+  });
+
+  it("signs the view URL to open inline, typed from the uploaded name when the stored type is generic", async () => {
+    db.projectFile.findMany.mockResolvedValue([
+      file({ currentVersion: { fileName: "brief.pdf", sizeBytes: 10, s3Key: "uploads/brief", contentType: "application/octet-stream" } }),
+    ]);
+    await loadPartnerProjectView("p1", "org-a");
+    expect(getDownloadUrl).toHaveBeenCalledWith("uploads/brief", { inline: true, contentType: "application/pdf" });
   });
 
   it("returns null URLs for a file with no current version", async () => {

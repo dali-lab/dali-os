@@ -1,40 +1,57 @@
 import { useEffect, useState } from "react";
 import { Z } from "~/components/ui/z";
 import { Download, FileText, ExternalLink, Maximize2, Minimize2 } from "lucide-react";
-import { categorize, type FileCategory } from "~/lib/file-type";
+import { categorize, resolveContentType, textFormat, type FileCategory } from "~/lib/file-type";
 import { cn } from "~/lib/cn";
+import { FormattedText } from "~/components/FormattedText";
 import { IconButton } from "~/components/ui/IconButton";
 import { lockPageScroll } from "~/lib/page-scroll-lock";
 
-// Shared in-app file rendering. Two shapes:
-//   - <FilePreview>    a large single-file preview (images/video/audio/pdf/text
-//                      inline, download fallback otherwise) — used by the
-//                      project file viewer.
-//   - <FileAttachment> a compact row (thumbnail for images, "open" link
-//                      otherwise) for lists like assignment submissions.
-// Both classify through ~/lib/file-type so the "what is this / can we preview
-// it" taxonomy stays identical across every surface. When content type is
-// absent (e.g. education submission files store only { key, name }) it's
-// inferred from the file extension there.
-
 type ViewerProps = {
   previewUrl: string;
+  contentType?: string | null;
   fileName: string;
   reloadKey?: string;
   fullscreen: boolean;
 };
 
-// Category → inline renderer. Adding a new inline viewer (e.g. 3D, office) is a
-// one-line entry here plus the category in file-type's PREVIEWABLE_INLINE — no
-// call-site edits. Categories absent from this map fall back to download.
+function TextViewer(props: ViewerProps) {
+  const format = textFormat(props);
+  if (format === "plain") return <FrameViewer {...props} />;
+  return (
+    <FormattedText
+      key={props.previewUrl}
+      url={props.previewUrl}
+      format={format}
+      tabSeparated={resolveContentType(props.fileName, props.contentType).startsWith("text/tab-separated-values")}
+      fullscreen={props.fullscreen}
+      fallback={<FrameViewer {...props} />}
+    />
+  );
+}
+
+function FrameViewer({ previewUrl, fileName, reloadKey, fullscreen }: ViewerProps) {
+  return (
+    <iframe
+      key={reloadKey}
+      src={previewUrl}
+      title={fileName}
+      className={cn(
+        "w-full rounded-lg border border-border bg-white",
+        fullscreen ? "h-full" : "h-[70vh]",
+      )}
+    />
+  );
+}
+
 const VIEWERS: Partial<Record<FileCategory, (p: ViewerProps) => React.ReactElement>> = {
   image: ({ previewUrl, fileName, fullscreen }) => (
     <img
       src={previewUrl}
       alt={fileName}
       className={cn(
-        "max-w-full rounded-lg border border-border object-contain bg-muted/20",
-        fullscreen ? "max-h-full mx-auto" : "max-h-[70vh]",
+        "mx-auto max-w-full rounded-lg border border-border object-contain bg-muted/20",
+        fullscreen ? "max-h-full" : "max-h-[70vh]",
       )}
     />
   ),
@@ -44,36 +61,16 @@ const VIEWERS: Partial<Record<FileCategory, (p: ViewerProps) => React.ReactEleme
       src={previewUrl}
       controls
       className={cn(
-        "max-w-full rounded-lg border border-border bg-black",
-        fullscreen ? "max-h-full mx-auto" : "max-h-[70vh]",
+        "mx-auto max-w-full rounded-lg border border-border bg-black",
+        fullscreen ? "max-h-full" : "max-h-[70vh]",
       )}
     />
   ),
   audio: ({ previewUrl, reloadKey }) => (
     <audio key={reloadKey} src={previewUrl} controls className="w-full" />
   ),
-  pdf: ({ previewUrl, fileName, reloadKey, fullscreen }) => (
-    <iframe
-      key={reloadKey}
-      src={previewUrl}
-      title={fileName}
-      className={cn(
-        "w-full rounded-lg border border-border bg-white",
-        fullscreen ? "h-full" : "h-[70vh]",
-      )}
-    />
-  ),
-  text: ({ previewUrl, fileName, reloadKey, fullscreen }) => (
-    <iframe
-      key={reloadKey}
-      src={previewUrl}
-      title={fileName}
-      className={cn(
-        "w-full rounded-lg border border-border bg-white",
-        fullscreen ? "h-full" : "h-[70vh]",
-      )}
-    />
-  ),
+  pdf: FrameViewer,
+  text: TextViewer,
 };
 
 /**
@@ -87,17 +84,20 @@ export function FilePreview({
   contentType,
   fileName,
   reloadKey,
+  canFullscreen: allowFullscreen = true,
 }: {
   previewUrl: string;
   downloadUrl: string;
   contentType?: string | null;
   fileName: string;
   reloadKey?: string;
+  /** False inside a dialog, which already has its own layer and Escape key. */
+  canFullscreen?: boolean;
 }) {
   const category = categorize({ fileName, contentType });
   const Viewer = VIEWERS[category];
   // Audio is just a control bar, nothing to gain from the whole viewport.
-  const canFullscreen = Viewer != null && category !== "audio";
+  const canFullscreen = allowFullscreen && Viewer != null && category !== "audio";
   const [fullscreen, setFullscreen] = useState(false);
 
   useEffect(() => {
@@ -117,6 +117,7 @@ export function FilePreview({
     return (
       <div
         className={cn(
+          "w-full",
           fullscreen && `fixed inset-0 ${Z.chromeTop} flex flex-col gap-3 bg-background p-4 sm:p-6`,
         )}
       >
@@ -137,6 +138,7 @@ export function FilePreview({
         <div className={cn(fullscreen && "flex-1 min-h-0 flex items-center justify-center")}>
           <Viewer
             previewUrl={previewUrl}
+            contentType={contentType}
             fileName={fileName}
             reloadKey={reloadKey}
             fullscreen={fullscreen}

@@ -32,7 +32,7 @@ If you see a list of places beside Drive, use it to move around: **Home**, **My 
 
 ## Browse and search
 
-Drive can show folders as columns, a list or a grid. Select an image or PDF and press the spacebar for a quick preview.
+Drive can show folders as columns, a list or a grid. Select an image, video, audio file, PDF or text file and press the spacebar for a quick preview. CSV files show as a table and Markdown files show formatted.
 
 Use the **Search Drive** box in the toolbar to search across every drive you can open. While you search, each item appears once, newest first after the best title matches, and results show where it lives. Words inside documents are searched too, and a matching passage appears under the title. The **Type** filter narrows the view to documents, notebooks, whiteboards, files, forms and so on. If the lab has tags, a **Tags** filter also appears; see [Sharing and visibility](/help/articles/sharing).
 

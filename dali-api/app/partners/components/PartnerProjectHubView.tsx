@@ -5,7 +5,7 @@ import { Link, useFetcher, useRevalidator } from "react-router";
 import { CalendarPlus, ChevronDown, ChevronRight, Download, ExternalLink, Eye, Folder } from "lucide-react";
 import { termCodeLabel, formatDateShort } from "~/lib/display";
 import { formatBytes } from "~/lib/upload-client";
-import { categorize } from "~/lib/file-type";
+import { FilePreview } from "~/components/FilePreview";
 import { Avatar } from "~/components/ui/Avatar";
 import { Markdown } from "~/components/Markdown";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -506,9 +506,6 @@ function WrapUpPanels({ wrapUp }: { wrapUp: PartnerWrapUp }) {
   );
 }
 
-// Inline preview of a shared file (parity with the internal file view).
-// Images and PDFs render from the short-lived signed URL; anything else falls
-// back to a download prompt. Download stays one click away in the header.
 function SharedFilePreviewModal({
   file,
   onClose,
@@ -516,14 +513,7 @@ function SharedFilePreviewModal({
   file: PartnerDriveFile;
   onClose: () => void;
 }) {
-  const url = file.downloadUrl ?? undefined;
-  const saveUrl = file.saveUrl ?? undefined;
-  const cat = categorize({
-    fileName: file.fileName ?? file.title ?? "",
-    contentType: file.contentType,
-  });
-  const isImage = cat === "image";
-  const isFrame = cat === "pdf" || cat === "text";
+  const saveUrl = file.saveUrl;
 
   return (
     <Modal
@@ -547,34 +537,14 @@ function SharedFilePreviewModal({
       />
 
       <div className="min-h-0 overflow-auto">
-        {isImage ? (
-          <img
-            src={url}
-            alt={file.title}
-            className="max-w-full max-h-[70vh] mx-auto rounded-lg border border-border object-contain bg-muted/20"
+        {file.downloadUrl && (
+          <FilePreview
+            previewUrl={file.downloadUrl}
+            downloadUrl={saveUrl ?? file.downloadUrl}
+            contentType={file.contentType}
+            fileName={file.fileName ?? file.title}
+            canFullscreen={false}
           />
-        ) : isFrame ? (
-          <iframe
-            src={url}
-            title={file.title}
-            className="w-full h-[70vh] rounded-lg border border-border bg-white"
-          />
-        ) : (
-          <div className="rounded-lg border border-border bg-os-well px-4 py-10 text-center text-sm text-muted-foreground">
-            <p>
-              No inline preview for this file type
-              {file.contentType ? ` (${file.contentType})` : ""}.
-            </p>
-            {saveUrl && (
-              <a
-                href={saveUrl}
-                className="mt-3 inline-flex items-center gap-1 text-os-accent-ink hover:underline"
-              >
-                <Download className="size-icon-sm" />
-                Download to view
-              </a>
-            )}
-          </div>
         )}
       </div>
     </Modal>

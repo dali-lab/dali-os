@@ -1,3 +1,4 @@
+import { versionContentType } from "~/lib/file-type";
 import { prisma } from "~/lib/db.server";
 import { PAGE_ACCESS_SELECT, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
@@ -134,7 +135,7 @@ async function recentsSection(userId: string, request: Request): Promise<HomeIte
       where: { archivedAt: null, currentVersion: { is: { uploadedById: userId } } },
       orderBy: { updatedAt: "desc" },
       take,
-      select: { id: true, title: true, updatedAt: true, projectId: true, workspaceType: true, workspaceId: true, folderPageId: true, linkAccess: true, linkPermission: true, currentVersion: { select: { contentType: true } } },
+      select: { id: true, title: true, updatedAt: true, projectId: true, workspaceType: true, workspaceId: true, folderPageId: true, linkAccess: true, linkPermission: true, currentVersion: { select: { fileName: true, contentType: true } } },
     }),
   ]);
   const pageTimes = new Map<string, { page: (typeof edited)[number]; at: Date; activity: HomeActivity }>();
@@ -168,7 +169,7 @@ async function recentsSection(userId: string, request: Request): Promise<HomeIte
     href: `/documents/file/${f.id}`,
     spaceLabel: fileLabel({ workspaceType: f.workspaceType ?? "Lab", workspaceId: f.workspaceId, projectId: f.projectId }).label,
     at: f.updatedAt.toISOString(),
-    contentType: f.currentVersion?.contentType ?? null,
+    contentType: versionContentType(f.currentVersion),
     activity: "added",
   }));
   return [...pageItems, ...fileItems].sort((a, b) => b.at.localeCompare(a.at)).slice(0, RECENTS_SHOWN);
@@ -230,7 +231,7 @@ export async function searchHome({
     }),
     prisma.projectFile.findMany({
       where: { id: { in: ids }, archivedAt: null },
-      select: { id: true, title: true, updatedAt: true, projectId: true, workspaceType: true, workspaceId: true, folderPageId: true, linkAccess: true, linkPermission: true, currentVersion: { select: { contentType: true, uploadedById: true } } },
+      select: { id: true, title: true, updatedAt: true, projectId: true, workspaceType: true, workspaceId: true, folderPageId: true, linkAccess: true, linkPermission: true, currentVersion: { select: { fileName: true, contentType: true, uploadedById: true } } },
     }),
   ]);
   const [pages, files] = await Promise.all([viewablePages(userId, pageRows, request), filterViewableFiles(userId, fileRows, request)]);
@@ -253,7 +254,7 @@ export async function searchHome({
       const owner = f.currentVersion?.uploadedById ?? null;
       return {
         id: f.id, kind: "file" as const, title: f.title, href: `/documents/file/${f.id}`, spaceLabel: space.label, spaceKey: space.key,
-        at: f.updatedAt.toISOString(), contentType: f.currentVersion?.contentType ?? null, ownerId: owner,
+        at: f.updatedAt.toISOString(), contentType: versionContentType(f.currentVersion), ownerId: owner,
         ownerName: owner ? (ownerName.get(owner) ?? null) : null, snippet: "",
       };
     }),

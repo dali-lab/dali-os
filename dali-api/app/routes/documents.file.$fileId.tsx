@@ -23,6 +23,7 @@ import { driveErrorFrom } from "~/components/drive/move-item";
 import { formatBytes, uploadFileToS3 } from "~/lib/upload-client";
 import { CommentsRail } from "~/components/collab/CommentsRail";
 import { FilePreview } from "~/components/FilePreview";
+import { inlineContentType } from "~/lib/file-type";
 import { TagPicker } from "~/components/TagPicker";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { FolderIcon } from "~/components/FolderIcon";
@@ -158,7 +159,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       // so the browser renders it even when the S3 object's stored Content-Type
       // is wrong or missing (e.g. generated PDFs served as octet-stream).
       previewUrl: await getDownloadUrl(v.s3Key, {
-        contentType: v.contentType ?? undefined,
+        contentType: inlineContentType(v.fileName, v.contentType),
         inline: true,
       }),
     })),

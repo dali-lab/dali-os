@@ -17,6 +17,7 @@
 //     Core or staffed on project X.
 //   • Forms:          Pages (kind Form), filtered by page access like docs.
 
+import { versionContentType } from "~/lib/file-type";
 import { prisma } from "~/lib/db.server";
 import { cycleLabel } from "~/lib/terms.shared";
 import { pageOpenHref } from "~/drive/lib/page-href";
@@ -683,7 +684,7 @@ async function loadEducationFiles(offeringId: string): Promise<DriveItem[]> {
       title: true,
       folderPageId: true,
       updatedAt: true,
-      currentVersion: { select: { sizeBytes: true, contentType: true } },
+      currentVersion: { select: { fileName: true, sizeBytes: true, contentType: true } },
     },
   });
   return rows.map((f) => ({
@@ -695,7 +696,7 @@ async function loadEducationFiles(offeringId: string): Promise<DriveItem[]> {
     updatedAt: f.updatedAt,
     href: `/documents/file/${f.id}`,
     sizeBytes: f.currentVersion?.sizeBytes ?? null,
-    contentType: f.currentVersion?.contentType ?? null,
+    contentType: versionContentType(f.currentVersion),
   }));
 }
 
@@ -846,7 +847,7 @@ async function loadMemberFiles(userSub: string): Promise<DriveItem[]> {
       title: true,
       folderPageId: true,
       updatedAt: true,
-      currentVersion: { select: { sizeBytes: true, contentType: true } },
+      currentVersion: { select: { fileName: true, sizeBytes: true, contentType: true } },
     },
   });
   return rows.map((f) => ({
@@ -858,7 +859,7 @@ async function loadMemberFiles(userSub: string): Promise<DriveItem[]> {
     updatedAt: f.updatedAt,
     href: `/documents/file/${f.id}`,
     sizeBytes: f.currentVersion?.sizeBytes ?? null,
-    contentType: f.currentVersion?.contentType ?? null,
+    contentType: versionContentType(f.currentVersion),
   }));
 }
 
@@ -884,7 +885,7 @@ async function loadLabFiles(
       title: true,
       folderPageId: true,
       updatedAt: true,
-      currentVersion: { select: { sizeBytes: true, contentType: true } },
+      currentVersion: { select: { fileName: true, sizeBytes: true, contentType: true } },
     },
   });
   // Memoize canViewFile per distinct folderPageId: all files sharing the same
@@ -915,7 +916,7 @@ async function loadLabFiles(
       updatedAt: f.updatedAt,
       href: `/documents/file/${f.id}`,
       sizeBytes: f.currentVersion?.sizeBytes ?? null,
-      contentType: f.currentVersion?.contentType ?? null,
+      contentType: versionContentType(f.currentVersion),
     });
   });
   return out;
@@ -940,7 +941,7 @@ export const PROJECT_FILE_SELECT = {
   projectId: true,
   updatedAt: true,
   partnerVisible: true,
-  currentVersion: { select: { sizeBytes: true, contentType: true } },
+  currentVersion: { select: { fileName: true, sizeBytes: true, contentType: true } },
 } as const;
 
 export type ProjectFileRow = Prisma.ProjectFileGetPayload<{ select: typeof PROJECT_FILE_SELECT }>;
@@ -985,7 +986,7 @@ async function loadFiles(
     updatedAt: f.updatedAt,
     href: `/documents/file/${f.id}`,
     sizeBytes: f.currentVersion?.sizeBytes ?? null,
-    contentType: f.currentVersion?.contentType ?? null,
+    contentType: versionContentType(f.currentVersion),
     partnerVisible: f.partnerVisible,
   }));
 }

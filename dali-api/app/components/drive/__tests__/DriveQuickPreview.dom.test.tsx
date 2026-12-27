@@ -30,7 +30,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const signed = (kind: string) => fetchMock.mockResolvedValue({ ok: true, json: async () => ({ url: `https://signed.example/${kind}`, kind }) });
+const TYPES: Record<string, string> = { pdf: "application/pdf", image: "image/png", video: "video/mp4" };
+const signed = (kind: string) => fetchMock.mockResolvedValue({ ok: true, json: async () => ({ url: `https://signed.example/${kind}`, kind, contentType: TYPES[kind] }) });
 
 describe("isPreviewable", () => {
   it("goes by the stored content type, not the title", () => {
@@ -38,6 +39,9 @@ describe("isPreviewable", () => {
     expect(isPreviewable(file({ title: "photo.png", contentType: "application/zip" }))).toBe(false);
     expect(isPreviewable(file({ contentType: "image/jpeg" }))).toBe(true);
     expect(isPreviewable(file({ contentType: null }))).toBe(false);
+    for (const contentType of ["video/mp4", "audio/mpeg", "text/csv", "text/markdown"]) {
+      expect(isPreviewable(file({ contentType }))).toBe(true);
+    }
   });
 
   it("is false for anything but a file", () => {
@@ -57,6 +61,23 @@ describe("DriveQuickPreview", () => {
     signed("image");
     await show(file({ title: "Photo", contentType: "image/png" }));
     expect(q("img[alt='Photo']")?.getAttribute("src")).toBe("https://signed.example/image");
+  });
+
+  it("plays a video, and offers no fullscreen button inside the dialog", async () => {
+    signed("video");
+    await show(file({ title: "Demo", contentType: "video/mp4" }));
+    expect(q("video")?.getAttribute("src")).toBe("https://signed.example/video");
+    expect(q("[aria-label='Fullscreen']")).toBeNull();
+  });
+
+  it("shows a renamed CSV as a table", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url.startsWith("/api/drive/preview")
+        ? { ok: true, json: async () => ({ url: "https://signed.example/csv", kind: "text", contentType: "text/csv" }) }
+        : new Response("Name,Total\nPens,4\n"),
+    );
+    await show(file({ title: "Budget", contentType: "text/csv" }));
+    await vi.waitFor(() => expect(q("table")?.textContent).toBe("NameTotalPens4"));
   });
 
   it("falls back to Open when the link can't be made", async () => {

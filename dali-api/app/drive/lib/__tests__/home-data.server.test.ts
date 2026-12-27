@@ -150,7 +150,7 @@ describe("Home: recent", () => {
     );
     db.page.findMany.mockImplementation(async ({ where }: any) => (where.lastEditedById ? [page("edited", { updatedAt: hoursAgo(2) })] : []));
     db.projectFile.findMany.mockResolvedValue([
-      { id: "f1", title: "photo.png", updatedAt: hoursAgo(3), projectId: "p1", workspaceType: null, workspaceId: null, folderPageId: null, currentVersion: { contentType: "image/png" } },
+      { id: "f1", title: "photo.png", updatedAt: hoursAgo(3), projectId: "p1", workspaceType: null, workspaceId: null, folderPageId: null, currentVersion: { fileName: "photo.png", contentType: "image/png" } },
     ]);
     const { recents } = await loadHome("u1", request, NOW);
     expect(recents.map((r) => [r.id, r.activity])).toEqual([["opened", "opened"], ["edited", "edited"], ["f1", "added"]]);
@@ -179,7 +179,7 @@ describe("Home: recent", () => {
 
   it("includes files the viewer uploaded, with their type for the thumbnail", async () => {
     db.projectFile.findMany.mockResolvedValue([
-      { id: "f1", title: "photo.png", updatedAt: hoursAgo(1), projectId: "p1", workspaceType: null, workspaceId: null, folderPageId: null, currentVersion: { contentType: "image/png" } },
+      { id: "f1", title: "photo.png", updatedAt: hoursAgo(1), projectId: "p1", workspaceType: null, workspaceId: null, folderPageId: null, currentVersion: { fileName: "photo.png", contentType: "image/png" } },
     ]);
     const { recents } = await loadHome("u1", request, NOW);
     expect(recents[0]).toMatchObject({ id: "f1", kind: "file", contentType: "image/png", href: "/documents/file/f1", spaceLabel: "Bike Share" });
@@ -243,7 +243,7 @@ describe("searchHome", () => {
       { ...page("b", { kind: "Whiteboard", workspaceType: "Lab", workspaceId: null, updatedAt: hoursAgo(24 * 20) }), createdById: "u2" },
     ]);
     db.projectFile.findMany.mockResolvedValue([
-      { id: "f1", title: "photo.png", updatedAt: hoursAgo(2), projectId: "p1", workspaceType: null, workspaceId: null, folderPageId: null, currentVersion: { contentType: "image/png", uploadedById: "u2" } },
+      { id: "f1", title: "photo.png", updatedAt: hoursAgo(2), projectId: "p1", workspaceType: null, workspaceId: null, folderPageId: null, currentVersion: { fileName: "photo.png", contentType: "image/png", uploadedById: "u2" } },
     ]);
     db.user.findMany.mockResolvedValue([{ id: "u1", firstName: "Ada", lastName: "L" }, { id: "u2", firstName: "Bo", lastName: "K" }]);
   };

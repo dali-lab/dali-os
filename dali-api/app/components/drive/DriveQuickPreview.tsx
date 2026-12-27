@@ -14,13 +14,14 @@ import { useEffect, useState } from "react";
 import { X, FolderOpen } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { buttonClasses } from "~/components/ui/Button";
+import { FilePreview } from "~/components/FilePreview";
 import { Modal } from "~/components/Modal";
 import { Z } from "~/components/ui/z";
 import { isPreviewable, kindLabel } from "./browser-items";
 import { itemIcon } from "./item-icons";
 import { IconButton } from "~/components/ui/IconButton";
 
-type Signed = { state: "loading" } | { state: "failed" } | { state: "ready"; url: string; kind: "image" | "pdf" };
+type Signed = { state: "loading" } | { state: "failed" } | { state: "ready"; url: string; contentType: string };
 
 /** A short-lived inline link, asked for only when the preview opens. */
 function useSignedPreview(item: DriveItem): Signed {
@@ -34,8 +35,8 @@ function useSignedPreview(item: DriveItem): Signed {
     setSigned({ state: "loading" });
     fetch(`/api/drive/preview?fileId=${encodeURIComponent(item.id)}`, { credentials: "include" })
       .then(async (res) => {
-        const body = res.ok ? ((await res.json()) as { url: string; kind: "image" | "pdf" }) : null;
-        if (live) setSigned(body ? { state: "ready", url: body.url, kind: body.kind } : { state: "failed" });
+        const body = res.ok ? ((await res.json()) as { url: string; contentType: string }) : null;
+        if (live) setSigned(body ? { state: "ready", url: body.url, contentType: body.contentType } : { state: "failed" });
       })
       .catch(() => live && setSigned({ state: "failed" }));
     return () => {
@@ -77,10 +78,16 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
         <div className="flex min-h-[50vh] flex-1 items-center justify-center overflow-auto bg-muted/30 p-4">
           {signed.state === "loading" ? (
             <span data-testid="drive-quick-preview-loading"><Spinner label="Loading the preview" size="lg" /></span>
-          ) : signed.state === "ready" && signed.kind === "image" ? (
-            <img src={signed.url} alt={item.title || "Preview"} className="max-h-[70vh] max-w-full object-contain" />
           ) : signed.state === "ready" ? (
-            <iframe src={signed.url} title={item.title || "Preview"} className="h-[70vh] w-full rounded-md border border-border bg-card" />
+            <div className="flex w-full min-w-0 flex-col items-center">
+              <FilePreview
+                previewUrl={signed.url}
+                downloadUrl={`/api/files/${item.id}/download`}
+                contentType={signed.contentType}
+                fileName={item.title || "Untitled"}
+                canFullscreen={false}
+              />
+            </div>
           ) : (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
               <span className="scale-[2.5]">{itemIcon(item)}</span>
