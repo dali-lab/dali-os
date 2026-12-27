@@ -1830,11 +1830,11 @@ svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="0"], [stroke-
 /* Checkbox, Radio and Toggle default to brand coral for the surfaces that keep
    the brand (certificates). Inside the shell a checked control is the accent
    ink, which clears 3:1 on a card in every section, yellow included. */
-.os-shell input:checked + .dali-check:not([data-tone]) {
+.os-shell input:is(:checked, :indeterminate) + .dali-check:not([data-tone]) {
   background-color: var(--os-accent-ink);
   border-color: var(--os-accent-ink);
 }
-.os-shell input:checked ~ .dali-check-mark {
+.os-shell input:is(:checked, :indeterminate) ~ .dali-check-mark {
   color: var(--color-os-card);
 }
 .os-shell input:checked + .dali-radio {

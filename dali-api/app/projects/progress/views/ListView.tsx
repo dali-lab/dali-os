@@ -206,7 +206,7 @@ export function ListView({ tasks, allTasks, sprint, filters, display, openTask }
     dueActive && applyDue(scopeListTasks(tasks, sprintStart, display.showDone, hiddenWhenOff), "all", data.todayMs).length > 0;
   const rowIds = useMemo(() => rows.map((r) => r.id), [rows]);
   useRegisterTaskOrder(rowIds);
-  const { selected, selectedIds, allSelected, clear, replace, toggleAll, onRowChange } = useRowSelection(rowIds, { enabled: canEdit });
+  const { selected, selectedIds, allSelected, someSelected, clear, replace, toggleAll, onRowChange } = useRowSelection(rowIds, { enabled: canEdit });
 
   async function apply(req: BulkRequest) {
     if (selectedIds.length === 0) return;
@@ -242,6 +242,7 @@ export function ListView({ tasks, allTasks, sprint, filters, display, openTask }
                     tone="os"
                     aria-label="Select all tasks"
                     checked={allSelected}
+                    indeterminate={someSelected}
                     disabled={rows.length === 0}
                     onChange={toggleAll}
                   />
