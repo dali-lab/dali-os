@@ -19,6 +19,7 @@ type Props = {
   card: MemberCardModel;
   projectNames: Record<string, string>;
   onOpenBid: () => void;
+  mentorLine?: string | null;
   /** False for read-only viewers: no drag, no menu, and domains as plain text. */
   canManage: boolean;
   dragHandleProps: Record<string, unknown>;
@@ -69,6 +70,7 @@ export function MemberCard(props: Props) {
           External mentor
         </Pill>
         <DomainText card={card} />
+        <MentorLine text={props.mentorLine} />
       </div>
     );
   }
@@ -182,6 +184,7 @@ function MemberBody({
   onToggleAssignmentDomain,
   isMentor,
   onChangeRole,
+  mentorLine,
 }: Props & { fullName: string }) {
   const editable = canManage && onChangeDomainLevel && onAddDomain;
   return (
@@ -223,9 +226,14 @@ function MemberBody({
       ) : (
         <DomainText card={card} />
       )}
+      <MentorLine text={mentorLine} />
       <Bids card={card} projectNames={projectNames} />
     </>
   );
+}
+
+function MentorLine({ text }: { text?: string | null }) {
+  return text ? <p className="text-xs text-muted-foreground">{text}</p> : null;
 }
 
 function DomainText({ card }: { card: MemberCardModel }) {

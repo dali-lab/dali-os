@@ -328,3 +328,10 @@ describe("MemberCard states", () => {
     expect(onOpenBid).not.toHaveBeenCalled();
   });
 });
+
+describe("MemberCard mentor line", () => {
+  it("says who mentors a placed member, and never on a possible hire", () => {
+    expect(mount({ card: placed, mentorLine: "Mentored by Grace" }).container.textContent).toContain("Mentored by Grace");
+    expect(mount({ card: waitlisted, mentorLine: "Mentored by Grace" }).container.textContent).not.toContain("Mentored by");
+  });
+});
