@@ -98,7 +98,6 @@ it("takes a deleted task off the board and closes its panel", async () => {
   actEnv.IS_REACT_ACT_ENVIRONMENT = false;
   confirm.click();
   await vi.waitFor(() => expect(router.state.location.search).not.toContain("side="));
-  await wait(60);
+  await vi.waitFor(() => expect(container.textContent).not.toContain("Wire the thing"), { timeout: 3000 });
   actEnv.IS_REACT_ACT_ENVIRONMENT = true;
-  expect(container.textContent).not.toContain("Wire the thing");
 });
