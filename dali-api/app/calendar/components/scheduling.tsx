@@ -32,6 +32,7 @@ import {
 import {
   WeekGrid, BlockBlock, useRefreshOnFocus, workingHoursStripeLayer,
 } from "~/calendar/components/WeekGrid";
+import { AvailabilityProbe } from "~/calendar/components/AvailabilityProbe";
 import { isoToZonedLocal, zonedLocalToIso } from "~/calendar/lib/composer-fields";
 import { buildGridDays } from "~/calendar/lib/layers";
 import { getZonedHourFraction, zonedDayStartUtc, zonedWallTimeUtc } from "~/lib/timezone";
@@ -924,49 +925,33 @@ export function ScheduleWeekGrid({
         })()
       : [];
 
-  // Compute the selected-slot overlay (rendered separately so we can show a
-  // hover popover with attending vs. unavailable participants).
-  type SelectedSlot = {
-    dow: number;
-    startHour: number;
-    duration: number;
-    available: UserOption[];
-    busy: UserOption[];
-    outsideHours: UserOption[];
-    unknown: UserOption[];
-  };
-  let selectedSlot: SelectedSlot | null = null;
-  if (selectedRange && data?.perUser && participantIds.length > 0) {
-    const { dow, startHour, duration, startMs, endMs } = selectedRange;
-    const usersById = new Map(users.map((u) => [u.id, u]));
-    const perUserById = new Map(data.perUser.map((p) => [p.userId, p]));
-    const available: UserOption[] = [];
-    const busy: UserOption[] = [];
-    const outsideHours: UserOption[] = [];
-    const unknown: UserOption[] = [];
+  const usersById = new Map(users.map((u) => [u.id, u]));
+  const perUserById = new Map((data?.perUser ?? []).map((p) => [p.userId, p]));
+
+  /** Everyone invited, by what they are doing for a whole slot. Someone with no
+   *  busy source is unknown, never free or busy. */
+  function peopleAt(startMs: number, endMs: number) {
+    const people = {
+      available: [] as UserOption[],
+      busy: [] as UserOption[],
+      outsideHours: [] as UserOption[],
+      unknown: [] as UserOption[],
+    };
     for (const uid of participantIds) {
-      const user = usersById.get(uid) ?? {
-        id: uid,
-        firstName: uid,
-        lastName: "",
-        daliEmail: null,
-      };
-      // No busy source → availability unknown; never counted free or busy.
-      if (!isKnown(uid)) {
-        unknown.push(user);
-        continue;
-      }
-      const status = slotStatus(
-        perUserById.get(uid) ?? { free: [], working: [] },
-        startMs,
-        endMs,
-      );
-      if (status === "available") available.push(user);
-      else if (status === "outsideHours") outsideHours.push(user);
-      else busy.push(user);
+      const user = usersById.get(uid) ?? { id: uid, firstName: uid, lastName: "", daliEmail: null };
+      const status = isKnown(uid)
+        ? slotStatus(perUserById.get(uid) ?? { free: [], working: [] }, startMs, endMs)
+        : "unknown";
+      people[status].push(user);
     }
-    selectedSlot = { dow, startHour, duration, available, busy, outsideHours, unknown };
+    return people;
   }
+
+  const canProbe = !!data?.perUser && !hideAvailability && participantIds.length > 0;
+  const selectedSlot =
+    selectedRange && data?.perUser && participantIds.length > 0
+      ? { ...selectedRange, ...peopleAt(selectedRange.startMs, selectedRange.endMs) }
+      : null;
 
   // ── Aggregate mode (no perUser — the partner portal's endpoint) ──────────
   // Paint each day's free windows straight from the server's `days` buckets
@@ -1167,6 +1152,30 @@ export function ScheduleWeekGrid({
                       : "Not everyone's free"}
                 </div>
               </div>
+            )}
+            {canProbe && (
+              <AvailabilityProbe
+                dayOfWeek={days[dayIdx]!.dayOfWeek}
+                timezone={timezone}
+                at={(hour) => cellMs(dayIdx, hour)}
+                namesFor={(startMs, endMs) => {
+                  const people = peopleAt(startMs, endMs);
+                  return {
+                    available: people.available.map(userLabel),
+                    busy: people.busy.map(userLabel),
+                    outsideHours: people.outsideHours.map(userLabel),
+                    unknown: people.unknown.map(userLabel),
+                  };
+                }}
+                onPick={
+                  onSelectRange &&
+                  ((hour) => {
+                    const { dateUtc } = days[dayIdx]!;
+                    const end = Math.min(24, hour + (durationMinutes > 0 ? durationMinutes : 30) / 60);
+                    onSelectRange(dayHourToLocal(dateUtc, hour), dayHourToLocal(dateUtc, end));
+                  })
+                }
+              />
             )}
           </>
         );

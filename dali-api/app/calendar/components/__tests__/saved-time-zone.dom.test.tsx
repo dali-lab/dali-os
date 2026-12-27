@@ -260,6 +260,29 @@ describe("the availability grid", () => {
     availability = {};
   });
 
+  it.each([
+    ["keeps the meeting's length", 45, "2026-12-16T09:45"],
+    ["starts with half an hour before a time is set", 0, "2026-12-16T09:30"],
+  ])("%s when a start time is picked by keyboard", async (_, durationMinutes, end) => {
+    availability = freeAt("2026-12-16T14:00:00.000Z");
+    const onSelectRange = vi.fn();
+    await mount(grid(zonedDayStartUtc(2026, 12, 13, NY), { onSelectRange, durationMinutes }));
+    await settle(50);
+    const wed = document.querySelector<HTMLElement>("[aria-label='Wed availability']")!;
+    expect(wed.getAttribute("aria-valuetext")).toBe("Wed 9:00 AM – 9:15 AM, 1/1 free. Free: Ada Lovelace");
+    await act(async () => void wed.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    expect(onSelectRange).toHaveBeenCalledWith("2026-12-16T09:00", end);
+    availability = {};
+  });
+
+  it("has nobody to name without a person by person answer", async () => {
+    availability = { perUser: undefined };
+    await mount(grid(zonedDayStartUtc(2026, 12, 13, NY), {}));
+    await settle(50);
+    expect(document.querySelector("[role=slider]")).toBeNull();
+    availability = {};
+  });
+
   it("names a suggested time by the hour it picks", async () => {
     const onPick = vi.fn();
     const startMs = Date.parse("2026-12-16T19:00:00.000Z");
