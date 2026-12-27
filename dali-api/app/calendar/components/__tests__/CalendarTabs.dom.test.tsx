@@ -23,8 +23,8 @@ describe("CalendarTabs", () => {
   it("keeps the dates in view between Calendar and Timesheet, and leaves them behind for Rooms", () => {
     expect(tabs("/calendar?view=day&anchor=2026-12-25&settings=hours", "calendar").links).toEqual([
       ["Calendar", "/calendar?view=day&anchor=2026-12-25"],
-      ["Rooms", "/calendar/rooms"],
       ["Timesheet", "/calendar?view=day&anchor=2026-12-25&tab=timesheet"],
+      ["Rooms", "/calendar/rooms"],
       ["Calendar settings", "/calendar?view=day&anchor=2026-12-25&settings=calendars"],
     ]);
   });
