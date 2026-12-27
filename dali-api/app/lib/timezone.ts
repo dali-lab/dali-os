@@ -404,6 +404,14 @@ export function zonedDayLabel(
   return formatInTimeZone(d, timezone, fallbackOpts);
 }
 
+/** The zone in a word or two beside a local time: "ET" where the region has a short name, else the city. */
+export function formatZoneShort(timezone: string): string {
+  if (!isValidTimezone(timezone)) return timezone;
+  const name = zoneNamePart(new Date(), timezone, "shortGeneric");
+  if (/^[A-Z]{2,4}$/.test(name)) return name;
+  return timezone.split("/").pop()!.replace(/_/g, " ");
+}
+
 export function zonesKeepSameTime(a: string, b: string, from: Date = new Date()): boolean {
   if (a === b) return true;
   if (!isValidTimezone(a) || !isValidTimezone(b)) return false;

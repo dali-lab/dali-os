@@ -655,15 +655,38 @@ export async function remindNonCompliant(args: {
   const needSession = targets.filter((t) => t.state === "credit_due").length;
   const needReflection = targets.length - needSession;
   if (targets.length === 0) return { reminded: 0, needSession, needReflection };
-  await notify({
+  await sendCeReminders(targets, { termId: args.termId, termCode: term?.code ?? "this term", actorId: args.actorId });
+  return { reminded: targets.length, needSession, needReflection };
+}
+
+/** Remind one member of their next step. False when they have none left, are exempt, or were marked not complete by Core. */
+export async function remindMemberCe(args: {
+  userId: string;
+  term: { id: string; code: string };
+  actorId: string;
+}): Promise<boolean> {
+  const row = await myCeStatus(args.userId, args.term.id);
+  if (row?.state !== "credit_due" && row?.state !== "reflection_due") return false;
+  await sendCeReminders([{ userId: args.userId, state: row.state }], {
+    termId: args.term.id,
+    termCode: args.term.code,
+    actorId: args.actorId,
+  });
+  return true;
+}
+
+function sendCeReminders(
+  targets: { userId: string; state: keyof typeof NEXT_STEP }[],
+  { termId, termCode, actorId }: { termId: string; termCode: string; actorId: string },
+) {
+  return notify({
     eventType: "education.ce_reminder",
-    createdByUserId: args.actorId,
-    message: { vars: { itemTitle: term?.code ?? "this term" } },
+    createdByUserId: actorId,
+    message: { vars: { itemTitle: termCode } },
     recipients: targets.map((t) => ({
       userId: t.userId,
-      link: `/education/ce-credit?term=${args.termId}`,
+      link: `/education/ce-credit?term=${termId}`,
       vars: { itemDetail: NEXT_STEP[t.state] },
     })),
   });
-  return { reminded: targets.length, needSession, needReflection };
 }

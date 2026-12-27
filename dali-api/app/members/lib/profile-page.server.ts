@@ -5,7 +5,7 @@
 
 import { canEnterPixelLab } from "~/lib/pixel-lab-access.server";
 import { storedAvatar, type AvatarConfig } from "~/components/alumni-game/pixel-avatar";
-import { myCeStatus } from "~/education/lib/ce-credits.server";
+import { myCeStatus, remindMemberCe } from "~/education/lib/ce-credits.server";
 import {
   createWorkExperience,
   deleteWorkExperience,
@@ -32,7 +32,15 @@ import {
   type Achievement,
 } from "~/members/lib/achievements.server";
 import { openToPatch, parseJsonList, type OpenToChoices } from "~/members/lib/open-to";
-import { groupAssignmentsByTerm, type TermGroup } from "./project-history";
+import { loadActivityHistory } from "./activity-history.server";
+import type { HistoryGroup } from "./activity-history";
+import { loadLevelUpRequest, type LevelUpRequest } from "./level-up-request.server";
+import {
+  hasMentorship,
+  loadProfileMentorship,
+  type MentorshipMode,
+  type ProfileMentorship,
+} from "./profile-mentorship.server";
 import { listMemberStaffingForms, type MemberStaffingForm } from "~/projects/lib/member-staffing.server";
 import { listMySignedDocuments } from "~/signing/lib/state.server";
 import {
@@ -67,12 +75,6 @@ import {
 } from "~/members/lib/work-experience";
 import { MAX_IMPORTED_JOBS, type SavePayload } from "~/members/lib/work-history-import";
 import { getEducationProfile } from "~/education/lib/engagement.server";
-import type { AttendanceSummary } from "~/education/lib/session-time";
-import {
-  mentorshipPairWhere,
-  mentorNoteWhere,
-} from "~/mentorship/lib/visibility";
-import type { OfferingType } from "~/education/lib/offering-type";
 import { needsMemberOnboarding } from "~/members/lib/member-onboarding";
 import {
   loadRolesView,
@@ -149,8 +151,7 @@ export type ProfileProjectAssignment = {
   /** Guards for the Core-only inline level editor, mirroring
    *  /api/projects/assignments/:id/level: the eligibility ceiling a level
    *  can't exceed, and the count of mentees this member still holds on the
-   *  assignment (a demotion is blocked while > 0). Null/0 for viewers who
-   *  can't edit — the read-only badge doesn't need them. */
+   *  assignment (a demotion is blocked while > 0). */
   eligibilityLevel: string | null;
   activeMenteeCount: number;
 };
@@ -166,14 +167,14 @@ export type ProfilePageData = {
   /** The alum's own roles on Legacy projects, only on their own profile. */
   rolesView: RolesView | null;
   termCode: string | null;
-  /** Every term the member was staffed, newest first. Level editing applies
-   *  only to the current term's group. */
-  projectHistory: TermGroup<ProfileProjectAssignment>[];
+  /** Projects, education, agreements and joining the lab, newest term first. */
+  history: HistoryGroup[];
+  /** This term's project assignments, for Core's level editor. Empty for anyone else. */
+  editableAssignments: ProfileProjectAssignment[];
+  /** The member's own unsubmitted application reviews; 0 for anyone else. */
   pendingReviews: number;
-  /** True only when the subject has unsubmitted reviews — gates the activity
-   *  row so we don't show "No reviews in progress" to viewers of someone who
-   *  isn't on the reviewer roster this cycle. */
-  showReviewsRow: boolean;
+  /** The member's undecided level-up request, for them and Core. */
+  levelUpRequest: LevelUpRequest | null;
   isSelf: boolean;
   /** The stored resume; the file key never leaves the server. Null unless the
    *  viewer is the member or an admin. */
@@ -214,48 +215,13 @@ export type ProfilePageData = {
   /** Re-exported so the view can render the Domains & levels picker without
    *  needing its own admin import. */
   allowedLevels: readonly Level[];
-  /** Mentorship pairings + note count for this member. Populated only when
-   *  the VIEWER is a lab mentor or Core AND they are not looking at their
-   *  own profile — mentees never see anything about notes written about
-   *  them. Null in every other case. */
-  mentorshipPanel: {
-    pairs: Array<{
-      id: string;
-      role: "mentor" | "mentee";
-      counterpart: { id: string; firstName: string; lastName: string; photoUrl: string | null };
-      projectName: string;
-      domainCode: string;
-      termCode: string;
-    }>;
-    recentNoteCount: number;
-  } | null;
+  /** The Mentorship tab as the member, Core or another lab mentor sees it.
+   *  Null for anyone else, and when no pairing is on record. */
+  mentorship: ProfileMentorship | null;
   /** Whether this member made a pixel self, so the lab has a board for notes. */
   hasPixelBoard: boolean;
   /** The member's pixel self, or null when they have none or the viewer can't enter the lab. */
   pixelCharacter: AvatarConfig | null;
-  /** Education engagement — attended offerings (note lanes excluded) and
-   *  offerings taught. Loaded for self and Core viewers only; null hides the
-   *  card entirely for peer viewers. */
-  education: {
-    attended: Array<{
-      offeringId: string;
-      title: string;
-      type: OfferingType;
-      startsAt: Date | null;
-      endsAt: Date | null;
-      status: string;
-      attendance: AttendanceSummary;
-      certificateIssuedAt: Date | null;
-    }>;
-    taught: Array<{
-      offeringId: string;
-      title: string;
-      type: OfferingType;
-      termCode: string;
-    }>;
-    ceCredits: Array<{ termCode: string; count: number }>;
-
-  } | null;
   /** Whether the viewer may reset/revoke this member's wallet pass — the member
    *  themself (lost phone) or Core (offboarding / abuse). */
   canRevokeWalletPass: boolean;
@@ -310,13 +276,13 @@ const TEXT_FIELDS = [
   "preferredEmail",
 ] as const;
 
-async function loadProjectAssignments(
+async function loadEditableAssignments(
   targetId: string,
-  canManageEligibility: boolean,
-  term: { id: string } | null,
-) {
-  const projectAssignmentRows = await prisma.projectAssignment.findMany({
-    where: { userId: targetId },
+  term: { id: string },
+  eligibilityByDomain: Map<string, string>,
+): Promise<ProfileProjectAssignment[]> {
+  const rows = await prisma.projectAssignment.findMany({
+    where: { userId: targetId, termId: term.id },
     select: {
       id: true,
       level: true,
@@ -324,28 +290,24 @@ async function loadProjectAssignments(
       projectId: true,
       project: { select: { id: true, name: true, iconEmoji: true } },
       domain: { select: { name: true } },
-      term: { select: { id: true, code: true, sortKey: true } },
     },
     orderBy: { project: { name: "asc" } },
   });
-  // Inline level editing is Core-only; the demotion guard needs the mentee
-  // counts, so they are only fetched when the editor will render.
-  const menteeCountByProjectDomain = new Map<string, number>();
-  if (
-    canManageEligibility &&
-    term &&
-    projectAssignmentRows.some((a) => a.term.id === term.id)
-  ) {
-    const grouped = await prisma.mentorshipPair.groupBy({
-      by: ["projectId", "domainId"],
-      where: { mentorUserId: targetId, termId: term.id },
-      _count: { _all: true },
-    });
-    for (const g of grouped) {
-      menteeCountByProjectDomain.set(`${g.projectId}:${g.domainId}`, g._count._all);
-    }
-  }
-  return { projectAssignmentRows, menteeCountByProjectDomain };
+  if (rows.length === 0) return [];
+  const grouped = await prisma.mentorshipPair.groupBy({
+    by: ["projectId", "domainId"],
+    where: { mentorUserId: targetId, termId: term.id },
+    _count: { _all: true },
+  });
+  const menteeCount = new Map(grouped.map((g) => [`${g.projectId}:${g.domainId}`, g._count._all]));
+  return rows.map((a) => ({
+    id: a.id,
+    level: a.level,
+    project: a.project,
+    domain: a.domain,
+    eligibilityLevel: eligibilityByDomain.get(a.domainId) ?? null,
+    activeMenteeCount: menteeCount.get(`${a.projectId}:${a.domainId}`) ?? 0,
+  }));
 }
 
 // Admin is an access grant and "Lab Member" is what everyone on the page is,
@@ -382,6 +344,7 @@ async function loadCompliance(
   targetId: string,
   term: { id: string; code: string } | null,
   isStaff: boolean,
+  withResponses: boolean,
 ): Promise<NonNullable<ProfilePageData["compliance"]>> {
   const [staffedThisTerm, signed, staffingForms] = await Promise.all([
     term
@@ -391,7 +354,7 @@ async function loadCompliance(
         })
       : Promise.resolve(null),
     listMySignedDocuments(targetId),
-    listMemberStaffingForms(targetId),
+    listMemberStaffingForms(targetId, { withResponses }),
   ]);
   // Full-time staff are exempt from the student checklist, so they get no CE
   // line even when staffed.
@@ -413,83 +376,6 @@ async function loadCompliance(
       context: d.context,
       signedAt: d.signedAt.toISOString(),
     })),
-  };
-}
-
-// Any lab mentor sees every pair and note here; the scope helpers only narrow
-// a non-mentor caller.
-async function loadMentorshipPanel(
-  viewerId: string,
-  targetId: string,
-): Promise<NonNullable<ProfilePageData["mentorshipPanel"]>> {
-  const [pairScope, noteScope] = await Promise.all([
-    mentorshipPairWhere(viewerId),
-    mentorNoteWhere(viewerId),
-  ]);
-  const [asMentor, asMentee, noteCount] = await Promise.all([
-    prisma.mentorshipPair.findMany({
-      where: { AND: [pairScope, { mentorUserId: targetId }] },
-      select: {
-        id: true,
-        mentee: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
-        project: { select: { name: true } },
-        domain: { select: { code: true } },
-        term: { select: { code: true } },
-      },
-    }),
-    prisma.mentorshipPair.findMany({
-      where: { AND: [pairScope, { menteeUserId: targetId }] },
-      select: {
-        id: true,
-        mentor: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
-        project: { select: { name: true } },
-        domain: { select: { code: true } },
-        term: { select: { code: true } },
-      },
-    }),
-    prisma.mentorNote.count({
-      where: {
-        AND: [noteScope, { OR: [{ mentorId: targetId }, { menteeId: targetId }] }],
-      },
-    }),
-  ]);
-  const rawPairs = [
-    ...asMentor.map((p) => ({
-      id: p.id,
-      role: "mentor" as const,
-      counterpart: p.mentee,
-      projectName: p.project.name,
-      domainCode: p.domain.code,
-      termCode: p.term.code,
-    })),
-    ...asMentee.map((p) => ({
-      id: p.id,
-      role: "mentee" as const,
-      counterpart: p.mentor,
-      projectName: p.project.name,
-      domainCode: p.domain.code,
-      termCode: p.term.code,
-    })),
-  ];
-  // A member can appear in more than one pair; resolve each avatar once.
-  const counterpartPhotos = new Map(
-    await Promise.all(
-      [...new Map(rawPairs.map((p) => [p.counterpart.id, p.counterpart.photoUrl]))].map(
-        async ([id, raw]) => [id, await resolvePhotoUrl(raw)] as const,
-      ),
-    ),
-  );
-  return {
-    pairs: rawPairs.map((p) => ({
-      ...p,
-      counterpart: {
-        id: p.counterpart.id,
-        firstName: p.counterpart.firstName,
-        lastName: p.counterpart.lastName,
-        photoUrl: counterpartPhotos.get(p.counterpart.id) ?? null,
-      },
-    })),
-    recentNoteCount: noteCount,
   };
 }
 
@@ -516,6 +402,17 @@ async function redirectIfPendingOnboarding(userId: string): Promise<void> {
   if (submitted === 0) throw redirect(`/forms/fill/${profileForm.publicToken}`);
 }
 
+/** Someone who can't edit the profile sees the personal address only when it is
+ *  the one the member picked, or the only one there is. */
+function showsPersonalEmail(m: {
+  daliEmail: string | null;
+  dartmouthEmail: string | null;
+  personalEmail: string | null;
+  preferredEmail: string | null;
+}): boolean {
+  return !(m.daliEmail || m.dartmouthEmail) || (m.preferredEmail !== null && m.preferredEmail === m.personalEmail);
+}
+
 export async function loadProfilePage({
   request,
   targetId,
@@ -532,7 +429,7 @@ export async function loadProfilePage({
 
   const viewerId = auth.user.sub;
 
-  const [member, canManageEligibility, adminViewer, viewerIsLabMentor, term, roles, collabToken] =
+  const [member, canManageEligibility, adminViewer, viewerIsLabMentor, term, roles, collabToken, canSeeGroups] =
     await Promise.all([
     prisma.user.findUnique({
     where: { id: targetId },
@@ -625,50 +522,67 @@ export async function loadProfilePage({
       currentTerm(request),
       getUserRoles(targetId, request),
       getCollabToken(request),
+      canViewForms(viewerId, request),
       isSelf ? redirectIfPendingOnboarding(targetId) : undefined,
     ]);
   if (!member) throw new Response("Not found", { status: 404 });
 
   const canEdit = adminViewer || isSelf;
   const canSeeCompliance = isSelf || canManageEligibility;
-  const viewerCanSeeMentorshipPanel = !isSelf && (canManageEligibility || viewerIsLabMentor);
+  const mentorshipMode: MentorshipMode | null = isSelf
+    ? "self"
+    : canManageEligibility
+      ? "admin"
+      : viewerIsLabMentor
+        ? "public"
+        : null;
   // Education engagement is for the member themself and Core, not peer browsing.
   const canSeeEducation = isSelf || canManageEligibility;
+  const canChangeRoles = canManageEligibility && !isSelf;
+  const eligibilityByDomain = new Map(member.domainEligibilities.map((e) => [e.domain.id, e.level as string]));
 
   const [
     allDomains,
     photoUrlResolved,
     presenceUser,
-    canSeeGroups,
     memberGroups,
-    { projectAssignmentRows, menteeCountByProjectDomain },
+    editableAssignments,
     pendingReviews,
     [coreTitles, domainLeadRows, instructorRows, technigalaRows],
     achievements,
     compliance,
     education,
     requests,
-    mentorshipPanel,
+    mentorship,
+    levelUpRequest,
   ] = await Promise.all([
-    prisma.domain.findMany({
-      where: { active: true },
-      select: { id: true, displayName: true },
-      orderBy: { displayName: "asc" },
-    }),
+    canChangeRoles
+      ? prisma.domain.findMany({
+          where: { active: true },
+          select: { id: true, displayName: true },
+          orderBy: { displayName: "asc" },
+        })
+      : [],
     resolvePhotoUrl(member.photoUrl),
     getPresenceUser(viewerId),
-    canViewForms(viewerId, request),
-    listActiveGroupsForUser(targetId, request),
-    loadProjectAssignments(targetId, canManageEligibility, term),
-    prisma.applicationReview.count({
-      where: { cycleReviewer: { userId: targetId }, submittedAt: null },
-    }),
+    canSeeGroups ? listActiveGroupsForUser(targetId, request) : [],
+    canManageEligibility && term ? loadEditableAssignments(targetId, term, eligibilityByDomain) : [],
+    isSelf
+      ? prisma.applicationReview.count({
+          where: { cycleReviewer: { userId: targetId }, submittedAt: null },
+        })
+      : 0,
     loadHiredRoles(targetId, term),
     achievementsForMember(targetId),
-    canSeeCompliance ? loadCompliance(targetId, term, roles.isStaff) : null,
+    canSeeCompliance ? loadCompliance(targetId, term, roles.isStaff, canChangeRoles) : null,
     canSeeEducation ? getEducationProfile(targetId) : null,
     isSelf ? EMPTY_REQUESTS : loadRequestsBetween(viewerId, targetId),
-    viewerCanSeeMentorshipPanel ? loadMentorshipPanel(viewerId, targetId) : null,
+    mentorshipMode
+      ? loadProfileMentorship({ viewerId, targetId, mode: mentorshipMode, currentTermId: term?.id ?? null }).then((m) =>
+          hasMentorship(m) ? m : null,
+        )
+      : null,
+    canSeeCompliance && term ? loadLevelUpRequest(targetId, term.id) : null,
   ]);
 
   const profileGroups = memberGroups.filter((g) => {
@@ -682,31 +596,6 @@ export async function loadProfilePage({
   }));
 
   const canRevokeWalletPass = isSelf || canManageEligibility;
-
-  const eligibilityByDomain = new Map(
-    member.domainEligibilities.map((e) => [e.domain.id, e.level as string]),
-  );
-  const projectHistory = groupAssignmentsByTerm(
-    projectAssignmentRows,
-    term?.id ?? null,
-  ).map((g) => ({
-    ...g,
-    assignments: g.assignments.map(
-      (a): ProfileProjectAssignment => ({
-        id: a.id,
-        level: a.level,
-        project: a.project,
-        domain: { name: a.domain.name },
-        eligibilityLevel:
-          canManageEligibility && g.isCurrent
-            ? eligibilityByDomain.get(a.domainId) ?? null
-            : null,
-        activeMenteeCount: g.isCurrent
-          ? menteeCountByProjectDomain.get(`${a.projectId}:${a.domainId}`) ?? 0
-          : 0,
-      }),
-    ),
-  }));
 
   const roleLabels = [
     ...coreTitles.map((c) => (c.leadTitle ? `Core · ${c.leadTitle}` : "Core")),
@@ -741,6 +630,7 @@ export async function loadProfilePage({
   return {
     member: {
       ...memberFields,
+      personalEmail: canEdit || showsPersonalEmail(member) ? member.personalEmail : null,
       gradProgram: graduateProgramLabel(dartmouthDepartmentClass),
       workExperiences: member.workExperiences.map(({ startDate, endDate, ...w }) => ({
         ...w,
@@ -763,9 +653,16 @@ export async function loadProfilePage({
     hasAlumniView: roles.hasAlumniView,
     rolesView: isSelf && roles.hasAlumniView ? await loadRolesView(targetId) : null,
     termCode: term?.code ?? null,
-    projectHistory,
+    history: await loadActivityHistory({
+      targetId,
+      onboardedAt: memberDaliMember?.onboardedAt ?? null,
+      education,
+      agreements: compliance?.agreements,
+      linkAgreements: isSelf,
+    }),
+    editableAssignments,
     pendingReviews,
-    showReviewsRow: pendingReviews > 0,
+    levelUpRequest,
     isSelf,
     resume:
       resumeKey && resumeFileName && resumeUploadedAt && (isSelf || adminViewer)
@@ -791,12 +688,10 @@ export async function loadProfilePage({
     presencePhotoUrl: presenceUser?.photoUrl ?? null,
     presenceSubtitle: presenceUser?.subtitle ?? null,
     allowedLevels: ALLOWED_LEVELS,
-    education,
     canRevokeWalletPass,
     groups,
     canSeeGroups,
-
-    mentorshipPanel,
+    mentorship,
     hasPixelBoard: showPixelSelf,
     pixelCharacter: showPixelSelf ? storedAvatar(pixelAvatar) : null,
   };
@@ -806,6 +701,7 @@ export type ProfileActionResult =
   | { error: string }
   | { imported: number }
   | { ok: true }
+  | { nudged: true }
   | null;
 
 export async function importExperiences(
@@ -893,11 +789,26 @@ export async function runProfileAction({
     return { ok: true };
   }
 
+  if (intent === "nudge-ce") {
+    if (auth.user.sub === targetId || !(await isCore(auth.user.sub, request))) {
+      return { error: "Only Core can remind another member." };
+    }
+    const term = await currentTerm(request);
+    if (!term) return { error: "There is no current term." };
+    const sent = await remindMemberCe({ userId: targetId, term, actorId: auth.user.sub });
+    return sent ? { nudged: true } : { error: "They have no CE step left this term." };
+  }
+
   if (intent === "coffee-chat") {
     return sendCoffeeChatInvite(auth.user.sub, targetId);
   }
   if (intent === "resume-review") {
     return sendCoffeeChatInvite(auth.user.sub, targetId, "ResumeReview");
+  }
+
+  const changesRole = intent === "add-eligibility" || intent === "set-eligibility-level" || intent === "remove-eligibility";
+  if (changesRole && auth.user.sub === targetId && (await isCore(auth.user.sub))) {
+    return { error: "Someone else on Core has to change your roles." };
   }
 
   if (intent === "add-eligibility" || intent === "set-eligibility-level") {
@@ -925,7 +836,7 @@ export async function runProfileAction({
     }
     const eligibilityId = String(form.get("eligibilityId") ?? "");
     if (!eligibilityId) return { error: "Missing eligibility id." };
-    await removeEligibility({ id: eligibilityId, actorId: auth.user.sub, request });
+    await removeEligibility({ id: eligibilityId, userId: targetId, actorId: auth.user.sub, request });
     return null;
   }
 

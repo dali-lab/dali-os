@@ -141,6 +141,14 @@ describe("removeEligibility", () => {
     });
   });
 
+  it("leaves a row that belongs to someone other than the member named", async () => {
+    await removeEligibility({ id: "e1", userId: "someone-else", actorId: "a" });
+    expect(db.domainEligibility.deleteMany).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+    await removeEligibility({ id: "e1", userId: "u1", actorId: "a" });
+    expect(db.domainEligibility.deleteMany).toHaveBeenCalledOnce();
+  });
+
   it("does nothing for an unknown row", async () => {
     db.domainEligibility.findUnique.mockResolvedValue(null);
     await removeEligibility({ id: "nope", actorId: "a" });

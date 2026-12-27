@@ -11,6 +11,7 @@ vi.mock("~/lib/auth", () => ({
   isImpersonating: vi.fn(),
 }));
 vi.mock("~/lib/roles", () => ({
+  currentTerm: vi.fn(),
   getUserRoles: vi.fn().mockResolvedValue({}),
   isAdmin: vi.fn(),
   isCore: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock("~/members/lib/legacy-roles.server", () => ({
   setLegacyRole: vi.fn(),
   unsetLegacyRole: vi.fn(),
 }));
+vi.mock("~/education/lib/ce-credits.server", () => ({ myCeStatus: vi.fn(), remindMemberCe: vi.fn() }));
 vi.mock("~/members/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
 vi.mock("~/admin/lib/eligibility.server", () => ({
   applyEligibilityWithNotify: vi.fn(),
@@ -34,7 +36,8 @@ vi.mock("~/admin/lib/eligibility.server", () => ({
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
-import { getUserRoles, isAdmin, isCore } from "~/lib/roles";
+import { currentTerm, getUserRoles, isAdmin, isCore } from "~/lib/roles";
+import { remindMemberCe } from "~/education/lib/ce-credits.server";
 import { saveOverallRoles, setLegacyRole, unsetLegacyRole } from "~/members/lib/legacy-roles.server";
 import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
 import { rotateWalletSecret } from "~/wallet/lib/wallet-token.server";
@@ -338,7 +341,49 @@ describe("Core-only eligibility intents", () => {
       error: "Missing eligibility id.",
     });
     expect(await run({ intent: "remove-eligibility", eligibilityId: "el1" }, { targetId: OTHER })).toBeNull();
-    expect(removeEligibility).toHaveBeenCalledWith({ id: "el1", actorId: "u-me", request: expect.any(Request) });
+    expect(removeEligibility).toHaveBeenCalledWith({ id: "el1", userId: OTHER, actorId: "u-me", request: expect.any(Request) });
+  });
+});
+
+describe("changing your own roles", () => {
+  it.each([
+    ["add-eligibility", { domainId: "d1", level: "P3" }],
+    ["set-eligibility-level", { domainId: "d1", level: "P3" }],
+    ["remove-eligibility", { eligibilityId: "el1" }],
+  ])("refuses %s on your own profile, even for Core", async (intent, fields) => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await run({ intent, ...fields } as Record<string, string>)).toEqual({ error: "Someone else on Core has to change your roles." });
+    expect(applyEligibilityWithNotify).not.toHaveBeenCalled();
+    expect(removeEligibility).not.toHaveBeenCalled();
+  });
+});
+
+describe("CE reminder", () => {
+  const TERM = { id: "t1", code: "26F" };
+  beforeEach(() => {
+    vi.mocked(currentTerm).mockResolvedValue(TERM as never);
+    vi.mocked(remindMemberCe).mockResolvedValue(true);
+  });
+
+  it("lets Core remind another member about this term's credit", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await run({ intent: "nudge-ce" }, { targetId: OTHER })).toEqual({ nudged: true });
+    expect(remindMemberCe).toHaveBeenCalledWith({ userId: OTHER, term: TERM, actorId: ME });
+  });
+
+  it("is refused for a peer and on your own profile", async () => {
+    expect(await run({ intent: "nudge-ce" }, { targetId: OTHER })).toEqual({ error: "Only Core can remind another member." });
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await run({ intent: "nudge-ce" })).toEqual({ error: "Only Core can remind another member." });
+    expect(remindMemberCe).not.toHaveBeenCalled();
+  });
+
+  it("says so when there is no term, or nothing left for them to do", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(remindMemberCe).mockResolvedValue(false);
+    expect(await run({ intent: "nudge-ce" }, { targetId: OTHER })).toEqual({ error: "They have no CE step left this term." });
+    vi.mocked(currentTerm).mockResolvedValue(null);
+    expect(await run({ intent: "nudge-ce" }, { targetId: OTHER })).toEqual({ error: "There is no current term." });
   });
 });
 

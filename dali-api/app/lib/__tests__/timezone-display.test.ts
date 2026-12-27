@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
+import { formatZoneShort,
   APPLICATION_TZ,
   resolveUserTimeZone,
   formatInTimeZone,
@@ -288,5 +288,18 @@ describe("zoneName", () => {
 
   it("falls back to the zone itself where it has no name", () => {
     expect(zoneName("UTC")).toBe("UTC");
+  });
+});
+
+describe("formatZoneShort", () => {
+  it("uses the region's short name where it has one, else the city", () => {
+    expect(formatZoneShort("America/New_York")).toBe("ET");
+    expect(formatZoneShort("America/Los_Angeles")).toBe("PT");
+    expect(formatZoneShort("Asia/Kolkata")).toBe("Kolkata");
+    expect(formatZoneShort("America/Argentina/Buenos_Aires")).toBe("Buenos Aires");
+  });
+
+  it("gives back a zone it doesn't know", () => {
+    expect(formatZoneShort("Mars/Olympus")).toBe("Mars/Olympus");
   });
 });
