@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { inlineContentType } from "~/lib/file-type";
 import { currentTerm } from "~/lib/roles";
 import { resolveProjectCover } from "~/projects/lib/project-cover.server";
 import { resolvePhotoUrl } from "~/lib/photo";
@@ -68,7 +69,7 @@ export type PartnerDriveFile = {
   fileName: string | null;
   sizeBytes: number | null;
   contentType: string | null;
-  /** Serves the file as stored, for the preview modal. */
+  /** Serves the file inline, for the preview modal. */
   downloadUrl: string | null;
   /** Saves the file under its title. */
   saveUrl: string | null;
@@ -433,7 +434,10 @@ export async function loadPartnerProjectView(
     sizeBytes: f.currentVersion?.sizeBytes ?? null,
     contentType: f.currentVersion?.contentType ?? null,
     downloadUrl: f.currentVersion?.s3Key
-      ? await getDownloadUrl(f.currentVersion.s3Key)
+      ? await getDownloadUrl(f.currentVersion.s3Key, {
+          inline: true,
+          contentType: inlineContentType(f.currentVersion.fileName, f.currentVersion.contentType),
+        })
       : null,
     saveUrl: f.currentVersion?.s3Key
       ? await getDownloadUrl(f.currentVersion.s3Key, {

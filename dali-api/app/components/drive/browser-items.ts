@@ -11,7 +11,7 @@
 
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { listedUnderFilter, matchesTypeFilter, type DriveTypeFilter } from "~/components/drive/type-filter";
-import { categorize } from "~/lib/file-type";
+import { canPreviewInline, categorize } from "~/lib/file-type";
 import { relativeTime } from "~/lib/relative-time";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import { isVirtualSpace } from "~/drive/lib/drive-spaces";
@@ -69,11 +69,9 @@ export function kindLabel(item: DriveItem): string {
   }
 }
 
-/** Quick Look shows uploaded images and PDFs, judged by the stored content type and not the title. */
 export function isPreviewable(item: DriveItem): boolean {
   if (item.type !== "file") return false;
-  const kind = categorize({ fileName: "", contentType: item.contentType });
-  return kind === "image" || kind === "pdf";
+  return canPreviewInline(categorize({ fileName: "", contentType: item.contentType }));
 }
 
 export function formatSize(bytes?: number | null): string {

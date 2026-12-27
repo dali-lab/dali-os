@@ -40,7 +40,7 @@ export function homeItemIcon(item: HomeItem): ReactNode {
     isSlides: item.kind === "slides",
     isNotebook: item.notebook,
   });
-  return glyphIcon(glyph, { type, title: item.title } as DriveItem, "sm");
+  return glyphIcon(glyph, { type, title: item.title, contentType: item.contentType } as DriveItem, "sm");
 }
 
 export function glyphIcon(glyph: ItemGlyph, item: DriveItem, size: IconSize): ReactNode {
@@ -73,7 +73,7 @@ export function glyphIcon(glyph: ItemGlyph, item: DriveItem, size: IconSize): Re
       );
     }
     case "file": {
-      const Icon = iconForCategory(categorize({ fileName: item.title || "" }));
+      const Icon = iconForCategory(categorize({ fileName: item.title || "", contentType: item.type === "file" ? item.contentType : null }));
       return <Icon className={`${cls} text-muted-foreground shrink-0`} />;
     }
     case "form":

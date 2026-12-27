@@ -1,6 +1,7 @@
 import type { Prisma, WorkspaceType } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { afterCommit, emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { resolveContentType } from "~/lib/file-type";
 import { deleteObjects } from "~/lib/s3.server";
 import { isFileStoreKey } from "~/lib/upload-keys";
 
@@ -22,6 +23,11 @@ export type NewFile = {
 
 export type NewFileVersion = { s3Key: string; fileName: string; contentType: string; sizeBytes: number };
 
+const withResolvedType = (version: NewFileVersion): NewFileVersion => ({
+  ...version,
+  contentType: resolveContentType(version.fileName, version.contentType) || "application/octet-stream",
+});
+
 export async function createFileWithVersion(
   args: Common & { file: NewFile; version: NewFileVersion },
   tx?: EventTx,
@@ -41,7 +47,7 @@ export async function createFileWithVersion(
       select: { id: true },
     });
     const createdVersion = await db.projectFileVersion.create({
-      data: { fileId: created.id, ...version, uploadedById: actorId },
+      data: { fileId: created.id, ...withResolvedType(version), uploadedById: actorId },
       select: { id: true },
     });
     await db.projectFile.update({
@@ -73,7 +79,7 @@ export async function addFileVersion(
   const { fileId, version, actorId } = args;
   return withEventsTx(tx, async (db) => {
     const created = await db.projectFileVersion.create({
-      data: { fileId, ...version, uploadedById: actorId },
+      data: { fileId, ...withResolvedType(version), uploadedById: actorId },
       select: { id: true },
     });
     await db.projectFile.update({ where: { id: fileId }, data: { currentVersionId: created.id } });

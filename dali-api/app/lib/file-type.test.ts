@@ -3,7 +3,10 @@ import {
   categorize,
   canPreviewInline,
   getExtension,
+  inlineContentType,
   resolveContentType,
+  textFormat,
+  versionContentType,
   type FileCategory,
 } from "./file-type";
 
@@ -32,6 +35,56 @@ describe("resolveContentType", () => {
     expect(resolveContentType("blob.xyz", "application/octet-stream")).toBe(
       "application/octet-stream",
     );
+  });
+});
+
+describe("resolveContentType for text files the browser mislabels", () => {
+  it.each([
+    ["budget.csv", "application/vnd.ms-excel", "text/csv"],
+    ["budget.csv", "text/plain", "text/csv"],
+    ["budget.tsv", "", "text/tab-separated-values"],
+    ["README.md", "application/octet-stream", "text/markdown"],
+    ["README.markdown", "text/plain; charset=utf-8", "text/markdown"],
+    ["old.xls", "application/vnd.ms-excel", "application/vnd.ms-excel"],
+    ["notes.txt", "text/plain", "text/plain"],
+    ["scan.pdf", "binary/octet-stream", "application/pdf"],
+  ])("%s sent as %s is %s", (name, provided, expected) => {
+    expect(resolveContentType(name, provided)).toBe(expected);
+  });
+});
+
+describe("versionContentType", () => {
+  it("resolves from the uploaded name and is null when nothing is known", () => {
+    expect(versionContentType({ fileName: "a.pdf", contentType: "application/octet-stream" })).toBe("application/pdf");
+    expect(versionContentType({ fileName: "a.xyz", contentType: null })).toBeNull();
+    expect(versionContentType(null)).toBeNull();
+  });
+});
+
+describe("inlineContentType", () => {
+  it.each([
+    ["a.csv", "text/csv", "text/plain; charset=utf-8"],
+    ["a.md", null, "text/plain; charset=utf-8"],
+    ["a.ics", "text/calendar", "text/plain; charset=utf-8"],
+    ["a.html", "text/html", "text/html"],
+    ["a.json", "application/json", "application/json"],
+    ["a.pdf", "application/octet-stream", "application/pdf"],
+    ["a.xyz", null, undefined],
+  ])("serves %s (%s) as %s", (name, provided, expected) => {
+    expect(inlineContentType(name, provided)).toBe(expected);
+  });
+});
+
+describe("textFormat", () => {
+  it.each([
+    ["a.csv", null, "table"],
+    ["a.tsv", null, "table"],
+    ["renamed", "text/csv; charset=utf-8", "table"],
+    ["a.md", null, "markdown"],
+    ["a.txt", null, "plain"],
+    ["a.json", null, "plain"],
+  ])("%s (%s) is %s", (fileName, contentType, expected) => {
+    expect(textFormat({ fileName, contentType })).toBe(expected);
   });
 });
 

@@ -13,14 +13,14 @@ import { loader } from "~/routes/api.drive.preview";
 
 const findUnique = (prisma as unknown as { projectFile: { findUnique: ReturnType<typeof vi.fn> } }).projectFile.findUnique;
 
-const file = (contentType: string, extra: Record<string, unknown> = {}) => ({
+const file = (contentType: string | null, extra: Record<string, unknown> = {}) => ({
   id: "f1",
   archivedAt: null,
   projectId: null,
   workspaceType: "Lab",
   workspaceId: null,
   folderPageId: null,
-  currentVersion: { s3Key: "uploads/f1", contentType },
+  currentVersion: { s3Key: "uploads/f1", fileName: "upload.bin", contentType },
   ...extra,
 });
 
@@ -46,6 +46,16 @@ describe("GET /api/drive/preview", () => {
   it("previews a PDF whose title has no extension", async () => {
     findUnique.mockResolvedValue(file("application/pdf"));
     expect(((await (await get()).json()) as { kind: string }).kind).toBe("pdf");
+  });
+
+  it.each([
+    ["scan.pdf", "application/octet-stream", "pdf", "application/pdf", "application/pdf"],
+    ["data.csv", "text/csv", "text", "text/csv", "text/plain; charset=utf-8"],
+    ["clip.mp4", "video/mp4", "video", "video/mp4", "video/mp4"],
+  ])("previews %s stored as %s", async (fileName, stored, kind, contentType, servedAs) => {
+    findUnique.mockResolvedValue(file(stored, { currentVersion: { s3Key: "uploads/f1", fileName, contentType: stored } }));
+    expect(await (await get()).json()).toEqual({ url: "https://signed.example/f1", kind, contentType });
+    expect(getDownloadUrl).toHaveBeenCalledWith("uploads/f1", { inline: true, contentType: servedAs, expiresIn: 300 });
   });
 
   it("denies a viewer who cannot see the file, without signing anything", async () => {

@@ -28,7 +28,7 @@ Open a task on the project's **Progress** tab and use **Files**. **Upload** adds
 
 ## Versions and comments on a file
 
-Click an uploaded file in the Drive to open its page. The page previews the file and lists every version under **Version history**, newest first, each labeled V1, V2 and so on with its size, who uploaded it and when. Click a version to preview it, or use its download button. The newest is marked **Current**, and older versions stay available.
+Click an uploaded file in the Drive to open its page. The page previews images, video, audio, PDFs and text files, shows a CSV as a table and a Markdown file formatted, and lists every version under **Version history**, newest first, each labeled V1, V2 and so on with its size, who uploaded it and when. Click a version to preview it, or use its download button. The newest is marked **Current**, and older versions stay available.
 
 Anyone who can edit the file sees **Upload new version** in the page-bar menu. Pick a file and it is added as the next version. Comments sit beside the file, and each one shows a chip with the version it was written on. Only people who can edit the file can comment.
 
