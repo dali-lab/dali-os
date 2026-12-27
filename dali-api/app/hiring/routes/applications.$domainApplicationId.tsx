@@ -514,7 +514,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     pipelineStage(
       {
         closureReason:
-          da.closureReason === "AcceptedElsewhere" && !canSeePreReleaseDecisions ? null : da.closureReason,
+          da.closureReason === "AcceptedElsewhere" && blinded && !canSeePreReleaseDecisions ? null : da.closureReason,
         submittedAt: da.submittedAt,
         application: { statusUpdates: da.application.statusUpdates },
         decisions: [...decisionRows].reverse(),

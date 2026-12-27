@@ -244,12 +244,15 @@ describe("applications.$domainApplicationId loader: where the application stands
     mockPrisma.cycleReviewer.findFirst.mockResolvedValue({ id: "cr-1" });
   };
 
-  it("keeps an acceptance to another domain from a plain reviewer, and shows it to Core", async () => {
+  it("keeps an acceptance to another domain from a plain reviewer until their domain is unblinded, and shows it to Core", async () => {
     const da = { ...baseDa(), submittedAt: new Date("2026-01-01"), closureReason: "AcceptedElsewhere" };
     mockPrisma.domainApplication.findUnique.mockResolvedValue(da);
+    vi.mocked(domainApplicationBlindLabel).mockResolvedValue("Applicant 1");
     expect(((await callLoader()) as any).status.label).toBe("Accepted elsewhere");
     asReviewer();
     expect(((await callLoader()) as any).status.label).toBe("In review");
+    vi.mocked(domainApplicationBlindLabel).mockResolvedValue(null);
+    expect(((await callLoader()) as any).status.label).toBe("Accepted elsewhere");
   });
 
   it("tells a plain reviewer when the applicant withdrew from the domain", async () => {
