@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { ChevronDown, Pencil } from "lucide-react";
-import { StatusMark } from "~/components/ui/Pill";
 import { ProfilePhotoAvatar } from "~/components/ProfilePhotoAvatar";
 import { PageTitle } from "~/components/PageTitle";
 import { cn } from "~/lib/cn";
@@ -258,7 +257,7 @@ export function ProfileIdCard({
               )}
               {presenceLabel ? (
                 <p className="flex items-center gap-1.5 text-xs leading-4 text-os-id-sub">
-                  {presenceState === "active" && <StatusMark meaning="done" className="h-1.5 w-1.5" />}
+                  {presenceState === "active" && <span aria-hidden className="size-1.5 rounded-full bg-os-green" />}
                   {presenceLabel}
                 </p>
               ) : (
