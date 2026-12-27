@@ -426,7 +426,7 @@ export const JOBS: JobDefinition[] = [
       { key: "deleteVersions", label: "Delete old versions (0 = report only, 1 = delete)", unit: "", min: 0, max: 1, default: 0 },
       { key: "keepAllDays", label: "Keep every version for", unit: "days", min: 1, max: 365, default: 7 },
       { key: "hourlyUntilDays", label: "Then one an hour until", unit: "days old", min: 1, max: 3650, default: 14 },
-      { key: "dailyUntilDays", label: "Then one a day until", unit: "days old", min: 1, max: 3650, default: 365 },
+      { key: "dailyUntilDays", label: "Then one a day until", unit: "days old", min: 1, max: 3650, default: 180 },
     ],
     handler: runDocVersionPrune,
   },

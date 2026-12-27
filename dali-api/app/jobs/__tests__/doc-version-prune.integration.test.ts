@@ -49,7 +49,7 @@ describe("which versions are kept", () => {
     expect(await kept()).toEqual(["four-pm", "newest"]);
   });
 
-  it("keeps the last version of each Dartmouth day from 14 days to a year", async () => {
+  it("keeps the last version of each Dartmouth day from 14 days to 6 months", async () => {
     await add("early", "2026-10-05T14:00:00Z");
     await add("late-evening", "2026-10-06T03:30:00Z");
     await add("next-morning", "2026-10-06T13:00:00Z");
@@ -57,10 +57,10 @@ describe("which versions are kept", () => {
     expect(await kept()).toEqual(["late-evening", "newest", "next-morning"]);
   });
 
-  it("keeps the last version of each month after a year", async () => {
-    await add("mar-1", "2025-03-02T14:00:00Z");
-    await add("mar-2", "2025-03-28T14:00:00Z");
-    await add("apr", "2025-04-02T14:00:00Z");
+  it("keeps the last version of each month after 6 months", async () => {
+    await add("mar-1", "2026-03-02T14:00:00Z");
+    await add("mar-2", "2026-03-28T14:00:00Z");
+    await add("apr", "2026-04-02T14:00:00Z");
     await run();
     expect(await kept()).toEqual(["apr", "mar-2", "newest"]);
   });
