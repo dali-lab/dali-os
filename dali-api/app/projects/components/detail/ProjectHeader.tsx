@@ -7,6 +7,7 @@ import { cn } from "~/lib/cn";
 import { PANE_BLEED_TOP_CLASS } from "~/components/shell/pane-gutter";
 import { ImagePlus, SmilePlus } from "lucide-react";
 import { CoverTile, cardColorHex, coverGround, parseCover } from "~/components/cover/CoverPattern";
+import { ThumbImage } from "~/components/ThumbImage";
 import { GeneratedArt } from "~/components/cover/GeneratedArt";
 import { ProjectCoverModal } from "~/projects/components/ProjectCoverModal";
 import { ProjectIcon } from "~/components/ProjectIcon";
@@ -178,7 +179,7 @@ export function ProjectHeader({
             <CoverTile url={project.imageUrl!} />
           </div>
         ) : project.imageUrlResolved ? (
-          <img src={project.imageUrlResolved} alt="" className="h-full w-full object-cover" />
+          <ThumbImage src={project.imageUrlResolved} className="h-full w-full object-cover" fallback={<GeneratedArt />} />
         ) : (
           <GeneratedArt />
         )}

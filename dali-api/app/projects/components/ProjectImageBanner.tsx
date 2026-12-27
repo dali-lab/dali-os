@@ -9,6 +9,7 @@ import {
 } from "~/lib/file-validation";
 import { InitialCover } from "~/components/cover/InitialCover";
 import { CoverThumb } from "~/components/cover/CoverThumb";
+import { ThumbImage } from "~/components/ThumbImage";
 import { PhotoCropModal } from "~/components/PhotoCropModal";
 import { useDialog } from "~/components/ui/dialog";
 
@@ -191,6 +192,11 @@ export function ProjectImageBanner({
   const busy = uploading || fetcher.state !== "idle";
 
   const clickable = canEdit && !busy;
+  const placeholder = fallbackCover ? (
+    <CoverThumb url={fallbackCover} className="h-full w-full" />
+  ) : (
+    <InitialCover name={projectName} />
+  );
 
   return (
     <div className="flex flex-col gap-1">
@@ -207,11 +213,9 @@ export function ProjectImageBanner({
           }`}
         >
           {previewUrl ? (
-            <img src={previewUrl} alt="" className="w-full h-full object-cover" />
-          ) : fallbackCover ? (
-            <CoverThumb url={fallbackCover} className="h-full w-full" />
+            <ThumbImage src={previewUrl} className="w-full h-full object-cover" fallback={placeholder} />
           ) : (
-            <InitialCover name={projectName} />
+            placeholder
           )}
 
           {busy && (

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from "react";
 import { describe, it, expect, vi } from "vitest";
 
 vi.mock("react-router", async (orig) => ({
@@ -27,6 +28,13 @@ describe("ProjectImageBanner fallback cover", () => {
     expect(withImg.querySelector('[data-testid="cover-thumb"]')).toBeNull();
     const none = renderDom(<ProjectImageBanner {...base} initialPreviewUrl={null} />).container;
     expect(none.textContent).toContain("A");
+  });
+
+  it("falls back to the pattern cover when the image can't load", () => {
+    const { container } = renderDom(<ProjectImageBanner {...base} initialPreviewUrl="https://x.example/a.png" fallbackCover="pattern:poster" />);
+    act(() => void container.querySelector("img")!.dispatchEvent(new Event("error")));
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector('[data-testid="cover-thumb"]')).not.toBeNull();
   });
 
   it("keeps Replace image and Remove image visible on touch screens", () => {
