@@ -130,7 +130,7 @@ async function seenBy() {
     myReviews: work.reviews.myReviews.map((r: any) => r.domainApplicationId),
     myDelibs: work.reviews.delibsApplications.map((da: any) => da.id),
     reviewsLeft: (
-      await loadNextReview({ userId: ids.reviewer, cycleId: ids.cycle, applicationId: "other", domainIds: [ids.eng] })
+      await loadNextReview({ userId: ids.reviewer, cycleId: ids.cycle, reviewId: null, domainIds: [ids.eng] })
     ).left,
     blinded: (await domainApplicationBlindLabels({ cycleId: ids.cycle, domainApplicationIds: [ids.engDa] })).size,
   };
@@ -298,7 +298,7 @@ const closeEngineering = () =>
 describe("a domain the applicant is no longer in", () => {
   const leave = () => withdrawDomainApplication({ domainApplicationId: ids.engDa, userId: ids.applicant });
   const queues = async () => ({
-    left: (await loadNextReview({ userId: ids.reviewer, cycleId: ids.cycle, applicationId: "other", domainIds: [ids.eng] })).left,
+    left: (await loadNextReview({ userId: ids.reviewer, cycleId: ids.cycle, reviewId: null, domainIds: [ids.eng] })).left,
     assigned: (await loadPhaseStatusByDomain(ids.cycle))[ids.eng]?.reviews.assigned ?? 0,
     done: (await getCycleProgress(ids.cycle)).done.reviews,
   });

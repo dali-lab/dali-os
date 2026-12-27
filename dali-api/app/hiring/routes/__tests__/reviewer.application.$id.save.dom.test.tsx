@@ -199,7 +199,7 @@ describe("after submitting", () => {
     const el = await open({
       application: rubric("Craft"),
       existingReview: submitted,
-      upNext: { left: 4, next: { applicationId: "app-2", name: "Applicant 2" } },
+      upNext: { left: 4, next: { applicationId: "app-2", domainId: "d-eng", name: "Applicant 2", domainName: null } },
     });
     expect(el.querySelector("[role=radio]")).toBeNull();
     expect(el.textContent).toContain("Submitted Thu, Oct 1, 4:10 PM");
@@ -207,7 +207,16 @@ describe("after submitting", () => {
     expect(el.textContent).toContain("Lean hire");
     expect(el.textContent).toContain("4 reviews left");
     const next = [...el.querySelectorAll("a")].find((a) => a.textContent === "Next: Applicant 2");
-    expect(next?.getAttribute("href")).toBe("/hiring/reviewer/application/app-2");
+    expect(next?.getAttribute("href")).toBe("/hiring/reviewer/application/app-2?domain=d-eng");
+  });
+
+  it("offers the same applicant's other domain by name", async () => {
+    const el = await open({
+      existingReview: submitted,
+      upNext: { left: 1, next: { applicationId: "app-1", domainId: "d-design", name: "Applicant 4", domainName: "Design" } },
+    });
+    const next = [...el.querySelectorAll("a")].find((a) => a.textContent === "Next: Applicant 4, Design");
+    expect(next?.getAttribute("href")).toBe("/hiring/reviewer/application/app-1?domain=d-design");
   });
 
   it("says when that was the last one", async () => {
@@ -292,6 +301,42 @@ describe("leaving right after a change", () => {
     await goOn(el);
     expect(saved).toEqual([{ id: "app-1", recommendation: "Hire" }]);
     expect(choice(el, "Hire").getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("saves to the domain it was made in when the next page is the same applicant's other domain", async () => {
+    const sent: unknown[] = [];
+    const Stub = createRoutesStub([
+      {
+        path: "/hiring/reviewer/application/:id",
+        Component: () => createElement("div", null, createElement(Link, { to: "/hiring/reviewer/application/app-1?domain=design" }, "Go on"), createElement(ReviewerApplicationReview)),
+        loader: ({ request }: { request: Request }) => {
+          const domainId = new URL(request.url).searchParams.get("domain")!;
+          return {
+            ...page,
+            domainId,
+            application: { ...page.application, domainApplications: [{ id: `da-${domainId}`, domainId, domain: { name: domainId } }] },
+            existingReview: { ...page.existingReview, id: `r-${domainId}` },
+          };
+        },
+        action: async ({ request }: { request: Request }) => {
+          const form = await request.formData();
+          sent.push([form.get("domain"), form.get("overallRecommendation")]);
+          return { saved: true };
+        },
+      },
+    ] as never);
+    const { container: el } = renderDom(createElement(Stub, { initialEntries: ["/hiring/reviewer/application/app-1?domain=eng"] }));
+    await tick();
+    expect(el.textContent).toContain("Your review for eng");
+    expect(el.textContent).toContain("eng, 26F");
+    await pick(el, "Hire");
+    await goOn(el);
+    expect(sent).toEqual([["eng", "Hire"]]);
+    expect(el.textContent).toContain("Your review for design");
+    expect(choice(el, "Hire").getAttribute("aria-checked")).toBe("false");
+    await pick(el, "No hire");
+    await tick(1500);
+    expect(sent.at(-1)).toEqual(["design", "No Hire"]);
   });
 
   it("saves nothing when nothing is waiting", async () => {

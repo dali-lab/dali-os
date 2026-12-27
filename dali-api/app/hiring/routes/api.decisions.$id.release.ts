@@ -6,7 +6,7 @@ import { releaseSlot } from "~/hiring/lib/email-variables";
 import { FIRST_INTERVIEW_ROUND_ID, findInterviewRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { applicantGroup } from "~/hiring/lib/applicant-groups.server";
-import { AlreadyReleasedError, closedToDecisionsReason, releaseDecision } from "~/hiring/lib/decisions.server";
+import { AlreadyReleasedError, closedToDecisionsReason, DecisionReplacedError, releaseDecision } from "~/hiring/lib/decisions.server";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 import {
   credentialTokensProblem,
@@ -161,6 +161,9 @@ export async function action({ request, params }: Route.ActionArgs) {
         { error: "This decision has already been released.", alreadyReleased: true },
         { status: 409 },
       );
+    }
+    if (err instanceof DecisionReplacedError) {
+      return Response.json({ error: err.message }, { status: 409 });
     }
     throw err;
   }

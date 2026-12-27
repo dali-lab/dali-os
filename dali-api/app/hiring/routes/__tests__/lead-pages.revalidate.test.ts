@@ -45,6 +45,7 @@ describe("cycle page shouldRevalidate", () => {
 describe("reviewer page shouldRevalidate", () => {
   it("doesn't refetch the application to switch between answers and the review", () => {
     expect(reviewerPage(args("", "?view=review"))).toBe(false);
+    expect(reviewerPage(args("?domain=a", "?domain=b"))).toBe(true);
   });
   it("refetches after a save", () => {
     expect(reviewerPage(args("?view=review", "?view=review", "POST"))).toBe(true);

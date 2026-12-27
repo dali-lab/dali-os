@@ -48,6 +48,7 @@ import { getEducationEngagement } from "~/education/lib/engagement.server";
 import { EducationEngagementPanel } from "~/education/components/EducationEngagementPanel";
 import { getHiringEventEngagement } from "~/hiring/lib/hiring-events.server";
 import { ApplicationEventsPanel } from "~/hiring/components/ApplicationEventsPanel";
+import { reviewPriorHref } from "~/hiring/lib/review-href";
 import { listPriorApplications } from "~/hiring/lib/prior-applications.server";
 import { PriorApplicationsPanel } from "~/hiring/components/PriorApplicationsPanel";
 import { domainApplicationBlindLabel, blindUser } from "~/hiring/lib/anonymization.server";
@@ -306,6 +307,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         notes: true,
         waitlistRank: true,
         interviewRoundId: true,
+        parentDecisionId: true,
         createdAt: true,
         madeBy: { select: { firstName: true, lastName: true } },
       },
@@ -714,7 +716,7 @@ function ApplicationReadOnlyDetail() {
             outcomesHidden={data.blinded}
             hrefFor={(entry, domainApplicationId) =>
               data.blinded
-                ? `/hiring/reviewer/application/${data.applicationId}/prior/${entry.id}`
+                ? reviewPriorHref(data.applicationId, entry.id, data.domainId)
                 : `/hiring/applications/${domainApplicationId}`
             }
             defaultOpen={false}

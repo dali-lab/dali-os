@@ -10,6 +10,7 @@ import type { AcceptContext, applicantGroup } from "~/hiring/lib/applicant-group
 import type { TemplateSlot } from "~/hiring/lib/email-variables";
 import type { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 import { isReopenedDraft, isWithdrawn, type StatusUpdateLike } from "~/hiring/lib/application-pipeline-filter";
+import { decisionStanding } from "~/hiring/lib/decision-pills";
 
 export async function createDecision(
   args: {
@@ -104,6 +105,22 @@ export async function createDraftDecisions(
 
 export class AlreadyFinalizedError extends Error {}
 export class AlreadyReleasedError extends Error {}
+export class DecisionReplacedError extends Error {}
+
+export function releasedOutcomeReason(outcome: "Accepted" | "Rejected"): string {
+  return outcome === "Accepted"
+    ? "An acceptance was already released to this applicant, so no other decision can go out."
+    : "A rejection was already released to this applicant, so no other decision can go out.";
+}
+
+async function assertStillStands(db: EventTx, decision: Decision): Promise<void> {
+  const decisions = await db.decision.findMany({ where: { domainApplicationId: decision.domainApplicationId } });
+  const standing = decisionStanding(decision, decisions);
+  if (standing.state === "outcomeReleased") throw new DecisionReplacedError(releasedOutcomeReason(standing.outcome));
+  if (standing.state === "replaced") {
+    throw new DecisionReplacedError("A newer decision replaced this one. Reload the page to see it.");
+  }
+}
 
 export function closedToDecisionsReason(da: {
   closureReason: string | null;
@@ -149,6 +166,7 @@ export async function finalizeDecision(
       select: { id: true },
     });
     if (existing) throw new AlreadyFinalizedError();
+    await assertStillStands(db, decision);
     const finalized = await db.decision.create({
       data: {
         domainApplicationId: decision.domainApplicationId,
@@ -322,6 +340,7 @@ export async function releaseDecision(input: ReleaseInput): Promise<Decision> {
       select: { id: true },
     });
     if (existing) throw new AlreadyReleasedError();
+    await assertStillStands(tx, decision);
     const rel = await tx.decision.create({
       data: {
         domainApplicationId: decision.domainApplicationId,

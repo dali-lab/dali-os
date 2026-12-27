@@ -1,7 +1,7 @@
 import type { Route } from "./+types/api.decisions.$id.finalize";
 import { prisma } from "~/lib/db.server";
 import { requireCoreOrDomainLead, requireLabMemberSession } from "~/lib/auth";
-import { AlreadyFinalizedError, closedToDecisionsReason, finalizeDecision } from "~/hiring/lib/decisions.server";
+import { AlreadyFinalizedError, closedToDecisionsReason, DecisionReplacedError, finalizeDecision } from "~/hiring/lib/decisions.server";
 import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 
@@ -70,6 +70,9 @@ export async function action({ request, params }: Route.ActionArgs) {
         { error: "This decision has already been finalized.", alreadyFinalized: true },
         { status: 409 },
       );
+    }
+    if (err instanceof DecisionReplacedError) {
+      return Response.json({ error: err.message }, { status: 409 });
     }
     throw err;
   }

@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.domain-applications.$id.decisions";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden, hasLabMemberRecord } from "~/lib/auth";
-import { createDecision } from "~/hiring/lib/decisions.server";
+import { createDecision, releasedOutcomeReason } from "~/hiring/lib/decisions.server";
 import { isCycleAdmin, isDomainLeadForCycle, isLeadOfDomain } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
 import { applicationContextAccess } from "~/hiring/lib/application-full-context.server";
@@ -83,8 +83,8 @@ export async function action({ request, params }: Route.ActionArgs) {
       application: { select: { applicationCycleId: true, applicationCycle: { select: { timeline: true } } } },
       interviews: { where: { status: "Completed" }, select: { interviewRoundId: true } },
       decisions: {
-        where: { type: "InvitedToInterview", stage: "Released" },
-        select: { interviewRoundId: true },
+        where: { stage: "Released" },
+        select: { type: true, interviewRoundId: true },
       },
     },
   });
@@ -108,6 +108,11 @@ export async function action({ request, params }: Route.ActionArgs) {
     (await isLeadOfDomain(auth.user.sub, da.domainId));
   if (!hiringLead && !domainLead) {
     return forbidden(request);
+  }
+
+  const outcome = da.decisions.find((d) => d.type === "Accepted" || d.type === "Rejected")?.type;
+  if (outcome === "Accepted" || outcome === "Rejected") {
+    return Response.json({ error: releasedOutcomeReason(outcome) }, { status: 409 });
   }
 
   const decision = await createDecision({

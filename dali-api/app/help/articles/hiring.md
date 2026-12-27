@@ -13,7 +13,7 @@ Applicants use the applicant portal and can't see anything described here.
 
 ## Sign the confidentiality agreement
 
-Some cycles require a confidentiality agreement. Until you sign it, application content and your interviews are hidden and you see a prompt to sign. Sign it from that prompt and the content opens up. You can't mark an interview complete until you have signed.
+Some cycles require a confidentiality agreement. Until you sign it, the applications list, application content and your interviews are hidden and you see a prompt to sign. Sign it from that prompt and the content opens up. You can't mark an interview complete until you have signed.
 
 ## Find your work
 
@@ -29,10 +29,12 @@ If you review or interview on more than one cycle, cards name the cycle. If noth
 
 1. On **My work**, open **Reviews** and click **Start review** on a card.
 2. Read the application on the left. It includes the general application, the domain challenge if there is one, and collapsed panels for education history, hiring events the applicant attended, prior applications and email history.
-3. In **Your review** on the right, pick a score for each criterion, from 0 up to its maximum. On a phone, **Answers** and **Your review** are two tabs. The foot of the review counts what you have scored; a criterion you skip is left without a score, which is not the same as 0. The criteria come from the cycle's rubric. Open **Scoring guide** to read what each criterion means. If no rubric is attached yet, the page says "No rubric attached to this application."
+3. In **Your review** on the right, which names the domain you are reviewing for, pick a score for each criterion, from 0 up to its maximum. On a phone, **Answers** and **Your review** are two tabs. The foot of the review counts what you have scored; a criterion you skip is left without a score, which is not the same as 0. The criteria come from the cycle's rubric. Open **Scoring guide** to read what each criterion means. If no rubric is attached yet, the page says "No rubric attached to this application."
 4. Write **Feedback for the team**. Other reviewers can read it; the applicant never does. Optionally fill in **Reason, if we say no**: what we could tell the applicant if the group rejects them.
 5. Pick a **Recommendation**: Strong hire, Hire, Lean hire, Lean no hire or No hire. Delibs use this to compare reviewers.
 6. Click **Submit review**. The page then says how many reviews you have left and links to the next one.
+
+If you review two domains and someone applied to both, you write one review for each. Each has its own card on the board and its own page, with that domain's answers and criteria. After you submit one, the page offers the other.
 
 Your work saves as you go. To change a submitted review, click **Unsubmit and edit** on the review page. You can also drag a card out of the **Done** column on the board to reopen it.
 

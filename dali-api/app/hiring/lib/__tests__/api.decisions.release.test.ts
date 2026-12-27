@@ -161,7 +161,7 @@ beforeEach(() => {
   // dev-redirect path is asserted in its own test below.
   process.env.DALI_APP_ENV = "prod";
   (mockPrisma as any).dALIMember = { findUnique: vi.fn() };
-  (mockPrisma as any).decision = { findUnique: vi.fn(), findFirst: vi.fn().mockResolvedValue(null), create: vi.fn() };
+  (mockPrisma as any).decision = { findUnique: vi.fn(), findFirst: vi.fn().mockResolvedValue(null), create: vi.fn(), findMany: vi.fn(async () => []) };
   (mockPrisma as any).$queryRaw = vi.fn().mockResolvedValue([]);
   (mockPrisma as any).domainApplication = {
     findUnique: vi.fn(),

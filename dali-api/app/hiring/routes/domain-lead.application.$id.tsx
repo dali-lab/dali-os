@@ -41,6 +41,7 @@ import {
   inferDomainApplicationStatus,
   domainApplicationStatusInclude,
 } from "~/hiring/lib/domain-application-status";
+import { reviewPriorHref } from "~/hiring/lib/review-href";
 import { listPriorApplications } from "~/hiring/lib/prior-applications.server";
 import { readDocAsBlocks } from "~/collab/read";
 import { interviewNotesRoomName } from "~/collab/roomName";
@@ -454,7 +455,7 @@ function DomainLeadApplicationView() {
             outcomesHidden={blinded}
             hrefFor={(entry: { id: string }, domainApplicationId: string) =>
               blinded
-                ? `/hiring/reviewer/application/${application.id}/prior/${entry.id}`
+                ? reviewPriorHref(application.id, entry.id, da.domainId)
                 : `/hiring/applications/${domainApplicationId}`
             }
             defaultOpen={false}

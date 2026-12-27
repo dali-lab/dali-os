@@ -56,13 +56,13 @@ const VIDEO_DA_ID = "da-video";
 const DESIGN_REVIEWER_ID = "cr-design";
 const WEB_REVIEWER_ID = "cr-web";
 
-function makeRequest() {
-  return new Request(`http://localhost/hiring/reviewer/application/${APPLICATION_ID}`);
+function makeRequest(query = "") {
+  return new Request(`http://localhost/hiring/reviewer/application/${APPLICATION_ID}${query}`);
 }
 
-function callLoader() {
+function callLoader(query = "") {
   return loader({
-    request: makeRequest(),
+    request: makeRequest(query),
     params: { id: APPLICATION_ID },
     context: {},
   } as any);
@@ -117,7 +117,7 @@ beforeEach(() => {
   });
   mockPrisma.domainApplication = { findMany: vi.fn(), findFirst: vi.fn().mockResolvedValue(null) };
   mockPrisma.applicationReview = {
-    findFirst: vi.fn().mockResolvedValue(null),
+    findMany: vi.fn().mockResolvedValue([]),
     findUnique: vi.fn().mockResolvedValue(null),
     create: vi.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: "review-new", ...data })),
   };
@@ -161,7 +161,7 @@ describe("reviewer.application.$id loader — domain scoping", () => {
     expect(findManyArgs.where.domainId.in).toEqual([DESIGN_DOMAIN_ID]);
   });
 
-  it("returns multiple DAs when the reviewer is assigned to multiple matching domains", async () => {
+  it("asks for the named domain only, for someone who reviews several", async () => {
     mockPrisma.cycleReviewer.findMany.mockResolvedValue([
       { id: DESIGN_REVIEWER_ID, domainId: DESIGN_DOMAIN_ID },
       { id: WEB_REVIEWER_ID, domainId: WEB_DOMAIN_ID },
@@ -176,15 +176,12 @@ describe("reviewer.application.$id loader — domain scoping", () => {
       return Promise.resolve(all.filter((da) => allowed.includes(da.domainId)));
     });
 
-    const result: any = await callLoader();
+    const result: any = await callLoader(`?domain=${WEB_DOMAIN_ID}`);
 
-    const ids = result.application.domainApplications.map((da: any) => da.id).sort();
-    expect(ids).toEqual([DESIGN_DA_ID, WEB_DA_ID].sort());
-    expect(
-      result.application.domainApplications.some(
-        (da: any) => da.domainId === VIDEO_DOMAIN_ID,
-      ),
-    ).toBe(false);
+    expect(result.application.domainApplications.map((da: any) => da.id)).toEqual([WEB_DA_ID]);
+    expect(result.domainId).toBe(WEB_DOMAIN_ID);
+    const refused: any = await callLoader(`?domain=${VIDEO_DOMAIN_ID}`);
+    expect(refused).toMatchObject({ domainId: null, existingReview: null, application: { domainApplications: [] } });
   });
 
   it("returns the single DA unchanged for a single-domain applicant", async () => {
@@ -272,7 +269,7 @@ describe("reviewer.application.$id loader — gates and query fan-out", () => {
     expect(result).toBe(signRedirect);
     expect(mockPrisma.cycleReviewer.findMany).not.toHaveBeenCalled();
     expect(mockPrisma.domainApplication.findMany).not.toHaveBeenCalled();
-    expect(mockPrisma.applicationReview.findFirst).not.toHaveBeenCalled();
+    expect(mockPrisma.applicationReview.findMany).not.toHaveBeenCalled();
     expect(mockPrisma.applicationReview.create).not.toHaveBeenCalled();
     expect(getApplicantEmailEngagement).not.toHaveBeenCalled();
     expect(logApplicationView).not.toHaveBeenCalled();
@@ -288,7 +285,7 @@ describe("reviewer.application.$id loader — gates and query fan-out", () => {
     const thrown: any = await callLoader().catch((e) => e);
 
     expect(thrown.headers.get("location")).toMatch(/^\/login\?next=/);
-    expect(mockPrisma.applicationReview.findFirst).not.toHaveBeenCalled();
+    expect(mockPrisma.applicationReview.findMany).not.toHaveBeenCalled();
   });
 
   it("checks access and confidentiality together, after the application loads", async () => {
@@ -317,7 +314,7 @@ describe("reviewer.application.$id loader — gates and query fan-out", () => {
     const pending = callLoader();
     await flush();
 
-    expect(mockPrisma.applicationReview.findFirst).toHaveBeenCalled();
+    expect(mockPrisma.applicationReview.findMany).toHaveBeenCalled();
     expect(mockPrisma.domainApplication.findMany).not.toHaveBeenCalled();
 
     crs.resolve([{ id: DESIGN_REVIEWER_ID, domainId: DESIGN_DOMAIN_ID }]);
@@ -334,23 +331,17 @@ describe("reviewer.application.$id loader — gates and query fan-out", () => {
     expect(result.application.domainApplications.map((da: any) => da.id)).toEqual([DESIGN_DA_ID]);
   });
 
-  it("presigns each domain application's answers alongside its continued-interest lookup", async () => {
+  it("presigns the domain application's answers alongside its continued-interest lookup", async () => {
     mockPrisma.cycleReviewer.findMany.mockResolvedValue([
       { id: DESIGN_REVIEWER_ID, domainId: DESIGN_DOMAIN_ID },
-      { id: WEB_REVIEWER_ID, domainId: WEB_DOMAIN_ID },
     ]);
-    mockPrisma.domainApplication.findMany.mockResolvedValue([
-      makeDA(DESIGN_DA_ID, DESIGN_DOMAIN_ID),
-      makeDA(WEB_DA_ID, WEB_DOMAIN_ID),
-    ]);
+    mockPrisma.domainApplication.findMany.mockResolvedValue([makeDA(DESIGN_DA_ID, DESIGN_DOMAIN_ID)]);
 
-    const result: any = await callLoader();
+    const [da] = ((await callLoader()) as any).application.domainApplications;
 
-    for (const da of result.application.domainApplications) {
-      expect(da).toHaveProperty("answers");
-      expect(da).toHaveProperty("continuedInterest");
-      expect(da.challengeVersion.challenge.name).toBe("Challenge");
-    }
+    expect(da).toHaveProperty("answers");
+    expect(da).toHaveProperty("continuedInterest");
+    expect(da.challengeVersion.challenge.name).toBe("Challenge");
   });
 });
 
@@ -362,14 +353,15 @@ describe("reviewer.application.$id loader — auto-create review row", () => {
     mockPrisma.domainApplication.findMany.mockResolvedValue([
       makeDA(DESIGN_DA_ID, DESIGN_DOMAIN_ID),
     ]);
-    mockPrisma.applicationReview.findFirst.mockResolvedValue({
+    mockPrisma.applicationReview.findMany.mockResolvedValue([{
       id: "review-existing",
+      domainApplicationId: DESIGN_DA_ID,
       scores: { c1: 4 },
       overallRecommendation: "Hire",
       annotations: [],
       submittedAt: null,
       updatedAt: new Date("2026-04-01T00:00:00Z"),
-    });
+    }]);
 
     const result: any = await callLoader();
 
@@ -384,7 +376,6 @@ describe("reviewer.application.$id loader — auto-create review row", () => {
     mockPrisma.domainApplication.findMany.mockResolvedValue([
       makeDA(DESIGN_DA_ID, DESIGN_DOMAIN_ID),
     ]);
-    mockPrisma.applicationReview.findFirst.mockResolvedValue(null);
 
     await callLoader();
 
@@ -416,7 +407,6 @@ describe("reviewer.application.$id loader — auto-create review row", () => {
   it("does not upsert when the user has no cycleReviewer row (no matching domain)", async () => {
     mockPrisma.cycleReviewer.findMany.mockResolvedValue([]);
     mockPrisma.domainApplication.findMany.mockResolvedValue([]);
-    mockPrisma.applicationReview.findFirst.mockResolvedValue(null);
 
     await callLoader();
 
@@ -665,7 +655,7 @@ describe("reviewer.application.$id action — save-review audit", () => {
   }
 
   beforeEach(() => {
-    mockPrisma.applicationReview.findFirst = vi.fn().mockResolvedValue(EXISTING);
+    mockPrisma.applicationReview.findMany = vi.fn().mockResolvedValue([EXISTING]);
     mockPrisma.applicationReview.update = vi.fn().mockResolvedValue({});
     mockPrisma.applicationCycle = { findUnique: vi.fn().mockResolvedValue(null) };
   });
@@ -693,14 +683,14 @@ describe("reviewer.application.$id action — save-review audit", () => {
   });
 
   it("refuses to write over a review that was submitted, and says so", async () => {
-    mockPrisma.applicationReview.findFirst.mockResolvedValue({ ...EXISTING, submittedAt: new Date() });
+    mockPrisma.applicationReview.findMany.mockResolvedValue([{ ...EXISTING, submittedAt: new Date() }]);
     expect(await save({ scores: { craft: 1 }, overallRecommendation: "No Hire" })).toEqual({ saved: false, submitted: true });
     expect(mockPrisma.applicationReview.update).not.toHaveBeenCalled();
   });
 
   it("looks for the review only on domains still in review", async () => {
     await save({ scores: {}, overallRecommendation: "" });
-    expect(mockPrisma.applicationReview.findFirst.mock.calls[0][0].where.domainApplication).toEqual({
+    expect(mockPrisma.applicationReview.findMany.mock.calls[0][0].where.domainApplication).toEqual({
       applicationId: APPLICATION_ID,
       selected: true,
       submittedAt: { not: null },
@@ -709,7 +699,7 @@ describe("reviewer.application.$id action — save-review audit", () => {
   });
 
   it("logs nothing, and says nothing was saved, when the reviewer has no review row to update", async () => {
-    mockPrisma.applicationReview.findFirst = vi.fn().mockResolvedValue(null);
+    mockPrisma.applicationReview.findMany = vi.fn().mockResolvedValue([]);
     expect(await save({ scores: { craft: 8 }, overallRecommendation: "Hire" })).toEqual({ saved: false });
     expect(emit).not.toHaveBeenCalled();
   });

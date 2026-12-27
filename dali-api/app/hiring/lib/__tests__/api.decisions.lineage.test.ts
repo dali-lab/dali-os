@@ -67,7 +67,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   (mockPrisma as any).dALIMember = { findUnique: vi.fn() };
   (mockPrisma as any).gmailIntegration = { findFirst: vi.fn() };
-  (mockPrisma as any).decision = { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), findMany: vi.fn() };
+  (mockPrisma as any).decision = { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), findMany: vi.fn(async () => []) };
   (mockPrisma as any).domainApplication = { findUnique: vi.fn() };
   (mockPrisma as any).emailTemplate = { findUnique: vi.fn() };
   (mockPrisma as any).user = { findUnique: vi.fn() };

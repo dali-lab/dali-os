@@ -27,6 +27,7 @@ vi.mock("~/hiring/lib/applicant-groups.server", async (importOriginal) => {
 });
 
 import { prisma } from "~/lib/db.server";
+import { pendingForHiringLead } from "~/hiring/lib/decision-pills";
 import { action as releaseAction } from "~/hiring/routes/api.decisions.$id.release";
 import { action as finalizeAction } from "~/hiring/routes/api.decisions.$id.finalize";
 
@@ -123,6 +124,60 @@ describe("finalizing a decision", () => {
     expect(statuses(await Promise.all([finalize(id), finalize(id)]))).toEqual([201, 409]);
     expect(await prisma.decision.count({ where: { stage: "Final" } })).toBe(1);
     expect(await (await finalize(id)).json()).toMatchObject({ alreadyFinalized: true });
+  });
+});
+
+describe("an applicant whose decision changed before it went out", () => {
+  const latest = async () => {
+    const rows = await prisma.decision.findMany({ where: { domainApplicationId: ids.eng } });
+    return pendingForHiringLead(rows).map((d) => [d.type, d.stage]);
+  };
+  const finalOf = async (id: string) => ((await (await finalize(id)).json()) as { id: string }).id;
+
+  it("gets only the newest one, and the older one can't be finalized or released", async () => {
+    const rejectDraft = await decide(ids.eng, "Rejected", "Draft");
+    const rejectFinal = await finalOf(rejectDraft);
+    const acceptDraft = await decide(ids.eng, "Accepted", "Draft");
+    expect(await latest()).toEqual([["Accepted", "Draft"]]);
+
+    const refused = await release(rejectFinal);
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).error).toMatch(/newer decision replaced this one/i);
+
+    expect((await release(await finalOf(acceptDraft))).status).toBe(201);
+    const after = await release(rejectFinal);
+    expect(after.status).toBe(409);
+    expect((await after.json()).error).toMatch(/acceptance was already released/i);
+    expect(await latest()).toEqual([]);
+    expect([await releasedRows(), await letters()]).toEqual([1, 1]);
+  });
+
+  it("refuses to finalize the older draft", async () => {
+    const older = await decide(ids.eng, "Rejected", "Draft");
+    await decide(ids.eng, "Accepted", "Draft");
+    expect((await finalize(older)).status).toBe(409);
+    expect(await prisma.decision.count({ where: { stage: "Final" } })).toBe(0);
+  });
+
+  it("gets one letter when a rejection and an acceptance are released at the same time", async () => {
+    const finals = [await decide(ids.eng, "Rejected", "Final"), await decide(ids.eng, "Accepted", "Final")];
+    expect(statuses(await Promise.all(finals.map(release)))).toEqual([201, 409]);
+    expect(await prisma.decision.findMany({ where: { stage: "Released" }, select: { type: true } })).toEqual([{ type: "Accepted" }]);
+    expect(await letters()).toBe(1);
+  });
+
+  it("can't be accepted after a released rejection", async () => {
+    expect((await release(await decide(ids.eng, "Rejected", "Final"))).status).toBe(201);
+    const late = await decide(ids.eng, "Accepted", "Draft");
+    const refused = await finalize(late);
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).error).toMatch(/rejection was already released/i);
+    expect(await latest()).toEqual([]);
+  });
+
+  it("can still be decided in the other domain", async () => {
+    expect((await release(await decide(ids.eng, "Rejected", "Final"))).status).toBe(201);
+    expect((await release(await decide(ids.design, "Accepted", "Final"))).status).toBe(201);
   });
 });
 

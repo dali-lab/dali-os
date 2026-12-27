@@ -1180,7 +1180,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_applications",
-  "description": "List domain application summary rows for a hiring cycle. Optionally filter by domain or application status. Core/domain-leads see all domains; reviewers see only their assigned domains. Returns applicant summary rows (no full answers). Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
+  "description": "List domain application summary rows for a hiring cycle. Optionally filter by domain or application status. Core/domain-leads see all domains; reviewers see only their assigned domains, once they have signed the cycle's confidentiality agreement. Returns applicant summary rows (no full answers). Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -3505,7 +3505,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_page",
-  "description": "Manage a page: update (rename or set the icon of any doc, note, notebook or folder you can edit), pin (pin or unpin a project or lab page), move/reorder, duplicate, favorite/unfavorite, set_template (toggle template status) or typography (display settings). Rename and icon follow the page's own edit access; pin needs project edit access or lab membership; move needs manage access; duplicate and set_template need edit access; favorite needs view access; typography needs edit access on a FreeForm page. Trash and restore with manage_drive_trash; share and set partner or public visibility with share_page.",
+  "description": "Manage a page: update (rename or set the icon of any doc, note, notebook or folder you can edit), pin (pin or unpin a project or lab page), move/reorder, duplicate, favorite/unfavorite, set_template (toggle template status) or typography (display settings). Rename and icon follow the page's own edit access; pin needs project edit access or lab membership; move needs manage access; duplicate needs view access and puts the copy beside the original, or in your My Drive (inMyDrive: true) if you can't add there; set_template needs edit access; favorite needs view access; typography needs edit access on a FreeForm page. Trash and restore with manage_drive_trash; share and set partner or public visibility with share_page.",
   "inputSchema": {
     "type": "object",
     "properties": {

@@ -18,7 +18,7 @@ import {
 
 const db = prisma as any;
 const tx = {
-  decision: { create: vi.fn(), findFirst: vi.fn() },
+  decision: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(async () => []) },
   $queryRaw: vi.fn(),
 } as unknown as EventTx & { decision: { create: ReturnType<typeof vi.fn>; findFirst: ReturnType<typeof vi.fn> } };
 

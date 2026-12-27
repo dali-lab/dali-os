@@ -65,6 +65,9 @@ export type EventRow = {
 
 export type EventViewer = { userId: string };
 
+/** Returns the event as this viewer may read it. */
+export type EventRedactor = (event: EventRow, viewer: EventViewer, request: Request) => Promise<EventRow>;
+
 export type VisibilityRule = ((event: EventRow, viewer: EventViewer, request: Request) => Promise<boolean>) & {
   keyFields?: readonly string[];
 };

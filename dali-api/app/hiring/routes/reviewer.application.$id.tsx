@@ -10,11 +10,12 @@ import { StatusTag } from '~/components/ui/Pill'
 import { ApplicantDetailHeader } from '~/hiring/components/ApplicantDetailHeader'
 import { ReviewForm, scoredCount, type RubricSection } from '~/hiring/components/ReviewForm'
 import { loadNextReview } from '~/hiring/lib/next-review.server'
+import { reviewHref, reviewPriorHref } from '~/hiring/lib/review-href'
 import { useTabHref } from '~/hooks/useTabHref'
 import { skipClientOnlySearchChange } from '~/lib/should-revalidate'
 import { cn } from '~/lib/cn'
 import { Z } from '~/components/ui/z'
-import { data, Link, useFetcher, useLoaderData, useRevalidator, useSearchParams, useSubmit, type ShouldRevalidateFunctionArgs } from 'react-router';
+import { data, Link, redirect, useFetcher, useLoaderData, useRevalidator, useSearchParams, useSubmit, type ShouldRevalidateFunctionArgs } from 'react-router';
 import { useToast } from '~/components/ui/toast'
 import { Notice } from '~/components/ui/Notice'
 import { inReviewDomainApplicationFilter } from '~/hiring/lib/application-pipeline-filter'
@@ -68,7 +69,7 @@ export const meta: Route.MetaFunction = ({ data }) => {
 }
 
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
-  return skipClientOnlySearchChange(args, [])
+  return skipClientOnlySearchChange(args, ['domain'])
 }
 
 const LEADS_ONLY = { interviewPrepNote: null, closureReason: null, closedAt: null }
@@ -116,13 +117,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const fallbackName =
     [reviewer.firstName, reviewer.lastName].filter(Boolean).join(' ') || auth.user.email
 
+  const requestedDomainId = new URL(request.url).searchParams.get('domain')
   const cycleReviewersP = prisma.cycleReviewer.findMany({
     where: { applicationCycleId: cycleId, userId: auth.user.sub },
     select: { id: true, domainId: true },
   })
+  const reviewingAsP = cycleReviewersP.then((crs) =>
+    requestedDomainId ? crs.filter((cr) => cr.domainId === requestedDomainId) : crs,
+  )
   // Reviewers assigned to one domain must not see that the applicant also
   // applied to other domains.
-  const domainApplicationsP = cycleReviewersP.then((crs) =>
+  const domainApplicationsP = reviewingAsP.then((crs) =>
     prisma.domainApplication.findMany({
       where: {
         applicationId: params.id,
@@ -133,9 +138,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         challengeFormVersion: { select: { questions: true, intro: true, form: { select: { name: true } } } },
         domain: true,
       },
+      orderBy: [{ domain: { name: 'asc' } }, { id: 'asc' }],
     }),
   )
-  const domainClosedP = Promise.all([cycleReviewersP, domainApplicationsP]).then(async ([crs, das]) => {
+  const domainClosedP = Promise.all([reviewingAsP, domainApplicationsP]).then(async ([crs, das]) => {
     if (crs.length === 0 || das.length > 0) return false
     const closed = await prisma.domainApplication.findFirst({
       where: { applicationId: params.id, domainId: { in: crs.map((cr) => cr.domainId) } },
@@ -155,7 +161,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     cycleReviewers,
     domainApplications,
     domainClosed,
-    existingReview,
+    myReviews,
     blindLabel,
     presignedGeneralAnswers,
     presenceUser,
@@ -167,7 +173,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     cycleReviewersP,
     domainApplicationsP,
     domainClosedP,
-    prisma.applicationReview.findFirst({
+    prisma.applicationReview.findMany({
       where: {
         domainApplication: { applicationId: params.id, ...IN_REVIEW_DOMAIN },
         cycleReviewer: { userId: auth.user.sub },
@@ -195,6 +201,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     ),
   ])
 
+  const reviewOf = (da: { id: string }) => myReviews.find((r) => r.domainApplicationId === da.id) ?? null
+  if (domainApplications.length > 1) {
+    const url = new URL(request.url)
+    const open = domainApplications.find((da) => !reviewOf(da)?.submittedAt) ?? domainApplications[0]
+    url.searchParams.set('domain', open.domainId)
+    return redirect(`${url.pathname}${url.search}`)
+  }
+  const reviewed = domainApplications[0] ?? null
+
   // The pseudonym flows through the H1, page <title>, and recents because they
   // all render `${firstName} ${lastName}`.
   const blinded = blindLabel != null
@@ -216,7 +231,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // name.
   recordRouteVisit(
     auth.user.sub,
-    `/hiring/reviewer/application/${params.id}`,
+    reviewHref(params.id, reviewed?.domainId),
     `${applicationBase.user.firstName} ${applicationBase.user.lastName}`.trim(),
     request,
   )
@@ -282,19 +297,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // for feedback/rejection rationale render editable. Without this, the page
   // shows disabled textareas with a "Save the review first" placeholder — but
   // there is no save button for these fields (they save via collab sync).
-  let review = existingReview
-  if (!review) {
-    const cycleReviewer = cycleReviewers.find((cr) =>
-      domainApplications.some((da) => da.domainId === cr.domainId),
-    )
-    const matchingDa = cycleReviewer
-      ? domainApplications.find((da) => da.domainId === cycleReviewer.domainId)
-      : null
-    if (cycleReviewer && matchingDa) {
+  let review = reviewed && reviewOf(reviewed)
+  if (reviewed && !review) {
+    const cycleReviewer = cycleReviewers.find((cr) => cr.domainId === reviewed.domainId)
+    if (cycleReviewer) {
       review = await openReview({
         cycleId,
         actorId: auth.user.sub,
-        domainApplicationId: matchingDa.id,
+        domainApplicationId: reviewed.id,
         cycleReviewerId: cycleReviewer.id,
         request,
       })
@@ -305,7 +315,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const upNext = await loadNextReview({
     userId: auth.user.sub,
     cycleId,
-    applicationId: applicationBase.id,
+    reviewId: review?.id ?? null,
     domainIds: cycleReviewers.map((cr) => cr.domainId),
   })
 
@@ -315,6 +325,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     application,
     referenceLabels: blind ? maskProse(referenceLabels, blind.mask) : referenceLabels,
     reviewer,
+    domainId: reviewed?.domainId ?? null,
     existingReview: review,
     domainClosed,
     upNext,
@@ -343,11 +354,14 @@ export async function action({ request, params }: Route.ActionArgs) {
     const overallRecommendation = (formData.get('overallRecommendation') as string) || null
     const annotations = JSON.parse((formData.get('annotations') as string) ?? '[]')
 
-    const existing = await prisma.applicationReview.findFirst({
+    const domainId = (formData.get('domain') as string) || undefined
+
+    const matches = await prisma.applicationReview.findMany({
       where: {
-        domainApplication: { applicationId: params.id, ...IN_REVIEW_DOMAIN },
-        cycleReviewer: { userId: auth.user.sub },
+        domainApplication: { applicationId: params.id, domainId, ...IN_REVIEW_DOMAIN },
+        cycleReviewer: { userId: auth.user.sub, domainId },
       },
+      take: 2,
       include: {
         domainApplication: {
           select: {
@@ -358,20 +372,21 @@ export async function action({ request, params }: Route.ActionArgs) {
       },
     })
 
-    if (!existing) return { saved: false }
+    // Two matches means a save that doesn't say which domain it is for.
+    if (matches.length !== 1) return { saved: false }
+    const [existing] = matches
     if (existing.submittedAt) return { saved: false, submitted: true }
     // Pin the rubric version these score keys belong to, so a later rubric
     // edit (which mints new crit-<ts> keys) doesn't orphan them at render
     // time. Prefer the per-domain rubric; fall back to the cycle-level
     // general rubric (Fellowship, which has no per-domain).
     const da = existing.domainApplication
-    const domainId = da.domainId ?? null
     let rubricVersionId: string | null = existing.rubricVersionId ?? null
-    if (domainId && da.application.applicationCycle.hasChallenges) {
+    if (da.domainId && da.application.applicationCycle.hasChallenges) {
       const dac = await prisma.domainApplicationCycle.findUnique({
         where: {
           domainId_applicationCycleId: {
-            domainId,
+            domainId: da.domainId,
             applicationCycleId: da.application.applicationCycleId,
           },
         },
@@ -416,8 +431,8 @@ export async function clientAction({ serverAction }: Route.ClientActionArgs) {
 }
 
 export default function ReviewerApplicationReview() {
-  const { application } = useLoaderData<typeof loader>()
-  return <ReviewerApplication key={application.id} />
+  const { application, domainId } = useLoaderData<typeof loader>()
+  return <ReviewerApplication key={`${application.id}:${domainId}`} />
 }
 
 function ReviewerApplication() {
@@ -425,6 +440,7 @@ function ReviewerApplication() {
   const {
     application,
     reviewer,
+    domainId,
     existingReview,
     domainClosed,
     upNext,
@@ -496,6 +512,7 @@ function ReviewerApplication() {
     const formData = new FormData()
     formData.set('intent', 'save-review')
     formData.set('reviewerId', reviewer.id)
+    formData.set('domain', domainId ?? '')
     formData.set('scores', JSON.stringify(scores))
     formData.set('overallRecommendation', overallRecommendation ?? '')
     formData.set('annotations', JSON.stringify(annotations))
@@ -517,7 +534,7 @@ function ReviewerApplication() {
     debounceRef.current = null
     void submit(reviewForm(), {
       method: 'post',
-      action: `/hiring/reviewer/application/${application.id}`,
+      action: reviewHref(application.id, domainId),
       navigate: false,
     })
   }
@@ -581,9 +598,8 @@ function ReviewerApplication() {
     })
 
   const { scored, total } = scoredCount(sections, scores)
-  const domainNames = application.domainApplications.flatMap((da: any) =>
-    da.domain ? [da.domain.displayName ?? da.domain.name] : [],
-  )
+  const domain = (application.domainApplications[0] as any)?.domain
+  const domainName: string | null = domain ? (domain.displayName ?? domain.name) : null
 
   // Build question label lookup from form + challenge versions
   const questionLabels: Record<string, string> = {}
@@ -609,7 +625,7 @@ function ReviewerApplication() {
     <div className="flex flex-col gap-6 pb-12">
       <ApplicantDetailHeader
         name={`${application.user.firstName} ${application.user.lastName}`.trim()}
-        domainName={domainNames.join(' and ')}
+        domainName={domainName}
         cycleName={cycle.name}
         status={cycle.statusUpdates?.[0]?.newStatus === 'UnderReview' && <StatusTag word="In review" />}
         actions={<PresenceBar />}
@@ -643,7 +659,7 @@ function ReviewerApplication() {
           <PriorApplicationsPanel
             entries={priorApplications}
             outcomesHidden={blinded}
-            hrefFor={(entry) => `/hiring/reviewer/application/${application.id}/prior/${entry.id}`}
+            hrefFor={(entry) => reviewPriorHref(application.id, entry.id, domainId)}
             defaultOpen={false}
           />
           <ApplicantEmailPanel
@@ -675,6 +691,7 @@ function ReviewerApplication() {
         {!domainClosed && (
           <ReviewForm
             className={cn(!onReview && 'max-lg:hidden')}
+            domainName={domainName}
             reviewId={existingReview?.id ?? null}
             submittedAt={existingReview?.submittedAt ?? null}
             sections={sections}

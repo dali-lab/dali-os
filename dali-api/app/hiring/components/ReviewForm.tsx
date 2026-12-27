@@ -15,6 +15,7 @@ import { PANEL_TITLE } from "~/components/ApplicantPanel";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDateTime } from "~/lib/display";
 import { cn } from "~/lib/cn";
+import { reviewHref } from "~/hiring/lib/review-href";
 import { recommendationLabel, RECOMMENDATIONS } from "~/hiring/lib/labels";
 
 export type RubricSection = { label: string; criteria: RubricCriterion[] };
@@ -88,6 +89,7 @@ function Labelled({ label, optional, children }: { label: string; optional?: boo
 }
 
 export function ReviewForm({
+  domainName,
   reviewId,
   submittedAt,
   sections,
@@ -101,6 +103,7 @@ export function ReviewForm({
   collab,
   className,
 }: {
+  domainName: string | null;
   /** Null for someone looking at an application they aren't assigned to. */
   reviewId: string | null;
   submittedAt: string | Date | null;
@@ -153,7 +156,7 @@ export function ReviewForm({
       )}
     >
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border py-3 pl-5 pr-3">
-        <h2 className={PANEL_TITLE}>Your review</h2>
+        <h2 className={PANEL_TITLE}>{domainName ? `Your review for ${domainName}` : "Your review"}</h2>
         {submitted ? (
           <Button variant="secondary" onClick={submission.unsubmit} pending={submission.pending}>
             Unsubmit and edit
@@ -245,10 +248,10 @@ export function ReviewForm({
               </p>
               {upNext.next ? (
                 <Link
-                  to={`/hiring/reviewer/application/${upNext.next.applicationId}`}
+                  to={reviewHref(upNext.next.applicationId, upNext.next.domainId)}
                   className={buttonClasses("primary", "md", "min-w-0")}
                 >
-                  <span className="truncate">Next: {upNext.next.name}</span>
+                  <span className="truncate">Next: {[upNext.next.name, upNext.next.domainName].filter(Boolean).join(", ")}</span>
                   <ChevronRight className="size-icon-sm shrink-0" aria-hidden />
                 </Link>
               ) : (

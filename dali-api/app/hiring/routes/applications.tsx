@@ -47,6 +47,8 @@ import type { ApplicationCycleStatus } from "~/generated/prisma/enums";
 import { domainApplicationBlindLabels, blindUser } from "~/hiring/lib/anonymization.server";
 import { domainCloseDate } from "~/hiring/lib/domain-windows";
 import { lateByLabel } from "~/hiring/lib/late-submission";
+import { confidentialityBlock, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
+import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
 import { ApplicationsTable } from "~/hiring/components/ApplicationsTable";
 
 export const meta: Route.MetaFunction = () => [
@@ -144,6 +146,22 @@ export async function loader({ request }: Route.LoaderArgs) {
   const requested = url.searchParams.get("cycle");
   const selected =
     (requested && cycles.find((c) => c.id === requested)) || cycles[0];
+  const cycleOptions = cycles.map((c) => ({ id: c.id, name: c.name, status: c.currentStatus as string }));
+
+  const confidentialityRequired = confidentialityBlock(
+    await getCycleConfidentialityState(auth.user.sub, selected.id),
+  );
+  if (confidentialityRequired) {
+    return {
+      gate: "confidentiality" as const,
+      isCore,
+      pillRoles,
+      cycles: cycleOptions,
+      selectedCycleId: selected.id,
+      selectedCycleName: selected.name,
+      confidentialityRequired,
+    };
+  }
 
   // Domains visible to this user for the selected cycle. Core: all of the
   // cycle's hiring domains. Reviewer: only their assigned domains for THIS
@@ -351,11 +369,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     gate: "ok" as const,
     isCore,
     pillRoles,
-    cycles: cycles.map((c) => ({
-      id: c.id,
-      name: c.name,
-      status: c.currentStatus as string,
-    })),
+    cycles: cycleOptions,
     selectedCycleId: selected.id,
     selectedCycleName: selected.name,
     selectedCycleStatus: selected.currentStatus as string,
@@ -385,7 +399,7 @@ export default function ApplicationsDatabase() {
   const data = useLoaderData<typeof loader>();
   const { panel } = useOsChrome();
   const [searchParams, setSearchParams] = useQueuedSearchParams();
-  const selectedCycleId = data.gate === "ok" ? data.selectedCycleId : null;
+  const selectedCycleId = data.gate === "empty" ? null : data.selectedCycleId;
   // Opening an applicant and coming back (or returning days later from the
   // sidebar) lands on the same cycle and view.
   useRememberedSearch("dali:applications:view");
@@ -466,6 +480,29 @@ export default function ApplicationsDatabase() {
     );
   }
 
+  const cyclePicker = (
+    <CyclePicker
+      cycles={data.cycles.map((c) => ({ id: c.id, name: c.name, hint: STATUS_LABELS[c.status as keyof typeof STATUS_LABELS] ?? c.status }))}
+      selected={data.selectedCycleId}
+      clearOnChange={CYCLE_SCOPED_PARAMS}
+    />
+  );
+
+  if (data.gate === "confidentiality") {
+    return (
+      <div className="flex flex-col gap-4">
+        {title}
+        <div className="flex">{cyclePicker}</div>
+        <ConfidentialityGate
+          cycleId={data.selectedCycleId}
+          cycleName={data.selectedCycleName}
+          reason={data.confidentialityRequired}
+          next={`/hiring/applications?cycle=${data.selectedCycleId}`}
+        />
+      </div>
+    );
+  }
+
   // Only worth offering the domain filter when there's more than one domain
   // to choose between (Core/Admin, or a reviewer covering multiple domains).
   const showDomainFilter = data.domainOptions.length > 1;
@@ -517,13 +554,7 @@ export default function ApplicationsDatabase() {
       {title}
 
       <FilterBar
-        lead={
-          <CyclePicker
-            cycles={data.cycles.map((c) => ({ id: c.id, name: c.name, hint: STATUS_LABELS[c.status as keyof typeof STATUS_LABELS] ?? c.status }))}
-            selected={data.selectedCycleId}
-            clearOnChange={CYCLE_SCOPED_PARAMS}
-          />
-        }
+        lead={cyclePicker}
         search={{
           value: query,
           onChange: setQuery,

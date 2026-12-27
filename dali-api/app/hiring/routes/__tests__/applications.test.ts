@@ -8,6 +8,12 @@ vi.mock("~/hiring/lib/anonymization.server", async (importOriginal) => ({
   domainApplicationBlindLabels: vi.fn(),
 }));
 
+vi.mock("~/hiring/lib/confidentiality", async (orig) => ({
+  ...(await orig<typeof import("~/hiring/lib/confidentiality")>()),
+  getCycleConfidentialityState: vi.fn(),
+}));
+
+import { getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
@@ -53,6 +59,7 @@ function baseDomainApp(overrides: Partial<{ user: any }> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getCycleConfidentialityState).mockResolvedValue({ status: "signed", activeVersionId: "v1", exempt: false });
   vi.mocked(domainApplicationBlindLabels).mockResolvedValue(new Map());
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "viewer-1", type: "user" } } as any);
   vi.mocked(getUserRoles).mockResolvedValue({
@@ -84,6 +91,30 @@ beforeEach(() => {
   mockPrisma.hiringEvent = { findMany: vi.fn().mockResolvedValue([]) };
 
   mockPrisma.domainApplication = { findMany: vi.fn().mockResolvedValue([baseDomainApp()]) };
+});
+
+describe("applications.tsx loader — confidentiality agreement", () => {
+  it.each([
+    { status: "unsigned", activeVersionId: "v1", exempt: false },
+    { status: "no_agreement", activeVersionId: null, exempt: false },
+  ] as const)("reads and returns no applicants when it is $status, and keeps the cycle picker", async (state) => {
+    vi.mocked(getCycleConfidentialityState).mockResolvedValue(state);
+    const result: any = await callLoader();
+    expect(result).toMatchObject({
+      gate: "confidentiality",
+      confidentialityRequired: state.status,
+      selectedCycleId: CYCLE_ID,
+      cycles: [{ id: CYCLE_ID, name: "Fall Cycle", status: "Reviewing" }],
+    });
+    expect(result).not.toHaveProperty("rows");
+    expect(mockPrisma.domainApplication.findMany).not.toHaveBeenCalled();
+    expect(getCycleConfidentialityState).toHaveBeenCalledWith("viewer-1", CYCLE_ID);
+  });
+
+  it("shows the list to someone who doesn't have to sign", async () => {
+    vi.mocked(getCycleConfidentialityState).mockResolvedValue({ status: "unsigned", activeVersionId: "v1", exempt: true });
+    expect(((await callLoader()) as any).gate).toBe("ok");
+  });
 });
 
 describe("applications.tsx loader — blind review", () => {

@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { domainApplicationState } from "~/hiring/lib/application-pipeline-filter";
 import { domainApplicationBlindLabels } from "~/hiring/lib/anonymization.server";
+import { confidentialityCleared, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { hasCycleAccess } from "~/lib/roles";
 import { seesAllCycleDomains } from "~/hiring/lib/cycle-access.server";
 import { McpForbiddenError, McpNotFoundError } from "../../registry";
@@ -11,7 +12,7 @@ const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
 export const LIST_APPLICATIONS_TOOL = {
   name: "list_applications",
   description:
-    "List domain application summary rows for a hiring cycle. Optionally filter by domain or application status. Core/domain-leads see all domains; reviewers see only their assigned domains. Returns applicant summary rows (no full answers). Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
+    "List domain application summary rows for a hiring cycle. Optionally filter by domain or application status. Core/domain-leads see all domains; reviewers see only their assigned domains, once they have signed the cycle's confidentiality agreement. Returns applicant summary rows (no full answers). Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -48,6 +49,13 @@ export async function runListApplications(userId: string, input: Input): Promise
 
   if (!(await hasCycleAccess(userId, input.cycleId))) {
     throw new McpForbiddenError("No access to this cycle");
+  }
+
+  const confState = await getCycleConfidentialityState(userId, input.cycleId);
+  if (!confidentialityCleared(confState)) {
+    throw new McpForbiddenError(
+      `Confidentiality agreement required (${confState.status}). Sign it in the web app first.`,
+    );
   }
 
   let visibleDomainIds: string[] | null = null; // null = all

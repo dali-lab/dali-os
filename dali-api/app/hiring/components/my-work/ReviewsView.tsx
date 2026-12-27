@@ -6,6 +6,7 @@ import type { DragEndEvent } from '@dnd-kit/core'
 import { KanbanBoard, type KanbanColumn } from '~/components/board/KanbanBoard'
 import { BOARD_CARD_CLASS } from '~/components/board/column'
 import { cn } from '~/lib/cn'
+import { reviewHref } from '~/hiring/lib/review-href'
 import { REVIEW_STATUS_TONES } from '~/hiring/lib/labels'
 import { CheckCircle } from 'lucide-react'
 import { getReviewStatus, type ReviewStatus } from '~/hiring/lib/review-status'
@@ -152,7 +153,7 @@ function ReviewCard({
       )}
       {appId && (
         <Link
-          to={`/hiring/reviewer/application/${appId}`}
+          to={reviewHref(appId, da?.domainId)}
           className={buttonClasses('secondary', 'md', 'w-full')}
         >
           {ACTION_LABEL[status]}

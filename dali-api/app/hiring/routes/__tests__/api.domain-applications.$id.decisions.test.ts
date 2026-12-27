@@ -89,6 +89,23 @@ beforeEach(() => {
 });
 
 describe("POST /api/hiring/domain-applications/:id/decisions", () => {
+  it.each([["Accepted", /acceptance was already released/], ["Rejected", /rejection was already released/]])(
+    "refuses to move an applicant once %s is released",
+    async (type, message) => {
+      vi.mocked(isCycleAdmin).mockResolvedValue(true);
+      mockPrisma.domainApplication.findUnique.mockResolvedValue({
+        domainId: DOMAIN_ID,
+        application: { applicationCycleId: "c1", applicationCycle: { timeline: TWO_ROUND_TIMELINE } },
+        interviews: [],
+        decisions: [{ type, interviewRoundId: null }],
+      });
+      const res = await post(draftMove);
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toMatch(message);
+      expect(mockPrisma.decision.create).not.toHaveBeenCalled();
+    },
+  );
+
   it("lets the application's own domain lead record a draft decision", async () => {
     vi.mocked(isDomainLeadForCycle).mockResolvedValue(true);
     vi.mocked(isLeadOfDomain).mockResolvedValue(true);

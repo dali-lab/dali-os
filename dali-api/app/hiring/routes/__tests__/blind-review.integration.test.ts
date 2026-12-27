@@ -264,11 +264,11 @@ describe("what a blind reviewer is sent", () => {
       data: { cycleReviewerId: seat.id, domainApplicationId: application.domainApplications[0].id },
     });
     const data = await load(reviewPage, { id: ids.applicationId });
-    expect(data.upNext).toEqual({ left: 1, next: { applicationId: application.id, name: "Applicant 2" } });
+    expect(data.upNext).toEqual({ left: 1, next: { applicationId: application.id, domainId: ids.engId, name: "Applicant 2", domainName: null } });
     expect(JSON.stringify(data)).not.toMatch(/Nadira|Oyelaran/);
 
     const other = await load(reviewPage, { id: application.id });
-    expect(other.upNext.next).toEqual({ applicationId: ids.applicationId, name: "Applicant 1" });
+    expect(other.upNext.next).toMatchObject({ applicationId: ids.applicationId, name: "Applicant 1" });
 
     await prisma.applicationReview.update({ where: { id: review.id }, data: { submittedAt: new Date() } });
     expect((await load(reviewPage, { id: ids.applicationId })).upNext).toEqual({ left: 0, next: null });

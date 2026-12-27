@@ -5,6 +5,7 @@ import { Link, useLoaderData } from "react-router";
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { ArrowLeft } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
+import { reviewHref } from "~/hiring/lib/review-href";
 import { prisma } from "~/lib/db.server";
 import { HIRING_APPLICANT_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { requireAuth } from "~/lib/auth";
@@ -35,10 +36,10 @@ const LEADS_ONLY = { interviewPrepNote: null, closureReason: null, closedAt: nul
 
 export const handle = {
   breadcrumbTrail: (data: unknown) => {
-    const d = data as { application?: { user?: { firstName?: string; lastName?: string } }; currentApplicationId?: string };
+    const d = data as { application?: { user?: { firstName?: string; lastName?: string } }; currentApplicationId: string; currentDomainId?: string | null };
     return [
       LISTS.hiringWork,
-      { label: personLabel(d.application?.user, "Applicant"), to: `/hiring/reviewer/application/${d.currentApplicationId}` },
+      { label: personLabel(d.application?.user, "Applicant"), to: reviewHref(d.currentApplicationId, d.currentDomainId) },
       { label: "Prior application" },
     ];
   },
@@ -197,6 +198,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     questionLabels,
     referenceLabels: blind ? maskProse(referenceLabels, blind.mask) : referenceLabels,
     currentApplicationId: current.id,
+    currentDomainId: new URL(request.url).searchParams.get("domain"),
     priorCycleName: prior.applicationCycle.name,
     submittedAt: submitted?.createdAt ?? null,
     applicationType: prior.applicationType,
@@ -205,7 +207,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export default function ReviewerPriorApplicationView() {
-  const { application, questionLabels, referenceLabels, currentApplicationId, priorCycleName, submittedAt, applicationType } =
+  const { application, questionLabels, referenceLabels, currentApplicationId, currentDomainId, priorCycleName, submittedAt, applicationType } =
     useLoaderData<typeof loader>();
   const { pageTitle, bodyText, heading } = useOsChrome();
   const tz = useUserTimeZone();
@@ -216,7 +218,7 @@ export default function ReviewerPriorApplicationView() {
     <div className="flex flex-col gap-6 pb-12">
       <div className="flex flex-col gap-2">
         <Link
-          to={`/hiring/reviewer/application/${currentApplicationId}`}
+          to={reviewHref(currentApplicationId, currentDomainId)}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-icon" />

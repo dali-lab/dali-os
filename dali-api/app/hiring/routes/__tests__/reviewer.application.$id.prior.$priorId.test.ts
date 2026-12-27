@@ -14,7 +14,7 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { hasCycleAccess } from "~/lib/roles";
 import { applicationBlindLabel } from "~/hiring/lib/anonymization.server";
-import { loader } from "~/hiring/routes/reviewer.application.$id.prior.$priorId";
+import { handle, loader } from "~/hiring/routes/reviewer.application.$id.prior.$priorId";
 
 const mockPrisma = prisma as unknown as Record<string, any>;
 
@@ -177,6 +177,16 @@ describe("reviewer.application.$id.prior.$priorId loader", () => {
     expect(result.application.user.firstName).toBe("Ada");
     expect(result.application.user.lastName).toBe("Lovelace");
     expect(result.blinded).toBe(false);
+  });
+
+  it("leads back to the review of the domain it was opened from", async () => {
+    setupCurrentAndPrior(makeCurrent(), makePrior());
+    const data = await loader({
+      request: new Request(`http://localhost/hiring/reviewer/application/${CURRENT_ID}/prior/${PRIOR_ID}?domain=eng`),
+      params: { id: CURRENT_ID, priorId: PRIOR_ID },
+      context: {},
+    } as any);
+    expect(handle.breadcrumbTrail(data)[1]).toMatchObject({ to: `/hiring/reviewer/application/${CURRENT_ID}?domain=eng` });
   });
 
   it("asks only for domains that were sent, and drops the leads-only note", async () => {

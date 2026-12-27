@@ -78,6 +78,8 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `list_applications` reports each domain's own `status` and `submittedAt`: a domain that was never sent reads Draft, and one the applicant withdrew from reads Withdrawn.
 - `manage_core_milestone` keeps an owner or project a milestone already has after they leave the term, so an update that sends them back no longer fails. New owners must still be Core that term, and new projects must run that term.
 - The `hiring.application.submitted` event lists in `domainIds` only the domains that were sent.
+- `list_applications` refuses a reviewer, interviewer or domain lead who hasn't signed the cycle's confidentiality agreement, as `get_application` does.
+- During blind review, `list_events` and `GET /api/v1/events` no longer say who the applicant is: `actor.id` is null on an event the applicant caused, and `applicantUserId` is empty. A reviewer's `domainIds` lists only the domains they review. Applicants see their own events in full.
 
 ## November 2026
 

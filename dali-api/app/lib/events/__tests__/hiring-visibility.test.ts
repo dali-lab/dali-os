@@ -7,10 +7,15 @@ vi.mock("~/hiring/lib/confidentiality", () => ({
   getCycleConfidentialityState: vi.fn(),
 }));
 
+vi.mock("~/hiring/lib/anonymization.server", () => ({ applicationBlindLabel: vi.fn() }));
+vi.mock("~/hiring/lib/cycle-access.server", () => ({ seesAllCycleDomains: vi.fn() }));
+
+import { applicationBlindLabel } from "~/hiring/lib/anonymization.server";
+import { seesAllCycleDomains } from "~/hiring/lib/cycle-access.server";
 import { prisma } from "~/lib/db.server";
 import { hasCycleAccess, isCore, isCycleAdmin, isDomainLeadForCycle } from "~/lib/roles";
 import { getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
-import { HIRING_VISIBILITY } from "../visibility/hiring.server";
+import { HIRING_REDACTION, HIRING_VISIBILITY } from "../visibility/hiring.server";
 import { EVENTS } from "../registry";
 import { VISIBILITY } from "../visibility.server";
 import type { EventRow } from "../types";
@@ -118,5 +123,56 @@ describe("hiring visibility rules", () => {
     expect(await HIRING_VISIBILITY["hiring-core"](event(), viewer)).toBe(true);
     vi.mocked(isCore).mockResolvedValue(false);
     expect(await HIRING_VISIBILITY["hiring-core"](event(), viewer)).toBe(false);
+  });
+});
+
+describe("what a viewer reads of an applicant's event", () => {
+  const submitted = event({
+    type: "hiring.application.submitted",
+    entityType: "Application",
+    entityId: "app1",
+    actorId: "applicant",
+    data: { cycleId: "c1", domainIds: ["eng", "design"] },
+  });
+  const read = (e: EventRow, userId = "viewer") => HIRING_REDACTION[EVENTS[e.type as "hiring.application.submitted"].visibility]!(e, { userId }, request);
+
+  beforeEach(() => {
+    db.application = { findUnique: vi.fn().mockResolvedValue({ id: "app1", userId: "applicant" }) };
+    db.cycleReviewer = { findMany: vi.fn().mockResolvedValue([{ domainId: "eng" }]) };
+    db.interview = { findUnique: vi.fn().mockResolvedValue({ domainApplication: { application: { id: "app1", userId: "applicant" } } }) };
+    vi.mocked(applicationBlindLabel).mockResolvedValue("Applicant 1");
+    vi.mocked(seesAllCycleDomains).mockResolvedValue(false);
+  });
+
+  it("leaves out who applied and the other domains while the application is blind", async () => {
+    expect(await read(submitted)).toEqual({ ...submitted, actorId: null, data: { cycleId: "c1", domainIds: ["eng"] } });
+    expect(applicationBlindLabel).toHaveBeenCalledWith({ cycleId: "c1", applicationId: "app1" });
+  });
+
+  it("shows every domain, but not who applied, to someone who sees the whole cycle", async () => {
+    vi.mocked(seesAllCycleDomains).mockResolvedValue(true);
+    expect(await read(submitted)).toEqual({ ...submitted, actorId: null });
+  });
+
+  it("changes nothing once the application is named, or for the applicant", async () => {
+    expect(await read(submitted, "applicant")).toEqual(submitted);
+    vi.mocked(applicationBlindLabel).mockResolvedValue(null);
+    expect(await read(submitted)).toEqual(submitted);
+  });
+
+  it("hides the applicant on an interview they cancelled, and keeps the staff member who did", async () => {
+    const cancelled = { ...submitted, type: "hiring.interview.cancelled", entityType: "Interview", entityId: "iv1", data: { cycleId: "c1", domainApplicationId: "da1", by: "applicant" } };
+    expect((await read(cancelled)).actorId).toBeNull();
+    expect((await read({ ...cancelled, actorId: "lead" })).actorId).toBe("lead");
+  });
+
+  it("hides the applicant's id in a start term change", async () => {
+    const set = event({ type: "hiring.application.start_term.set", entityType: "Application", entityId: "app1", actorId: "lead", data: { cycleId: "c1", applicantUserId: "applicant", startTermId: null } });
+    expect(await read(set)).toEqual({ ...set, data: { cycleId: "c1", applicantUserId: "", startTermId: null } });
+  });
+
+  it("hides the actor when the application is gone and can't be checked", async () => {
+    db.application.findUnique.mockResolvedValue(null);
+    expect((await read(submitted)).actorId).toBeNull();
   });
 });

@@ -27,6 +27,12 @@ vi.mock("~/lib/roles", async (orig) => {
   return { ...real, getUserRoles: vi.fn(), hasCycleAccess: vi.fn() };
 });
 
+vi.mock("~/hiring/lib/confidentiality", async (orig) => ({
+  ...(await orig<typeof import("~/hiring/lib/confidentiality")>()),
+  getCycleConfidentialityState: vi.fn(),
+}));
+
+import { getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { prisma } from "~/lib/db.server";
 import { getUserRoles, hasCycleAccess } from "~/lib/roles";
 import { LIST_APPLICATIONS_TOOL, runListApplications } from "../list-applications";
@@ -131,6 +137,7 @@ async function list(input: Parameters<typeof runListApplications>[1] = { cycleId
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getCycleConfidentialityState).mockResolvedValue({ status: "signed", activeVersionId: "v1", exempt: false });
   mockPrisma.domainApplication.findMany.mockReset().mockResolvedValue([]);
   mockPrisma.applicationCycle.findUniqueOrThrow.mockReset().mockResolvedValue(namedCycle);
   mockPrisma.application.findMany.mockReset().mockResolvedValue([]);
@@ -182,6 +189,19 @@ describe("list_applications", () => {
     await expect(
       runListApplications("u1", { cycleId: "cy1" }),
     ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it.each([
+    { status: "unsigned", activeVersionId: "v1", exempt: false },
+    { status: "no_agreement", activeVersionId: null, exempt: false },
+  ] as const)("refuses a reviewer whose agreement is $status, without reading applications", async (state) => {
+    mockPrisma.applicationCycle.findUnique.mockResolvedValue({ id: "cy1" });
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(getUserRoles).mockResolvedValue(reviewerRoles);
+    vi.mocked(getCycleConfidentialityState).mockResolvedValue(state);
+    await expect(runListApplications("u1", { cycleId: "cy1" })).rejects.toMatchObject({ status: 403 });
+    expect(getCycleConfidentialityState).toHaveBeenCalledWith("u1", "cy1");
+    expect(mockPrisma.domainApplication.findMany).not.toHaveBeenCalled();
   });
 
   it("returns all apps for a Core user", async () => {
