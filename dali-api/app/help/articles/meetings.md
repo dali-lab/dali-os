@@ -25,9 +25,13 @@ Typing a room name in **Location** can hold that room for the meeting. See [Room
 
 With guests added, the grid on the left shows each person's free time for the week, built from their working hours and linked Google calendars. Click or drag a free stretch to fill in the date and time. The week arrows move forward and back.
 
-Point at a time on the grid to see who is free, busy, outside their working hours or unknown. With a keyboard, move to a day and use the arrow keys, then press **Enter** to start the meeting there.
+Point at a time on the grid to see who is free, busy, outside their working hours or has no linked calendar. With a keyboard, move to a day and use the arrow keys, then press **Enter** to start the meeting there.
 
-**Best times** shows up to a few suggested slots ranked by how many guests are free, marked **All free** or something like **3/4 free**. Click one to use it. Guests who have not linked a Google calendar are listed under **No calendar** because their availability is unknown. A guest invited by email shows no availability.
+**Best times** sits above the grid. Pick how long the meeting is, and it suggests up to three times that week, on different days when it can. Each one says **All free** or how many guests can't make it. Point at a time to see their names, and click it to use it.
+
+Once you pick a time, the list under the grid shows who is free and who isn't. With more than eight people it names only those who can't come. Click **Show everyone** for the full list.
+
+Guests who have not linked a Google calendar are listed under **No linked calendar** and never counted as free. A guest invited by email shows no availability.
 
 If there is no good slot, schedule at the closest time. Guests can answer with **Propose new time**.
 

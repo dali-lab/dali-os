@@ -3,7 +3,8 @@ import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderDom } from "~/test-utils/render";
 import { HOUR_PX } from "~/calendar/lib/event-block";
-import { AvailabilityProbe, type AvailabilityNames } from "../AvailabilityProbe";
+import type { AvailabilityNames } from "../AvailabilityNamesList";
+import { AvailabilityProbe } from "../AvailabilityProbe";
 
 const midnight = Date.parse("2026-12-16T05:00:00Z");
 const names: AvailabilityNames = { available: ["Ada"], busy: ["Bo", "Cy"], outsideHours: [], unknown: ["Di"] };
@@ -41,7 +42,7 @@ describe("AvailabilityProbe", () => {
   it("names who is free, busy and unknown under the pointer, in the saved time zone", () => {
     const el = mount();
     pointer(el, "pointermove", { clientY: 14.3 * HOUR_PX });
-    expect(tip()!.textContent).toBe("Wed 2:15 PM – 2:30 PM1/3 freeFreeAdaBusyBo, CyUnknownDi");
+    expect(tip()!.textContent).toBe("Wed 2:15 PM – 2:30 PM1/3 freeFreeAdaBusyBo, CyNo calendarDi");
     pointer(el, "pointerdown");
     expect(tip()).toBeNull();
   });
@@ -57,7 +58,7 @@ describe("AvailabilityProbe", () => {
     const el = mount();
     const at = () => el.getAttribute("aria-valuetext")!;
     key(el, "ArrowDown");
-    expect(at()).toBe("Wed 9:15 AM – 9:30 AM, 1/3 free. Free: Ada. Busy: Bo, Cy. Unknown: Di");
+    expect(at()).toBe("Wed 9:15 AM – 9:30 AM, 1/3 free. Free: Ada. Busy: Bo, Cy. No calendar: Di");
     key(el, "PageUp");
     expect(at()).toContain("8:15 AM");
     key(el, "Home");
@@ -88,12 +89,18 @@ describe("AvailabilityProbe", () => {
   });
 
   it("shortens long lists and never counts unknown people as free", () => {
-    const many = mount({ available: ["A", "B", "C", "D", "E", "F", "G"], busy: [], unknown: [] });
+    const many = mount({ busy: ["A", "B", "C", "D", "E", "F", "G"], unknown: [] });
     key(many, "ArrowDown");
     expect(tip()!.textContent).toContain("A, B, C, D, E +2");
   });
 
+  it("counts a crowd of free people instead of naming them", () => {
+    const many = mount({ available: ["A", "B", "C", "D", "E", "F"] });
+    key(many, "ArrowDown");
+    expect(tip()!.textContent).toMatch(/6\/8 freeBusyBo, CyNo calendarDi$/);
+  });
+
   it("says unknown when nobody's calendar is linked", () => {
-    expect(mount({ available: [], busy: [] }).getAttribute("aria-valuetext")).toContain("Unknown. Unknown: Di");
+    expect(mount({ available: [], busy: [] }).getAttribute("aria-valuetext")).toContain("Unknown. No calendar: Di");
   });
 });

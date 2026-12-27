@@ -2,14 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { autoUpdate, flip, FloatingPortal, offset, shift, useFloating } from "@floating-ui/react";
 import { cn } from "~/lib/cn";
 import { formatTimeOnly } from "~/lib/display";
+import {
+  AvailabilityNamesList,
+  availabilityCount,
+  availabilityGroups,
+  type AvailabilityNames,
+} from "~/calendar/components/AvailabilityNamesList";
 import { DAY_LABELS, HOUR_PX, SNAP_HOURS } from "~/calendar/lib/event-block";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { Z } from "~/components/ui/z";
 
-export type AvailabilityNames = Record<"available" | "busy" | "outsideHours" | "unknown", string[]>;
-
 const LAST_CELL = 24 / SNAP_HOURS - 1;
-const NAMES_SHOWN = 5;
 const clampCell = (cell: number) => Math.max(0, Math.min(LAST_CELL, cell));
 
 /** Names who is free at each quarter hour of one day, on hover or with the arrow keys.
@@ -46,18 +49,8 @@ export function AvailabilityProbe({
   const startMs = at(hour);
   const endMs = at(hour + SNAP_HOURS);
   const names = namesFor(startMs, endMs);
-  const known = names.available.length + names.busy.length + names.outsideHours.length;
-  const groups = (
-    [
-      ["Free", names.available],
-      ["Busy", names.busy],
-      ["Outside working hours", names.outsideHours],
-      ["Unknown", names.unknown],
-    ] as const
-  ).filter(([, list]) => list.length > 0);
   const day = DAY_LABELS[dayOfWeek];
   const range = `${day} ${formatTimeOnly(new Date(startMs), timezone)} – ${formatTimeOnly(new Date(endMs), timezone)}`;
-  const count = known > 0 ? `${names.available.length}/${known} free` : "Unknown";
 
   const moves: Record<string, number> = {
     ArrowDown: cell + 1,
@@ -79,7 +72,7 @@ export function AvailabilityProbe({
       aria-valuemin={0}
       aria-valuemax={LAST_CELL}
       aria-valuenow={cell}
-      aria-valuetext={[`${range}, ${count}`, ...groups.map(([label, list]) => `${label}: ${list.join(", ")}`)].join(". ")}
+      aria-valuetext={[`${range}, ${availabilityCount(names)}`, ...availabilityGroups(names).map(([label, list]) => `${label}: ${list.join(", ")}`)].join(". ")}
       aria-description={onPick ? "Use the arrow keys to move through the day and Enter to choose a start time." : undefined}
       className="absolute inset-0 z-[4] select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       onPointerMove={(e) => {
@@ -127,17 +120,7 @@ export function AvailabilityProbe({
                 "pointer-events-none flex w-56 max-w-[90vw] flex-col gap-1 p-2.5 text-xs text-foreground",
               )}
             >
-              <div className="flex flex-wrap items-center justify-between gap-1 font-semibold">
-                <span>{range}</span>
-                <span className="tabular-nums">{count}</span>
-              </div>
-              {groups.map(([label, list]) => (
-                <p key={label} className="break-words">
-                  <span className="mr-1.5 font-medium text-muted-foreground">{label}</span>
-                  {list.slice(0, NAMES_SHOWN).join(", ")}
-                  {list.length > NAMES_SHOWN && ` +${list.length - NAMES_SHOWN}`}
-                </p>
-              ))}
+              <AvailabilityNamesList range={range} names={names} />
             </div>
           </FloatingPortal>
         </div>

@@ -15,8 +15,6 @@ import { useFiledNoteToast } from "~/calendar/lib/useFiledNoteToast";
 import {
   ScheduleWeekGrid,
   ParticipantPicker,
-  OptimalTimePills,
-  type SlotSuggestions,
 } from "~/calendar/components/scheduling";
 import {
   NO_REPEAT,
@@ -255,9 +253,6 @@ export function CreateEventModal({
   // ── Google Meet ──────────────────────────────────────────────────────────
   // The link is minted on the selected Google calendar, so the option only
   // makes sense with a Google destination and real guests.
-  // Ranked "best times" reported up by the availability grid; rendered as
-  // clickable pills below it (see OptimalTimePills).
-  const [optimalSuggestions, setOptimalSuggestions] = useState<SlotSuggestions | null>(null);
   const [addMeet, setAddMeet] = useState(false);
   const canAddMeet = !!inviteFrom && hasGuests;
   // Meeting-only mounts (the partner CRM scheduler) default Meet on as soon as
@@ -516,15 +511,6 @@ export function CreateEventModal({
   const quietFieldClass =
     "w-full rounded-lg border border-transparent bg-transparent px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground hover:border-border focus:border-os-accent-ink focus:bg-os-field focus:outline-none";
 
-  // ── Availability caption ─────────────────────────────────────────────────
-  // Show the caption when there are no guests (grid has no availability to show)
-  // or when a time hasn't been picked yet.
-  const availCaption = !hasGuests
-    ? "Add guests to see their availability"
-    : !selectedStartLocal
-      ? "Pick a time to see who's available"
-      : null;
-
   const titleId = useId();
 
   // ── Shared timesheet section ──────────────────────────────────────────────
@@ -598,21 +584,10 @@ export function CreateEventModal({
               compact
               hideAvailability={!hasGuests}
               enableOptimalTimes
-              onSuggestionsChange={setOptimalSuggestions}
               weekNav={{ onShift: shiftWeek, onToday: goToThisWeek }}
             />
           </div>
 
-          <OptimalTimePills
-            suggestions={optimalSuggestions}
-            timezone={data.timezone}
-            selectedStartLocal={selectedStartLocal || undefined}
-            onPick={handleSelectRange}
-          />
-
-          {availCaption && (
-            <p className="text-center text-xs text-muted-foreground">{availCaption}</p>
-          )}
         </div>
         )}
 
@@ -860,7 +835,7 @@ export function CreateEventModal({
                   fixedGuestEmails={fixedGuestEmails}
                 />
               </FieldRow>
-              {/* ParticipantAvailabilityList (in the left panel) only ever
+              {/* WhoIsFree (in the left panel) only ever
                   renders DALI members — a fixed guest invited by email has no
                   row there, so call it out here instead. */}
               {(fixedGuestEmails?.length ?? 0) > 0 && (

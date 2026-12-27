@@ -17,7 +17,8 @@ import { CreateEventModal } from "~/calendar/components/CreateEventModal";
 import { EditMeetingModal } from "~/calendar/components/EditMeetingModal";
 import { LogHoursDialog } from "~/calendar/components/timesheet";
 import { EventRsvpControl } from "~/calendar/components/WeekGrid";
-import { OptimalTimePills, ScheduleWeekGrid } from "~/calendar/components/scheduling";
+import { ScheduleWeekGrid } from "~/calendar/components/scheduling";
+import { HOUR_PX } from "~/calendar/lib/event-block";
 import { zonedDayStartUtc } from "~/lib/timezone";
 
 const NY = "America/New_York";
@@ -256,7 +257,7 @@ describe("the availability grid", () => {
     availability = freeAt(startIso);
     await mount(grid(zonedDayStartUtc(y, m, d, NY), { selectedStartLocal: start, selectedEndLocal: end }));
     await settle(50);
-    expect(document.body.textContent).toContain("Available · 1");
+    expect(document.body.textContent).toContain("Free, 1");
     availability = {};
   });
 
@@ -284,18 +285,17 @@ describe("the availability grid", () => {
   });
 
   it("names a suggested time by the hour it picks", async () => {
-    const onPick = vi.fn();
-    const startMs = Date.parse("2026-12-16T19:00:00.000Z");
-    await mount(
-      <OptimalTimePills
-        timezone={NY}
-        suggestions={{ knownCount: 1, slots: [{ startMs, endMs: startMs + 3_600_000, freeCount: 1 }] } as never}
-        onPick={onPick}
-      />,
-    );
-    const pill = document.querySelector("button")!;
-    expect(pill.textContent).toContain("2:00");
-    await click(pill);
-    expect(onPick).toHaveBeenCalledWith("2026-12-16T14:00", "2026-12-16T15:00");
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-13T05:00:00.000Z"));
+    availability = freeAt("2026-12-16T19:00:00.000Z");
+    const onSelectRange = vi.fn();
+    await mount(grid(zonedDayStartUtc(2026, 12, 13, NY), { onSelectRange, enableOptimalTimes: true, compact: true }));
+    await settle(50);
+    const time = document.querySelector<HTMLElement>("[aria-label='Best times'] button[aria-pressed]")!;
+    expect(time.textContent).toBe("Wed 2:00 PMAll free");
+    await click(time);
+    expect(onSelectRange).toHaveBeenCalledWith("2026-12-16T14:00", "2026-12-16T15:00");
+    expect(document.querySelector<HTMLElement>(".overflow-y-auto")!.scrollTop).toBe(13 * HOUR_PX);
+    vi.restoreAllMocks();
+    availability = {};
   });
 });
