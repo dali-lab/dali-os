@@ -108,6 +108,8 @@ export function TagPicker({
     }
   }
 
+  if (applied.length === 0 && !canEdit) return null;
+
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {applied.map((t) => (
@@ -129,10 +131,6 @@ export function TagPicker({
           )}
         </span>
       ))}
-
-      {applied.length === 0 && !canEdit && (
-        <span className="text-xs text-muted-foreground italic">No tags</span>
-      )}
 
       {canEdit && (
         <Popover

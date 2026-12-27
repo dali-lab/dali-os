@@ -997,7 +997,7 @@ export function DocumentEditor({
               )}
             </div>
 
-            <div data-doc-meta className="group/meta mt-3 flex flex-wrap items-center gap-1">
+            <div data-doc-meta className="group/meta mt-3 empty:hidden flex flex-wrap items-center gap-1">
               <TagPicker
                 addClassName={REVEAL_ON_HOVER}
                 targetType="doc"
