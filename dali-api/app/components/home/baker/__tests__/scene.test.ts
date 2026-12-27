@@ -1,20 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bakerScene, isNightInHanover, seasonOn } from "../scene";
-
-describe("seasonOn", () => {
-  it.each([
-    [12, 1, "winter"],
-    [3, 31, "winter"],
-    [4, 1, "spring"],
-    [5, 31, "spring"],
-    [6, 1, "summer"],
-    [9, 21, "summer"],
-    [9, 22, "fall"],
-    [11, 30, "fall"],
-  ] as const)("%i/%i is %s", (month, day, season) => {
-    expect(seasonOn(month, day)).toBe(season);
-  });
-});
+import { bakerScene, darknessInHanover, isNightInHanover } from "../scene";
 
 describe("isNightInHanover", () => {
   it.each([
@@ -29,20 +14,46 @@ describe("isNightInHanover", () => {
   });
 });
 
+describe("darknessInHanover", () => {
+  const at = (iso: string) => darknessInHanover(new Date(iso));
+
+  it("is 0 in full daylight and 1 in full night, on both sides of midnight UTC", () => {
+    expect(at("2026-11-11T17:00:00Z")).toBe(0);
+    expect(at("2026-07-01T00:30:00Z")).toBe(0);
+    expect(at("2026-11-12T01:00:00Z")).toBe(1);
+    expect(at("2026-11-12T08:00:00Z")).toBe(1);
+  });
+
+  const series = (from: string) =>
+    Array.from({ length: 37 }, (_, i) => new Date(Date.parse(from) + i * 5 * 60_000));
+
+  it.each([
+    ["dusk", "2026-11-11T20:30:00Z", 1],
+    ["dawn", "2026-11-11T10:00:00Z", -1],
+  ] as const)("fades gradually through %s", (_name, from, direction) => {
+    const values = series(from).map(darknessInHanover);
+    const steps = values.slice(1).map((v, i) => (v - values[i]!) * direction);
+    expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...steps)).toBeLessThanOrEqual(0.11);
+    expect(Math.min(...values)).toBe(0);
+    expect(Math.max(...values)).toBe(1);
+  });
+
+  it("reads as night from the same moment isNightInHanover does", () => {
+    for (const date of series("2026-11-11T20:30:00Z")) {
+      expect(darknessInHanover(date) >= 0.3).toBe(isNightInHanover(date));
+    }
+  });
+});
+
 describe("bakerScene", () => {
   it("reads Hanover's wall clock, not the viewer's", () => {
     expect(bakerScene(new Date("2026-11-11T21:10:00Z"))).toEqual({
-      season: "fall",
       night: false,
       hour: 16,
       minute: 10,
       label: "Wednesday 4:10 PM",
     });
-  });
-
-  it("uses Hanover's date for the season", () => {
-    // Still November 30 in Hanover, already December 1 in UTC.
-    expect(bakerScene(new Date("2026-12-01T03:00:00Z")).season).toBe("fall");
   });
 
   it("labels midnight as 12 AM and hour 0", () => {

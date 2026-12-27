@@ -1,34 +1,28 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { bakerScene } from './scene'
+import dayArt from '~/assets/landing/baker/day.png'
+import nightArt from '~/assets/landing/baker/night.png'
+import { bakerScene, darknessInHanover } from './scene'
 import './baker.css'
 
-const ART: Record<string, string> = Object.fromEntries(
-  Object.entries(
-    import.meta.glob<string>('../../../assets/landing/baker/*.svg', {
-      eager: true,
-      query: '?url',
-      import: 'default',
-    }),
-  ).map(([path, url]) => [path.split('/').pop()!.replace('.svg', ''), url]),
-)
-
-// Where the art draws Baker's two clock faces (the left one is foreshortened).
+// Where the art draws Baker's two clock faces, in art pixels (the right one is foreshortened).
 const CLOCKS = [
-  { cx: 919, cy: 398, r: 19, sx: 0.66 },
-  { cx: 990, cy: 402, r: 19, sx: 0.95 },
+  { cx: 179.5, cy: 120.5, sx: 1 },
+  { cx: 195.5, cy: 120.5, sx: 0.45 },
 ]
 
-/** Baker tower over the Green in Hanover's current season, by day or night, with the clock showing Hanover time. */
+/** The page's full-bleed ground: Baker tower over the Green, fading between day and night with Hanover's sky, with the clock showing Hanover time. `children` are the blocks laid over it. */
 export default function BakerHero({
   now,
   greeting,
   detail,
   action,
+  children,
 }: {
   now: number
   greeting: string
   detail?: string
   action?: ReactNode
+  children?: ReactNode
 }) {
   const [time, setTime] = useState(now)
   useEffect(() => {
@@ -37,31 +31,39 @@ export default function BakerHero({
     return () => clearInterval(id)
   }, [])
 
-  const scene = bakerScene(new Date(time))
+  const date = new Date(time)
+  const scene = bakerScene(date)
   const hourDeg = (scene.hour % 12) * 30 + scene.minute / 2
   const minuteDeg = scene.minute * 6
 
   return (
     <section
       className="baker-hero"
-      data-season={scene.season}
       data-night={scene.night || undefined}
-      aria-label={`Baker tower, ${scene.season} ${scene.night ? 'night' : 'day'}`}
+      aria-label={`Baker tower, ${scene.night ? 'night' : 'day'}`}
     >
-      <svg className="baker-art" viewBox="0 0 1144 520" preserveAspectRatio="xMaxYMax slice" aria-hidden>
-        <image href={ART[`${scene.season}-${scene.night ? 'night' : 'day'}`]} width="1144" height="520" />
-        {CLOCKS.map((c) => (
-          <g key={c.cx} transform={`translate(${c.cx} ${c.cy}) scale(${c.sx} 1)`} className="baker-hands">
-            <line y2={-c.r * 0.5} strokeWidth="3" transform={`rotate(${hourDeg})`} />
-            <line y2={-c.r * 0.78} strokeWidth="2" transform={`rotate(${minuteDeg})`} />
-          </g>
-        ))}
-      </svg>
-      <div className="baker-copy">
-        <p className="baker-overline">Hanover · {scene.label}</p>
-        <h1 className="baker-heading">{greeting}</h1>
-        {detail && <p className="baker-detail">{detail}</p>}
-        {action}
+      <div className="baker-ground">
+        <svg className="baker-art" viewBox="0 26 288 172" aria-hidden>
+          <image href={dayArt} width="288" height="216" />
+          <image href={nightArt} width="288" height="216" className="baker-night" style={{ opacity: darknessInHanover(date) }} />
+          {CLOCKS.map((c) => (
+            <g key={c.cx} transform={`translate(${c.cx} ${c.cy}) scale(${c.sx} 1)`} className="baker-hands">
+              <line y2="-2.6" strokeWidth="1.1" transform={`rotate(${hourDeg})`} />
+              <line y2="-4.2" strokeWidth="0.7" transform={`rotate(${minuteDeg})`} />
+            </g>
+          ))}
+        </svg>
+      </div>
+      <div className="baker-scroll">
+        <div className="baker-layout">
+          <div className="baker-copy">
+            <p className="baker-overline">Hanover · {scene.label}</p>
+            <h1 className="baker-heading">{greeting}</h1>
+            {detail && <p className="baker-detail">{detail}</p>}
+            {action}
+          </div>
+          {children}
+        </div>
       </div>
     </section>
   )

@@ -1,7 +1,4 @@
-export type BakerSeason = 'fall' | 'winter' | 'spring' | 'summer'
-
 export type BakerScene = {
-  season: BakerSeason
   night: boolean
   hour: number
   minute: number
@@ -16,8 +13,6 @@ const HANOVER = { lat: 43.7022, lon: -72.2896, timeZone: 'America/New_York' }
 const PARTS = new Intl.DateTimeFormat('en-US', {
   timeZone: HANOVER.timeZone,
   weekday: 'long',
-  month: 'numeric',
-  day: 'numeric',
   hour: 'numeric',
   minute: '2-digit',
   hour12: true,
@@ -30,7 +25,6 @@ export function bakerScene(date: Date): BakerScene {
   const pm = get('dayPeriod').toUpperCase() === 'PM'
   const minute = Number(get('minute'))
   return {
-    season: seasonOn(Number(get('month')), Number(get('day'))),
     night: isNightInHanover(date),
     hour: (hour12 % 12) + (pm ? 12 : 0),
     minute,
@@ -38,16 +32,22 @@ export function bakerScene(date: Date): BakerScene {
   }
 }
 
-/** Hanover's seasons as the art shows them: snow from December through March, foliage from late September. */
-export function seasonOn(month: number, day: number): BakerSeason {
-  if (month === 12 || month <= 3) return 'winter'
-  if (month <= 5) return 'spring'
-  if (month < 9 || (month === 9 && day < 22)) return 'summer'
-  return 'fall'
+/** Dark from the end of civil dusk to the start of civil dawn in Hanover. */
+export function isNightInHanover(date: Date): boolean {
+  return minutesInsideDaylight(date) <= 0
 }
 
-/** Dark from the end of civil dusk to the start of civil dawn in Hanover (NOAA solar approximation). */
-export function isNightInHanover(date: Date): boolean {
+const FADE_BEFORE_NIGHT = 15
+const FADE_INTO_NIGHT = 35
+
+/** 0 in daylight, 1 at night, easing between them around civil dusk and dawn. */
+export function darknessInHanover(date: Date): number {
+  const progress = (FADE_BEFORE_NIGHT - minutesInsideDaylight(date)) / (FADE_BEFORE_NIGHT + FADE_INTO_NIGHT)
+  return Math.round(Math.min(1, Math.max(0, progress)) * 1000) / 1000
+}
+
+/** Minutes to the nearer of civil dawn and dusk, negative while it is dark (NOAA solar approximation). */
+function minutesInsideDaylight(date: Date): number {
   const start = Date.UTC(date.getUTCFullYear(), 0, 1)
   const dayOfYear = Math.floor((date.getTime() - start) / 86_400_000) + 1
   const g = ((2 * Math.PI) / 365) * (dayOfYear - 1)
@@ -72,6 +72,6 @@ export function isNightInHanover(date: Date): boolean {
   const minutes = date.getUTCHours() * 60 + date.getUTCMinutes()
   // Hanover's dusk falls after midnight UTC, so the evening wraps past 1440.
   const afterMidnight = minutes + 1440
-  const inDaylight = (m: number) => m >= dawn && m < dusk
-  return !(inDaylight(minutes) || inDaylight(afterMidnight))
+  const inside = (m: number) => Math.min(m - dawn, dusk - m)
+  return Math.max(inside(minutes), inside(afterMidnight))
 }
