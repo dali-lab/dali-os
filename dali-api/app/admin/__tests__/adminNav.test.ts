@@ -49,19 +49,16 @@ describe("sectionLanding", () => {
 });
 
 describe("adminTrail", () => {
-  const labels = (active: string, isAdmin = true) => adminTrail(active, isAdmin).map((c) => c.label);
+  const labels = (active: string) => adminTrail(active).map((c) => c.label);
 
   it("reads Admin › Section › Tab on a tab page", () => {
     expect(labels("outbox")).toEqual(["Admin", "Messaging", "Outbox"]);
   });
 
-  it("puts the two payroll pages under Payroll and switches between them", () => {
-    expect(labels("reconcile")).toEqual(["Admin", "Payroll", "Reconcile"]);
-    expect(labels("hire-setup")).toEqual(["Admin", "Payroll", "Hire setup"]);
-    expect(adminTrail("reconcile", true).at(-1)!.siblings!.map((s) => [s.label, s.current])).toEqual([
-      ["Hire setup", false],
-      ["Reconcile", true],
-    ]);
+  it("puts the two payroll pages under Payroll, which opens the first", () => {
+    const payroll = [{ label: "Admin", to: "/admin" }, { label: "Payroll", to: "/admin/payroll/hire-setup" }];
+    expect(adminTrail("reconcile")).toEqual([...payroll, { label: "Reconcile", to: "/admin/payroll/reconcile" }]);
+    expect(adminTrail("hire-setup")).toEqual([...payroll, { label: "Hire setup", to: "/admin/payroll/hire-setup" }]);
   });
 
   it("stops at the section for a single-tab section", () => {
@@ -69,15 +66,12 @@ describe("adminTrail", () => {
     expect(labels("rooms")).toEqual(["Admin", "Rooms"]);
   });
 
-  it("keeps payroll and admin-only tabs out of a Core member's switchers", () => {
-    const [, section, tab] = adminTrail("security", false);
-    expect(section!.siblings!.map((s) => s.label)).not.toEqual(expect.arrayContaining(["Reconcile"]));
-    expect(tab!.siblings!.map((s) => s.label)).toEqual(["Security"]);
-  });
-
-  it("gives every section switcher entry a real URL", () => {
-    const [, section] = adminTrail("jobs", true);
-    for (const s of section!.siblings!) expect(s.to).toMatch(/^\/admin\/[a-z-]+(\/[a-z-]+)?$/);
+  it("links every crumb, with no menus", () => {
+    expect(adminTrail("jobs")).toEqual([
+      { label: "Admin", to: "/admin" },
+      { label: "Platform", to: "/admin/platform" },
+      { label: "Jobs", to: "/admin/platform/jobs" },
+    ]);
   });
 
   it("yields a lone root crumb for an unknown key, which the shell hides", () => {

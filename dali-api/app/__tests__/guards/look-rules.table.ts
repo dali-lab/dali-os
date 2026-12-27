@@ -381,6 +381,31 @@ export const RULES = {
     breaks: ['<header><h1 className="text-2xl">Projects</h1><p>Everything we build.</p></header>'],
     allows: ["<PageTitle hidden>Projects</PageTitle>"],
   },
+  "back link in the page": {
+    use: "handle.breadcrumbTrail: the trail is the way back. A page with no trail uses BackLink.",
+    find: each((e) =>
+      e.name === "BackLink" ||
+      (/^(Link|a)$/.test(e.name) &&
+        (within(e).some((c) => /^(ArrowLeft|ChevronLeft)$/.test(c.name)) || (!/buttonClasses/.test(e.attr("className") ?? "") && e.text.some((t) => /^\s*(←|Back to )/.test(t)))))),
+    except: {
+      "components/ui/BackLink.tsx": "the shared part itself",
+      "components/InstructorChrome.tsx": "a header with no trail, for instructors outside the lab",
+      "education/routes/education.check-in.$sessionId.tsx": "a check-in card with no trail",
+      "routes/login.tsx": "a step of signing in, with no trail",
+      "routes/signup.tsx": "a step of signing up, with no trail",
+    },
+    breaks: [
+      '<Link to="/refer"><ArrowLeft className="size-icon-sm" /> Pick a different tier</Link>',
+      '<Link to="/partner" className="text-sm">Back to your application</Link>',
+      '<Link to="/partner">← Home</Link>',
+      '<BackLink to="/hiring">My work</BackLink>',
+    ],
+    allows: [
+      '<Link to="/hiring" className={buttonClasses("secondary")}>Back to My work</Link>',
+      '<button onClick={previous}><ArrowLeft className="size-icon" /> Previous</button>',
+      '<Link to="/next">Next <ArrowRight className="size-icon" /></Link>',
+    ],
+  },
   "display heading where people work": {
     use: "PageTitle, SectionHeading or ModalHeader. DisplayTitle is for a front page, a color card or a result.",
     find: each((e) => e.name === "DisplayTitle" && inside(e, /^(Table|FilterBar|PageTabRow|Tabs|RecordHeader|SidePanelContent|PanelHeader|ModalHeader|ModalFooter|KanbanBoard|FormField)$/)),

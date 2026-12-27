@@ -1,11 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useMatches, useLocation } from 'react-router'
 import { useIsMobile } from '~/hooks/useIsMobile'
-import { Check, ChevronDown, MoreHorizontal } from 'lucide-react'
+import { MoreHorizontal } from 'lucide-react'
 import { cn } from '~/lib/cn'
 import { collapseMiddle } from '~/lib/collapse-middle'
 import { Menu } from "~/components/ui/floating";
-import { OS_MENU_ITEM_CLASS } from "~/components/ui/floating/styles";
 import { isNavbarRoute } from '~/lib/navbar-routes'
 import { isAreaSubtabPath } from '~/lib/nav-areas'
 import { stripAppTitle } from '~/drive/lib/page-title'
@@ -18,11 +17,6 @@ export type Crumb = {
   to?: string
   icon?: ReactNode
   emoji?: string | null
-  // When set, the crumb renders as a dropdown "switcher" listing sibling
-  // destinations (nested areas like Admin use this for lateral navigation).
-  // `current` marks the active sibling. Purely additive — crumbs without
-  // `siblings` render exactly as before.
-  siblings?: { label: string; to: string; current?: boolean }[]
 }
 
 // A route opts into a dynamic leaf crumb by exporting:
@@ -31,9 +25,6 @@ export type Crumb = {
 // crumb (e.g. an applicant's name in place of a raw id). Returning a Crumb[]
 // instead expands the segment into a sub-trail — for hierarchy the flat URL
 // can't express, like nested folder ancestry (/forms/:folderId).
-// A route that renders a Tabs row instead exports
-//   export const handle = { areaPills: true }
-// which suppresses the trail entirely — see the wayfinding contract below.
 // A route can also render a page-specific action at the far right of this
 // same row via `handle.headerAction(data)` (e.g. a "Partner view" button) —
 // only the deepest matching route's action is used.
@@ -176,61 +167,6 @@ function isOpaqueId(seg: string) {
   return /^[a-z0-9]{20,}$/i.test(seg) || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(seg)
 }
 
-// A breadcrumb crumb that is also a switcher: clicking it opens a menu of
-// sibling destinations.
-export function CrumbSwitcher({
-  label,
-  siblings,
-}: {
-  label: string
-  siblings: NonNullable<Crumb['siblings']>
-}) {
-  return (
-    <Menu
-      align="left"
-      ariaLabel={`${label} siblings`}
-      trigger={(open) => (
-        <button
-          type="button"
-          className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span className="truncate">{label}</span>
-          <ChevronDown
-            className={cn(
-              'size-icon-sm shrink-0 text-muted-foreground transition-transform',
-              open && 'rotate-180',
-            )}
-            aria-hidden
-          />
-        </button>
-      )}
-    >
-      {siblings.map((s) => (
-        <Menu.LinkItem
-          key={s.to}
-          to={s.to}
-          icon={
-            <Check
-              className={cn(
-                'size-icon-sm shrink-0 text-os-accent-ink',
-                s.current ? 'opacity-100' : 'opacity-0',
-              )}
-              aria-hidden
-            />
-          }
-          className={cn(
-            OS_MENU_ITEM_CLASS,
-            'hover:bg-muted',
-            s.current ? 'font-medium text-foreground' : 'text-muted-foreground',
-          )}
-        >
-          {s.label}
-        </Menu.LinkItem>
-      ))}
-    </Menu>
-  )
-}
-
 /** A trail's crumbs with the middle run folded into one entry (an array). On a phone every parent folds. */
 export function trailEntries(crumbs: Crumb[], narrow = false): (Crumb | Crumb[])[] {
   if (narrow && crumbs.length > 2) return [crumbs.slice(0, -1), crumbs.at(-1)!]
@@ -329,7 +265,7 @@ export function resolveTrail(
         // must never end on a link.
         dynamicLabel.forEach((c, j) => {
           const leaf = isLast && j === dynamicLabel.length - 1
-          crumbs.push({ label: c.label, to: leaf ? undefined : c.to, icon: c.icon, emoji: c.emoji, siblings: c.siblings })
+          crumbs.push({ label: c.label, to: leaf ? undefined : c.to, icon: c.icon, emoji: c.emoji })
         })
       } else {
         crumbs.push({ label: dynamicLabel, to: linkable ? to : undefined })
@@ -461,8 +397,6 @@ export function PageBarTrail({ crumbs }: { crumbs: Crumb[] }) {
             {leaf && title ? <TitleCrumbIcon title={title} fallback={<CrumbGlyph crumb={c} />} /> : <CrumbGlyph crumb={c} />}
             {leaf && title?.onRename && !c.to ? (
               <RenameCrumb title={title.title || c.label} onRename={title.onRename} />
-            ) : c.siblings ? (
-              <CrumbSwitcher label={c.label} siblings={c.siblings} />
             ) : c.to ? (
               <Link to={c.to} className="transition-colors hover:text-foreground">
                 {c.label}

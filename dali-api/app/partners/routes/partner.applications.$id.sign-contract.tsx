@@ -9,7 +9,7 @@
 import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
-import { redirect, Link, useLoaderData, useActionData } from "react-router";
+import { redirect, useLoaderData, useActionData } from "react-router";
 import { ShieldCheck, Download } from "lucide-react";
 import type { Route } from "./+types/partner.applications.$id.sign-contract";
 import { prisma } from "~/lib/db.server";
@@ -145,20 +145,12 @@ export default function SignPartnerContract() {
         <p className="text-sm text-muted-foreground">
           Thanks for signing. A copy has been emailed to you and is available to download below.
         </p>
-        <div className="flex items-center gap-3">
-          <a
-            href={`/sign/${data.bindingId}/pdf`}
-            className={buttonClasses("secondary")}
-          >
-            <Download className="size-icon" /> Download PDF
-          </a>
-          <Link
-            to={`/partner/applications/${data.applicationId}`}
-            className="text-sm text-os-accent-ink hover:underline"
-          >
-            Back to your application
-          </Link>
-        </div>
+        <a
+          href={`/sign/${data.bindingId}/pdf`}
+          className={buttonClasses("secondary")}
+        >
+          <Download className="size-icon" /> Download PDF
+        </a>
       </div>
     );
   }

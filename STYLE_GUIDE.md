@@ -33,7 +33,8 @@ A page about one named thing shows its name. A place you go to find things doesn
 - An Admin page has no description line. Put an explanation in an `InfoTip` beside the main action.
 - **The trail** is section / page / open tab / record, in sentence case. Each part is that place's own
   label; a record goes last by its name, and its own tabs stay out. The last part never links, and a
-  page with a trail has no "Back to" link.
+  page with a trail has no "Back to" link. Every other part is a plain link, never a menu: tabs
+  and the rail move between neighbors.
 - Write the trail once, in the route's `handle.breadcrumbTrail`, with parents from
   `app/lib/page-trails.ts`. The section is added for you.
 - Add a new route and its trail to `app/__tests__/guards/page-titles.table.ts`.

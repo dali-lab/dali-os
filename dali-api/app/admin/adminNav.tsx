@@ -184,40 +184,25 @@ export function sectionLanding(
   return visibleTabs(section, isAdmin, flags)[0]?.to ?? null;
 }
 
-export function adminTrail(active: string, isAdmin: boolean) {
+export function adminTrail(active: string): Crumb[] {
   // A single-tab section stops the trail at the section, so it never reads
-  // "Onboarding › Onboarding".
+  // "Onboarding / Onboarding".
   const single = ADMIN_SECTIONS.find((s) => s.sections.length === 1 && s.sections[0]!.key === active);
   const trail = clusterTrail({
     rootLabel: "Admin",
     rootPath: "/admin",
     clusters: ADMIN_SECTIONS,
     active: single?.key ?? active,
-    isAdmin,
   });
   if (!single?.group) return trail;
-  const [root, section] = trail;
-  const mates = ADMIN_SECTIONS.filter((s) => s.group === single.group);
-  return [
-    root!,
-    { ...section!, label: single.group },
-    {
-      label: single.label,
-      to: single.path,
-      siblings: mates.map((s) => ({ label: s.label, to: s.path, current: s.key === single.key })),
-    },
-  ];
+  const first = ADMIN_SECTIONS.find((s) => s.group === single.group)!;
+  return [trail[0]!, { label: single.group, to: first.path }, { label: single.label, to: single.path }];
 }
 
-// A route's `handle` opts into the admin trail: `export const handle =
-// adminHandle("jobs")`. Reads the viewer's admin status from the route's loader
-// data (`isAdmin`, or `viewerIsAdmin` on the pages that name it that way).
+/** A route's `handle`: `export const handle = adminHandle("jobs")`. */
 export function adminHandle(active: string, leaf?: (params: URLSearchParams) => Crumb) {
   return {
-    breadcrumbTrail: (data: unknown, params = new URLSearchParams()) => {
-      const d = data as { isAdmin?: boolean; viewerIsAdmin?: boolean } | null;
-      return [...adminTrail(active, !!d?.isAdmin || !!d?.viewerIsAdmin), ...(leaf ? [leaf(params)] : [])];
-    },
+    breadcrumbTrail: (_data: unknown, params = new URLSearchParams()) => [...adminTrail(active), ...(leaf ? [leaf(params)] : [])],
   };
 }
 

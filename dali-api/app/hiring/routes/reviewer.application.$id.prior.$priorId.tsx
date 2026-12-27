@@ -1,9 +1,8 @@
 import { LISTS, personLabel } from "~/lib/page-trails";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
-import { Link, useLoaderData } from "react-router";
+import { useLoaderData } from "react-router";
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
-import { ArrowLeft } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { reviewHref } from "~/hiring/lib/review-href";
 import { prisma } from "~/lib/db.server";
@@ -207,7 +206,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export default function ReviewerPriorApplicationView() {
-  const { application, questionLabels, referenceLabels, currentApplicationId, currentDomainId, priorCycleName, submittedAt, applicationType } =
+  const { application, questionLabels, referenceLabels, priorCycleName, submittedAt, applicationType } =
     useLoaderData<typeof loader>();
   const { pageTitle, bodyText, heading } = useOsChrome();
   const tz = useUserTimeZone();
@@ -216,22 +215,13 @@ export default function ReviewerPriorApplicationView() {
 
   return (
     <div className="flex flex-col gap-6 pb-12">
-      <div className="flex flex-col gap-2">
-        <Link
-          to={reviewHref(currentApplicationId, currentDomainId)}
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-icon" />
-          Back to current application
-        </Link>
-        <div className="flex flex-col gap-1">
-          <p className={heading}>Prior application · read-only</p>
-          <PageTitle>{name}</PageTitle>
-          <p className={bodyText}>
-            {priorCycleName}
-            {submittedAt ? ` · Submitted ${formatDateShort(submittedAt, tz)}` : ""} · {applicationType}
-          </p>
-        </div>
+      <div className="flex flex-col gap-1">
+        <p className={heading}>Prior application · read-only</p>
+        <PageTitle>{name}</PageTitle>
+        <p className={bodyText}>
+          {priorCycleName}
+          {submittedAt ? ` · Submitted ${formatDateShort(submittedAt, tz)}` : ""} · {applicationType}
+        </p>
       </div>
 
       <Notice tone="info">

@@ -6,8 +6,8 @@ import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { Button } from "~/components/ui/Button";
 import { useState } from "react";
-import { Form, Link, redirect, useLoaderData, useNavigation } from "react-router";
-import { ArrowLeft, Handshake, Rocket, Snowflake } from "lucide-react";
+import { Form, redirect, useLoaderData, useNavigation } from "react-router";
+import { Handshake, Rocket, Snowflake } from "lucide-react";
 import type { Route } from "./+types/refer.new";
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -116,15 +116,6 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
 
   return (
     <div className="flex max-w-reading flex-col gap-6">
-      <div>
-        <Link
-          to="/refer"
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-icon-sm" /> Pick a different tier
-        </Link>
-      </div>
-
       <header className="flex items-start gap-4">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
           <Icon className="size-icon-xl" />
