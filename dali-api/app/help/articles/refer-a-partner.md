@@ -25,7 +25,7 @@ Amounts are paid when the partner signs on with DALI. The page also reminds you 
 
 ## Send the referral
 
-Fill in the form for your tier and click **Submit referral**. **Pick a different tier** takes you back.
+Fill in the form for your tier and click **Submit referral**. To pick a different tier, select **Refer a partner** at the top of the page.
 
 - **Partner name** is always required.
 - **Partner email** is optional for a cold referral and required for the other two.
