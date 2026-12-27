@@ -221,21 +221,24 @@ export default function Home() {
 
   if (alumniHome) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
-        <BakerHero
-          now={now}
-          greeting={`${greeting}, ${firstName}`}
-          detail={week ? `Week ${week.index} of ${week.term}` : timeline?.gap ? termGapLine(timeline.gap) : undefined}
-          action={
-            <Link to="/projects" className={buttonClasses("primary")}>
-              {!week && timeline?.gap?.last ? `See ${timeline.gap.last}'s projects` : "See this term's projects"}
-            </Link>
-          }
-        />
-        {alumniProfile && <AlumniProfileCard profile={alumniProfile} />}
-        {openTo && <AlumniOpenToCard openTo={openTo} />}
-        {timeline && <Timeline events={timeline.events} term={timeline.term} peers={timeline.peers} tz={tz} />}
-      </div>
+      <BakerHero
+        now={now}
+        greeting={`${greeting}, ${firstName}`}
+        detail={week ? `Week ${week.index} of ${week.term}` : timeline?.gap ? termGapLine(timeline.gap) : undefined}
+        action={
+          <Link to="/projects" className={buttonClasses("primary")}>
+            {!week && timeline?.gap?.last ? `See ${timeline.gap.last}'s projects` : "See this term's projects"}
+          </Link>
+        }
+      >
+        {(alumniProfile || openTo || timeline) && (
+          <div className="baker-panel">
+            {alumniProfile && <AlumniProfileCard profile={alumniProfile} />}
+            {openTo && <AlumniOpenToCard openTo={openTo} />}
+            {timeline && <Timeline events={timeline.events} term={timeline.term} peers={timeline.peers} tz={tz} />}
+          </div>
+        )}
+      </BakerHero>
     );
   }
 

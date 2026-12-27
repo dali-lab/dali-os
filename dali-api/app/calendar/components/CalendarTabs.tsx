@@ -40,11 +40,11 @@ export function CalendarTabs({
         label="Calendar"
         tabs={[
           { label: "Calendar", icon: CalendarDays, active: open === "calendar", href: gridHref({}) },
-          ...(access.canBookRooms
-            ? [{ label: "Rooms", icon: DoorOpen, active: open === "rooms", href: ROOMS_PATH }]
-            : []),
           ...(access.canLogTime
             ? [{ label: "Timesheet", icon: Clock3, active: open === "timesheet", href: gridHref({ tab: "timesheet" }) }]
+            : []),
+          ...(access.canBookRooms
+            ? [{ label: "Rooms", icon: DoorOpen, active: open === "rooms", href: ROOMS_PATH }]
             : []),
         ]}
         settings={{ active: settingsOpen, label: "Calendar settings", href: settingsHref }}

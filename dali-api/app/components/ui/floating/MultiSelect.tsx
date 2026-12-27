@@ -122,6 +122,8 @@ export function MultiSelectList<T extends string = string>({
   searchPlaceholder = "Search",
   noMatchesLabel = "No matches",
   autoFocus = false,
+  onQueryChange,
+  filterLocally = true,
 }: {
   values: T[];
   options: MultiSelectOption<T>[];
@@ -132,13 +134,17 @@ export function MultiSelectList<T extends string = string>({
   searchPlaceholder?: string;
   noMatchesLabel?: string;
   autoFocus?: boolean;
+  /** Fires per keystroke so the caller can fetch `options` from a search. */
+  onQueryChange?: (query: string) => void;
+  /** Off when `options` is already narrowed by the query. */
+  filterLocally?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const listId = useId();
   const listRef = useRef<Array<HTMLElement | null>>([]);
   const selected = new Set(values);
-  const shown = options.filter((o) => matchesQuery(o, query));
+  const shown = filterLocally ? options.filter((o) => matchesQuery(o, query)) : options;
 
   function moveActive(step: 1 | -1) {
     const enabled = shown.flatMap((o, i) => (o.disabled ? [] : [i]));
@@ -168,6 +174,7 @@ export function MultiSelectList<T extends string = string>({
           aria-activedescendant={activeIndex !== null ? `${listId}-${activeIndex}` : undefined}
           onChange={(e) => {
             setQuery(e.target.value);
+            onQueryChange?.(e.target.value);
             setActiveIndex(null);
           }}
           onKeyDown={(e) => {

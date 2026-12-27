@@ -4,6 +4,7 @@ import { blocksToPlainText } from "~/components/doc/schema/configs";
 import { getCollabServer } from "./server";
 import { loadPersistedDoc, transactCollabDoc } from "./write";
 import { saveVersion } from "./persistence";
+import { BEFORE_AGENT_EDIT_LABEL } from "./version-labels";
 import { stripCommentFormats } from "./comment-formats";
 import {
   BLOCKNOTE_FRAGMENT,
@@ -113,7 +114,6 @@ export interface OutlineBlock {
 
 const BLOCK_NODES = new Set(["blockContainer", "columnList", "column"]);
 const PREVIEW_MAX = 80;
-const UNDO_LABEL = "Before agent edit";
 const LEGACY_MESSAGE =
   "This document is in the old editor format. Open the page in the editor once, or use edit_content replace_all, before editing it block by block.";
 
@@ -1021,7 +1021,7 @@ export function applyDocOps(
     prepare: needsUndoPoint(ops)
       ? async (doc) => {
           rehearse(doc, ops);
-          await saveVersion(docName, doc, UNDO_LABEL, [authorId]);
+          await saveVersion(docName, doc, BEFORE_AGENT_EDIT_LABEL, [authorId]);
         }
       : undefined,
   });

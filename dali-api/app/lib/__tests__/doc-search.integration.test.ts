@@ -178,3 +178,18 @@ describe("searchPageContent fuzzy pass", () => {
     expect(Number(v)).not.toBe(0.4);
   });
 });
+
+describe("searchPageContent for one person's pages", () => {
+  it("applies the owner before the limit, in the exact and fuzzy passes", async () => {
+    const [ada, bo] = [await makeUser(), await makeUser()];
+    for (let i = 0; i < 3; i++) {
+      const theirs = await makePage(ada.id, { title: `Ada ${i}` });
+      await indexPageBody(theirs.id, "onboarding onboarding onboarding", new Date());
+    }
+    const mine = await makePage(bo.id, { title: "Bo" });
+    await indexPageBody(mine.id, "a long note that mentions onboarding once", new Date());
+    expect((await searchPageContent("onboarding", 2, bo.id)).map((h) => h.pageId)).toEqual([mine.id]);
+    expect((await searchPageContent("onbaording", 2, bo.id)).map((h) => [h.pageId, h.fuzzy])).toEqual([[mine.id, true]]);
+    expect(await searchPageContent("onboarding", 10)).toHaveLength(4);
+  });
+});

@@ -13,6 +13,8 @@ import { choiceFilter, FilterBar } from "~/components/FilterBar";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { relativeTime } from "~/lib/relative-time";
 import {
+  hasHomeFilter,
+  HOME_MIN_QUERY,
   meetingWhen,
   NO_HOME_FILTERS,
   type HomeData,
@@ -25,6 +27,7 @@ import {
 import { homeItemIcon } from "~/components/drive/item-icons";
 import { RecentPreview } from "./RecentPreview";
 import { SpaceTile } from "./SpaceTile";
+import { OwnerPicker, useOwnerName } from "./OwnerFilter";
 import { useFetchedJson } from "./use-fetched-json";
 
 const TYPE_OPTIONS = [
@@ -34,10 +37,6 @@ const TYPE_OPTIONS = [
   { value: "file", label: "Files" },
   { value: "form", label: "Forms" },
   { value: "folder", label: "Folders" },
-];
-const OWNER_OPTIONS = [
-  { value: "me", label: "Owned by you" },
-  { value: "others", label: "Owned by others" },
 ];
 const MODIFIED_OPTIONS = [
   { value: "week", label: "Past 7 days" },
@@ -156,14 +155,16 @@ function SearchSection({ spaces, onOpen, actions }: { spaces: SpaceLink[]; onOpe
     for (const set of [setType, setSpace, setOwner, setModified]) set("");
   };
   const setFilter = { type: setType, space: setSpace, owner: setOwner, modified: setModified };
-  const q = useDebounced(query.trim(), 300);
-  const url = useMemo(() => (q.length >= 2 ? `/api/drive/home-search?${new URLSearchParams({ q, ...filters })}` : null), [q, filters]);
+  const typed = useDebounced(query.trim(), 300);
+  const q = typed.length < HOME_MIN_QUERY ? "" : typed;
+  const url = useMemo(() => (q || hasHomeFilter(filters) ? `/api/drive/home-search?${new URLSearchParams({ q, ...filters })}` : null), [q, filters]);
   const results = useFetchedJson<{ rows: HomeSearchRow[] }>(url);
   const spaceOptions = [
     { value: "mine", label: "My Drive" },
     { value: "lab", label: "Lab" },
     ...spaces.map((s) => ({ value: s.id, label: s.name })),
   ];
+  const ownerName = useOwnerName(owner);
   const column = (key: keyof HomeSearchFilters, label: string, icon: LucideIcon, options: { value: string; label: string }[]) =>
     choiceFilter({
       key,
@@ -181,7 +182,15 @@ function SearchSection({ spaces, onOpen, actions }: { spaces: SpaceLink[]; onOpe
           columns={[
             column("type", "Type", Shapes, TYPE_OPTIONS),
             column("space", "Space", Layers, spaceOptions),
-            column("owner", "Owner", User, OWNER_OPTIONS),
+            {
+              key: "owner",
+              label: "Owner",
+              icon: User,
+              count: owner ? 1 : 0,
+              summary: ownerName,
+              onClear: () => setOwner(""),
+              renderPicker: ({ autoFocus }) => <OwnerPicker value={owner} onChange={setOwner} autoFocus={autoFocus} />,
+            },
             column("modified", "Modified", Clock, MODIFIED_OPTIONS),
           ]}
           end={actions}
