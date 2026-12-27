@@ -5,31 +5,31 @@ import { buttonClasses } from "~/components/ui/Button";
 import { useOsChrome } from "~/components/os-chrome";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { cn } from "~/lib/cn";
+import { formatDateShort } from "~/lib/display";
 import { TEXT_ACTION, TOUCH_TARGET } from "./profile-styles";
 import type { HistoryEvent, HistoryGroup } from "~/members/lib/activity-history";
 import type { ProfilePageData } from "~/members/lib/profile-page.server";
 
 type Compliance = NonNullable<ProfilePageData["compliance"]>;
 
-const shortDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 // ─── Standing (boards 20d, 26) ────────────────────────────────────────────────
 
 type StandingItem = { key: string; done: boolean; title: string; note: string; action: ReactNode };
 
-export function standingItems(compliance: Compliance, isSelf: boolean): StandingItem[] {
+export function standingItems(compliance: Compliance, isSelf: boolean, timeZone?: string): StandingItem[] {
   const items: StandingItem[] = compliance.staffingForms.map((f) => ({
     key: f.slot,
     done: f.submitted,
     title: f.slotLabel,
-    note: f.submitted && f.submittedAt ? `Submitted ${shortDate(f.submittedAt)}` : f.submitted ? "Submitted" : "Not submitted",
+    note: f.submitted && f.submittedAt ? `Submitted ${formatDateShort(f.submittedAt, timeZone)}` : f.submitted ? "Submitted" : "Not submitted",
     // The member only needs a way in while it's still open; Core gets the
     // answers in a popup.
     action: isSelf ? (
       f.submitted ? null : (
-        <a href={f.fillLink} className={cn("text-[13px]", TEXT_ACTION)}>
+        <a href={f.fillLink} className={cn("text-sm", TEXT_ACTION)}>
           Fill out
         </a>
       )
@@ -46,13 +46,13 @@ export function standingItems(compliance: Compliance, isSelf: boolean): Standing
       title: "CE credit",
       note: needsReflection ? "Reflection not submitted" : `${ce.credits} of 1 course`,
       action: ce.compliant ? null : isSelf && needsReflection ? (
-          <Link to="/education/ce-credit" className={cn("text-[13px]", TEXT_ACTION)}>
+          <Link to="/education/ce-credit" className={cn("text-sm", TEXT_ACTION)}>
             Write your reflection
           </Link>
         ) : isSelf ? (
           <Link to="/education" className={buttonClasses("secondary", "sm")}>
             Find a course
-            <ArrowRight className="size-3.5" aria-hidden />
+            <ArrowRight className="size-icon-sm" aria-hidden />
           </Link>
         ) : (
           <NudgeButton />
@@ -66,6 +66,7 @@ type StaffingForm = Compliance["staffingForms"][number];
 
 function ResponseButton({ form }: { form: StaffingForm }) {
   const [open, setOpen] = useState(false);
+  const timeZone = useUserTimeZone();
   const response = form.response!;
   const titleId = `response-${form.slot}-title`;
   return (
@@ -73,7 +74,7 @@ function ResponseButton({ form }: { form: StaffingForm }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={cn("text-[13px]", TEXT_ACTION, TOUCH_TARGET)}
+        className={cn("text-sm", TEXT_ACTION, TOUCH_TARGET)}
       >
         View
       </button>
@@ -81,16 +82,16 @@ function ResponseButton({ form }: { form: StaffingForm }) {
         <ModalHeader
           titleId={titleId}
           title={form.slotLabel}
-          subtitle={form.submittedAt ? `Submitted ${shortDate(form.submittedAt)}` : undefined}
+          subtitle={form.submittedAt ? `Submitted ${formatDateShort(form.submittedAt, timeZone)}` : undefined}
           className="!mb-3"
           onClose={() => setOpen(false)}
         />
         <div className="flex flex-col gap-4">
           <dl className="flex flex-col">
             {response.answers.map((a, i) => (
-              <div key={i} className="flex flex-col gap-1 border-b border-os-container/60 py-3 last:border-b-0">
-                <dt className="text-[13px] font-medium text-os-grey">{a.label}</dt>
-                <dd className={cn("whitespace-pre-line text-[15px] leading-[22px]", a.value ? "text-foreground" : "text-os-muted")}>
+              <div key={i} className="flex flex-col gap-1 border-b border-border/60 py-3 last:border-b-0">
+                <dt className="text-sm font-medium text-muted-foreground">{a.label}</dt>
+                <dd className={cn("whitespace-pre-line text-base leading-[22px]", a.value ? "text-foreground" : "text-os-muted")}>
                   {a.value || "No answer"}
                 </dd>
               </div>
@@ -118,7 +119,7 @@ function NudgeButton() {
         className={buttonClasses("secondary", "sm")}
       >
         {sent ? "Nudged" : "Nudge"}
-        <Bell className="size-3.5" aria-hidden />
+        <Bell className="size-icon-sm" aria-hidden />
       </button>
       {fetcher.data?.error && <span className="text-xs text-destructive">{fetcher.data.error}</span>}
     </span>
@@ -135,22 +136,22 @@ export function StandingCard({
   termCode: string | null;
 }) {
   const { sectionTitle } = useOsChrome();
-  const items = standingItems(compliance, isSelf);
+  const items = standingItems(compliance, isSelf, useUserTimeZone());
   if (items.length === 0) return null;
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-3 rounded-os-card bg-os-card p-5">
+    <section className="flex min-w-0 flex-1 flex-col gap-3 rounded-os-card bg-card p-5">
       <h3 className={sectionTitle}>{termCode ?? "This term"} standing</h3>
       <ul className="flex flex-col">
         {items.map((item) => (
-          <li key={item.key} className="flex items-center gap-3 border-b border-os-container py-3 last:border-b-0 last:pb-0">
+          <li key={item.key} className="flex items-center gap-3 border-b border-border py-3 last:border-b-0 last:pb-0">
             {item.done ? (
-              <CircleCheck aria-label="Done" className="size-5 shrink-0 text-os-green" />
+              <CircleCheck aria-label="Done" className="size-icon-lg shrink-0 text-os-green" />
             ) : (
-              <Circle aria-label="Not done" className="size-5 shrink-0 text-os-muted" />
+              <Circle aria-label="Not done" className="size-icon-lg shrink-0 text-os-muted" />
             )}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-sm font-medium text-foreground">{item.title}</span>
-              <span className="text-sm text-os-grey">{item.note}</span>
+              <span className="text-sm text-muted-foreground">{item.note}</span>
             </span>
             {item.action && <span className="shrink-0">{item.action}</span>}
           </li>
@@ -169,13 +170,14 @@ const DOT = 10;
 const TEXT_LINE = 20;
 
 function EventRow({ event, trailing, last }: { event: HistoryEvent; trailing?: ReactNode; last: boolean }) {
+  const timeZone = useUserTimeZone();
   return (
     <li className="relative flex gap-4 py-3">
       <span className="relative flex w-3 shrink-0 justify-center" style={{ paddingTop: (TEXT_LINE - DOT) / 2 }}>
         {!last && (
           <span
             aria-hidden
-            className="absolute left-1/2 w-px -translate-x-1/2 bg-os-container"
+            className="absolute left-1/2 w-px -translate-x-1/2 bg-muted"
             style={{ top: (TEXT_LINE + DOT) / 2, bottom: `calc(var(--spacing) * -6 - ${(TEXT_LINE - DOT) / 2}px)` }}
           />
         )}
@@ -187,7 +189,7 @@ function EventRow({ event, trailing, last }: { event: HistoryEvent; trailing?: R
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-sm leading-5 text-foreground">
-          <span className="text-os-grey">{event.verb}</span>{" "}
+          <span className="text-muted-foreground">{event.verb}</span>{" "}
           {event.href ? (
             <Link to={event.href} className="rounded-os-item font-medium underline-offset-2 hover:underline">
               {event.title}
@@ -196,8 +198,8 @@ function EventRow({ event, trailing, last }: { event: HistoryEvent; trailing?: R
             <span className={event.strong ? "font-semibold" : "font-medium"}>{event.title}</span>
           )}
         </span>
-        <span className="text-sm text-os-grey">
-          {[event.meta, trailing ? null : event.level, event.date ? shortDate(event.date) : null].filter(Boolean).join(" · ")}
+        <span className="text-sm text-muted-foreground">
+          {[event.meta, trailing ? null : event.level, event.date ? formatDateShort(event.date, event.date.length === 10 ? "UTC" : timeZone) : null].filter(Boolean).join(" · ")}
         </span>
       </span>
       {trailing && <span className="shrink-0 self-start">{trailing}</span>}
@@ -219,7 +221,7 @@ export function HistoryTimeline({
   return (
     <section
       className={cn(
-        "flex min-w-0 flex-col gap-5 rounded-os-card bg-os-card p-5",
+        "flex min-w-0 flex-col gap-5 rounded-os-card bg-card p-5",
         !plain && "no-scrollbar os-scroll-fade overscroll-none xl:min-h-0 xl:flex-[1.35] xl:overflow-y-auto",
       )}
     >

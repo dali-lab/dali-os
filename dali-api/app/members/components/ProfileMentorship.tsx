@@ -7,11 +7,12 @@ import { Pill } from "~/components/ui/Pill";
 import { Tabs } from "~/components/ui/Tabs";
 import { TextInput } from "~/components/ui/TextInput";
 import { useOsChrome } from "~/components/os-chrome";
-import { Checkbox } from "~/components/ui/Checkbox";
+import { CHECKBOX_SHAPE, Checkbox } from "~/components/ui/Checkbox";
 import { Popover, Select } from "~/components/ui/floating";
 import { DocEditor } from "~/components/doc/DocEditor";
 import { pageDocName } from "~/collab/roomName";
 import { cn } from "~/lib/cn";
+import { formatDateShort } from "~/lib/display";
 import { CARD_PRESSABLE, TEXT_ACTION, TOUCH_TARGET } from "./profile-styles";
 import { GridCellView } from "~/mentorship/components/MentorGrid";
 import { MentorNoteOverlay } from "~/mentorship/components/MentorNoteOverlay";
@@ -26,12 +27,12 @@ import type {
   ProfileMentorship,
 } from "~/members/lib/profile-mentorship.server";
 
-const CARD = "rounded-os-card bg-os-card";
+const CARD = "rounded-os-card bg-card";
 const WELL = "rounded-os-item bg-os-well";
 const CHECKIN_CELLS =
   "grid w-fit grid-cols-5 gap-1.5 sm:flex sm:w-auto sm:min-w-0 sm:flex-1 sm:items-center sm:justify-between sm:gap-1";
-const EYEBROW = "text-xs font-semibold uppercase tracking-widest text-os-grey";
-const CARD_TITLE = "font-heading text-base font-semibold text-foreground";
+const EYEBROW = "text-xs font-semibold text-muted-foreground";
+const CARD_TITLE = "text-base font-semibold text-foreground";
 const NAME = "font-semibold text-foreground";
 
 export function ProfileMentorshipTab({
@@ -89,7 +90,7 @@ function OneOnOnePill({ slot, compact = false }: { slot: OneOnOne; compact?: boo
   const when = formatOneOnOne(slot, useViewerZone());
   return (
     <Pill tone="warning">
-      <CalendarDays className="size-3.5" aria-hidden />
+      <CalendarDays className="size-icon-sm" aria-hidden />
       {compact ? when : `Next 1:1 · ${when}`}
     </Pill>
   );
@@ -123,7 +124,7 @@ function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | n
       ariaLabel="Set your 1:1 time"
       trigger={
         <Button variant="secondary" size="sm">
-          <CalendarClock className="size-4" aria-hidden />
+          <CalendarClock className="size-icon" aria-hidden />
           {slot ? "Reschedule" : "Set a one-on-one time"}
         </Button>
       }
@@ -173,7 +174,7 @@ function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | n
 }
 
 function shortDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return formatDateShort(iso, "UTC");
 }
 
 /** Opens a pairing's notes in a card beside the row, with the week arrows. */
@@ -252,7 +253,7 @@ function Goals({
         {goals.map((g, i) => (
           <li
             key={g.id}
-            className={cn("group flex items-center gap-3 py-3", i < goals.length - 1 && "border-b border-os-container")}
+            className={cn("group flex items-center gap-3 py-3", i < goals.length - 1 && "border-b border-border")}
           >
             <Checkbox
               tone="os"
@@ -261,24 +262,24 @@ function Goals({
               onChange={() => send({ intent: "set-goal-done", goalId: g.id, done: !g.doneAt })}
               className="shrink-0 [&>span]:mt-0"
             />
-            <span className={cn("min-w-0 flex-1 wrap-anywhere text-sm leading-5", g.doneAt ? "text-os-grey line-through" : "text-foreground")}>
+            <span className={cn("min-w-0 flex-1 wrap-anywhere text-sm leading-5", g.doneAt ? "text-muted-foreground line-through" : "text-foreground")}>
               {g.text}
             </span>
-            {g.doneAt && <span className="shrink-0 text-xs text-os-grey tabular-nums">{shortDate(g.doneAt)}</span>}
+            {g.doneAt && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{shortDate(g.doneAt)}</span>}
             <button
               type="button"
               aria-label={`Remove ${g.text}`}
               onClick={() => send({ intent: "delete-goal", goalId: g.id })}
               className="text-os-muted opacity-0 transition-opacity hover:text-foreground focus:opacity-100 group-hover:opacity-100 touch:-m-[14px] touch:p-[14px] touch:opacity-100"
             >
-              <X className="size-4" aria-hidden />
+              <X className="size-icon" aria-hidden />
             </button>
           </li>
         ))}
         {canAdd && (
           <li>
             <label className="-mx-2 flex cursor-text items-center gap-3 rounded-os-item px-2 py-3 transition-colors focus-within:bg-os-hover">
-            <span aria-hidden className="size-4 shrink-0 rounded-[4px] border border-border bg-background" />
+            <span aria-hidden className={cn(CHECKBOX_SHAPE, "size-4 shrink-0 border border-border bg-background")} />
             <TextInput
               variant="bare"
               aria-label="New goal"
@@ -371,7 +372,7 @@ function SelfMentee({
           <Link to={`/members/${mentor.id}`} className={cn(NAME, TOUCH_TARGET, "self-start wrap-anywhere text-lg leading-6 hover:underline")}>
             {mentor.name}
           </Link>
-          <span className="text-sm text-os-grey">
+          <span className="text-sm text-muted-foreground">
             {mentor.role} · {pairing.checkIns} check-in{pairing.checkIns === 1 ? "" : "s"} this term
           </span>
         </div>
@@ -408,8 +409,8 @@ function SelfMentee({
         </section>
       </div>
 
-      <p className="flex items-center gap-2 px-2 text-[13px] text-os-grey">
-        <Lock className="size-3.5" aria-hidden />
+      <p className="flex items-center gap-2 px-2 text-sm text-muted-foreground">
+        <Lock className="size-icon-sm" aria-hidden />
         Notes from your 1:1s are shared between {mentor.firstName} and Core only.
       </p>
     </div>
@@ -438,7 +439,7 @@ function MenteeRows({
       <div className="flex items-baseline justify-between pb-2">
         <h3 className={CARD_TITLE}>{title}</h3>
         {data.currentWeek != null && data.weekCount > 0 && (
-          <span className="text-sm text-os-grey tabular-nums">
+          <span className="text-sm text-muted-foreground tabular-nums">
             Week {data.currentWeek} of {data.weekCount}
           </span>
         )}
@@ -446,7 +447,7 @@ function MenteeRows({
       {data.mentees.map((m, i) => (
         <div
           key={m.pairId}
-          className={cn("flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:gap-4", i < data.mentees.length - 1 && "border-b border-os-container")}
+          className={cn("flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:gap-4", i < data.mentees.length - 1 && "border-b border-border")}
         >
           <div className="flex min-w-0 items-center gap-3 sm:w-[180px] sm:shrink-0 2xl:w-[220px]">
             <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="md" className="shrink-0" />
@@ -454,7 +455,7 @@ function MenteeRows({
               <Link to={`/members/${m.person.id}`} title={m.person.name} className={cn(NAME, TOUCH_TARGET, "flex max-w-full text-sm hover:underline")}>
                 <span className="truncate">{m.person.name}</span>
               </Link>
-              <span className="text-sm text-os-grey">{m.person.role}</span>
+              <span className="text-sm text-muted-foreground">{m.person.role}</span>
               {showOneOnOne && m.oneOnOne && (
                 <span className="pt-1">
                   <OneOnOnePill slot={m.oneOnOne} compact />
@@ -559,7 +560,7 @@ function AdminMentee({
               <Link to={`/members/${pairing.person.id}`} className={cn(NAME, TOUCH_TARGET, "self-start wrap-anywhere text-base")}>
                 {pairing.person.name}
               </Link>
-              <span className="text-sm text-os-grey">{pairing.person.role}</span>
+              <span className="text-sm text-muted-foreground">{pairing.person.role}</span>
             </div>
           </div>
           {pairing.oneOnOne && <OneOnOnePill slot={pairing.oneOnOne} />}
@@ -606,18 +607,18 @@ function PastList({ title, past }: { title: string; past: PastPairing[] }) {
       {past.map((p, i) => (
         <div
           key={`${p.person.id}-${p.termCode}`}
-          className={cn("flex items-center gap-3 py-2.5", i < past.length - 1 && "border-b border-os-container")}
+          className={cn("flex items-center gap-3 py-2.5", i < past.length - 1 && "border-b border-border")}
         >
           <Avatar name={p.person.name} photoUrl={p.person.photoUrl} size="sm" className="shrink-0" />
           <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
             <Link to={`/members/${p.person.id}`} className="min-w-0 self-start wrap-anywhere text-sm font-medium text-foreground hover:underline sm:self-auto">
               {p.person.name}
             </Link>
-            <span title={`${p.person.role} · ${p.projectName}`} className="min-w-0 flex-1 truncate text-sm text-os-grey">
+            <span title={`${p.person.role} · ${p.projectName}`} className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
               {p.person.role} · {p.projectName}
             </span>
           </div>
-          <span className="shrink-0 text-sm text-os-grey">{p.termCode}</span>
+          <span className="shrink-0 text-sm text-muted-foreground">{p.termCode}</span>
         </div>
       ))}
     </section>
@@ -643,7 +644,7 @@ function PublicMentee({
             <Link to={`/members/${pairing.person.id}`} className={cn(NAME, "wrap-anywhere text-lg leading-6")}>
               {pairing.person.name}
             </Link>
-            <span className="text-sm text-os-grey">
+            <span className="text-sm text-muted-foreground">
               {pairing.person.role} · Mentoring {memberFirstName} since {pairing.sinceTermCode}
             </span>
           </div>
@@ -665,12 +666,12 @@ function PublicMentor({ mentees, past, term }: { mentees: CurrentPairing[]; past
               <Link
                 key={m.pairId}
                 to={`/members/${m.person.id}`}
-                className={cn(WELL, "flex items-center gap-3.5 px-4 py-3.5 hover:bg-os-hover", CARD_PRESSABLE)}
+                className={cn(WELL, "flex items-center gap-3.5 p-3.5 hover:bg-os-hover", CARD_PRESSABLE)}
               >
                 <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="xl" className="shrink-0" />
                 <span className="flex min-w-0 flex-col">
                   <span className={cn(NAME, "wrap-anywhere text-base")}>{m.person.name}</span>
-                  <span title={`${m.person.role} · on ${m.projectName}`} className="truncate text-sm text-os-grey">
+                  <span title={`${m.person.role} · on ${m.projectName}`} className="truncate text-sm text-muted-foreground">
                     {m.person.role} · on {m.projectName}
                   </span>
                 </span>

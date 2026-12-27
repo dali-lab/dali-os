@@ -114,7 +114,7 @@ describe("WorkExperienceCard", () => {
     expect(title.className).toContain("font-medium");
     expect(title.className).not.toContain("font-semibold");
     expect(dates.className).toContain("tabular-nums");
-    expect(dates.className).toContain("text-os-grey");
+    expect(dates.className).toContain("text-muted-foreground");
     expect(company.textContent).toBe(job.company);
     expect(place.textContent).toBe("New York, NY");
     expect(place.className).toContain("@xs:text-right");

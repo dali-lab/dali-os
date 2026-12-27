@@ -336,6 +336,15 @@ function zoneNamePart(
   );
 }
 
+/** "EST" for a zone right now, or "" for one Intl does not know. For search words, not for the page. */
+export function zoneAbbreviation(timezone: string): string {
+  try {
+    return zoneNamePart(new Date(), timezone, "short");
+  } catch {
+    return "";
+  }
+}
+
 /**
  * A zone's reader-facing name: "ET", "PT", "Japan Time", "India Time".
  *

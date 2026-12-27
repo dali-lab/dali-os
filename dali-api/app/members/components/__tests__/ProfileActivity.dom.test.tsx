@@ -106,7 +106,7 @@ describe("HistoryTimeline", () => {
   const groups = [
     {
       termCode: "26S",
-      events: [{ key: "p", date: "2026-03-30T00:00:00Z", verb: "Joined", title: "Tuck Alumni Connect", meta: "Project · Engineering", level: "P1", strong: true, assignmentId: "a1" }],
+      events: [{ key: "p", date: "2026-03-30T15:00:00Z", verb: "Joined", title: "Tuck Alumni Connect", meta: "Project · Engineering", level: "P1", strong: true, assignmentId: "a1" }],
     },
   ];
 
@@ -150,4 +150,26 @@ describe("HistoryTimeline", () => {
     await render(createElement(HistoryTimeline, { groups, renderTrailing: (e) => (e.assignmentId ? createElement("span", null, "edit-level") : null) }));
     expect(container.textContent).toContain("edit-level");
   });
+});
+
+it("dates forms and agreements by the reader's own day, and leaves a term's start day alone", async () => {
+  const forms = { ce: null, agreements: [], staffingForms: [{ slot: "x", slotLabel: "Staffing form", submitted: true, submittedAt: "2026-10-14T03:00:00.000Z", fillLink: "/f" }] } as never;
+  const event = (key: string, date: string) => ({ key, date, verb: "Signed", title: key, meta: "", strong: false });
+  const groups = [{ termCode: "26F", events: [event("late", "2026-10-12T03:00:00.000Z"), event("term-start", "2026-09-14")] }];
+  const Stub = createRoutesStub([
+    {
+      id: "routes/layout",
+      path: "/",
+      loader: () => ({ userTimeZone: "America/Los_Angeles" }),
+      Component: () => createElement("div", null, createElement(StandingCard, { compliance: forms, isSelf: true, termCode: "26F" }), createElement(HistoryTimeline, { groups })),
+    },
+  ]);
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => root.render(createElement(Stub, { initialEntries: ["/"] })));
+  await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+  expect(container.textContent).toContain("Submitted Oct 13");
+  expect(container.textContent).toContain("Oct 11");
+  expect(container.textContent).toContain("Sep 14");
 });

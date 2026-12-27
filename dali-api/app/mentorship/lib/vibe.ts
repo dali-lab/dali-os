@@ -36,8 +36,8 @@ export const VIBE_META: Record<
   Bad: {
     label: "Concerning",
     dot: "bg-destructive",
-    pill: "bg-os-red/15 text-os-red border-os-red/40",
-    ink: "text-os-red",
+    pill: "bg-destructive/15 text-destructive border-destructive/40",
+    ink: "text-destructive",
     tone: "danger",
   },
 };

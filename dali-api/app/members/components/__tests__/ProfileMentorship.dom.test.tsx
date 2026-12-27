@@ -170,7 +170,7 @@ describe("ProfileMentorshipTab", () => {
       await mount(data);
       expect(titles().map(([t]) => t)).toEqual(expected);
       for (const [, cls] of titles()) {
-        expect(cls).toBe("font-heading text-base font-semibold text-foreground");
+        expect(cls).toBe("text-base font-semibold text-foreground");
       }
       act(() => root.unmount());
       container.remove();
@@ -182,7 +182,7 @@ describe("ProfileMentorshipTab", () => {
     await mount(base("public", { mentees: [pairing("p2", "Sam")] }));
     const card = container.querySelector('a[href="/members/u-p2"]')!;
     expect(card.className).toContain("motion-safe:active:scale-[0.98]");
-    expect(card.className).toContain("focus-visible:ring-[var(--os-accent-ink)]");
+    expect(card.className).toContain("focus-visible:ring-ring");
   });
 });
 

@@ -40,7 +40,8 @@ export async function loadActivityHistory({
     ...assignments.map((a) => ({
       key: `project-${a.id}`,
       termCode: a.term.code,
-      date: (a.createdAt > a.term.startDate ? a.createdAt : a.term.startDate).toISOString(),
+      // A term start is a calendar day, so it goes as one and never shifts with the reader's time zone.
+      date: a.createdAt > a.term.startDate ? a.createdAt.toISOString() : a.term.startDate.toISOString().slice(0, 10),
       verb: "Joined",
       title: a.project.name,
       meta: `Project · ${a.domain.name}`,

@@ -9,7 +9,7 @@ import { cn } from "~/lib/cn";
 import { OPEN_TO_CHOICES } from "~/members/lib/open-to";
 import { MAX_LAB_GREETING, MAX_LONG_TEXT } from "~/members/lib/profile-limits";
 import type { ProfileMember, ProfilePageData } from "~/members/lib/profile-page.server";
-import { CardHeader, PROFILE_CARD } from "./profile-card";
+import { CardHeader, PROFILE_CARD, NoneYet } from "./profile-card";
 import { CARD_PRESSABLE, TEXT_ACTION, TOUCH_TARGET } from "./profile-styles";
 
 type OpenTo = ProfilePageData["openTo"];
@@ -67,10 +67,10 @@ export function AlumniDetailsCard({
         ) : (
           <dl className="flex flex-col">
             {rows.map((r) => (
-              <div key={r.label} className="flex flex-col gap-1 border-b border-os-container py-3 last:border-b-0 last:pb-0">
-                <dt className="text-[13px] font-medium text-os-grey">{r.label}</dt>
-                <dd className={cn("text-sm leading-[22px] wrap-anywhere", r.value ? "text-foreground" : "text-os-grey")}>
-                  {r.value || "None yet"}
+              <div key={r.label} className="flex flex-col gap-1 border-b border-border py-3 last:border-b-0 last:pb-0">
+                <dt className="text-sm font-medium text-muted-foreground">{r.label}</dt>
+                <dd className={cn("text-sm leading-[22px] wrap-anywhere", r.value ? "text-foreground" : "text-muted-foreground")}>
+                  {r.value || <NoneYet inline />}
                 </dd>
               </div>
             ))}

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Select } from "~/components/ui/floating";
+import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import type { FormAssignment } from "../lib/form-assignments";
@@ -81,27 +82,26 @@ export function AssignFormModal({
           Recipients
           <p className="text-sm text-foreground">
             All mentorship pairs
-            <span className="text-os-grey">
+            <span className="text-muted-foreground">
               {" "}
               · {pairCount} {pairCount === 1 ? "pair" : "pairs"}
             </span>
           </p>
         </div>
         {duplicate && (
-          <p role="status" className="text-sm text-os-grey">
+          <p role="status" className="text-sm text-muted-foreground">
             This form is already assigned for week {week}.
           </p>
         )}
       </div>
       <ModalFooter onCancel={onClose} cancelDisabled={busy}>
-        <button
-          type="button"
-          className="os-btn-primary os-btn-primary--sm"
+        <Button
+          pending={busy}
           disabled={!canSubmit}
           onClick={() => fetcher.submit({ intent: "assign-form", termId, formId, week }, { method: "post" })}
         >
-          {busy ? "Assigning" : "Assign form"}
-        </button>
+          Assign form
+        </Button>
       </ModalFooter>
     </Modal>
   );

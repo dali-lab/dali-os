@@ -2,11 +2,15 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "~/components/ui/Avatar";
 import { useFetcher } from "react-router";
 import { ChevronDown } from "lucide-react";
+import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { TextArea } from "~/components/ui/TextArea";
-import { Popover, Select } from "~/components/ui/floating";
+import { Menu, Popover, Select } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
+import { StatusMark } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
+import { formatDateShort } from "~/lib/display";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import type { MemberWarningCase } from "../lib/warnings.server";
 import {
   WARNING_OUTCOMES,
@@ -24,25 +28,15 @@ type CaseFields = Pick<
 >;
 
 
-const OUTCOME_TONE: Record<WarningOutcome, string> = {
-  pending: "bg-os-amber/15 text-os-amber",
-  ok_to_reapp: "bg-os-green/15 text-os-green",
-  dropped: "bg-os-red/15 text-os-red",
-};
-
-const OUTCOME_DOT: Record<WarningOutcome, string> = {
-  pending: "bg-os-amber",
-  ok_to_reapp: "bg-os-green",
-  dropped: "bg-os-red",
+const OUTCOME_MARK: Record<WarningOutcome, StatusMeaning> = {
+  pending: "waiting",
+  ok_to_reapp: "done",
+  dropped: "stopped",
 };
 
 const outcomeLabel = (o: WarningOutcome) => WARNING_OUTCOMES.find((x) => x.value === o)!.label;
 
-const FIELD =
-  "flex w-full min-w-0 items-center justify-between gap-2 rounded-[10px] bg-os-card px-3 py-[7px] text-[13px] font-semibold leading-4 text-foreground transition-colors hover:bg-os-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40";
-
-const formatDate = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+const formatDate = (iso: string) => formatDateShort(iso, "UTC", { withYear: true });
 
 export function WarningCaseSection({ warnings, people }: { warnings: MemberWarningCase[]; people: Person[] }) {
   if (warnings.length === 0) return null;
@@ -96,65 +90,48 @@ function WarningCaseCard({ warning, people }: { warning: MemberWarningCase; peop
     resolved ? outcomeFor(warning.stage) : "pending",
   );
   return (
-    <article className="flex flex-col gap-4 rounded-[14px] bg-os-bg px-6 py-5">
+    <article className="flex flex-col gap-4 rounded-os-card bg-background px-6 py-5">
       <header className="flex items-start gap-3">
-        <span aria-hidden className={cn("relative top-2 size-2 shrink-0 rounded-sm", outcome === "pending" ? "bg-os-red" : "bg-os-muted")} />
         <h3 className="flex-1 text-lg font-bold leading-6 text-foreground">Warning</h3>
-        <Popover
+        <Menu
           align="right"
           ariaLabel="Warning status"
           trigger={
-            <button
-              type="button"
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full py-1.5 pl-3.5 pr-2.5 text-[13px] font-bold leading-4",
-                OUTCOME_TONE[outcome],
-              )}
-            >
+            <Button variant="secondary" size="sm" disabled={busy}>
+              <StatusMark meaning={OUTCOME_MARK[outcome]} />
               {outcomeLabel(outcome)}
-              <ChevronDown className="size-3.5" strokeWidth={2.4} aria-hidden />
-            </button>
+              <ChevronDown className="size-icon-sm" aria-hidden />
+            </Button>
           }
         >
-          {(close) => (
-            <div role="menu" aria-label="Warning status" className="flex min-w-[200px] flex-col gap-1 p-1">
-              {WARNING_OUTCOMES.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={outcome === o.value}
-                  disabled={busy}
-                  onClick={() => {
-                    setOutcome(o.value);
-                    post({ intent: "outcome", outcome: o.value });
-                    close();
-                  }}
-                  className={cn(
-                    "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-bold transition-colors",
-                    outcome === o.value ? OUTCOME_TONE[o.value] : "text-foreground hover:bg-os-card",
-                  )}
-                >
-                  <span aria-hidden className={cn("size-2 shrink-0 rounded-full", OUTCOME_DOT[o.value])} />
-                  {o.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </Popover>
+          {WARNING_OUTCOMES.map((o) => (
+            <Menu.Item
+              key={o.value}
+              label={o.label}
+              icon={<StatusMark meaning={OUTCOME_MARK[o.value]} />}
+              selected={outcome === o.value}
+              onSelect={() => {
+                setOutcome(o.value);
+                post({ intent: "outcome", outcome: o.value });
+              }}
+            >
+              {o.label}
+            </Menu.Item>
+          ))}
+        </Menu>
       </header>
 
       <div className="flex flex-col items-start gap-5 xl:flex-row xl:gap-6">
-        <div className="flex min-w-0 flex-1 flex-col gap-3.5 pl-5">
+        <div className="flex min-w-0 flex-1 flex-col gap-3.5">
           <p className={cn("whitespace-pre-wrap text-base leading-6 text-foreground", !warning.notes && "italic text-os-muted")}>
             {warning.notes || "No notes."}
           </p>
           <div className="flex flex-col gap-2">
-            <span className="text-[13px] leading-4 text-os-grey">
+            <span className="text-sm leading-4 text-muted-foreground">
               {[formatDate(warning.occurredOn), warning.termCode].filter(Boolean).join(" · ")}
             </span>
             {warning.submittedBy && (
-              <span className="flex items-center gap-2 text-[13px] leading-4 text-os-grey">
+              <span className="flex items-center gap-2 text-sm leading-4 text-muted-foreground">
                 <Avatar name={warning.submittedBy} size="xs" />
                 <span>
                   Submitted by <b className="font-bold text-foreground">{warning.submittedBy}</b>
@@ -170,7 +147,7 @@ function WarningCaseCard({ warning, people }: { warning: MemberWarningCase; peop
               options={[{ value: "", label: "Unassigned" }, ...people.map((p) => ({ value: p.id, label: p.name }))]}
               onChange={(v) => save({ investigatorId: v })}
               ariaLabel="Investigator"
-              buttonClassName={FIELD}
+              buttonClassName="w-full"
             />
           </FieldRow>
           <MeetingField
@@ -196,7 +173,7 @@ function WarningCaseCard({ warning, people }: { warning: MemberWarningCase; peop
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="w-[90px] shrink-0 text-[13px] leading-4 text-os-grey">{label}</span>
+      <span className="w-[90px] shrink-0 text-sm leading-4 text-muted-foreground">{label}</span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
@@ -225,23 +202,23 @@ function MeetingField({
         align="right"
         ariaLabel={`Meeting ${n}`}
         trigger={
-          <button type="button" className={FIELD}>
+          <Button variant="secondary" className="w-full min-w-0 justify-between">
             <span className={cn("truncate", !savedDate && "text-foreground")}>
               {savedDate ? formatDate(savedDate) : "Not scheduled"}
               {savedNotes ? " · Notes added" : ""}
             </span>
-            <ChevronDown className="size-3.5 shrink-0 text-os-grey" strokeWidth={2.4} aria-hidden />
-          </button>
+            <ChevronDown className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
+          </Button>
         }
       >
         {(close) => (
           <div className="flex w-[min(340px,calc(100vw-3rem))] flex-col gap-3 p-1">
             <div className="flex flex-col gap-1">
-              <span className="text-xs text-os-grey">Date</span>
+              <span className="text-xs text-muted-foreground">Date</span>
               <DateField mode="date" value={localDate} onChange={setLocalDate} ariaLabel={`Meeting ${n} date`} />
             </div>
             <div className="flex flex-col gap-1">
-              <label htmlFor={`${id}-notes`} className="text-xs text-os-grey">
+              <label htmlFor={`${id}-notes`} className="text-xs text-muted-foreground">
                 Notes
               </label>
               <TextArea
@@ -253,9 +230,9 @@ function MeetingField({
               />
             </div>
             <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                className="text-[12px] font-semibold text-os-grey hover:text-foreground"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   setLocalDate(savedDate);
                   setLocalNotes(savedNotes);
@@ -263,18 +240,18 @@ function MeetingField({
                 }}
               >
                 Cancel
-              </button>
-              <button
-                type="button"
-                className="os-btn-primary os-btn-primary--sm"
-                disabled={busy || !dirty}
+              </Button>
+              <Button
+                size="sm"
+                pending={busy}
+                disabled={!dirty}
                 onClick={() => {
                   onSave(localDate, localNotes);
                   close();
                 }}
               >
                 Save
-              </button>
+              </Button>
             </div>
           </div>
         )}

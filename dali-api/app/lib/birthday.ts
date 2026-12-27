@@ -55,7 +55,7 @@ export function formatBirthday(value: string | null | undefined): string | null 
   if (!value) return null;
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString(undefined, {
+  return d.toLocaleDateString("en-US", {
     timeZone: "UTC",
     month: "long",
     day: "numeric",

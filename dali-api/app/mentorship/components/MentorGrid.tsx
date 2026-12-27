@@ -10,6 +10,7 @@ import { useAnyNoteOpen } from "../lib/open-note";
 import { Popover, Select, Tooltip } from "~/components/ui/floating";
 import { isFormComplete, pairFormStatuses, type FormAssignment, type PairFormStatus } from "../lib/form-assignments";
 import { useOsChrome } from "~/components/os-chrome";
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { cn } from "~/lib/cn";
 import { VIBE_META, type Vibe } from "../lib/vibe";
 import type {
@@ -95,7 +96,7 @@ export function NotePreview({ noteId, week, vibe }: { noteId: string; week: numb
       ) : failed ? (
         <span className="text-os-muted">Couldn't load this note</span>
       ) : text === null ? (
-        <span className="text-os-muted">Loading…</span>
+        <SkeletonText lines={2} className="w-40" />
       ) : vibe ? null : (
         <span className="text-os-muted">Nothing written yet</span>
       )}
@@ -294,7 +295,7 @@ function MentorGroup({
 
   return (
     <section className={cn(panel, "flex flex-col px-5 py-3")}>
-      <div className="mb-3 flex items-center gap-2 border-b border-os-container/40 pb-3">
+      <div className="mb-3 flex items-center gap-2 border-b border-border/40 pb-3">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
@@ -329,7 +330,7 @@ function MentorGroup({
             {edit && (
               <div
                 role="row"
-                className="grid items-end gap-x-1 pt-1 text-[11px] font-medium text-muted-foreground"
+                className="grid items-end gap-x-1 pt-1 text-xs font-medium text-muted-foreground"
                 style={{ gridTemplateColumns: columns }}
               >
                 <span role="columnheader"><span className="sr-only">Mentee</span></span>
@@ -371,7 +372,7 @@ function MentorGroup({
                           onClick={() => onWarn({ id: row.menteeId, name: fullName(row.mentee) })}
                           className="shrink-0 rounded-full p-1.5 text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
                         >
-                          <Flag className="h-3.5 w-3.5" aria-hidden />
+                          <Flag className="size-icon-sm" aria-hidden />
                           <span className="sr-only">Submit a warning for {fullName(row.mentee)}</span>
                         </button>
                       </Tooltip>
@@ -478,10 +479,10 @@ function WeekFormMarker({
           aria-label={`Week ${cell.week}: ${statuses.length} assigned ${statuses.length === 1 ? "form" : "forms"}, ${allDone ? "all submitted" : "pending"}`}
           className={cn(
             "absolute -bottom-1 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-background",
-            allDone ? "border-[#9fe0a8] bg-[#9fe0a8]" : "border-border",
+            allDone ? "border-os-green bg-os-green" : "border-border",
           )}
         >
-          <FileText aria-hidden className={cn("h-2 w-2", allDone ? "text-black/60" : "text-muted-foreground")} />
+          <FileText aria-hidden className={cn("size-icon-sm p-px", allDone ? "text-background" : "text-muted-foreground")} />
         </button>
       }
     >
@@ -492,7 +493,7 @@ function WeekFormMarker({
           <span className="text-xs text-muted-foreground">{cell.state === "submitted" ? "Submitted" : "Not written"}</span>
         </div>
         {statuses.map((s) => (
-          <div key={s.id} className="flex flex-col gap-1 border-t border-os-container pt-2">
+          <div key={s.id} className="flex flex-col gap-1 border-t border-border pt-2">
             <span className="font-medium">{s.name}</span>
             <span className="flex justify-between text-xs text-muted-foreground">
               <span>{mentorName}</span>
@@ -651,7 +652,7 @@ export function GridCellView({
   const missing = cell.state === "missing";
   // A missed week is the grey outline; an upcoming one is fainter. Only the
   // mentor, who can start the note, sees an upcoming week as a dashed add slot.
-  const style = missing ? UNFILLED : "border border-border/60 text-muted-foreground/50";
+  const style = missing ? UNFILLED : "border border-border/60 text-os-muted";
 
   // A non-mentor viewer has nothing to open.
   if (!cell.canCreate) {
@@ -699,7 +700,7 @@ export function GridCellView({
         onClick={openNote}
         disabled={busy}
         aria-label={menteeName ? `Write ${menteeName}'s week ${cell.week} note` : `Write the week ${cell.week} note`}
-        className={cn("group hover:bg-muted/60", base, missing ? UNFILLED : "border border-dashed border-border text-muted-foreground/50")}
+        className={cn("group hover:bg-muted/60", base, missing ? UNFILLED : "border border-dashed border-border text-os-muted")}
       >
         <span aria-hidden className="group-hover:hidden">{num}</span>
         <Plus className="hidden size-icon-sm text-foreground group-hover:block" aria-hidden />

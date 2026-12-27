@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher, useLoaderData } from "react-router";
-import { Plus } from "lucide-react";
+import { ListChecks, Plus } from "lucide-react";
 import type { Route } from "./+types/mentorship.warnings";
 import { prisma } from "~/lib/db.server";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
+import { FilterBar, choiceFilter } from "~/components/FilterBar";
+import { PageTitle } from "~/components/PageTitle";
+import { Button } from "~/components/ui/Button";
 import { Avatar } from "~/components/ui/Avatar";
 import { DateField } from "~/components/ui/DateField";
 import { TextArea } from "~/components/ui/TextArea";
 import { Field } from "~/components/ui/modal-fields";
-import { Segmented } from "~/components/ui/Segmented";
-import { SearchInput } from "~/components/ui/SearchInput";
+import { Pill } from "~/components/ui/Pill";
 import { Combobox } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { useOsChrome, modalCardClass } from "~/components/os-chrome";
-import { cn } from "~/lib/cn";
+import { modalCardClass } from "~/components/os-chrome";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
+import { EMPTY_DISPLAY, formatDateShort } from "~/lib/display";
 import {
   WARNING_OUTCOMES,
   validateWarning,
@@ -157,32 +160,20 @@ const todayIso = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-const formatDate = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+const formatDate = (iso: string) => formatDateShort(iso, "UTC", { withYear: true });
 
 function StatusBadge({ status }: { status: WarningStatus }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium",
-        status === "open" ? "bg-os-accent/10 text-os-accent" : "bg-os-well text-os-grey",
-      )}
-    >
-      <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", status === "open" ? "bg-os-accent" : "bg-os-muted")} />
-      {status === "open" ? "Open" : "Resolved"}
-    </span>
-  );
+  return <Pill dot={status === "open" ? "waiting" : "done"}>{status === "open" ? "Open" : "Resolved"}</Pill>;
 }
 
 export default function MentorshipWarnings() {
   const { warnings, members } = useLoaderData<typeof loader>();
-  const { pageTitle, bodyText } = useOsChrome();
   const fetcher = useFetcher<ActionResult>();
   const toast = useToast();
   const dialog = useDialog();
   const handled = useRef<unknown>(null);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | WarningStatus>("all");
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 250 });
+  const [status, setStatus] = useSearchParamChoice("status", ["", "open", "resolved"] as const, "");
   const [panelState, setPanelState] = useState<{ mode: "create" } | { mode: "edit"; id: string } | null>(null);
 
   useEffect(() => {
@@ -196,45 +187,37 @@ export default function MentorshipWarnings() {
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return warnings.filter(
-      (w) => (filter === "all" || w.status === filter) && (!q || w.member.name.toLowerCase().includes(q)),
+      (w) => (!status || w.status === status) && (!q || w.member.name.toLowerCase().includes(q)),
     );
-  }, [warnings, query, filter]);
+  }, [warnings, query, status]);
 
   const active = panelState?.mode === "edit" ? warnings.find((w) => w.id === panelState.id) : undefined;
   const busy = fetcher.state !== "idle";
 
   return (
     <main className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className={pageTitle}>Warnings</h1>
-          <p className={bodyText}>Track and manage participation concerns across the lab.</p>
-        </div>
-        <button type="button" className="os-btn-primary os-btn-primary--sm" onClick={() => setPanelState({ mode: "create" })}>
-          <Plus className="h-4 w-4" aria-hidden /> Add warning
-        </button>
-      </header>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchInput
-          size="sm"
-          aria-label="Search members"
-          placeholder="Search members"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          containerClassName="w-full sm:w-64"
-        />
-        <Segmented
-          ariaLabel="Filter by status"
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: "all", label: "All" },
-            { value: "open", label: "Open" },
-            { value: "resolved", label: "Resolved" },
-          ]}
-        />
-      </div>
+      <PageTitle hidden>Warnings</PageTitle>
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search members" }}
+        columns={[
+          choiceFilter<WarningStatus>({
+            key: "status",
+            label: "Status",
+            icon: ListChecks,
+            value: status || null,
+            options: [
+              { value: "open", label: "Open" },
+              { value: "resolved", label: "Resolved" },
+            ],
+            onChange: (next) => setStatus(next ?? ""),
+          }),
+        ]}
+        end={
+          <Button onClick={() => setPanelState({ mode: "create" })}>
+            <Plus className="size-icon" aria-hidden /> Add warning
+          </Button>
+        }
+      />
 
       {shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">{warnings.length === 0 ? "No warnings recorded." : "No warnings match."}</p>
@@ -244,7 +227,7 @@ export default function MentorshipWarnings() {
             <li key={w.id}>
               <article
                 aria-label={`Warning for ${w.member.name}`}
-                className="flex h-full flex-col gap-4 rounded-os-card border border-os-container bg-os-bg p-5"
+                className="flex h-full flex-col gap-4 rounded-os-card border border-border bg-background p-5"
               >
                 <div className="flex items-center gap-3">
                   <Avatar name={w.member.name} photoUrl={w.member.photoUrl} size="md" />
@@ -254,15 +237,17 @@ export default function MentorshipWarnings() {
                   </div>
                 </div>
                 <dl className="grid grid-cols-[4rem_1fr] gap-y-2 text-sm">
-                  <dt className="text-os-grey">Date</dt>
+                  <dt className="text-muted-foreground">Date</dt>
                   <dd>{formatDate(w.occurredOn)}</dd>
-                  <dt className="text-os-grey">Notes</dt>
-                  <dd className="whitespace-pre-wrap">{w.notes || <span className="text-os-grey">None</span>}</dd>
+                  <dt className="text-muted-foreground">Notes</dt>
+                  <dd className="whitespace-pre-wrap">{w.notes || <span className="text-muted-foreground">{EMPTY_DISPLAY}</span>}</dd>
                 </dl>
                 <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    className="os-btn-ghost mr-auto text-os-red"
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    tone="danger"
+                    className="mr-auto"
                     disabled={busy}
                     onClick={async () => {
                       const ok = await dialog.confirm({
@@ -275,13 +260,13 @@ export default function MentorshipWarnings() {
                     }}
                   >
                     Delete
-                  </button>
-                  <button type="button" className="os-edit-btn" onClick={() => setPanelState({ mode: "edit", id: w.id })}>
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => setPanelState({ mode: "edit", id: w.id })}>
                     Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="os-btn-primary os-btn-primary--sm"
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     disabled={busy}
                     onClick={() =>
                       fetcher.submit(
@@ -291,7 +276,7 @@ export default function MentorshipWarnings() {
                     }
                   >
                     {w.status === "open" ? "Mark resolved" : "Reopen"}
-                  </button>
+                  </Button>
                 </div>
               </article>
             </li>
@@ -402,15 +387,15 @@ function WarningModal({
             <DateField mode="date" value={date} onChange={setDate} ariaLabel="Date" />
           </Field>
           {mode === "create" && (
-            <p className="text-sm text-os-grey">
+            <p className="text-sm text-muted-foreground">
               Status: <span className="font-medium text-foreground">Open</span>
             </p>
           )}
-          {error && <p role="alert" className="text-sm text-os-red">{error}</p>}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <ModalFooter onCancel={onClose} cancelDisabled={busy}>
-            <button type="submit" className="os-btn-primary os-btn-primary--sm" disabled={busy}>
-              {busy ? "Saving" : "Save warning"}
-            </button>
+            <Button type="submit" pending={busy}>
+              Save warning
+            </Button>
           </ModalFooter>
       </form>
     </Modal>

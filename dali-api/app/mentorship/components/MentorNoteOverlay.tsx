@@ -3,11 +3,13 @@ import { useFetcher } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
+import { Spinner } from "~/components/ui/Spinner";
 import { IconButton } from "~/components/ui/IconButton";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { AnchoredCard } from "~/components/ui/floating";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { cn } from "~/lib/cn";
+import { formatDateShort } from "~/lib/display";
 import { MentorNoteView, type MentorNoteData } from "./MentorNoteView";
 import { VIBES, VIBE_META } from "../lib/vibe";
 import { markNoteOpen } from "../lib/open-note";
@@ -102,20 +104,20 @@ export function MentorNoteOverlay({
     <div
       aria-busy={pending || undefined}
       className={cn(
-        "max-h-[60vh] overflow-y-auto os-scroll-fade overscroll-contain transition-opacity duration-150",
+        "max-h-[60vh] overflow-y-auto os-scroll-fade overscroll-contain transition-opacity duration-open ease-os",
         pending && "opacity-50",
       )}
     >
       {data ? (
         <MentorNoteView key={data.id} data={data} variant="overlay" onRated={onRated} />
       ) : error ? (
-        <p className="py-10 text-center text-sm text-os-grey" role="alert">
+        <p className="py-10 text-center text-sm text-muted-foreground" role="alert">
           {error === "forbidden" ? "You can't open this note." : "This note no longer exists."}
         </p>
       ) : (
         // The loaded note's shape (the vibe chips, wrapping as they will,
         // then a three-line editor), so nothing moves when it lands.
-        <div role="status" data-testid="note-loading" className="flex flex-col gap-4">
+        <div data-testid="note-loading" className="flex flex-col gap-4">
           <div className="relative flex min-h-8 flex-wrap items-center gap-1.5">
             {VIBES.map((v) => (
               <span key={v} aria-hidden data-testid="vibe-placeholder" className="invisible inline-flex h-8 items-center gap-1.5 rounded-os-item border px-2.5 text-sm">
@@ -123,7 +125,7 @@ export function MentorNoteOverlay({
                 {VIBE_META[v].label}
               </span>
             ))}
-            <p className="absolute inset-0 flex items-center text-sm text-os-muted">Loading notes…</p>
+            <span className="absolute inset-y-0 left-0 flex items-center"><Spinner label="Loading notes" /></span>
           </div>
           <div aria-hidden className="min-h-24" />
         </div>
@@ -149,7 +151,7 @@ export function MentorNoteOverlay({
             <h2 id={TITLE_ID} className="wrap-anywhere text-base font-semibold text-foreground">
               {title}
             </h2>
-            {week && <p className="mt-0.5 text-sm text-os-grey">{week}</p>}
+            {week && <p className="mt-0.5 text-sm text-muted-foreground">{week}</p>}
           </div>
           {/* One size for all three: the arrows and the close are the same button. */}
           <div className="flex shrink-0 items-center gap-0.5">
@@ -195,5 +197,5 @@ export function MentorNoteOverlay({
 }
 
 function weekOf(iso: string) {
-  return `Week of ${new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`;
+  return `Week of ${formatDateShort(iso, "UTC")}`;
 }

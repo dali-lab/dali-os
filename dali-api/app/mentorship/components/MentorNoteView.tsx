@@ -157,7 +157,7 @@ export function MentorNoteView({
                     aria-pressed={active}
                     className={cn(
                       VIBE_PILL_BASE,
-                      active ? VIBE_META[v].pill : "border-os-container text-os-grey hover:bg-os-hover hover:text-foreground",
+                      active ? VIBE_META[v].pill : "border-border text-muted-foreground hover:bg-os-hover hover:text-foreground",
                     )}
                   >
                     <Icon className={cn("size-4", active ? "" : VIBE_META[v].ink)} aria-hidden />
@@ -178,18 +178,14 @@ export function MentorNoteView({
               )}
             </span>
           )}
-          {statusText && <span className="text-xs text-os-grey">{statusText}</span>}
+          {statusText && <span className="text-xs text-muted-foreground">{statusText}</span>}
         </div>
         {data.canWarn && vibe === "Bad" && (
           // The same size and shape as the vibe pills above, on its own line under them.
-          <button
-            type="button"
-            onClick={() => setWarnOpen(true)}
-            className="inline-flex h-8 w-fit items-center gap-1.5 rounded-os-item border border-os-container px-2.5 text-sm text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
-          >
-            <Flag className="size-4" aria-hidden />
+          <Button variant="secondary" className="w-fit" onClick={() => setWarnOpen(true)}>
+            <Flag className="size-icon" aria-hidden />
             Submit a warning
-          </button>
+          </Button>
         )}
         {editor}
       </div>

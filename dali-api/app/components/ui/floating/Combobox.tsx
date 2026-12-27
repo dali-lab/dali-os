@@ -247,7 +247,7 @@ export function Combobox<T extends string = string>({
           }}
           className={cn("-my-2 flex shrink-0 cursor-pointer items-center self-stretch pr-3 pl-1", disabled && "cursor-not-allowed")}
         >
-          <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", open && "rotate-180")} />
+          <ChevronDown className={cn("size-icon-sm text-muted-foreground transition-transform", open && "rotate-180")} />
         </span>
       </div>
       {open && (

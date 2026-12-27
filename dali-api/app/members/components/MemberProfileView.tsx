@@ -27,7 +27,7 @@ import { PageTabRow } from "~/components/os-page";
 import { useTabHref } from "~/hooks/useTabHref";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDateShort } from "~/lib/display";
-import { birthdayInputValue } from "~/lib/birthday";
+import { birthdayInputValue, formatBirthday } from "~/lib/birthday";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { BasedInField } from "./BasedInField";
@@ -65,7 +65,7 @@ import {
   type WorkExperienceItem,
 } from "~/members/lib/work-experience";
 import type { Level } from "~/admin/lib/eligibility";
-import { APPLICATION_TZ, formatZoneLabel, formatZoneShort } from "~/lib/timezone";
+import { APPLICATION_TZ, formatZoneLabel, formatZoneShort, zoneAbbreviation } from "~/lib/timezone";
 import type {
   ProfileMember,
   ProfilePageData,
@@ -323,9 +323,9 @@ export function MemberProfileView({
             {isSelf && pendingReviews > 0 && (
               <Link
                 to="/hiring?view=reviews"
-                className={cn("flex items-center gap-2 rounded-os-card bg-os-card px-5 py-3 text-sm text-foreground hover:bg-os-card-hover", CARD_PRESSABLE)}
+                className={cn("flex items-center gap-2 rounded-os-card bg-card px-5 py-3 text-sm text-foreground hover:bg-os-card-hover", CARD_PRESSABLE)}
               >
-                <MessageSquare className="size-4 text-os-grey" aria-hidden />
+                <MessageSquare className="size-icon text-muted-foreground" aria-hidden />
                 {`${pendingReviews} review${pendingReviews === 1 ? "" : "s"} in progress`}
               </Link>
             )}
@@ -583,7 +583,7 @@ export function AboutEditor({ member, onClose }: { member: ProfileMember; onClos
           {/* Where the card's "Show more" sits; here it is simply open. */}
           <p className="flex items-center gap-1 self-start text-sm font-medium text-os-id-ink">
             More about you
-            <ChevronDown aria-hidden className="size-4 rotate-180" />
+            <ChevronDown aria-hidden className="size-icon rotate-180" />
           </p>
           <div className="flex flex-col gap-3">{MORE_ROWS.map(row)}</div>
         </div>
@@ -666,7 +666,7 @@ export function DomainsCard({
       <div className="flex flex-col px-5 pb-5">
         {roleLabels.length === 0 && eligibilities.length === 0 && !adding && <NoneYet />}
         {roleLabels.map((r) => (
-          <p key={r} className="border-b border-os-container py-3 text-sm font-medium text-foreground last:border-b-0">
+          <p key={r} className="border-b border-border py-3 text-sm font-medium text-foreground last:border-b-0">
             {r}
           </p>
         ))}
@@ -760,15 +760,15 @@ export function WorkExperienceCard({
         {experiences.map((w) => {
           const place = [w.location, workModeLabel(w.workMode)].filter(Boolean).join(" · ");
           return (
-            <li key={w.id} className="flex flex-col gap-2 border-b border-os-container py-4 first:pt-1 last:border-0 last:pb-0">
+            <li key={w.id} className="flex flex-col gap-2 border-b border-border py-4 first:pt-1 last:border-0 last:pb-0">
               <div className="flex items-start gap-3">
                 {/* Role and dates share the first line, company and place the second. */}
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
                   <div className="flex flex-col @xs:flex-row @xs:items-baseline @xs:justify-between @xs:gap-4">
                     <p className="min-w-0 text-sm font-medium text-foreground">{w.position}</p>
-                    <p className="shrink-0 text-sm text-os-grey tabular-nums">{formatMonthRange(w.startMonth, w.endMonth)}</p>
+                    <p className="shrink-0 text-sm text-muted-foreground tabular-nums">{formatMonthRange(w.startMonth, w.endMonth)}</p>
                   </div>
-                  <div className="flex flex-col text-sm text-os-grey @xs:flex-row @xs:items-baseline @xs:justify-between @xs:gap-4">
+                  <div className="flex flex-col text-sm text-muted-foreground @xs:flex-row @xs:items-baseline @xs:justify-between @xs:gap-4">
                     <p className="min-w-0">{w.company}</p>
                     {place && <p className="@xs:max-w-[55%] @xs:text-right">{place}</p>}
                   </div>
@@ -779,7 +779,7 @@ export function WorkExperienceCard({
                     ariaLabel={`${w.position} actions`}
                     trigger={
                       <button type="button" aria-label={`Change ${w.position}`} className={iconButtonClass("sm", cn(ICON_TAP_AREA, "-my-1"))}>
-                        <MoreHorizontal className="size-4" aria-hidden />
+                        <MoreHorizontal className="size-icon" aria-hidden />
                       </button>
                     }
                   >
@@ -826,7 +826,7 @@ const CARD_PILL_CLASS = cn(
   TAP_AREA,
 );
 
-const RESUME_ACTION_CLASS = "font-semibold text-os-grey hover:text-foreground transition-colors";
+const RESUME_ACTION_CLASS = "font-semibold text-muted-foreground hover:text-foreground transition-colors";
 
 function ResumeLine({
   memberId,
@@ -878,9 +878,9 @@ function ResumeLine({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 pb-3 text-[13px] text-os-grey">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 pb-3 text-sm text-muted-foreground">
       <span className="flex min-w-0 flex-1 basis-40 items-center gap-2">
-        <FileText className="h-4 w-4 shrink-0" aria-hidden />
+        <FileText className="size-icon shrink-0" aria-hidden />
         <span className="min-w-0 truncate text-foreground" title={resume.fileName}>{resume.fileName}</span>
       </span>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -1023,13 +1023,13 @@ export function WalletPassRow({
   const LINK = cn("font-semibold underline underline-offset-2 hover:opacity-80 disabled:opacity-50", TAP_AREA);
   // Reset sits in the card's ink, not red: on the blue card red read at 2.3:1
   // and was the loudest thing there. The confirm dialog carries the warning.
-  const QUIET_LINK = cn("font-medium underline underline-offset-2 hover:opacity-80 disabled:opacity-50", TAP_AREA);
+  const CARD_BUTTON = cn("h-auto bg-transparent p-0 text-os-id-ink underline underline-offset-2 hover:bg-transparent hover:text-os-id-ink hover:opacity-80", TAP_AREA);
 
   return (
     <div className="flex flex-col gap-1">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-[18px] text-os-id-ink">
         <span className="flex items-center gap-2.5">
-          <Wallet className="size-[18px] shrink-0" aria-hidden />
+          <Wallet className="size-icon shrink-0" aria-hidden />
           Check-in pass
         </span>
         {isSelf && wallet?.apple && (
@@ -1038,9 +1038,9 @@ export function WalletPassRow({
           </a>
         )}
         {isSelf && wallet?.google && (
-          <button type="button" onClick={() => void addToGoogle()} disabled={googleBusy} className={LINK}>
-            {googleBusy ? "Opening…" : "Google Wallet"}
-          </button>
+          <Button variant="ghost" size="sm" pending={googleBusy} onClick={() => void addToGoogle()} className={cn(CARD_BUTTON, "font-semibold")}>
+            Google Wallet
+          </Button>
         )}
         {canRevoke && (
           <revokeFetcher.Form
@@ -1051,22 +1051,22 @@ export function WalletPassRow({
                     title: "Reset your wallet pass?",
                     description:
                       "Your current pass stops working until you re-add it. Anyone holding a copy of the old one can't check in with it.",
-                    confirmLabel: "Reset pass",
+                    confirmLabel: "Reset",
                     tone: "destructive",
                   }
                 : {
                     title: "Revoke this member's wallet pass?",
                     description:
                       "Their current pass stops working immediately. They can add a new one from their own settings.",
-                    confirmLabel: "Revoke pass",
+                    confirmLabel: "Revoke",
                     tone: "destructive",
                   },
             )}
           >
             <input type="hidden" name="intent" value="revoke-wallet-pass" />
-            <button type="submit" disabled={revoking} className={QUIET_LINK}>
-              {revoking ? (isSelf ? "Resetting…" : "Revoking…") : isSelf ? "Reset" : "Revoke"}
-            </button>
+            <Button type="submit" variant="ghost" size="sm" pending={revoking} className={cn(CARD_BUTTON, "font-medium")}>
+              {isSelf ? "Reset" : "Revoke"}
+            </Button>
           </revokeFetcher.Form>
         )}
       </div>
@@ -1137,8 +1137,9 @@ function ProfileLevelEditor({
             disabled: reason !== null,
           };
         })}
+        bare
         buttonClassName={cn(
-          "inline-flex items-center gap-1 rounded-md bg-os-well px-2 py-1 text-xs font-medium leading-4 text-foreground transition-colors hover:bg-os-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40",
+          "inline-flex items-center gap-1 rounded-md bg-os-well px-2 py-1 text-xs font-medium leading-4 text-foreground transition-colors hover:bg-os-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           TOUCH_TARGET,
         )}
       />
@@ -1199,7 +1200,7 @@ export function EligibilityRow({
   const levelName = (level: Level) => LEVEL_LADDER.find((l) => l.level === level)?.name;
   const busy = setFetcher.state !== "idle" || removeFetcher.state !== "idle";
   return (
-    <div className="flex flex-col gap-2.5 border-b border-os-container py-3 last:border-b-0">
+    <div className="flex flex-col gap-2.5 border-b border-border py-3 last:border-b-0">
       {next && viewing && (
         <LevelUpModal
           memberName={memberName}
@@ -1219,7 +1220,7 @@ export function EligibilityRow({
       <div className="flex min-h-7 items-center gap-2">
         <span className="min-w-0 flex-1 text-sm font-semibold text-foreground">
           {domain}
-          {rank === 0 && <span className="font-normal text-os-grey"> · {eligibility.level}</span>}
+          {rank === 0 && <span className="font-normal text-muted-foreground"> · {eligibility.level}</span>}
         </span>
         {canManage && !isSelf && (
           <Menu
@@ -1227,7 +1228,7 @@ export function EligibilityRow({
             ariaLabel={`${domain} role`}
             trigger={
               <button type="button" aria-label={`Change ${domain} role`} disabled={busy} className={iconButtonClass("sm", ICON_TAP_AREA)}>
-                <MoreHorizontal className="size-4" aria-hidden />
+                <MoreHorizontal className="size-icon" aria-hidden />
               </button>
             }
           >
@@ -1245,7 +1246,7 @@ export function EligibilityRow({
             key={l.level}
             className={cn(
               "h-1.5 flex-1 rounded-full",
-              i < rank ? "bg-os-accent" : next?.level === l.level ? "bg-os-amber/60" : "bg-os-container",
+              i < rank ? "bg-os-accent" : next?.level === l.level ? "bg-os-amber/60" : "bg-muted",
             )}
           />
         ))}
@@ -1262,7 +1263,7 @@ export function EligibilityRow({
           ) : (
             <span
               key={l.level}
-              className={l.level === eligibility.level ? "font-semibold text-foreground" : "text-os-grey"}
+              className={l.level === eligibility.level ? "font-semibold text-foreground" : "text-muted-foreground"}
             >
               {l.level} {l.name}
             </span>
@@ -1294,7 +1295,7 @@ function LevelUpModal({
   onClose: () => void;
   onSet: (level: Level) => void;
 }) {
-  const submitted = new Date(request.submittedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const submitted = formatDateShort(request.submittedAt, useUserTimeZone());
   return (
     <Modal open onClose={onClose} labelledBy="level-up-title" containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId="level-up-title" title="Level-up request" onClose={onClose} />
@@ -1303,18 +1304,18 @@ function LevelUpModal({
           <Avatar name={memberName} size="md" photoUrl={null} />
           <div className="flex flex-col">
             <span className="text-base font-semibold text-foreground">{memberName}</span>
-            <span className="text-[13px] text-os-grey">{submitted}</span>
+            <span className="text-sm text-muted-foreground">{submitted}</span>
           </div>
         </div>
         <div className="flex items-center gap-3 rounded-os-item bg-os-well px-3.5 py-3 text-sm">
-          <span className="text-os-grey">{from.level} {from.name}</span>
-          <ArrowRight className="size-4 text-foreground" aria-hidden />
+          <span className="text-muted-foreground">{from.level} {from.name}</span>
+          <ArrowRight className="size-icon text-foreground" aria-hidden />
           <span className="font-semibold text-foreground">{to.level} {to.name}</span>
         </div>
         <dl className="flex flex-col">
           {request.answers.map((a, i) => (
-            <div key={i} className="flex flex-col gap-1 border-b border-os-container py-3 last:border-b-0">
-              <dt className="text-[13px] font-medium text-os-grey">{a.label}</dt>
+            <div key={i} className="flex flex-col gap-1 border-b border-border py-3 last:border-b-0">
+              <dt className="text-sm font-medium text-muted-foreground">{a.label}</dt>
               <dd className={cn("text-sm leading-[22px]", a.value ? "text-foreground" : "text-os-muted")}>
                 {a.value || "No answer"}
               </dd>
@@ -1464,7 +1465,7 @@ export function EmailListEdit({
         <div key={email} className="flex min-h-9 items-center gap-2 pl-2 text-sm leading-[18px] text-os-id-ink/70">
           <span className="truncate">{email}</span>
           <span className="ml-auto flex shrink-0 items-center gap-2">
-            <Lock aria-label="Verified, can't be changed" role="img" className="size-3.5 opacity-70" />
+            <Lock aria-label="Verified, can't be changed" role="img" className="size-icon-sm opacity-70" />
             {primaryRadio(i, email)}
           </span>
         </div>
@@ -1513,18 +1514,6 @@ const ZONE_ALIASES: Record<string, string> = {
   "Asia/Shanghai": "Beijing",
 };
 
-function zoneAbbreviation(zone: string): string {
-  try {
-    return (
-      new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "short" })
-        .formatToParts(new Date())
-        .find((p) => p.type === "timeZoneName")?.value ?? ""
-    );
-  } catch {
-    return "";
-  }
-}
-
 /** A zone labelled the way the ID card shows it, findable by its id, its
  *  abbreviation and the city's other name. */
 export function timeZoneOption(zone: string) {
@@ -1567,16 +1556,4 @@ export function TimeZoneField({
       />
     </>
   );
-}
-
-function formatBirthday(value: string | null): string | null {
-  if (!value) return null;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString("en-US", {
-    timeZone: "UTC",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
 }

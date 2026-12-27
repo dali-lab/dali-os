@@ -54,7 +54,7 @@ export function BasedInField({ value, variant = "based-in" }: { value: BasedInVa
 
   // With a place set, the list opens on a "No location" row, so clearing is a pick, not a button.
   const clearOption: SelectOption<string>[] = text
-    ? [{ value: CLEAR, label: "No location", icon: <MapPin className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden /> }]
+    ? [{ value: CLEAR, label: "No location", icon: <MapPin className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden /> }]
     : [];
   const options: SelectOption<string>[] = [...clearOption, ...places.map((p) => ({
     value: `${CITY_PREFIX}${p.geonameId}`,

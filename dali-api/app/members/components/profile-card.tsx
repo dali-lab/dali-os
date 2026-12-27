@@ -2,11 +2,12 @@ import type { ReactNode } from "react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 
-export const PROFILE_CARD = "overflow-hidden rounded-os-card bg-os-card";
+export const PROFILE_CARD = "overflow-hidden rounded-os-card bg-card";
 
 /** The one line a profile card shows when it has nothing in it. */
-export function NoneYet() {
-  return <p className="py-2 text-sm text-os-grey">None yet</p>;
+export function NoneYet({ inline = false }: { inline?: boolean }) {
+  if (inline) return <span className="text-muted-foreground">None yet</span>;
+  return <p className="py-2 text-sm text-muted-foreground">None yet</p>;
 }
 
 export function CardHeader({ title, trailing }: { title: string; trailing?: ReactNode }) {

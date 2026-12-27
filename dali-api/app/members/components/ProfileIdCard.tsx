@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { ChevronDown, Pencil } from "lucide-react";
+import { StatusMark } from "~/components/ui/Pill";
 import { ProfilePhotoAvatar } from "~/components/ProfilePhotoAvatar";
+import { PageTitle } from "~/components/PageTitle";
 import { cn } from "~/lib/cn";
+import { formatTimeOnly } from "~/lib/display";
 import { formatZoneShort } from "~/lib/timezone";
 import type { ProfileMember, ProfilePageData } from "~/members/lib/profile-page.server";
 import { structuredPlace } from "./BasedInField";
 import { MAIN_ROWS, ROW, ROW_ICON, ROW_LABEL, RowIcon, type RowField } from "./profile-rows";
 
 export const ID_CARD_PRESSABLE =
-  "outline-none transition-[opacity,scale,background-color] duration-150 ease-out motion-safe:active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-id-ink focus-visible:ring-offset-2 focus-visible:ring-offset-os-id-card";
+  "outline-none transition-[opacity,scale,background-color] duration-press ease-os motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-os-id-ink focus-visible:ring-offset-2 focus-visible:ring-offset-os-id-card";
 
-const CHIP = "inline-flex items-center rounded-md bg-os-id-chip/80 px-2.5 py-1 text-[13px] font-medium leading-4 text-os-id-chip-ink";
+const CHIP = "inline-flex items-center rounded-md bg-os-id-chip/80 px-2.5 py-1 text-sm font-medium leading-4 text-os-id-chip-ink";
 
 export function idCardChips({
   member,
@@ -49,25 +52,25 @@ export function idCardLinks(member: ProfileMember) {
       key: "github",
       label: "GitHub",
       href: member.githubUsername ? `https://github.com/${member.githubUsername}` : null,
-      icon: <ROW_ICON.githubUsername className="size-[18px] stroke-[1.5]" aria-hidden />,
+      icon: <ROW_ICON.githubUsername className="size-icon" aria-hidden />,
     },
     {
       key: "linkedin",
       label: "LinkedIn",
       href: member.linkedinUrl,
-      icon: <ROW_ICON.linkedinUrl className="size-[18px] stroke-[1.5]" aria-hidden />,
+      icon: <ROW_ICON.linkedinUrl className="size-icon" aria-hidden />,
     },
     {
       key: "site",
       label: "Personal site",
       href: member.personalSite,
-      icon: <ROW_ICON.personalSite className="size-[18px] stroke-[1.5]" aria-hidden />,
+      icon: <ROW_ICON.personalSite className="size-icon" aria-hidden />,
     },
     {
       key: "phone",
       label: "Phone",
       href: member.phoneNumber ? `tel:${member.phoneNumber}` : null,
-      icon: <ROW_ICON.phoneNumber className="size-[18px] stroke-[1.5]" aria-hidden />,
+      icon: <ROW_ICON.phoneNumber className="size-icon" aria-hidden />,
     },
   ];
   return links.filter((l): l is typeof l & { href: string } => Boolean(l.href));
@@ -78,7 +81,7 @@ function useLocalTime(timeZone: string | null): string | null {
   useEffect(() => {
     if (!timeZone) return;
     const fmt = () =>
-      new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone }).format(new Date());
+      formatTimeOnly(new Date(), timeZone);
     setNow(fmt());
     const id = window.setInterval(() => setNow(fmt()), 30_000);
     return () => window.clearInterval(id);
@@ -233,21 +236,21 @@ export function ProfileIdCard({
             // Editing shows only what can change: the photo, pronouns and handle.
             // The name and "Active …" can't be edited here, so they step aside.
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <h1 className="sr-only">{name}</h1>
+              <PageTitle hidden>{name}</PageTitle>
               {sublineEditor}
             </div>
           ) : (
             <div className="flex min-w-0 flex-col gap-0.5">
-              <h1 className="wrap-anywhere hyphens-auto text-[26px] font-semibold leading-[30px] tracking-tight 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
+              <PageTitle className="wrap-anywhere hyphens-auto font-semibold tracking-tight text-os-id-ink 2xl:text-3xl 2xl:leading-[34px]">{name}</PageTitle>
               {subline ? (
-                <p className="wrap-anywhere text-[13px] font-medium leading-[18px]">{subline}</p>
+                <p className="wrap-anywhere text-sm font-medium leading-[18px]">{subline}</p>
               ) : (
                 canEdit &&
                 onEditProfile && (
                   <button
                     type="button"
                     onClick={onEditProfile}
-                    className={cn("self-start rounded-os-item text-left text-[13px] font-medium leading-[18px] text-os-id-sub hover:text-os-id-ink", ID_CARD_PRESSABLE)}
+                    className={cn("self-start rounded-os-item text-left text-sm font-medium leading-[18px] text-os-id-sub hover:text-os-id-ink", ID_CARD_PRESSABLE)}
                   >
                     Add pronouns and handle
                   </button>
@@ -255,7 +258,7 @@ export function ProfileIdCard({
               )}
               {presenceLabel ? (
                 <p className="flex items-center gap-1.5 text-xs leading-4 text-os-id-sub">
-                  {presenceState === "active" && <span aria-hidden className="size-1.5 rounded-full bg-os-green" />}
+                  {presenceState === "active" && <StatusMark meaning="done" className="h-1.5 w-1.5" />}
                   {presenceLabel}
                 </p>
               ) : (
@@ -277,7 +280,7 @@ export function ProfileIdCard({
         tabIndex={bodyOverflows ? 0 : undefined}
         role={bodyOverflows ? "region" : undefined}
         aria-label={bodyOverflows ? "Profile details" : undefined}
-        className="flex flex-col gap-4 rounded-os-item outline-none focus-visible:ring-2 focus-visible:ring-[var(--os-accent-ink)] lg:-mx-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-2 lg:os-scroll-fade no-scrollbar overscroll-contain"
+        className="flex flex-col gap-4 rounded-os-item outline-none focus-visible:ring-2 focus-visible:ring-ring lg:-mx-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-2 lg:os-scroll-fade no-scrollbar overscroll-contain"
       >
         {editor ? (
           editor
@@ -302,7 +305,7 @@ export function ProfileIdCard({
               className={cn("flex items-center gap-1 self-start rounded-os-item text-sm font-medium text-os-id-ink hover:opacity-80", ID_CARD_PRESSABLE)}
             >
               {moreOpen ? "Show less" : "Show more"}
-              <ChevronDown aria-hidden className={cn("size-4 transition-transform", moreOpen && "rotate-180")} />
+              <ChevronDown aria-hidden className={cn("size-icon transition-transform", moreOpen && "rotate-180")} />
             </button>
             {moreOpen && (
               <ul className="flex flex-col gap-3">
@@ -367,7 +370,7 @@ export function ProfileIdCard({
                 aria-label={isSelf ? "Edit your profile" : `Edit ${member.firstName}'s profile`}
                 className={cn("flex w-full items-center justify-center gap-2 @xl:max-lg:flex-1 rounded-os-item bg-os-id-chip/80 px-4 py-2.5 text-sm font-semibold text-os-id-chip-ink hover:bg-os-id-chip", ID_CARD_PRESSABLE)}
               >
-                <Pencil className="size-4" aria-hidden />
+                <Pencil className="size-icon" aria-hidden />
                 Edit
               </button>
             )}

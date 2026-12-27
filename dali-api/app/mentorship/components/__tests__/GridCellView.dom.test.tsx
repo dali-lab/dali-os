@@ -102,11 +102,11 @@ describe("GridCellView", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows a note preview's states as one plain muted line, not italic", () => {
+  it("shows a loading note preview as grey lines", () => {
     vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(() => {})));
     act(() => root.render(createElement(NotePreview, { noteId: "loading-1", week: 2 })));
-    const line = [...container.querySelectorAll("span")].find((s) => s.textContent === "Loading…")!;
-    expect(line.className).toBe("text-os-muted");
+    expect(container.querySelector('[role="status"]')!.getAttribute("aria-label")).toBe("Loading");
+    expect(container.textContent).toBe("Week 2");
     expect(container.querySelector("span")!.className).toBe("text-xs text-muted-foreground");
     vi.unstubAllGlobals();
   });

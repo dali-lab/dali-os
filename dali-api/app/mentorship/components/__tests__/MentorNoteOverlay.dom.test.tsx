@@ -46,8 +46,8 @@ const note = {
 describe("MentorNoteOverlay", () => {
   it("loads in the loaded note's shape, a vibe row over a three-line editor", async () => {
     await mount({}, () => new Promise(() => {}));
-    const status = document.body.querySelector('[role="status"]')!;
-    expect(status.textContent).toContain("Loading notes");
+    const status = document.body.querySelector('[data-testid="note-loading"]')!;
+    expect(status.querySelector('[role="status"]')!.textContent).toBe("Loading notes");
     expect(status.querySelector(".min-h-8")).not.toBeNull();
     expect(status.querySelector(".min-h-24")).not.toBeNull();
     const chips = [...status.querySelectorAll('[data-testid="vibe-placeholder"]')];

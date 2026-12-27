@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
+import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { TextArea } from "~/components/ui/TextArea";
 import { Field } from "~/components/ui/modal-fields";
@@ -75,9 +76,9 @@ export function SubmitWarningModal({
         </Field>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <ModalFooter onCancel={onClose} cancelDisabled={busy}>
-          <button type="submit" className="os-btn-primary os-btn-primary--sm" disabled={busy}>
-            {busy ? "Submitting…" : "Submit warning"}
-          </button>
+          <Button type="submit" pending={busy}>
+            Submit warning
+          </Button>
         </ModalFooter>
       </form>
     </Modal>

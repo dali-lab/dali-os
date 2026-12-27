@@ -88,7 +88,7 @@ const MEDAL: Record<
     ring: "ring-border",
     fill: "bg-muted",
     ink: "text-foreground",
-    shape: "rounded-sm [clip-path:polygon(0%_0%,78%_0%,100%_22%,100%_100%,0%_100%)]",
+    shape: "rounded-md [clip-path:polygon(0%_0%,78%_0%,100%_22%,100%_100%,0%_100%)]",
   },
 };
 
@@ -127,7 +127,7 @@ export function AchievementsBlock({
   const { sectionTitle } = useOsChrome();
   if (shown.length === 0) return null;
   return (
-    <section className="flex flex-col gap-3 rounded-os-card bg-os-card p-5">
+    <section className="flex flex-col gap-3 rounded-os-card bg-card p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className={sectionTitle}>Achievements</h2>
         {(overflows || expanded) && (
@@ -157,7 +157,7 @@ export function AchievementsBlock({
                 {a.earned ? <Medal achievementKey={a.key} /> : <LockedMedal />}
               </span>
             </Tooltip>
-            <span className={`text-center text-[11px] font-medium leading-tight ${a.earned ? "text-foreground" : "text-os-muted"}`}>
+            <span className={`text-center text-xs font-medium leading-tight ${a.earned ? "text-foreground" : "text-os-muted"}`}>
               {a.title}
             </span>
           </li>
@@ -173,7 +173,7 @@ function LockedMedal() {
       aria-hidden
       className="flex h-11 w-11 items-center justify-center rounded-os-item bg-os-well"
     >
-      <Lock className="h-4 w-4 text-os-muted" />
+      <Lock className="size-icon text-os-muted" />
     </span>
   );
 }

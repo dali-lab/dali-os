@@ -505,7 +505,6 @@ export const RULES = {
       has(e.cls, "bg-(?:os-green|os-amber|os-red|destructive|os-dot-\\w+)") && !/animate-pulse/.test(e.cls)),
     except: {
       "members/components/CommunityColumn.tsx": "who has been online",
-      "members/components/MemberProfileView.tsx": "who is online",
       "components/ui/": "the shared parts themselves",
       "components/meeting-recorder/": "the red light of a recording",
       "components/meeting/MeetingStrip.tsx": "the red light of a recording",

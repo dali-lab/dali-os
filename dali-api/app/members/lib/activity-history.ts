@@ -1,6 +1,6 @@
 export type HistoryEvent = {
   key: string;
-  /** ISO date, or null when only the term is known. */
+  /** A moment, or a bare YYYY-MM-DD day; null when only the term is known. */
   date: string | null;
   verb: string;
   title: string;
