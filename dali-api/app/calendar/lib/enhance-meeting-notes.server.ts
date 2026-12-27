@@ -17,6 +17,7 @@
 //
 // NEVER log the transcript, the note's text, or the model's raw response.
 
+import { BEFORE_ENHANCE_LABEL } from "~/collab/version-labels";
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { checkRateLimit } from "~/lib/rate-limit";
@@ -136,7 +137,7 @@ export async function enhanceMeetingNotes(ctx: EnhanceCtx, input: EnhanceInput) 
     throw new HttpError(409, "Keep or revert the current changes first");
   }
 
-  await forceSnapshot(server, rec.documentName, "Before enhance", [callerId]);
+  await forceSnapshot(server, rec.documentName, BEFORE_ENHANCE_LABEL, [callerId]);
 
   const current = enhanceSnapshotDocBlocks(liveBlocks);
   const untouchedTemplate = isUntouchedTemplate(
