@@ -63,6 +63,7 @@ const data: OnboardingView = {
 
 let container: HTMLDivElement;
 let root: Root;
+const mounted: { root: Root; container: HTMLDivElement }[] = [];
 const posts: Record<string, string>[] = [];
 let router: ReturnType<typeof createMemoryRouter>;
 
@@ -89,6 +90,7 @@ function mount(view: OnboardingView, reply: Reply = { ok: true }) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
+  mounted.push({ root, container });
   act(() => root.render(createElement(RouterProvider, { router })));
 }
 
@@ -97,8 +99,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
+  for (const m of mounted.splice(0)) {
+    act(() => m.root.unmount());
+    m.container.remove();
+  }
 });
 
 const button = (label: string) =>
