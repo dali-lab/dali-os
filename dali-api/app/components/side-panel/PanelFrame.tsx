@@ -152,13 +152,31 @@ function PanelFrameInner({
       const rowWidth = asideRef.current?.parentElement?.clientWidth ?? viewport;
       if (share) setWidth(clampPanelWidth(share * viewport, viewport));
       else setWidth(record ? clampPanelWidth(RECORD_PANEL_WIDTH, viewport) : defaultPanelWidth(viewport, rowWidth));
-      const rect = document.querySelector("[data-page-bar]")?.getBoundingClientRect();
-      if (rect && rect.height > 0) setBar({ top: Math.max(0, Math.round(rect.top)), height: Math.round(rect.height) });
     };
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, [shareKey, record]);
+
+  useLayoutEffect(() => {
+    const alignToPageBar = () => {
+      const rect = document.querySelector("[data-page-bar]")?.getBoundingClientRect();
+      if (!rect || rect.height <= 0) return;
+      const top = Math.max(0, Math.round(rect.top));
+      const height = Math.round(rect.height);
+      setBar((prev) => (prev.top === top && prev.height === height ? prev : { top, height }));
+    };
+    alignToPageBar();
+    // Opening the panel shortens the page, so the bar can still be moving when it is first measured.
+    const settled = requestAnimationFrame(alignToPageBar);
+    window.addEventListener("scroll", alignToPageBar, { passive: true });
+    window.addEventListener("resize", alignToPageBar);
+    return () => {
+      cancelAnimationFrame(settled);
+      window.removeEventListener("scroll", alignToPageBar);
+      window.removeEventListener("resize", alignToPageBar);
+    };
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;

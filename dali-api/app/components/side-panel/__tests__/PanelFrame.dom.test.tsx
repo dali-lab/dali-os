@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -94,6 +94,7 @@ describe("PanelFrame sizing", () => {
     vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb));
     vi.stubGlobal("cancelAnimationFrame", vi.fn());
     mount();
+    frames.length = 0;
     const root = document.documentElement;
     const setProperty = vi.spyOn(root.style, "setProperty");
     const attrChanges: string[] = [];
@@ -173,6 +174,46 @@ describe("PanelFrame header", () => {
     expect(header.className).toContain("border-b");
     expect(aside.style.getPropertyValue("--panel-top")).toBe("40px");
     bar.remove();
+  });
+
+  describe("when the page bar was measured mid-scroll", () => {
+    let bar: HTMLElement;
+    let top: number;
+    const panelTop = () => container.querySelector<HTMLElement>("aside")!.style.getPropertyValue("--panel-top");
+
+    beforeEach(() => {
+      top = 176;
+      bar = document.createElement("div");
+      bar.setAttribute("data-page-bar", "");
+      bar.getBoundingClientRect = () => ({ top, height: 54 }) as DOMRect;
+      document.body.appendChild(bar);
+    });
+    afterEach(() => {
+      bar.remove();
+      vi.unstubAllGlobals();
+    });
+
+    it("moves back to the bar on the next frame", () => {
+      const frames: FrameRequestCallback[] = [];
+      vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb));
+      vi.stubGlobal("cancelAnimationFrame", vi.fn());
+      mount();
+      expect(panelTop()).toBe("176px");
+      top = 0;
+      act(() => frames.forEach((frame) => frame(0)));
+      expect(panelTop()).toBe("0px");
+    });
+
+    it("follows the bar as the window scrolls", () => {
+      vi.stubGlobal("requestAnimationFrame", vi.fn());
+      vi.stubGlobal("cancelAnimationFrame", vi.fn());
+      mount();
+      top = 0;
+      act(() => {
+        window.dispatchEvent(new Event("scroll"));
+      });
+      expect(panelTop()).toBe("0px");
+    });
   });
 
   it("marks the page to leave room for it, and clears the mark on close", () => {
