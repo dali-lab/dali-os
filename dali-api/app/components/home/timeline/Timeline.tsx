@@ -19,6 +19,7 @@ import {
 } from "./term-timeline";
 
 const BEVEL = "shadow-[inset_-3px_-3px_0_color-mix(in_srgb,var(--color-os-shadow)_25%,transparent)]";
+const COLUMN = "px-4 py-3";
 const SECTION_LABEL = "text-xs font-semibold text-muted-foreground";
 
 const WEEK_CLASS: Record<WeekState, string> = {
@@ -43,31 +44,27 @@ export default function Timeline({
   return (
     <div
       style={tones}
-      className="mt-6 grid grid-cols-1 gap-x-12 gap-y-8 px-3 lg:grid-cols-[minmax(0,1fr)_300px]"
+      className="baker-columns"
       data-testid="home-timeline"
     >
       <ComingUp events={events} tz={tz} />
-      {(term || peers.length > 0) && (
-        <div className="flex flex-col gap-8">
-          {term && <TermProgress term={term} />}
-          {peers.length > 0 && <ProjectPeers peers={peers} />}
-        </div>
-      )}
+      {peers.length > 0 && <ProjectPeers peers={peers} />}
+      {term && <TermProgress term={term} />}
     </div>
   );
 }
 
 function ComingUp({ events, tz }: { events: TimelineEvent[]; tz: string }) {
   return (
-    <section aria-label="Coming up" className="flex min-w-0 flex-col">
+    <section aria-label="Coming up" className={cn("baker-events flex min-w-0 flex-col", COLUMN)}>
       <div className="flex items-baseline justify-between pb-2">
         <h2 className={SECTION_LABEL}>Coming up</h2>
-        <Link to="/community" className="text-[13px] font-semibold text-[var(--area-ink)] hover:underline">
+        <Link to="/community" className="text-[13px] font-semibold text-[var(--area-ink)] dark:text-[var(--area-tint)] hover:underline">
           All events
         </Link>
       </div>
       {events.length === 0 ? (
-        <div className="flex items-center gap-4 border-t border-os-well py-3.5">
+        <div className="flex items-center gap-4 border-t border-os-well py-2.5">
           <span className="size-11 shrink-0 rounded border-[1.5px] border-dashed border-os-container-hi" aria-hidden />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-[15px] font-bold leading-[18px] text-foreground">No alumni events on the calendar</span>
@@ -75,7 +72,7 @@ function ComingUp({ events, tz }: { events: TimelineEvent[]; tz: string }) {
               Any alum can host one, like drinks in their city. DALI events show up here once Core posts them.
             </span>
           </span>
-          <Link to="/community" className="shrink-0 text-[13px] font-bold text-[var(--area-ink)] hover:underline">
+          <Link to="/community" className="shrink-0 text-[13px] font-bold text-[var(--area-ink)] dark:text-[var(--area-tint)] hover:underline">
             Host an event
           </Link>
         </div>
@@ -124,7 +121,7 @@ function EventAction({ event }: { event: TimelineEvent }) {
 
   if (event.href) {
     return (
-      <Link to={event.href} className="text-[13px] font-bold text-[var(--area-ink)] hover:underline">
+      <Link to={event.href} className="text-[13px] font-bold text-[var(--area-ink)] dark:text-[var(--area-tint)] hover:underline">
         View
       </Link>
     );
@@ -155,14 +152,14 @@ function TermProgress({ term }: { term: TimelineTerm }) {
   const states = weekStates(term.index);
   const line = projectsLine(term.projects);
   return (
-    <section aria-label={`${term.term} at DALI`} className="flex flex-col gap-3">
+    <section aria-label={`${term.term} at DALI`} className={cn("flex min-w-0 flex-col gap-2", COLUMN)}>
       <div className="flex items-baseline justify-between pb-2">
         <h2 className={SECTION_LABEL}>{term.term} at DALI</h2>
         <span className="text-[13px] text-muted-foreground">
           Week {term.index} of {states.length}
         </span>
       </div>
-      <ol className="flex h-7 gap-1" aria-label="Term weeks">
+      <ol className="flex h-5 gap-1" aria-label="Term weeks">
         {states.map((s, i) => (
           <li
             key={i}
@@ -174,17 +171,17 @@ function TermProgress({ term }: { term: TimelineTerm }) {
         ))}
       </ol>
       <div className="text-xs text-os-muted">{term.startLabel}</div>
-      {line && <p className="pt-2 text-sm leading-5 text-muted-foreground">{line}</p>}
+      {line && <p className="text-xs text-muted-foreground">{line}</p>}
     </section>
   );
 }
 
 function ProjectPeers({ peers }: { peers: ProjectPeer[] }) {
   return (
-    <section aria-label="From your projects" className="flex flex-col">
+    <section aria-label="From your projects" className={cn("flex min-w-0 flex-col", COLUMN)}>
       <div className="flex items-baseline justify-between pb-2">
         <h2 className={SECTION_LABEL}>From your projects</h2>
-        <Link to="/community" className="text-[13px] font-semibold text-[var(--area-ink)] hover:underline">
+        <Link to="/community" className="text-[13px] font-semibold text-[var(--area-ink)] dark:text-[var(--area-tint)] hover:underline">
           Map
         </Link>
       </div>

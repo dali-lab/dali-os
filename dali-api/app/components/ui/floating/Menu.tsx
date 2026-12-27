@@ -64,6 +64,7 @@ type MenuContextValue = {
   activeIndex: number | null;
   getItemProps: (userProps?: Record<string, unknown>) => Record<string, unknown>;
   close: () => void;
+  pinned?: boolean;
 };
 
 export const MenuContext = createContext<MenuContextValue | null>(null);
@@ -81,6 +82,7 @@ function MenuRoot({
   side = "bottom",
   matchWidth = false,
   tall = false,
+  pinned = false,
   ariaLabel,
 }: {
   /**
@@ -96,6 +98,8 @@ function MenuRoot({
   matchWidth?: boolean;
   /** Room for a page's whole menu before it scrolls. */
   tall?: boolean;
+  /** For a trigger in a fixed or sticky bar: the panel holds still while the page scrolls. */
+  pinned?: boolean;
   ariaLabel?: string;
 }) {
   const panelClass = usePanelClass();
@@ -110,6 +114,7 @@ function MenuRoot({
       setOpen(o);
       if (!o) setActiveIndex(null);
     },
+    strategy: pinned ? "fixed" : "absolute",
     placement: `${side}-${align === "right" ? "end" : "start"}`,
     whileElementsMounted: autoUpdate,
     middleware: [
@@ -158,8 +163,8 @@ function MenuRoot({
 
   const close = useCallback(() => setOpen(false), []);
   const menuValue = useMemo<MenuContextValue>(
-    () => ({ activeIndex, getItemProps, close }),
-    [activeIndex, getItemProps, close],
+    () => ({ activeIndex, getItemProps, close, pinned }),
+    [activeIndex, getItemProps, close, pinned],
   );
 
   const triggerNode = typeof trigger === "function" ? trigger(open) : trigger;
@@ -350,6 +355,7 @@ export function MenuSub({
   const { refs, floatingStyles } = useFloating({
     open,
     onOpenChange: setOpen,
+    strategy: menu.pinned ? "fixed" : "absolute",
     placement: "right-start",
     whileElementsMounted: autoUpdate,
     middleware: [
@@ -365,8 +371,8 @@ export function MenuSub({
     ],
   });
   const subMenu = useMemo<MenuContextValue>(
-    () => ({ activeIndex: null, getItemProps: (props) => props ?? {}, close: menu.close }),
-    [menu.close],
+    () => ({ activeIndex: null, getItemProps: (props) => props ?? {}, close: menu.close, pinned: menu.pinned }),
+    [menu.close, menu.pinned],
   );
   const setTrigger = useMergeRefs([item.ref, refs.setReference, triggerRef]);
   const panelId = useId();

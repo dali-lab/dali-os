@@ -43,6 +43,8 @@ A page about one named thing shows its name. A place you go to find things doesn
   bottom of the window (`CALENDAR_SHEET_CLASS`), and a card on a phone. Its corner names the time zone.
 - **Width**: lists and boards are full. Settings, forms and record text are `max-w-reading` (720px)
   from the page's left edge. Only one-piece reading, like a document to sign, sits in the center.
+- **Document card**: it fits its 720px text column (`DOC_CARD_WIDTH`), except on a Full width page. The
+  title is the largest text in it, above Heading 1.
 - **Section headings** are `SectionHeading`, 15px bold, above a card people read and inside one they
   fill in. A link goes to another page; what changes data is a small grey button.
 
@@ -153,6 +155,7 @@ clearable filter drawn as tabs, a tab bar built in a page.
 - Code in the journey lab uses `--os-code-*`, and `--os-code-bracket-{1,2,3}` by nesting depth. Each
   is at least 4.5:1 on `os-well`.
 - Calendar events wear `.event-pastel`. `.os-glass` is only for tools over a canvas.
+  The alumni home panel is translucent too, because it sits on the Baker tower art (`.baker-panel`).
 - `desktop/`, `ios/`, `jobx-extension/` and `ems-extension/` copy these values: change them too.
 
 ## 7. Type, corners and space
@@ -167,7 +170,7 @@ Mulish for everything. Plus Jakarta Sans is only the `dali.os` wordmark (`font-o
 | 15 | `text-base` | Section title |
 | 18 | `text-lg` | Dialog title |
 | 24 | `text-2xl` | Page title |
-| 32 | `text-3xl` | Bands and big numbers |
+| 32 | `text-3xl` | Document titles, bands and big numbers |
 
 - Weights are 400 to 700. The sidebar is 14px, a badge count 10px, dense grids 10 to 11px.
 

@@ -3,46 +3,164 @@
   container: baker / inline-size;
   position: relative;
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--radius-os-card);
-  width: 100%;
-  background: #8fb8e2;
+  overflow: clip;
+  background: #93c3f1;
   color: #12263a;
+  transition: background-color 2s ease, color 2s ease;
 }
 
-/* The top of each art's sky, so the stacked phone layout reads as one picture. */
-.baker-hero[data-season='spring'] { background: #86c0f0; }
-.baker-hero[data-season='summer'] { background: #6aa6ea; }
-
 .baker-hero[data-night] {
-  background: #0e1a33;
+  background: #0f1a3a;
   color: #f4f2ed;
 }
 
+/* Phones scroll the whole page, so the art stays pinned to the window behind it. */
+.baker-ground {
+  container-type: size;
+  position: sticky;
+  top: 0;
+  flex: none;
+  height: 100dvh;
+  margin-bottom: -100dvh;
+  overflow: hidden;
+  background: #1f1716;
+}
+
+.baker-hero[data-night] .baker-ground {
+  background: #0b1020;
+}
+
+/* Covers the pane while holding the tower (63.7% across the art) at the same point in it. */
 .baker-art {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  aspect-ratio: 1144 / 520;
-  min-height: 360px;
+  --art-h: 72cqh;
+  --art-w: max(100cqw, var(--art-h) * 288 / 172);
+  position: absolute;
+  top: 0;
+  left: calc((100cqw - var(--art-w)) * 0.637);
+  width: var(--art-w);
+  max-width: none;
+  aspect-ratio: 288 / 172;
+}
+
+.baker-art image {
+  image-rendering: pixelated;
+}
+
+.baker-night {
+  transition: opacity 2s ease;
 }
 
 .baker-hands line {
   stroke: #2b2f35;
-  stroke-linecap: round;
+  stroke-linecap: square;
 }
 
+.baker-scroll {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.baker-layout {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  padding: 16px;
+}
+
+/* Narrow panes size the art to their top 72%, so the clock clears a panel that starts here. */
 .baker-copy {
-  position: absolute;
-  top: 0;
-  left: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
-  max-width: min(560px, 60%);
-  padding: 28px 32px;
+  min-height: 43dvh;
+  padding: 12px 8px 24px;
+}
+
+.baker-panel {
+  --baker-rule: 1px solid color-mix(in srgb, var(--color-os-fg) 12%, transparent);
+  margin-top: auto;
+  overflow: hidden;
+  border-radius: var(--radius-os-card);
+}
+
+.baker-panel > * + *,
+.baker-columns > * + * {
+  border-top: var(--baker-rule);
+}
+
+.baker-columns {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.baker-columns > * {
+  flex: 1 1 100%;
+}
+
+@media (min-width: 48rem) {
+  .baker-hero {
+    min-height: 0;
+  }
+
+  .baker-ground {
+    position: absolute;
+    inset: 0;
+    height: auto;
+    margin: 0;
+  }
+
+  .baker-scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+@container baker (min-width: 600px) {
+  .baker-columns > :not(.baker-events) {
+    flex: 1 1 0;
+  }
+
+  .baker-columns > :not(.baker-events) + * {
+    border-left: var(--baker-rule);
+  }
+}
+
+@container baker (min-width: 960px) {
+  .baker-art {
+    --art-h: 100cqh;
+  }
+
+  .baker-copy {
+    min-height: 0;
+  }
+
+  /* Stops short of the tower, whose left edge never comes in past 49% of the pane. */
+  .baker-panel {
+    width: min(100cqw * 0.49 - 16px, 560px);
+  }
+}
+
+/* The panel follows the app theme, not the sky the greeting sits on. */
+.baker-panel {
+  border: 1px solid var(--color-os-container-hi);
+  background: color-mix(in srgb, var(--color-os-card) 82%, transparent);
+  color: var(--color-os-fg);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .baker-panel {
+    background: var(--color-os-card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 .baker-overline {
@@ -66,18 +184,9 @@
   margin-bottom: 6px;
 }
 
-/* Too narrow for copy beside the tower: the copy sits on the sky above the art. */
-@container baker (max-width: 640px) {
-  .baker-copy {
-    position: static;
-    order: -1;
-    max-width: none;
-    padding: 20px 20px 4px;
-  }
-
-  .baker-art {
-    aspect-ratio: auto;
-    min-height: 0;
-    height: 280px;
+@media (prefers-reduced-motion: reduce) {
+  .baker-hero,
+  .baker-night {
+    transition: none;
   }
 }
