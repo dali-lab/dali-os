@@ -155,6 +155,7 @@ clearable filter drawn as tabs, a tab bar built in a page.
 - Code in the journey lab uses `--os-code-*`, and `--os-code-bracket-{1,2,3}` by nesting depth. Each
   is at least 4.5:1 on `os-well`.
 - Calendar events wear `.event-pastel`. `.os-glass` is only for tools over a canvas.
+  The alumni home panel is translucent too, because it sits on the Baker tower art (`.baker-panel`).
 - `desktop/`, `ios/`, `jobx-extension/` and `ems-extension/` copy these values: change them too.
 
 ## 7. Type, corners and space
