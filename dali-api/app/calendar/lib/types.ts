@@ -8,6 +8,7 @@
 
 import type { RoleInstance } from "~/lib/roles";
 import type { GeneralCalendarState } from "~/calendar/lib/general-calendar";
+import type { OfferingInstructor, OfferingLevel, OfferingSession } from "~/calendar/lib/offering";
 
 /** The unified calendar's three views. */
 export type CalendarView = "day" | "week" | "month" | "agenda";
@@ -65,6 +66,9 @@ export type GroupOption = {
   // mark a meeting as a Core meeting when the Core group is invited, instead of
   // a manual checkbox.
   systemKey: string | null;
+  // False when the viewer can't file notes in this group's space (Core's, or a
+  // project they are not on). Absent means no restriction.
+  canFile?: boolean;
 };
 
 /** A mentee the viewer mentors this term, for suggesting the pair's notebook on a 1:1. */
@@ -75,6 +79,7 @@ export type UserOption = {
   firstName: string;
   lastName: string;
   daliEmail: string | null;
+  photoUrl?: string | null;
 };
 
 export type ProjectOption = { id: string; name: string };
@@ -88,6 +93,15 @@ export type ClassMeetingDTO = {
   days: number[];
   startMin: number;
   endMin: number;
+  location?: string | null;
+  startDate?: string;
+  endDate?: string;
+};
+
+export type ClassPendingChangeDTO = {
+  kinds: ("time" | "room" | "dates")[];
+  summary: string;
+  offeringFingerprint: string;
 };
 
 /** A member's class this term, for the manager list. */
@@ -113,6 +127,16 @@ export type MemberClassDTO = {
   subject: string | null;
   courseNumber: string | null;
   section: string | null;
+  /** How the stored class differs from the current section; null when it matches or the member kept their version. */
+  pendingChange: ClassPendingChangeDTO | null;
+  /** True when the class differs from the current section and the member chose to keep theirs. */
+  kept: boolean;
+  /** The X-hour this class can have, whether or not it's on the calendar; null when it has none. */
+  xHour: ClassMeetingDTO | null;
+  level: OfferingLevel | null;
+  sectionType: string | null;
+  /** The section's own dates (YYYY-MM-DD, Eastern) when they differ from the term's. */
+  sectionDates: { startDate: string; endDate: string } | null;
 };
 
 /** One course-section hit from the timetable-autofill typeahead
@@ -123,16 +147,29 @@ export type CourseHitDTO = {
   subject: string;
   number: string;
   section: string;
+  /** Full catalog title when known, else the section's short name. */
   title: string;
+  shortTitle: string | null;
+  level: OfferingLevel | null;
+  sectionType: string | null;
   periodCode: string | null;
   periodText: string | null;
   building: string | null;
   room: string | null;
+  /** Instructor names joined for display (netids where a name is unknown). */
   instructor: string | null;
+  instructors: OfferingInstructor[];
   crosslist: string | null;
+  description: string | null;
+  prerequisites: string | null;
   distributive: string | null;
+  distributives: string[];
+  worldCulture: string | null;
+  sessions: OfferingSession[];
+  startDate: string | null;
+  endDate: string | null;
+  /** Seat cap; null when unlimited or unknown. */
   enrollLimit: number | null;
-  enrollCurrent: number | null;
 };
 
 /** A destination the add-class form can target. `local` renders in DALI only;
@@ -175,6 +212,10 @@ export type EventAttendeeDTO = {
   status: RsvpStatus;
   organizer?: boolean;
   optional?: boolean;
+  /** The guest's address, when Google has one. */
+  email?: string;
+  /** Set when the guest is a DALI member; the name is then their full name. */
+  photoUrl?: string | null;
 };
 
 /** An outbound link on an event's detail popover. `kind` decides how it is
@@ -194,8 +235,22 @@ export type RsvpStatus = "Accepted" | "Declined" | "Tentative" | "Pending";
  *  .externalEventId. Carries what the detail popover offers beyond the Google
  *  event itself: the meeting page, its notes doc, and the two per-viewer
  *  toggles — all for the one occurrence this event is. */
+export type EventBookingDTO = {
+  id: string;
+  linkId: string;
+  linkTitle: string;
+  artSalt: string | null;
+  guestName: string;
+  guestEmail: string;
+  note: string | null;
+};
+
+export type RepeatTermDTO = { code: string; startDate: string; endDate: string };
+
 export type EventMeetingDTO = {
   meetingId: string;
+  /** Confirmed bookings (from a booking link) the viewer hosts on this meeting. */
+  bookings?: EventBookingDTO[];
   /** Which occurrence of the meeting this event is (its original start, ISO).
    *  Notes, attendance and logged hours are all kept per occurrence. */
   occurrenceStart: string;
@@ -209,6 +264,9 @@ export type EventMeetingDTO = {
   /** Whether DALI pushed the Google event or only tracked it. A tracked
    *  meeting's cancel reads "Stop tracking": the Google event isn't DALI's to delete. */
   googleEventOrigin: "Created" | "Tracked" | null;
+  /** A tracked meeting's blocked-edit copy, and whether edits can pass through
+   *  to Google for anyone whose own Google account can edit the event. */
+  trackedEdit?: { message: string };
   /** Whether the viewer already has a TimeEntry for this meeting. */
   onTimesheet: boolean;
   isCoreMeeting: boolean;
@@ -227,6 +285,10 @@ export type EventMeetingDTO = {
   /** Whether the viewer (organizer or Core) may invite more people to the
    *  meeting — including after it has happened. Gates the popover's "Invite". */
   canInvite: boolean;
+  /** "Weekly on Thursday · no end date", for a recurring meeting. */
+  repeatLine?: string;
+  /** Set for a manager when this series outlived the term it started in. */
+  endNotice?: { termCode: string; message: string };
   /** Route the toggles post to. Unset means the current route, which is right
    *  on the calendar page; a page that shows the same popover without owning
    *  the calendar action names "/calendar" here. */
@@ -251,6 +313,7 @@ export type EventRsvpTarget =
       /** Master id when this is one instance of a series — a DALI meeting
        *  records the master, so the mirror back to its invite needs it. */
       recurringEventId: string | null;
+      iCalUID?: string | null;
     }
   | { via: "notification"; status: RsvpStatus; notificationId: string };
 
@@ -277,6 +340,8 @@ export type ExternalEventDTO = {
   writable?: boolean;
   /** Master event id when this is one instance of a recurring event. */
   recurringEventId?: string | null;
+  /** Google's shared id for the event and its series; how an action finds the DALI meeting behind it. */
+  iCalUID?: string | null;
   // ── In-app (DALI) block editing ──
   /** When set, this "event" is a ManualBlock edited through the same composer —
    *  its writes target the block (destination = local), not Google. */
@@ -325,6 +390,7 @@ export type LoaderData = {
   hasPersistedWorkingHours: boolean;
   calendarLinks: CalendarLinkDTO[];
   generalCalendar: GeneralCalendarState;
+  generalCalendarName: string;
   weekStartIso: string;
   weekEndIso: string;
   // The unified screen's active view + the exact range the loader fetched for
@@ -335,6 +401,9 @@ export type LoaderData = {
   view: CalendarView;
   rangeStartIso: string;
   rangeEndIso: string;
+  /** The window `externalEvents` and `timeEntries` were read for; any range inside it draws without a reload. */
+  fetchStartIso: string;
+  fetchEndIso: string;
   // External (Google) events for display: real titles + per-calendar colour,
   // straight from events.list (not the merged availability intervals, which
   // drop titles). Manual blocks render separately from data.manualBlocks.
@@ -358,9 +427,15 @@ export type LoaderData = {
   // the selectable set (current + upcoming) for the term picker in the modal;
   // memberClasses feeds the manager (all current+upcoming terms);
   // classDestinations are the add form's target options (any linked Google calendars).
+  /** Every term, for the repeat field's "End of term" default. */
+  repeatTerms: RepeatTermDTO[];
   classTerm: { id: string; code: string } | null;
   classTerms: { id: string; code: string }[];
   memberClasses: MemberClassDTO[];
+  /** Selectable terms the member marked "Not taking classes". */
+  notTakingClassTermIds: string[];
+  /** The same flag for classTerm. */
+  notTakingClasses: boolean;
   classDestinations: ClassDestinationDTO[];
   // defaultEventDest is the last-used write calendar (from the dali_event_dest
   // cookie), "linkId:calendarId".
@@ -371,6 +446,8 @@ export type LoaderData = {
   /** New-event default length in minutes (dali_event_duration cookie; 60 when
    *  unset). Used by quick-create and a single click on the grid. */
   defaultEventDurationMin: number;
+  /** The viewer's booking links for the sidebar; absent when the booking-links flag is off. */
+  bookingLinks?: { id: string; title: string; artSalt: string | null; paused: boolean; url: string }[];
 };
 
 /** A positioned block on the week/day grid. Every layer builder emits these. */
@@ -424,6 +501,9 @@ export type EventBlock = {
    *  composer, anchored to the block's on-screen rect (passed through so the
    *  composer pops up next to the event, Google-Calendar style). */
   onEdit?: (anchor?: DOMRect) => void;
+  /** Why Edit is unavailable (a tracked Google event); the popover shows Edit
+   *  disabled with this as its tooltip, and the block can't be dragged. */
+  editLockedReason?: string;
   /** Detail-popover "Duplicate" — clones this event into a fresh composer
    *  (create mode) anchored to the block. */
   onDuplicate?: (anchor?: DOMRect) => void;
@@ -464,6 +544,14 @@ export type EventBlock = {
     /** Same convention as EventMeetingDTO.actionPath: unset posts to the
      *  current route, which is right on the calendar page. */
     actionPath?: string;
+  };
+  /** Set on a Google event with no video link that the viewer may add one to. */
+  addMeet?: {
+    eventId: string;
+    recurringEventId: string | null;
+    iCalUID: string | null;
+    linkId: string;
+    calendarId: string;
   };
   /** Set when the viewer is a guest: the detail popover offers Going / Maybe /
    *  Can't go. Carries the identity the write needs — see EventRsvpTarget. */
@@ -515,4 +603,5 @@ export type SchedulingData = ParticipantOptions & Pick<
   | "myRoles"
   | "weekStartIso"
   | "defaultEventDest"
+  | "repeatTerms"
 >;

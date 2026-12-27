@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "~/lib/db.server";
-import { getActiveCoreCycleTermIds, currentTerm } from "~/lib/roles";
+import { emit } from "~/lib/events/emit.server";
+import { getCoreAccessTermIds, currentTerm } from "~/lib/roles";
 import { coreCycleTermIds } from "~/lib/core-cycle.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
 import {
@@ -9,15 +10,21 @@ import {
   coreOnAccept,
 } from "~/hiring/lib/core-hiring.server";
 
-vi.mock("~/lib/db.server", () => ({
-  prisma: {
+vi.mock("~/lib/db.server", () => {
+  const prisma = {
     user: { findFirst: vi.fn(), findMany: vi.fn() },
     coreAssignment: { findMany: vi.fn(), createMany: vi.fn() },
     domain: { findFirst: vi.fn() },
-  },
+    $transaction: (fn: (tx: unknown) => unknown) => fn(prisma),
+  };
+  return { prisma };
+});
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/roles", () => ({
-  getActiveCoreCycleTermIds: vi.fn(),
+  getCoreAccessTermIds: vi.fn(),
   currentTerm: vi.fn(),
 }));
 vi.mock("~/lib/core-cycle.server", () => ({ coreCycleTermIds: vi.fn() }));
@@ -59,7 +66,7 @@ describe("defaultCoreReviewerIds", () => {
   afterEach(() => vi.useRealTimers());
 
   it("returns [] with no active Core cycle (and never queries users)", async () => {
-    vi.mocked(getActiveCoreCycleTermIds).mockResolvedValue([]);
+    vi.mocked(getCoreAccessTermIds).mockResolvedValue([]);
     await expect(defaultCoreReviewerIds()).resolves.toEqual([]);
     expect(mockPrisma.user.findMany).not.toHaveBeenCalled();
   });
@@ -69,7 +76,7 @@ describe("defaultCoreReviewerIds", () => {
     // is June 15 of the class year: 2027 lands inside; 2026/2028 don't.
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-08-14T12:00:00Z"));
-    vi.mocked(getActiveCoreCycleTermIds).mockResolvedValue(["term-1"]);
+    vi.mocked(getCoreAccessTermIds).mockResolvedValue(["term-1"]);
     mockPrisma.user.findMany.mockResolvedValue([
       { id: "already-grad", classYear: 2026 },
       { id: "senior", classYear: 2027 },
@@ -115,6 +122,14 @@ describe("coreOnAccept", () => {
       summary: "joined Core",
     });
     expect(result).toEqual({ auditMeta: { coreTermsCreated: 2 }, provision: null });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "member.role.changed",
+      entityId: "u1",
+      actor: { kind: "member", userId: "actor" },
+      data: { before: [], after: ["Core"] },
+      auditMetadata: { targetUserId: "u1" },
+      request: undefined,
+    });
   });
 
   it("is idempotent — only fills the terms not already covered", async () => {

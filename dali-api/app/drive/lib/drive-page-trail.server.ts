@@ -27,7 +27,7 @@ export async function loadDrivePageAncestry(
     });
     if (offering) {
       hubName = offering.title;
-      hubHref = `/education/${page.workspaceId}/hub`;
+      hubHref = `/education/${page.workspaceId}`;
     }
   }
   const driveCrumbs = await driveFolderCrumbs(page.parentPageId, userId, request);

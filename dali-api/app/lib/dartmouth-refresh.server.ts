@@ -1,14 +1,3 @@
-// Refresh a user's cached Dartmouth directory signals from
-// api.dartmouth.edu/api/people, writing them onto the User row. These cache
-// columns are INPUTS to membership-status recompute (see
-// app/lib/membership-status.ts) — this module does not derive status itself,
-// and (unlike the abandoned v1) it never stamps graduatedAt.
-//
-// Failure is non-fatal: callers use it fire-and-forget. When DARTMOUTH_API_KEY
-// is unset the People client throws on the JWT exchange; we swallow and leave
-// the last-known cache in place, so status recompute falls back to
-// graduatedAt + classYear math.
-
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { peopleByNetId } from "~/lib/dartmouth-people";
@@ -25,12 +14,9 @@ export type RefreshOptions = {
   // correctness window — status is stored, so a slightly stale cache never
   // affects a read.
   throttleMs?: number;
-  // Swallow errors (default true — background/fire-and-forget semantics).
   swallow?: boolean;
 };
 
-// Returns true when the cache columns were (re)written, false when skipped
-// (throttled / no netId) or on a swallowed failure.
 export async function refreshDartmouthSignals(
   userId: string,
   opts: RefreshOptions = {},

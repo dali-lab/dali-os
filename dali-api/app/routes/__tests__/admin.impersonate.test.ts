@@ -1,12 +1,13 @@
-// Tests for POST /admin/impersonate
-// Mocks: ~/lib/db.server, ~/lib/roles (isAdmin), ~/lib/betterauth-compat.server
-// (getBetterAuthUser), ~/lib/betterauth.server (auth.api.impersonateUser),
-// ~/lib/audit.
-
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+const impersonation = vi.hoisted(() => ({ by: undefined as string | undefined }));
+const mockGetUser = vi.hoisted(() => vi.fn());
 vi.mock("~/lib/betterauth-compat.server", () => ({
-  getBetterAuthUser: vi.fn(),
+  resolveBetterAuthAuth: async (request: Request) => {
+    const user = await mockGetUser(request);
+    if (!user) return null;
+    return { user, sessionId: "s1", ...(impersonation.by ? { impersonatedBy: impersonation.by } : {}) };
+  },
 }));
 vi.mock("~/lib/roles", () => ({
   isAdmin: vi.fn(),
@@ -23,14 +24,12 @@ vi.mock("~/lib/audit", () => ({
   logAuditEvent: vi.fn(),
 }));
 
-import { getBetterAuthUser } from "~/lib/betterauth-compat.server";
 import { isAdmin } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { auth } from "~/lib/betterauth.server";
 import { logAuditEvent } from "~/lib/audit";
 import { action } from "~/routes/admin.impersonate";
 
-const mockGetUser = getBetterAuthUser as unknown as ReturnType<typeof vi.fn>;
 const mockIsAdmin = isAdmin as unknown as ReturnType<typeof vi.fn>;
 const mockImpersonate = (auth.api.impersonateUser as unknown) as ReturnType<typeof vi.fn>;
 const mockLogAudit = logAuditEvent as unknown as ReturnType<typeof vi.fn>;
@@ -68,6 +67,7 @@ function makeImpersonateHeaders(cookie = "dali.session=impersonate-token; Path=/
 
 beforeEach(() => {
   vi.clearAllMocks();
+  impersonation.by = undefined;
 
   // Default: valid admin session.
   mockGetUser.mockResolvedValue({ sub: ACTOR_ID, email: "admin@dali.edu", type: "member" });
@@ -76,9 +76,7 @@ beforeEach(() => {
   mockIsAdmin.mockResolvedValue(true);
 
   // findUnique serves both the target-exists check and the actor role read.
-  // Default: the target exists and the actor already has role="admin" (no JIT
-  // update needed).
-  mockPrisma.user.findUnique = vi.fn().mockResolvedValue({ id: TARGET_ID, role: "admin" });
+  mockPrisma.user.findUnique = vi.fn().mockResolvedValue({ id: TARGET_ID, role: "user" });
   mockPrisma.user.update = vi.fn().mockResolvedValue({});
 
   // Default: impersonation succeeds.
@@ -98,6 +96,16 @@ describe("POST /admin/impersonate — session gate", () => {
     expect(res.status).toBe(302);
     expect(location(res)).toBe("/login");
     expect(mockImpersonate).not.toHaveBeenCalled();
+  });
+
+  it("refuses to start a second impersonation from inside one", async () => {
+    impersonation.by = "admin-0";
+    const res = await action({ request: makeRequest() } as any);
+    expect(location(res)).toBe("/");
+    expect(mockIsAdmin).not.toHaveBeenCalled();
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    expect(mockImpersonate).not.toHaveBeenCalled();
+    expect(mockLogAudit).not.toHaveBeenCalled();
   });
 });
 
@@ -136,35 +144,94 @@ describe("POST /admin/impersonate — target existence", () => {
   it("impersonates a non-member target — any real user is allowed", async () => {
     // No membership gate anymore: every shell an impersonated user can land in
     // mounts the stop-impersonating banner, so non-members are fine.
-    mockPrisma.user.findUnique = vi.fn().mockResolvedValue({ id: TARGET_ID, role: "admin" });
     const res = await action({ request: makeRequest() } as any);
     expect(res.status).toBe(302);
     expect(mockImpersonate).toHaveBeenCalled();
   });
 });
 
-describe("POST /admin/impersonate — JIT role sync", () => {
-  it("calls user.update with role:'admin' when actor role is stale", async () => {
-    mockPrisma.user.findUnique = vi.fn().mockResolvedValue({ role: "user" });
+describe("POST /admin/impersonate — plugin role", () => {
+  const roleWrites = () => mockPrisma.user.update.mock.calls.map(([arg]) => arg);
+
+  it("holds the plugin role only while the plugin call runs", async () => {
+    let roleDuringCall: unknown;
+    mockImpersonate.mockImplementation(async () => {
+      roleDuringCall = roleWrites().at(-1)?.data.role;
+      return { headers: makeImpersonateHeaders(), response: {} };
+    });
     const res = await action({ request: makeRequest() } as any);
 
-    expect(mockPrisma.user.update).toHaveBeenCalledWith({
-      where: { id: ACTOR_ID },
-      data: { role: "admin" },
-    });
-    // Should still proceed to impersonate.
-    expect(mockImpersonate).toHaveBeenCalled();
-    // Should redirect (302).
     expect(res.status).toBe(302);
+    expect(roleDuringCall).toBe("admin");
+    expect(roleWrites()).toEqual([
+      { where: { id: ACTOR_ID }, data: { role: "admin" } },
+      { where: { id: ACTOR_ID }, data: { role: "user" } },
+    ]);
   });
 
-  it("does NOT call user.update when actor role is already 'admin'", async () => {
-    mockPrisma.user.findUnique = vi.fn().mockResolvedValue({ role: "admin" });
-    const res = await action({ request: makeRequest() } as any);
+  it("puts back a null role", async () => {
+    mockPrisma.user.findUnique = vi.fn().mockResolvedValue({ id: TARGET_ID, role: null });
+    await action({ request: makeRequest() } as any);
+    expect(roleWrites().at(-1)).toEqual({ where: { id: ACTOR_ID }, data: { role: null } });
+  });
 
-    expect(mockPrisma.user.update).not.toHaveBeenCalled();
-    expect(mockImpersonate).toHaveBeenCalled();
+  it.each(["admin", "user,admin"])("never puts back a stored role of %s", async (role) => {
+    mockPrisma.user.findUnique = vi.fn().mockResolvedValue({ id: TARGET_ID, role });
+    await action({ request: makeRequest() } as any);
+    expect(roleWrites().at(-1)).toEqual({ where: { id: ACTOR_ID }, data: { role: "user" } });
+  });
+
+  it("clears the plugin role when the plugin call fails", async () => {
+    mockImpersonate.mockRejectedValue(new Error("plugin error"));
+    const res = await action({ request: makeRequest() } as any);
+    expect(location(res)).toBe("/admin/site-users?impersonateError=failed");
+    expect(roleWrites().at(-1)).toEqual({ where: { id: ACTOR_ID }, data: { role: "user" } });
+  });
+
+  it("still signs the admin in as the user when putting the role back fails", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockPrisma.user.update = vi
+      .fn()
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error("db down"));
+    const res = await action({ request: makeRequest() } as any);
     expect(res.status).toBe(302);
+    expect(location(res)).toBe("/");
+    expect(res.headers.getSetCookie()).toContain("dali.session=impersonate-token; Path=/; HttpOnly");
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
+
+  it("runs a double-submitted request after the first, so neither loses the role mid-call", async () => {
+    let releaseFirst!: () => void;
+    const rolesSeen: unknown[] = [];
+    mockImpersonate
+      .mockImplementationOnce(async () => {
+        await new Promise<void>((r) => (releaseFirst = r));
+        rolesSeen.push(roleWrites().at(-1)?.data.role);
+        return { headers: makeImpersonateHeaders(), response: {} };
+      })
+      .mockImplementationOnce(async () => {
+        rolesSeen.push(roleWrites().at(-1)?.data.role);
+        return { headers: makeImpersonateHeaders(), response: {} };
+      });
+
+    const first = action({ request: makeRequest() } as any);
+    const second = action({ request: makeRequest() } as any);
+    await vi.waitFor(() => expect(mockImpersonate).toHaveBeenCalledTimes(1));
+    releaseFirst();
+    const [a, b] = await Promise.all([first, second]);
+
+    expect([location(a), location(b)]).toEqual(["/", "/"]);
+    expect(rolesSeen).toEqual(["admin", "admin"]);
+    expect(roleWrites().map((w) => w.data.role)).toEqual(["admin", "user", "admin", "user"]);
+  });
+
+  it("never touches the role for a request that stops before the plugin call", async () => {
+    mockIsAdmin.mockResolvedValue(false);
+    await action({ request: makeRequest() } as any);
+    await action({ request: makeRequest({ userId: ACTOR_ID }) } as any);
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
   });
 });
 

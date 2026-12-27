@@ -12,7 +12,7 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   redirectPartnerToPortal: vi.fn(),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
 }));
 vi.mock("~/lib/public-doc.server", () => ({ publicDocRedirectForPath: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
@@ -37,7 +37,7 @@ vi.mock("~/calendar/lib/meeting-roster.server", () => ({ ensureOccurrenceRoster:
 vi.mock("~/drive/lib/drive-crumbs.server", () => ({ driveFolderCrumbs: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth, redirectPartnerToPortal, isNonMember } from "~/lib/auth";
+import { requireAuth, redirectPartnerToPortal, isLabMemberSession } from "~/lib/auth";
 import { getPageAccess, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { groupIdsForUser } from "~/lib/page-sharing.server";
 import { notebookItemLocation, pageItemLocation } from "~/lib/note-path.server";
@@ -46,6 +46,8 @@ import { nextNoteTargets } from "~/calendar/lib/notebook-series.server";
 import { getUserRoles } from "~/lib/roles";
 import { latestRecordingFor } from "~/calendar/lib/meeting-recording.server";
 import { loader } from "../documents.$pageId";
+
+vi.setSystemTime(new Date("2026-10-15T16:00:00Z"));
 
 const db = prisma as any;
 const LOCATION = {
@@ -94,7 +96,7 @@ const access = (canEdit: boolean) => ({ canView: true, canEdit, canComment: canE
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", firstName: "A", lastName: "B", email: "a@b.c" } } as any);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(redirectPartnerToPortal).mockResolvedValue(null as any);
   db.page.findUnique.mockResolvedValue(page());
   db.page.findMany.mockResolvedValue([]);
@@ -125,7 +127,7 @@ describe("documents.$pageId loader location line", () => {
     db.page.findUnique.mockResolvedValue(page({ title: "" }));
     vi.mocked(getPageAccess).mockResolvedValue(access(true) as any);
 
-    expect((await call()).noteLocation.tabLabel).toBe("Oct 14, 2026");
+    expect((await call()).noteLocation.tabLabel).toBe("Oct 14");
   });
 
   it("labels a tab that is not a meeting note with its title", async () => {

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Z } from "~/components/ui/z";
 import { useLocation, useNavigate } from "react-router";
 import { Loader2 } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Avatar } from "~/components/ui/Avatar";
+import { isComposing } from "~/components/ui/composing";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import type { GalleryPerson, GalleryTileData } from "~/community/lib/gallery.server";
@@ -21,10 +23,11 @@ type Item = { kind: "person"; person: GalleryPerson } | { kind: "post"; post: Ga
 // one response, and a newer navigation cancels an older one. The dropdown
 // offers people (to filter to one) and the top posts (to open one).
 export function GallerySearch({
-  mine,
+  filters = { by: null, term: null },
   results,
 }: {
-  mine: boolean;
+  /** The person and term filters that searching keeps. */
+  filters?: { by: string | null; term: string | null };
   /** Null off the feed (a post page): typing there goes to the feed. */
   results: GallerySearchResults | null;
 }) {
@@ -58,9 +61,9 @@ export function GallerySearch({
 
   function go(q: string) {
     window.clearTimeout(timer.current);
-    navigate(galleryFeedHref({ mine, q }), {
+    navigate(galleryFeedHref({ ...filters, q }), {
       replace: results !== null,
-      preventScrollReset: true,
+      preventScrollReset: results !== null,
       state: { gallerySearch: true },
     });
   }
@@ -88,13 +91,14 @@ export function GallerySearch({
     setOpen(false);
     if (item.kind === "person") {
       setValue("");
-      navigate(galleryFeedHref({ by: item.person.id }));
+      navigate(galleryFeedHref({ by: item.person.id, term: filters.term }));
     } else {
       navigate(`/community/gallery/${item.post.id}`);
     }
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (isComposing(e)) return;
     if (e.key === "Escape") {
       setOpen(false);
       setActive(-1);
@@ -117,7 +121,7 @@ export function GallerySearch({
   const posts = items.filter((i) => i.kind === "post");
 
   return (
-    <div role="search" className="relative min-w-[200px] max-w-md flex-1">
+    <div role="search" className="relative min-w-[200px] flex-1 sm:max-w-[280px]">
       <SearchInput
         ref={inputRef}
         value={value}
@@ -138,11 +142,11 @@ export function GallerySearch({
           aria-label="Search suggestions"
           // Keep focus in the field so a click still lands.
           onMouseDown={(e) => e.preventDefault()}
-          className={cn("absolute inset-x-0 top-full z-30 mt-1 overflow-hidden p-1.5", OS_SURFACE_CLASS)}
+          className={cn("absolute inset-x-0 top-full mt-1 overflow-hidden p-1.5", Z.popover, OS_SURFACE_CLASS)}
         >
           {searching ? (
             <div role="status" aria-live="polite" className="flex items-center gap-2 px-2.5 py-2 text-sm text-os-muted">
-              <Loader2 className="h-4 w-4 animate-spin text-os-accent motion-reduce:animate-none" aria-hidden />
+              <Loader2 className="size-icon animate-spin text-os-accent-ink motion-reduce:animate-none" aria-hidden />
               Searching…
             </div>
           ) : items.length === 0 ? (
@@ -193,7 +197,7 @@ export function GallerySearch({
 
 function SectionLabel({ children }: { children: string }) {
   return (
-    <p className="px-2.5 pb-1 pt-2 text-xs font-semibold uppercase tracking-widest text-os-grey first:pt-1">
+    <p className="px-2.5 pb-1 pt-2 text-xs font-semibold text-muted-foreground first:pt-1">
       {children}
     </p>
   );

@@ -2,15 +2,24 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/gmail", () => ({ sendEmail: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("~/lib/notify.server", () => ({ notify: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/gmail-integration.server", () => ({
   getSender: vi.fn().mockResolvedValue(null),
   noteSenderHealth: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit, emitMany } from "~/lib/events/emit.server";
+import { notify } from "~/lib/notify.server";
 import {
   certificateEligibility,
   closeOutOffering,
+  previewCloseOut,
   reopenOffering,
 } from "~/education/lib/certificates.server";
 
@@ -150,9 +159,11 @@ describe("closeOutOffering", () => {
   function offeringRow(overrides: Record<string, unknown> = {}) {
     return {
       id: "off-1",
-      title: "Test Workshop",
-      type: "Workshop",
+      title: "Test Series",
+      type: "Miniseries",
       closedOutAt: null,
+      startsAt: null,
+      registrationOpensAt: new Date("2026-09-01T00:00:00Z"),
       completionThreshold: 0.8,
       _count: { sessions: 1 },
       applications: [
@@ -186,8 +197,12 @@ describe("closeOutOffering", () => {
     mockPrisma.$queryRaw.mockResolvedValue([]);
     mockPrisma.educationCertificate.create.mockResolvedValue({ id: "cert-1" });
     mockPrisma.educationOffering.update.mockResolvedValue({});
-    mockPrisma.cECredit.create.mockResolvedValue({});
+    mockPrisma.auditLog = { findFirst: vi.fn().mockResolvedValue(null) };
+    mockPrisma.cECredit.create.mockResolvedValue({ id: "credit-1" });
     mockPrisma.notification.create.mockResolvedValue({});
+    vi.mocked(notify).mockResolvedValue(undefined as never);
+    vi.mocked(emit).mockResolvedValue(undefined);
+    vi.mocked(emitMany).mockResolvedValue(undefined);
     mockPrisma.term.findFirst.mockResolvedValue({ id: "term-1" });
   });
 
@@ -203,6 +218,64 @@ describe("closeOutOffering", () => {
         data: { applicationId: "app-1", issuedById: "core-1", templateId: null },
       }),
     );
+  });
+
+  it("emits certificate.issued per certificate, then credits, then closed_out, and notifies after the writes", async () => {
+    mockPrisma.educationOffering.findUnique.mockResolvedValue(offeringRow());
+    const request = new Request("http://x");
+    const actor = { kind: "member", userId: "core-1" };
+
+    await closeOutOffering({ offeringId: "off-1", actorId: "core-1", request });
+
+    expect(emitMany).toHaveBeenCalledExactlyOnceWith(prisma, [
+      { type: "education.certificate.issued", entityId: "cert-1", actor, data: { offeringId: "off-1", userId: "user-1" }, request },
+    ]);
+    expect(vi.mocked(emit).mock.calls.map((c) => c[1].type)).toEqual([
+      "education.cecredit.earned",
+      "education.offering.closed_out",
+    ]);
+    expect(vi.mocked(emit).mock.calls[1][1]).toMatchObject({
+      entityId: "off-1",
+      actor,
+      data: { issued: 1, alreadyIssued: 0, ineligible: 1, firstCloseOut: true },
+    });
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: "education.certificate",
+        recipients: [{ userId: "user-1", link: "/education/certificates/cert-1" }],
+      }),
+    );
+  });
+
+  it("emits and notifies nothing when a write inside the close-out throws", async () => {
+    mockPrisma.educationOffering.findUnique.mockResolvedValue(offeringRow());
+    mockPrisma.educationOffering.update.mockRejectedValueOnce(new Error("db"));
+    await expect(closeOutOffering({ offeringId: "off-1", actorId: "core-1" })).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalledWith(prisma, expect.objectContaining({ type: "education.offering.closed_out" }));
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("does not stamp or grant credits when another close-out already won the race", async () => {
+    mockPrisma.educationOffering.findUnique
+      .mockResolvedValueOnce(offeringRow())
+      .mockResolvedValueOnce({ closedOutAt: new Date() });
+    await closeOutOffering({ offeringId: "off-1", actorId: "core-1" });
+    expect(mockPrisma.cECredit.create).not.toHaveBeenCalled();
+    expect(mockPrisma.educationOffering.update).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed tx instead of opening a transaction", async () => {
+    mockPrisma.educationOffering.findUnique.mockResolvedValue(offeringRow());
+    const txClient = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      educationCertificate: { create: vi.fn().mockResolvedValue({ id: "c" }) },
+      educationOffering: { findUnique: vi.fn().mockResolvedValue({ closedOutAt: null }), update: vi.fn() },
+      cECredit: { create: vi.fn().mockResolvedValue({ id: "cc" }) },
+    };
+    await closeOutOffering({ offeringId: "off-1", actorId: "core-1" }, txClient as never);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(txClient.educationCertificate.create).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(txClient, expect.objectContaining({ type: "education.offering.closed_out" }));
   });
 
   it("is idempotent — re-running skips existing certificates", async () => {
@@ -237,22 +310,77 @@ describe("closeOutOffering", () => {
       expect.objectContaining({
         data: expect.objectContaining({
           userId: "instr-1",
-          reason: "Taught Test Workshop",
+          reason: "Taught Test Series",
         }),
       }),
     );
   });
 
-  it("refuses to close out before the offering has finished", async () => {
-    const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  it("credits instructors in the term the offering ran in, even when closed out after it ends", async () => {
+    const ranAt = new Date("2026-11-04T23:30:00Z");
     mockPrisma.educationOffering.findUnique.mockResolvedValue(
-      offeringRow({ endsAt: future }),
+      offeringRow({ startsAt: ranAt, registrationOpensAt: new Date("2026-10-20T00:00:00Z") }),
+    );
+    mockPrisma.term.findFirst.mockImplementation(async (args: { where: { startDate?: { lte?: Date } } }) =>
+      args.where.startDate?.lte?.getTime() === ranAt.getTime() ? { id: "term-26F" } : { id: "term-27W" },
+    );
+
+    await closeOutOffering({ offeringId: "off-1", actorId: "core-1" });
+
+    expect(mockPrisma.cECredit.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ userId: "instr-1", termId: "term-26F" }),
+      }),
+    );
+  });
+
+  it("refuses to close out before the offering has finished", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-01T12:00:00Z"), toFake: ["Date"] });
+    mockPrisma.educationOffering.findUnique.mockResolvedValue(
+      offeringRow({ endsAt: new Date("2026-12-11T03:00:00Z") }),
     );
 
     const result = await closeOutOffering({ offeringId: "off-1", actorId: "core-1" });
+    vi.useRealTimers();
 
-    expect(result).toMatchObject({ status: 409 });
+    expect(result).toEqual({
+      status: 409,
+      error: "This course runs until Dec 10, 2026 and hasn't finished yet. Closing it out issues certificates and marks it complete, so confirm you want to close it out early.",
+    });
     expect(mockPrisma.educationCertificate.create).not.toHaveBeenCalled();
+  });
+
+  it("closes out a workshop without certificates, still crediting instructors and archiving it", async () => {
+    mockPrisma.educationOffering.findUnique.mockResolvedValue(offeringRow({ type: "Workshop" }));
+
+    const result = await closeOutOffering({ offeringId: "off-1", actorId: "core-1" });
+
+    expect(result).toEqual({ ok: true, issued: 0, alreadyIssued: 0, ineligible: 0 });
+    expect(mockPrisma.educationCertificate.create).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+    expect(mockPrisma.cECredit.create).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.educationOffering.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "Archived" }) }),
+    );
+  });
+
+  it("doesn't mention certificates when refusing to close out a workshop early", async () => {
+    const endsAt = new Date(Date.now() + 86_400_000);
+    mockPrisma.educationOffering.findUnique.mockResolvedValue(offeringRow({ type: "Workshop", endsAt }));
+    const result = await closeOutOffering({ offeringId: "off-1", actorId: "core-1" });
+    expect(result).toMatchObject({ status: 409, error: expect.not.stringContaining("certificate") });
+  });
+
+  it("previews who gets a certificate, and nobody for a workshop", async () => {
+    const applications = [
+      { attendances: [{ status: "Present" }], certificate: null, applicant: { firstName: "Ada", lastName: "L" } },
+      { attendances: [], certificate: null, applicant: { firstName: "Bo", lastName: "M" } },
+      { attendances: [], certificate: { id: "c1" }, applicant: { firstName: "Cy", lastName: "N" } },
+    ];
+    mockPrisma.educationOffering.findUnique.mockResolvedValueOnce(offeringRow({ applications }));
+    expect(await previewCloseOut("off-1")).toEqual({ eligible: ["Ada L"], belowThreshold: ["Bo M"], issuedTo: ["Cy N"], alreadyIssued: 1 });
+    mockPrisma.educationOffering.findUnique.mockResolvedValueOnce(offeringRow({ type: "Workshop", applications }));
+    expect(await previewCloseOut("off-1")).toEqual({ eligible: [], belowThreshold: [], issuedTo: ["Cy N"], alreadyIssued: 1 });
   });
 
   it("closes out early when allowEarly is set", async () => {
@@ -285,11 +413,32 @@ describe("closeOutOffering", () => {
 describe("reopenOffering", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mockPrisma.$transaction.mockImplementation(async (fn: unknown) =>
+      (fn as (tx: unknown) => Promise<unknown>)(mockPrisma),
+    );
+  });
+
+  it("emits offering.reopened, and nothing when the update throws", async () => {
+    mockPrisma.educationOffering.findUnique.mockResolvedValue({ id: "off-1", status: "Archived", closedOutAt: new Date() });
+    const request = new Request("http://x");
+    await reopenOffering({ offeringId: "off-1", actorId: "core-1", request });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.offering.reopened",
+      entityId: "off-1",
+      actor: { kind: "member", userId: "core-1" },
+      data: {},
+      request,
+    });
+    vi.mocked(emit).mockClear();
+    mockPrisma.educationOffering.update.mockRejectedValueOnce(new Error("db"));
+    await expect(reopenOffering({ offeringId: "off-1", actorId: "core-1" })).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("clears closedOutAt/closedOutById", async () => {
     mockPrisma.educationOffering.findUnique.mockResolvedValue({
       id: "off-1",
+      status: "Draft",
       closedOutAt: new Date(),
     });
     mockPrisma.educationOffering.update.mockResolvedValue({});

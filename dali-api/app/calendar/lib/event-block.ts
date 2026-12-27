@@ -6,15 +6,6 @@ import type { EventAttendeeDTO, EventBlock, TimeEntryDTO } from "~/calendar/lib/
 export const EVENT_TEXT = "text-[hsl(203_38%_18%)]";
 export const EVENT_CORAL = `bg-accent-coral-light ${EVENT_TEXT}`;
 
-// The "Add event" capsule. Light mode fills it
-// with the shell accent, the same teal as the sidebar's notification count.
-// Dark keeps the mockup's pill, a shade *darker* than the page: a black plate
-// with light ink.
-export const ADD_EVENT_BTN =
-  "inline-flex items-center gap-2 rounded-full border border-transparent px-4 py-2 text-sm font-extrabold " +
-  "bg-os-accent text-os-bg transition-[transform,background-color] hover:bg-os-accent-hover active:scale-[0.97] " +
-  "dark:border-border dark:bg-black/40 dark:text-foreground dark:hover:bg-black/25";
-
 // Classes-this-term blocks use the brand navy (every accent token is already
 // claimed by blocks/meetings/roles). Dark enough to carry white ink, distinct
 // from the coral/teal/green/pink/yellow the other layers use. Applied via the
@@ -44,11 +35,11 @@ export const HOUR_PX = 54;
 // and midday in the middle of it keeps morning and evening equally close. The
 // rest of the 24h day stays reachable by scrolling up/down.
 export const INITIAL_SCROLL_CENTER_HOUR = 12;
+/** Where a phone's day view opens, close to what the desktop shows first. */
+export const PHONE_DAY_START_HOUR = 6;
 // Grid is snapped/subdivided into 15-minute cells.
 export const SUBDIVISIONS_PER_HOUR = 4; // 60 / 15
 export const SNAP_HOURS = 1 / SUBDIVISIONS_PER_HOUR; // 15 minutes as a fraction of an hour
-
-export const DAY_KEYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 export const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -56,7 +47,7 @@ export const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 // badge on every row. Pending is a hollow ring — nothing to report yet.
 export const ATTENDEE_DOT: Record<EventAttendeeDTO["status"], string> = {
   Accepted: "bg-os-green",
-  Declined: "bg-os-red",
+  Declined: "bg-destructive",
   Tentative: "bg-os-amber",
   Pending: "border border-muted-foreground/60",
 };
@@ -73,35 +64,26 @@ export const OFFHOURS_STYLE: React.CSSProperties = {
   backgroundColor: "rgba(100,116,139,0.06)",
 };
 
-// datetime-local strings: "YYYY-MM-DDTHH:mm" in the user's local timezone.
-export function durationMinutesBetween(startLocal: string, endLocal: string): number {
-  if (!startLocal || !endLocal) return 30;
-  const s = new Date(startLocal).getTime();
-  const e = new Date(endLocal).getTime();
+export function durationMinutesBetween(startIso: string, endIso: string): number {
+  if (!startIso || !endIso) return 30;
+  const s = new Date(startIso).getTime();
+  const e = new Date(endIso).getTime();
   if (isNaN(s) || isNaN(e) || e <= s) return 30;
   return Math.round((e - s) / 60_000);
-}
-
-// Format a Date as the "YYYY-MM-DDTHH:mm" string a datetime-local input expects,
-// in the browser's local timezone (no UTC offset suffix).
-export function toDatetimeLocal(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return (
-    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
-    `T${pad(d.getHours())}:${pad(d.getMinutes())}`
-  );
 }
 
 // Map a grid day column (UTC-midnight anchored, as the WeekGrid stores its days)
 // + a fractional hour into the "YYYY-MM-DDTHH:mm" datetime-local string. Shared
 // by the schedule grid and the availability drag-to-create handler.
 export function dayHourToLocal(dayDateUtc: Date, hour: number): string {
-  const y = dayDateUtc.getUTCFullYear();
-  const m = dayDateUtc.getUTCMonth();
-  const d = dayDateUtc.getUTCDate();
-  const h = Math.floor(hour);
-  const mins = Math.round((hour - h) * 60);
-  return toDatetimeLocal(new Date(y, m, d, h, mins));
+  const wall = Date.UTC(
+    dayDateUtc.getUTCFullYear(),
+    dayDateUtc.getUTCMonth(),
+    dayDateUtc.getUTCDate(),
+    0,
+    Math.round(hour * 60),
+  );
+  return new Date(wall).toISOString().slice(0, 16);
 }
 
 // Small fixed palette for coloring Timesheet blocks by role — accent-coral is
@@ -109,11 +91,11 @@ export function dayHourToLocal(dayDateUtc: Date, hour: number): string {
 // All four fills are light brand accents, so they take the same dark ink every
 // other event block uses — white washed out on the green and pink, and
 // `text-foreground` inverted to near-white on the yellow in dark mode.
-export const ROLE_COLOR_PALETTE: { className: string; borderClassName: string; dot: string }[] = [
-  { className: `bg-accent-teal ${EVENT_TEXT}`, borderClassName: "border-accent-teal", dot: "var(--color-accent-teal)" },
-  { className: `bg-accent-green ${EVENT_TEXT}`, borderClassName: "border-accent-green", dot: "var(--color-accent-green)" },
-  { className: `bg-accent-pink ${EVENT_TEXT}`, borderClassName: "border-accent-pink", dot: "var(--color-accent-pink)" },
-  { className: `bg-accent-yellow ${EVENT_TEXT}`, borderClassName: "border-accent-yellow", dot: "var(--color-accent-yellow)" },
+export const ROLE_COLOR_PALETTE: { className: string; borderClassName: string; dot: string; hex: string }[] = [
+  { className: `bg-accent-teal ${EVENT_TEXT}`, borderClassName: "border-accent-teal", dot: "var(--color-accent-teal)", hex: "#00ADAB" },
+  { className: `bg-accent-green ${EVENT_TEXT}`, borderClassName: "border-accent-green", dot: "var(--color-accent-green)", hex: "#A2D483" },
+  { className: `bg-accent-pink ${EVENT_TEXT}`, borderClassName: "border-accent-pink", dot: "var(--color-accent-pink)", hex: "#E68FBE" },
+  { className: `bg-accent-yellow ${EVENT_TEXT}`, borderClassName: "border-accent-yellow", dot: "var(--color-accent-yellow)", hex: "#FFD461" },
 ];
 
 // Deterministic hash of a role bucket key into the palette — stable across
@@ -149,16 +131,36 @@ export function timeEntryIssue(t: TimeEntryDTO): string | null {
 // through dark "Blueberry") stay readable instead of always getting white text.
 // Falls back to white for anything we can't parse as a hex color.
 export function readableTextColor(bg: string): string {
-  const hex = bg.trim().replace(/^#/, "");
-  const full = hex.length === 3 ? hex.replace(/(.)/g, "$1$1") : hex;
-  if (full.length !== 6 || /[^0-9a-f]/i.test(full)) return "#ffffff";
-  const r = parseInt(full.slice(0, 2), 16);
-  const g = parseInt(full.slice(2, 4), 16);
-  const b = parseInt(full.slice(4, 6), 16);
+  const rgb = parseHexRgb(bg);
+  if (!rgb) return "#ffffff";
   // Rec. 601 luma; above ~0.6 the fill reads as light → switch to dark ink.
-  const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  const luma = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
   return luma > 0.6 ? "#1e2733" : "#ffffff";
 }
+
+type Rgb = { r: number; g: number; b: number };
+
+function parseHexRgb(bg: string): Rgb | null {
+  const hex = bg.trim().replace(/^#/, "");
+  const full = hex.length === 3 ? hex.replace(/(.)/g, "$1$1") : hex;
+  if (full.length !== 6 || /[^0-9a-f]/i.test(full)) return null;
+  return {
+    r: parseInt(full.slice(0, 2), 16),
+    g: parseInt(full.slice(2, 4), 16),
+    b: parseInt(full.slice(4, 6), 16),
+  };
+}
+
+function mixRgb(c: Rgb, toward: Rgb, t: number): string {
+  const ch = (a: number, b: number) => Math.round(a + (b - a) * t);
+  return `rgb(${ch(c.r, toward.r)} ${ch(c.g, toward.g)} ${ch(c.b, toward.b)})`;
+}
+
+// The dark ink solid blocks use, the light page, and the dark shell's plane —
+// the three poles the pastel mixes toward (see .event-pastel in app.css).
+const PASTEL_INK: Rgb = { r: 30, g: 39, b: 51 };
+const PASTEL_PAGE: Rgb = { r: 255, g: 255, b: 255 };
+const PASTEL_PLANE_DARK: Rgb = { r: 32, g: 33, b: 42 };
 
 /** How to paint an event's coloured surface, in whichever view is drawing it.
  *  An invitation the viewer hasn't answered draws hollow — the event's colour
@@ -173,12 +175,34 @@ export function readableTextColor(bg: string): string {
  *  than have one derived from its fill. */
 export function eventSkin(block: EventBlock): {
   outlined: boolean;
+  /** True when the block wears the pastel wash + left strip, which replaces
+   *  the week grid's own inset left bar. */
+  pastel: boolean;
   className: string;
   style: React.CSSProperties;
 } {
   if (!block.unanswered) {
+    const rgb = block.bgColor ? parseHexRgb(block.bgColor) : null;
+    if (block.bgColor && rgb) {
+      // Pastel body, full-strength left strip, colour-tinted ink. The values
+      // ride CSS custom properties so the dark shell can flip the wash toward
+      // its own plane (.event-pastel in app.css).
+      return {
+        outlined: false,
+        pastel: true,
+        className: `${block.className} event-pastel`,
+        style: {
+          "--event-pastel-edge": block.bgColor,
+          "--event-pastel-bg": mixRgb(rgb, PASTEL_PAGE, 0.84),
+          "--event-pastel-ink": mixRgb(rgb, PASTEL_INK, 0.62),
+          "--event-pastel-bg-dark": mixRgb(rgb, PASTEL_PLANE_DARK, 0.72),
+          "--event-pastel-ink-dark": mixRgb(rgb, PASTEL_PAGE, 0.72),
+        } as React.CSSProperties,
+      };
+    }
     return {
       outlined: false,
+      pastel: false,
       className: block.className,
       style: block.bgColor
         ? { backgroundColor: block.bgColor, color: readableTextColor(block.bgColor) }
@@ -187,6 +211,7 @@ export function eventSkin(block: EventBlock): {
   }
   return {
     outlined: true,
+    pastel: false,
     // Ink comes from the theme rather than the event colour: the light end of
     // the palette (a Google "Banana", our own -light accents) is unreadable as
     // text on the page behind it, and the border carries the colour anyway.

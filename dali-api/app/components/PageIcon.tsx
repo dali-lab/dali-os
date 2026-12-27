@@ -11,7 +11,7 @@ export function PageIcon({ iconEmoji }: { iconEmoji?: string | null }) {
       {iconEmoji ? (
         <span className="text-sm">{iconEmoji}</span>
       ) : (
-        <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+        <FileText className="size-icon-sm text-muted-foreground" />
       )}
     </span>
   );

@@ -39,6 +39,7 @@ async function seed() {
   const actor = await prisma.user.create({ data: { firstName: "Grace", lastName: "Hopper" } });
   const ada = await prisma.user.create({ data: { firstName: "Ada", lastName: "Lovelace" } });
   const alan = await prisma.user.create({ data: { firstName: "Alan", lastName: "Turing" } });
+  await prisma.dALIMember.createMany({ data: [{ userId: ada.id }, { userId: alan.id }] });
   return { term, cycle, project, other, domain, actor, ada, alan };
 }
 

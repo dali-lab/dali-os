@@ -1,15 +1,9 @@
 import { prisma } from "~/lib/db.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { notify } from "~/lib/notify.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { educationLink } from "./notifications.server";
-
-// Course discussion board: top-level posts + one reply level, plain text.
-// Notification policy (in-app only):
-//   - student top-level post → instructors
-//   - instructor top-level post → every Approved enrollee
-//   - reply → the parent post's author
-// The author never notifies themself.
+import { canPostInDiscussion } from "./announcements.server";
 
 const POST_SELECT = {
   id: true,
@@ -111,9 +105,13 @@ export async function createPost(args: {
   authorId: string;
   body: string;
   parentId?: string | null;
-}): Promise<PostResult> {
+  request?: Request;
+}, tx?: EventTx): Promise<PostResult> {
   const body = args.body.trim();
   if (!body) return { error: "Your post can't be empty.", status: 400 };
+
+  const gate = await canPostInDiscussion(args.offeringId, args.authorId);
+  if (!gate.allowed) return { error: "Forbidden", status: 403 };
 
   if (args.parentId) {
     const parent = await prisma.educationDiscussionPost.findUnique({
@@ -122,25 +120,34 @@ export async function createPost(args: {
     });
     if (!parent || parent.offeringId !== args.offeringId)
       return { error: "Post not found", status: 404 };
-    // One reply level: replying to a reply is rejected here so the data
-    // shape stays predictable.
     if (parent.parentId !== null)
       return { error: "Replies can't be nested further", status: 400 };
   }
 
-  const post = await prisma.educationDiscussionPost.create({
-    data: {
-      offeringId: args.offeringId,
-      authorId: args.authorId,
-      body,
-      parentId: args.parentId ?? null,
-    },
-    select: { id: true },
+  const post = await withEventsTx(tx, async (db) => {
+    const created = await db.educationDiscussionPost.create({
+      data: {
+        offeringId: args.offeringId,
+        authorId: args.authorId,
+        body,
+        parentId: args.parentId ?? null,
+      },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "education.discussion.post_created",
+      entityId: created.id,
+      actor: memberActor(args.authorId),
+      data: { offeringId: args.offeringId, reply: args.parentId != null },
+      request: args.request,
+    });
+    return created;
   });
 
   await notifyDiscussionPost({
     offeringId: args.offeringId,
     authorId: args.authorId,
+    authorIsManager: gate.isManager,
     parentId: args.parentId ?? null,
     body,
   }).catch((err) => {
@@ -150,12 +157,6 @@ export async function createPost(args: {
     });
   });
 
-  await logAuditEvent({
-    action: "education.discussion.post",
-    userId: args.authorId,
-    targetId: post.id,
-    metadata: { offeringId: args.offeringId, reply: args.parentId != null },
-  });
   return { ok: true, id: post.id };
 }
 
@@ -165,7 +166,8 @@ export async function deletePost(args: {
   offeringId: string;
   actorId: string;
   isManager: boolean;
-}): Promise<{ ok: true } | { error: string; status: number }> {
+  request?: Request;
+}, tx?: EventTx): Promise<{ ok: true } | { error: string; status: number }> {
   const post = await prisma.educationDiscussionPost.findUnique({
     where: { id: args.postId },
     select: { offeringId: true, authorId: true },
@@ -175,12 +177,15 @@ export async function deletePost(args: {
   if (post.authorId !== args.actorId && !args.isManager)
     return { error: "Forbidden", status: 403 };
   // Replies cascade via the parent FK.
-  await prisma.educationDiscussionPost.delete({ where: { id: args.postId } });
-  await logAuditEvent({
-    action: "education.discussion.delete",
-    userId: args.actorId,
-    targetId: args.postId,
-    metadata: { offeringId: args.offeringId },
+  await withEventsTx(tx, async (db) => {
+    await db.educationDiscussionPost.delete({ where: { id: args.postId } });
+    await emit(db, {
+      type: "education.discussion.post_deleted",
+      entityId: args.postId,
+      actor: memberActor(args.actorId),
+      data: { offeringId: args.offeringId },
+      request: args.request,
+    });
   });
   return { ok: true };
 }
@@ -188,13 +193,9 @@ export async function deletePost(args: {
 /** FormData dispatcher shared by the member and portal hub route actions. */
 export async function runDiscussionAction(
   formData: FormData,
-  ctx: { offeringId: string; userId: string; isManager: boolean },
+  ctx: { offeringId: string; userId: string; isManager: boolean; request?: Request },
 ): Promise<Response | { ok: true }> {
   const intent = formData.get("intent");
-  // The offering-wide discussion (announcements + messages + replies). Distinct
-  // from the assignment threads below, which hang off a single assignment.
-  // postAnnouncement re-checks membership itself, so a student can't broadcast
-  // by posting kind=Announcement from the hub.
   if (intent === "post-announcement") {
     const { postAnnouncement } = await import("./announcements.server");
     const result = await postAnnouncement({
@@ -203,6 +204,7 @@ export async function runDiscussionAction(
       body: String(formData.get("body") ?? ""),
       kind: formData.get("kind") === "Announcement" ? "Announcement" : "Message",
       parentId: String(formData.get("parentId") ?? "") || null,
+      request: ctx.request,
     });
     if ("error" in result)
       return Response.json({ error: result.error }, { status: result.status });
@@ -215,6 +217,7 @@ export async function runDiscussionAction(
       offeringId: ctx.offeringId,
       actorId: ctx.userId,
       isManager: ctx.isManager,
+      request: ctx.request,
     });
     if ("error" in result)
       return Response.json({ error: result.error }, { status: result.status });
@@ -226,6 +229,7 @@ export async function runDiscussionAction(
       authorId: ctx.userId,
       body: String(formData.get("body") ?? ""),
       parentId: String(formData.get("parentId") ?? "") || null,
+      request: ctx.request,
     });
     if ("error" in result)
       return Response.json({ error: result.error }, { status: result.status });
@@ -237,6 +241,7 @@ export async function runDiscussionAction(
       offeringId: ctx.offeringId,
       actorId: ctx.userId,
       isManager: ctx.isManager,
+      request: ctx.request,
     });
     if ("error" in result)
       return Response.json({ error: result.error }, { status: result.status });
@@ -248,6 +253,7 @@ export async function runDiscussionAction(
 async function notifyDiscussionPost(args: {
   offeringId: string;
   authorId: string;
+  authorIsManager: boolean;
   parentId: string | null;
   body: string;
 }): Promise<void> {
@@ -257,6 +263,7 @@ async function notifyDiscussionPost(args: {
   });
   if (!offering) return;
 
+  const instructorIds = await offeringInstructorIds(args.offeringId);
   let recipientIds: string[];
   if (args.parentId) {
     const parent = await prisma.educationDiscussionPost.findUnique({
@@ -265,8 +272,7 @@ async function notifyDiscussionPost(args: {
     });
     recipientIds = parent ? [parent.authorId] : [];
   } else {
-    const instructorIds = await offeringInstructorIds(args.offeringId);
-    if (instructorIds.has(args.authorId)) {
+    if (args.authorIsManager || instructorIds.has(args.authorId)) {
       const enrollees = await prisma.educationApplication.findMany({
         where: { offeringId: args.offeringId, status: "Approved" },
         select: { applicantUserId: true },
@@ -295,7 +301,7 @@ async function notifyDiscussionPost(args: {
     },
     recipients: users.map((u) => ({
       userId: u.id,
-      link: `${educationLink(u, offering.id)}/hub?tab=discussions`,
+      link: `${instructorIds.has(u.id) ? `/education/${offering.id}` : educationLink(u, offering.id)}?tab=discussions`,
     })),
   });
 }

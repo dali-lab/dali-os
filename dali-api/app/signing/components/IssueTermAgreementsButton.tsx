@@ -5,8 +5,7 @@ import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 
-// One preview row from GET /api/agreements/issue (kept in step with
-// IssuablePreview in signing/lib/issue.server.ts — that file is server-only).
+// Mirrors IssuablePreview in signing/lib/issue.server.ts, which is server-only.
 type IssuePreviewItem = {
   documentId: string;
   documentName: string;
@@ -15,28 +14,14 @@ type IssuePreviewItem = {
   alreadyInForce: boolean;
 };
 
-// Core-only bulk "issue this term's agreements" control, shared by the staffing
-// board (where staffing is finalized) and the Core ▸ Agreements hub. Previews
-// each agreement + exactly who it reaches before sending (issuance is never
-// silent), reminds Core to finalize staffing first, and notes re-issuing only
-// nudges still-unsigned members. Revalidates so the caller's view refreshes.
-export function IssueTermAgreementsButton({
-  termId,
-  label = "Issue term agreements",
-  variant = "secondary",
-  className,
-}: {
-  termId: string;
-  label?: string;
-  variant?: "primary" | "secondary";
-  className?: string;
-}) {
+/** Previews the term's recurring agreements, asks, then puts them in force and sends the requests. */
+export function useIssueTermAgreements(termId: string) {
   const { confirm } = useDialog();
   const toast = useToast();
   const revalidator = useRevalidator();
   const [busy, setBusy] = useState(false);
 
-  async function onClick() {
+  async function issue() {
     setBusy(true);
     try {
       const res = await fetch(`/api/agreements/issue?termId=${encodeURIComponent(termId)}`, {
@@ -62,9 +47,9 @@ export function IssueTermAgreementsButton({
         description: (
           <div className="space-y-3 text-sm">
             <p className="text-muted-foreground">
-              Finalize all project staffing{forTerm} first — recipients are drawn from the staffed
-              roster, so anyone not yet staffed won't be included. Safe to run again afterward:
-              re-issuing only notifies people who still haven't signed.
+              Finalize all project staffing{forTerm} first. Recipients are drawn from the staffed
+              roster, so anyone not yet staffed won't be included. It is safe to run again
+              afterward: re-issuing only notifies people who still haven't signed.
             </p>
             <p>Each agreement is put in force and sent a sign request:</p>
             <ul className="space-y-2">
@@ -100,7 +85,7 @@ export function IssueTermAgreementsButton({
       });
       const result = (await post.json().catch(() => ({}))) as { issued?: number; error?: string };
       if (!post.ok) {
-        toast.error(result.error ?? "Failed to issue agreements.");
+        toast.error(result.error ?? "Couldn't issue agreements.");
         return;
       }
       const n = result.issued ?? 0;
@@ -111,15 +96,29 @@ export function IssueTermAgreementsButton({
     }
   }
 
+  return { issue, busy };
+}
+
+export function IssueTermAgreementsButton({
+  termId,
+  label = "Issue term agreements",
+  variant = "secondary",
+  className,
+}: {
+  termId: string;
+  label?: string;
+  variant?: "primary" | "secondary";
+  className?: string;
+}) {
+  const { issue, busy } = useIssueTermAgreements(termId);
   return (
     <Button
       variant={variant}
-      size="sm"
-      onClick={() => void onClick()}
-      disabled={busy}
+      onClick={() => void issue()}
+      pending={busy}
       className={className}
     >
-      <FileSignature className="w-4 h-4" /> {busy ? "Issuing…" : label}
+      <FileSignature className="size-icon" /> {label}
     </Button>
   );
 }

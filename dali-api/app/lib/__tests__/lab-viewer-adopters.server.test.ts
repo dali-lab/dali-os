@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(),
   isPartnerAccount: vi.fn(),
   getUserRoles: vi.fn(),
   isFeatureEnabled: vi.fn(),
@@ -12,7 +11,6 @@ vi.mock("~/lib/auth", async () => {
   const { redirect } = await import("react-router");
   return {
     requireAuth: mocks.requireAuth,
-    isNonMember: mocks.isNonMember,
     redirectPartnerToPortal: async (auth: unknown) =>
       (await mocks.isPartnerAccount(auth)) ? redirect("/partner") : null,
   };
@@ -24,25 +22,23 @@ vi.mock("~/lib/groups.server", () => ({ listVisibleGroupIdsForUser: vi.fn() }));
 
 import { listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import { requireFeedbackViewer } from "../feedback.server";
-import { requireResourcesViewer } from "../resources.server";
-import { requireReleaseNoteViewer } from "../release-notes.server";
+import { requireStoriesViewer } from "../stories.server";
 import { requireCommunityViewer } from "~/community/lib/community.server";
 import { requireJourneyViewer } from "~/journeys/lib/journeys.server";
 
 const user = { sub: "u1", email: "ada@example.edu", firstName: "Ada", lastName: "L" };
 const req = new Request("http://localhost/x");
 const roles = (over: Record<string, boolean> = {}) => ({
-  isLabMemberOrAlum: true,
+  isLabMember: true,
   isCore: false,
   isDomainLead: false,
-  isAlumni: false,
+  hasAlumniView: false,
   ...over,
 });
 
 const gates: [string, (r: Request) => Promise<unknown>][] = [
   ["feedback", requireFeedbackViewer],
-  ["resources", requireResourcesViewer],
-  ["release notes", requireReleaseNoteViewer],
+  ["stories", requireStoriesViewer],
   ["community", requireCommunityViewer],
   ["journeys", requireJourneyViewer],
 ];
@@ -59,7 +55,6 @@ async function thrown(p: Promise<unknown>): Promise<Response> {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.requireAuth.mockResolvedValue({ ok: true, user });
-  mocks.isNonMember.mockResolvedValue(false);
   mocks.isPartnerAccount.mockResolvedValue(false);
   mocks.getUserRoles.mockResolvedValue(roles());
   mocks.isFeatureEnabled.mockResolvedValue(true);
@@ -72,17 +67,17 @@ describe.each(gates)("%s gate", (_name, gate) => {
   });
 
   it("allows an alumnus with a member row", async () => {
-    mocks.getUserRoles.mockResolvedValue(roles({ isAlumni: true }));
+    mocks.getUserRoles.mockResolvedValue(roles({ hasAlumniView: true }));
     await expect(gate(req)).resolves.toBeTruthy();
   });
 
   it("sends a non-member to /portal", async () => {
-    mocks.isNonMember.mockResolvedValue(true);
+    mocks.getUserRoles.mockResolvedValue(roles({ isLabMember: false }));
     expect((await thrown(gate(req))).headers.get("Location")).toBe("/portal");
   });
 
   it("sends a partner to /partner", async () => {
-    mocks.isNonMember.mockResolvedValue(true);
+    mocks.getUserRoles.mockResolvedValue(roles({ isLabMember: false }));
     mocks.isPartnerAccount.mockResolvedValue(true);
     expect((await thrown(gate(req))).headers.get("Location")).toBe("/partner");
   });

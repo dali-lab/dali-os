@@ -208,7 +208,7 @@ export function ScreenshotSelector({
           <img src={src} alt="" draggable={false} className="block max-h-dvh max-w-[100vw]" />
           {selection ? (
             <div
-              className="absolute cursor-move border border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.55)]"
+              className="absolute cursor-move border border-white shadow-[0_0_0_9999px_var(--color-os-overlay)]"
               style={{
                 left: selection.x,
                 top: selection.y,
@@ -233,13 +233,13 @@ export function ScreenshotSelector({
                   />
                 ))}
               {ready && (
-                <span className="absolute left-0 top-full mt-1.5 whitespace-nowrap rounded bg-black/75 px-1.5 py-0.5 font-mono text-[11px] text-white">
+                <span className="absolute left-0 top-full mt-1.5 whitespace-nowrap rounded-md bg-[var(--os-on-art-chip)] px-1.5 py-0.5 font-mono text-xs text-[var(--os-on-art-ink)]">
                   {Math.round(selection.width)} × {Math.round(selection.height)}
                 </span>
               )}
             </div>
           ) : (
-            <div className="pointer-events-none absolute inset-0 bg-black/40" />
+            <div className="pointer-events-none absolute inset-0 bg-os-overlay" />
           )}
         </div>
       )}
@@ -251,7 +251,7 @@ export function ScreenshotSelector({
           dragging && "pointer-events-none opacity-0",
         )}
       >
-        <span className="text-sm text-os-grey">
+        <span className="text-sm text-muted-foreground">
           {ready ? "Drag to adjust" : "Drag to select an area"}
         </span>
         <Button variant="ghost" onClick={onCancel}>

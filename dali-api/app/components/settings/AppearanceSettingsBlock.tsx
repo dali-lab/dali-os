@@ -62,13 +62,13 @@ export function AppearanceSettingsBlock() {
               setThemePreference(value);
             }}
             className={cn(
-              "flex flex-col gap-3 rounded-os-item border-2 bg-os-card p-3 text-left transition-colors",
-              selected ? "border-os-accent" : "border-transparent hover:border-os-container-hi",
+              "flex flex-col gap-3 rounded-os-item border-2 bg-card p-3 text-left transition-colors",
+              selected ? "border-os-accent-ink" : "border-transparent hover:border-os-container-hi",
             )}
           >
             <ThemePreview theme={value} />
             <span className="flex items-center gap-2 text-sm text-foreground">
-              <Icon className={cn("h-4 w-4", selected ? "text-os-accent" : "text-os-grey")} aria-hidden />
+              <Icon className={cn("size-icon", selected ? "text-os-accent-ink" : "text-muted-foreground")} aria-hidden />
               {label}
             </span>
           </button>
@@ -82,16 +82,16 @@ export function AppearanceSettingsBlock() {
 // current one is.
 function ThemePreview({ theme }: { theme: ThemePreference }) {
   const half = (dark: boolean) => (
-    <div className={cn("flex h-full flex-1 gap-1.5 p-2", dark ? "bg-[#282830]" : "bg-[#f4f8fa]")}>
-      <div className={cn("w-1/4 rounded", dark ? "bg-[#24242a]" : "bg-[#dfe7ec]")} />
+    <div className={cn("flex h-full flex-1 gap-1.5 p-2", dark ? "bg-[#1c1f26]" : "bg-[#f1f4f8]")}>
+      <div className={cn("w-1/4 rounded-md", dark ? "bg-[#171920]" : "bg-[#e7ecf2]")} />
       <div className="flex flex-1 flex-col gap-1.5">
-        <div className={cn("h-2 w-2/3 rounded-full", dark ? "bg-[#54545f]" : "bg-[#c6cacc]")} />
-        <div className={cn("flex-1 rounded", dark ? "bg-[#2b2b36]" : "bg-white")} />
+        <div className={cn("h-2 w-2/3 rounded-full", dark ? "bg-[#4f5563]" : "bg-[#ccd7e2]")} />
+        <div className={cn("flex-1 rounded-md", dark ? "bg-[#272b34]" : "bg-white")} />
       </div>
     </div>
   );
   return (
-    <div className="flex h-20 overflow-hidden rounded-lg border border-os-container" aria-hidden>
+    <div className="flex h-20 overflow-hidden rounded-lg border border-border" aria-hidden>
       {theme !== "dark" && half(false)}
       {theme !== "light" && half(true)}
     </div>

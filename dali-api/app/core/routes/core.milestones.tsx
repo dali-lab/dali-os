@@ -3,32 +3,34 @@ import type { Route } from "./+types/core.milestones";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles, isCore } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { coreHandle } from "~/core/coreNav";
 import { localTodayUtcDay } from "~/projects/lib/timeline-days";
 import { loadMilestonesPage } from "~/core/lib/milestones-page.server";
 import {
   MilestoneError,
+  addChecklistItem,
+  addMilestoneToTaskboard,
+  clearChecklist,
   createMilestone,
   deleteMilestone,
-  fillTermFromLastYear,
+  fillTermFromPreviousTerm,
   moveMilestone,
+  removeChecklistItem,
+  renameChecklistItem,
+  setChecklistDone,
   updateMilestone,
 } from "~/core/lib/milestones.server";
 import { milestoneIntent, parseMilestoneForm } from "~/core/lib/milestones-input";
 import { MilestonesPage } from "~/core/components/milestones/MilestonesPage";
 
 export const handle = coreHandle("milestones");
+export const meta: Route.MetaFunction = () => [{ title: "Milestones · Core · DALI OS" }];
 
 async function gate(request: Request) {
   const auth = await requireAuth(request);
   if (!auth.ok) return { response: redirectToLogin(request) } as const;
   if (!(await isCore(auth.user.sub, request))) return { response: redirect("/") } as const;
   const roles = await getUserRoles(auth.user.sub, request);
-  if (!(await isFeatureEnabled("core-taskboard", auth.user.sub, roles, request))) {
-    const embed = new URL(request.url).searchParams.has("embed");
-    return { response: redirect(embed ? "/core/staffing?embed=1" : "/core/staffing") } as const;
-  }
   return { userId: auth.user.sub, isAdmin: roles.isAdmin } as const;
 }
 
@@ -61,8 +63,25 @@ export async function action({ request }: Route.ActionArgs) {
         await deleteMilestone(input.id, actor);
         break;
       case "fill":
-        await fillTermFromLastYear(input.termId, actor);
+        await fillTermFromPreviousTerm(input.termId, actor);
         break;
+      case "checklist-add":
+        await addChecklistItem(input, actor);
+        break;
+      case "checklist-rename":
+        await renameChecklistItem(input, actor);
+        break;
+      case "checklist-remove":
+        await removeChecklistItem(input.itemId, actor);
+        break;
+      case "checklist-clear":
+        await clearChecklist(input.id, actor);
+        break;
+      case "checklist-done":
+        await setChecklistDone(input, actor);
+        break;
+      case "to-taskboard":
+        return { ok: true, taskId: (await addMilestoneToTaskboard(input.id, actor)).taskId };
     }
   } catch (err) {
     if (err instanceof MilestoneError) return data({ error: err.message }, { status: err.status });

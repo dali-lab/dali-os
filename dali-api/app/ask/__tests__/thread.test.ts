@@ -145,6 +145,20 @@ describe("createAskThread", () => {
     expect(remaining).toBe(4);
   });
 
+  it("sends the page it was told about and falls back to the default page", async () => {
+    const fetch = vi.fn().mockImplementation(async () => sse([done("Ok.", [])]));
+    const thread = createAskThread({ fetch, defaultPage: () => ({ path: "/calendar" }) });
+    await thread.ask("First?");
+    thread.setPage({ path: "/rooms", articleSlug: "rooms", title: "Rooms" });
+    await thread.ask("Second?");
+    thread.setPage(null);
+    await thread.ask("Third?");
+    const page = (call: number) => JSON.parse(fetch.mock.calls[call][1].body).page;
+    expect(page(0)).toEqual({ path: "/calendar" });
+    expect(page(1)).toEqual({ path: "/rooms", articleSlug: "rooms", title: "Rooms" });
+    expect(page(2)).toEqual({ path: "/calendar" });
+  });
+
   it("reassembles events split across network chunks", async () => {
     const fetch = vi.fn().mockResolvedValue(chunked(['data: {"type":"te', 'xt","delta":"Hi"}\n\ndata: {"type":"done","answer":"Hi","sources":[]}\n\n']));
     const thread = createAskThread({ fetch });

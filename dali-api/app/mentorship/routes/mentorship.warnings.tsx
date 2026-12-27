@@ -6,6 +6,7 @@ import { prisma } from "~/lib/db.server";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Avatar } from "~/components/ui/Avatar";
 import { DateField } from "~/components/ui/DateField";
+import { TextArea } from "~/components/ui/TextArea";
 import { Field } from "~/components/ui/modal-fields";
 import { Segmented } from "~/components/ui/Segmented";
 import { SearchInput } from "~/components/ui/SearchInput";
@@ -14,7 +15,6 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome, modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { EmptyState } from "~/components/ui/EmptyState";
 import {
   WARNING_OUTCOMES,
   validateWarning,
@@ -237,7 +237,7 @@ export default function MentorshipWarnings() {
       </div>
 
       {shown.length === 0 ? (
-        <EmptyState>{warnings.length === 0 ? "No warnings recorded." : "No warnings match."}</EmptyState>
+        <p className="text-sm text-muted-foreground">{warnings.length === 0 ? "No warnings recorded." : "No warnings match."}</p>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
           {shown.map((w) => (
@@ -366,7 +366,7 @@ function WarningModal({
   }));
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("max-w-md")} initialFocusRef={memberRef}>
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass()} initialFocusRef={memberRef}>
       <ModalHeader
         titleId={titleId}
         title={mode === "create" ? "Add warning" : "Edit warning"}
@@ -391,7 +391,7 @@ function WarningModal({
             />
           </Field>
           <Field label="Notes">
-            <textarea
+            <TextArea
               rows={4}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}

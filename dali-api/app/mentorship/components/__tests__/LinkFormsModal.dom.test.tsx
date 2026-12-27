@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
+import { DialogProvider } from "~/components/ui/dialog";
 import { LinkFormsModal } from "../TermFormStatus";
 import { emptyDomainTermForms } from "../../lib/term-forms";
 
@@ -13,8 +14,8 @@ const DOMAINS = [
   { id: "des", label: "Design (DES)" },
 ];
 const FORMS = [
-  { id: "f-dev", name: "Dev mentee" },
-  { id: "f-des", name: "Design mentee" },
+  { id: "f-dev", name: "Dev mentee", published: true },
+  { id: "f-des", name: "Design mentee", published: false },
 ];
 
 let container: HTMLDivElement;
@@ -33,20 +34,24 @@ afterEach(() => {
 
 function render(initialDomainId = "") {
   const dev = emptyDomainTermForms();
-  dev.mentee.form = FORMS[0];
+  dev.mentee.form = { id: FORMS[0].id, name: FORMS[0].name };
   const Stub = createRoutesStub([
     {
       path: "/",
       Component: () =>
-        createElement(LinkFormsModal, {
-          open: true,
-          onClose: () => {},
-          termId: "t1",
-          domains: DOMAINS,
-          initialDomainId,
-          termForms: { dev },
-          forms: FORMS,
-        }),
+        createElement(
+          DialogProvider,
+          null,
+          createElement(LinkFormsModal, {
+            open: true,
+            onClose: () => {},
+            termId: "t1",
+            domains: DOMAINS,
+            initialDomainId,
+            termForms: { dev },
+            forms: FORMS,
+          }),
+        ),
       action: async ({ request }) => {
         posted.push(Object.fromEntries(await request.formData()) as Record<string, string>);
         return null;
@@ -79,7 +84,7 @@ describe("LinkFormsModal", () => {
     render();
     act(() => tab("Design (DES)").click());
     expect(tab("Design (DES)").getAttribute("aria-selected")).toBe("true");
-    expect(trigger("Mentee form").textContent).toContain("None");
+    expect(trigger("Mentee form").textContent).toContain("Choose a form");
   });
 
   it("links a form to the selected domain", async () => {
@@ -87,9 +92,11 @@ describe("LinkFormsModal", () => {
     act(() => tab("Design (DES)").click());
     act(() => trigger("Mentee form").click());
     const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
-      (o) => o.textContent === "Design mentee",
+      (o) => o.textContent === "Design mentee (unpublished)",
     )!;
     await act(async () => option.click());
+    const use = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Use form")!;
+    await act(async () => use.click());
     expect(posted).toEqual([
       { intent: "link-form", termId: "t1", domainId: "des", role: "mentee", formId: "f-des" },
     ]);

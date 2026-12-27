@@ -8,14 +8,14 @@ describe("offering surfaces", () => {
   });
 
   it("sends Dartmouth accounts off the member surface and members off the portal", () => {
-    expect(sendsAway(MEMBER_SURFACE, "dartmouth")).toBe(true);
-    expect(sendsAway(MEMBER_SURFACE, "member")).toBe(false);
-    expect(sendsAway(PORTAL_SURFACE, "member")).toBe(true);
-    expect(sendsAway(PORTAL_SURFACE, "dartmouth")).toBe(false);
+    expect(sendsAway(MEMBER_SURFACE, false)).toBe(true);
+    expect(sendsAway(MEMBER_SURFACE, true)).toBe(false);
+    expect(sendsAway(PORTAL_SURFACE, true)).toBe(true);
+    expect(sendsAway(PORTAL_SURFACE, false)).toBe(false);
   });
 
   it("keeps each surface's title suffix", () => {
     expect(surfaceTitle(MEMBER_SURFACE, "Intro")).toBe("Intro · DALI OS");
-    expect(surfaceTitle(PORTAL_SURFACE, "Intro")).toBe("Intro · DALI");
+    expect(surfaceTitle(PORTAL_SURFACE, "Intro")).toBe("Intro · DALI OS");
   });
 });

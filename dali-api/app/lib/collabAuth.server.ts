@@ -1,11 +1,13 @@
 import { prisma } from "~/lib/db.server";
-import { isCore, isDomainLead, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isDomainLead, isProjectMember } from "~/lib/roles";
+import { isOfferingInstructor } from "~/lib/offering-manager.server";
 import { confidentialityCleared, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { partnerHasProjectAccess } from "~/partners/lib/partner-access";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { COLLAB_SOURCES } from "~/collab/sources";
 import { canBuildForm } from "~/forms/lib/form-access.server";
 import { PAGE_ACCESS_SELECT, getPageAccess } from "~/lib/pageAccess.server";
+import { isSharedDocLive } from "~/education/lib/shared-doc";
 
 /** Hydrate author IDs into `{ id, name, photoUrl }` objects in a single IN
  * query. `photoUrl` is resolved to a ready avatar src (null → initials). */
@@ -54,6 +56,25 @@ export interface CollabAuthResult {
  * Returns { allowed: false, readOnly: false } on malformed names, missing
  * parents, etc.
  */
+async function studentSharedPageAccess(
+  userSub: string,
+  page: { workspaceType: string | null; workspaceId: string | null; studentEditable: boolean },
+): Promise<CollabAuthResult | null> {
+  if (page.workspaceType !== "EducationOffering" || !page.workspaceId || !page.studentEditable) {
+    return null;
+  }
+  const enrolled = await prisma.educationApplication.findFirst({
+    where: { applicantUserId: userSub, offeringId: page.workspaceId, status: "Approved" },
+    select: { id: true },
+  });
+  if (enrolled === null) return null;
+  const offering = await prisma.educationOffering.findUnique({
+    where: { id: page.workspaceId },
+    select: { status: true, closedOutAt: true },
+  });
+  return { allowed: true, readOnly: !isSharedDocLive(offering) };
+}
+
 export async function authorizeCollabDoc(
   userSub: string,
   name: string,
@@ -139,23 +160,6 @@ export async function authorizeCollabDoc(
     return deny;
   }
 
-  // resources:{bookmarkId}:body — a Resources bookmark page. Core/Admin write
-  // it; every other lab member connects read-only so they see edits land live.
-  // Not a Page, so there is no share list to consult — the role IS the gate.
-  // The bookmark must exist, so a deleted or invented room can't be opened.
-  if (entity === "resources") {
-    if (field !== "body") return deny;
-    const bookmark = await prisma.resourceBookmark.findUnique({
-      where: { id },
-      select: { id: true },
-    });
-    if (!bookmark) return deny;
-    if (await isCore(userSub)) return allow;
-    return (await isLabMemberOrAlum(userSub))
-      ? { allowed: true, readOnly: true }
-      : deny;
-  }
-
   // doc:{pageId}:body — delegates to getPageAccess so viewer-only users
   // connect with readOnly = true rather than being denied entirely.
   // Member-workspace pages stay fully private (noteAccess enforces the gate).
@@ -184,41 +188,14 @@ export async function authorizeCollabDoc(
     const access = await getPageAccess(userSub, page);
     if (access.canView) return { allowed: true, readOnly: !access.canEdit };
 
-    // Enrolled students co-edit a page explicitly marked studentEditable (a
-    // shared "workspace" doc), but only while the offering is live. Enrollment
-    // is the gate, not auth type, so this covers members and Dartmouth-portal
-    // students alike — and getPageAccess doesn't model it.
-    if (
-      page.workspaceType === "EducationOffering" &&
-      page.workspaceId &&
-      page.studentEditable
-    ) {
-      const offering = await prisma.educationOffering.findUnique({
-        where: { id: page.workspaceId },
-        select: { status: true, closedOutAt: true },
-      });
-      if (offering?.status === "Published" && offering.closedOutAt === null) {
-        const enrolled = await prisma.educationApplication.findFirst({
-          where: {
-            applicantUserId: userSub,
-            offeringId: page.workspaceId,
-            status: "Approved",
-          },
-          select: { id: true },
-        });
-        if (enrolled !== null) return { allowed: true, readOnly: false };
-      }
-    }
-    return deny;
+    return (await studentSharedPageAccess(userSub, page)) ?? deny;
   }
 
   // whiteboard:{pageId}:canvas — a Page (kind=Whiteboard) whose body is an
   // Excalidraw scene. Same access model as doc:{pageId}:body: delegate to
   // getPageAccess so viewer-only users connect read-only (live view) rather
-  // than being denied. Enrolled students co-edit a studentEditable offering
-  // whiteboard while the offering is live, mirroring the doc: branch.
-  // slides:{pageId}:deck — same access model, but only for a deck that has
-  // moved to live storage; a JSON deck has no room to open.
+  // than being denied.
+  // slides:{pageId}:deck — same access model, for Slides pages only.
   if (entity === "whiteboard" || (entity === "slides" && field === "deck")) {
     const page = await prisma.page.findUnique({
       where: { id },
@@ -226,37 +203,15 @@ export async function authorizeCollabDoc(
         ...PAGE_ACCESS_SELECT,
         studentEditable: true,
         kind: true,
-        slideDeck: { select: { storage: true } },
       },
     });
     if (!page || page.archivedAt !== null) return deny;
-    if (entity === "slides" && (page.kind !== "Slides" || page.slideDeck?.storage !== "yjs")) return deny;
+    if (entity === "slides" && page.kind !== "Slides") return deny;
 
     const access = await getPageAccess(userSub, page);
     if (access.canView) return { allowed: true, readOnly: !access.canEdit };
 
-    if (
-      page.workspaceType === "EducationOffering" &&
-      page.workspaceId &&
-      page.studentEditable
-    ) {
-      const offering = await prisma.educationOffering.findUnique({
-        where: { id: page.workspaceId },
-        select: { status: true, closedOutAt: true },
-      });
-      if (offering?.status === "Published" && offering.closedOutAt === null) {
-        const enrolled = await prisma.educationApplication.findFirst({
-          where: {
-            applicantUserId: userSub,
-            offeringId: page.workspaceId,
-            status: "Approved",
-          },
-          select: { id: true },
-        });
-        if (enrolled !== null) return { allowed: true, readOnly: false };
-      }
-    }
-    return deny;
+    return (await studentSharedPageAccess(userSub, page)) ?? deny;
   }
 
   // eduassignment:{assignmentId}:instructions — edit gate = offering manager.
@@ -269,24 +224,24 @@ export async function authorizeCollabDoc(
     const offeringId = assignment.offeringId ?? assignment.session?.offeringId;
     if (!offeringId) return deny;
     if (await isCore(userSub)) return allow;
-    const instructor = await prisma.instructorAssignment.findFirst({
-      where: { userId: userSub, offeringId },
-      select: { id: true },
-    });
-    return instructor !== null ? allow : deny;
+    return (await isOfferingInstructor(userSub, offeringId)) ? allow : deny;
   }
 
-  // partnersow:{applicationId}:body — co-drafted SOW, intentionally editable
-  // by both Core and the owning partner. Authorized by ACCOUNT (the applicant
-  // contact) so the SOW can be co-drafted during courtship, before any org
-  // exists; once promoted, an org member also qualifies.
+  // partnersow:{applicationId}:body — Core edits; the applicant edits once it
+  // is shared; teammates who can see the application read it.
   if (entity === "partnersow") {
     const application = await prisma.partnerApplication.findUnique({
       where: { id },
-      select: { applicantContactId: true, partnerOrgId: true },
+      select: {
+        applicantContactId: true,
+        partnerOrgId: true,
+        sowState: true,
+        applicantContact: { select: { memberships: { where: { endedAt: null }, select: { orgId: true } } } },
+      },
     });
     if (!application) return deny;
     if (await isCore(userSub)) return allow;
+    if (application.sowState === "Draft") return deny;
     const contact = await prisma.partnerContact.findUnique({
       where: { userId: userSub },
       select: {
@@ -296,13 +251,11 @@ export async function authorizeCollabDoc(
     });
     if (!contact) return deny;
     if (application.applicantContactId === contact.id) return allow;
-    if (
-      application.partnerOrgId &&
-      contact.memberships.some((m) => m.orgId === application.partnerOrgId)
-    ) {
-      return allow;
-    }
-    return deny;
+    const myOrgs = new Set(contact.memberships.map((m) => m.orgId));
+    const sharesOrg =
+      (application.partnerOrgId !== null && myOrgs.has(application.partnerOrgId)) ||
+      (application.applicantContact?.memberships ?? []).some((m) => myOrgs.has(m.orgId));
+    return sharesOrg ? { allowed: true, readOnly: true } : deny;
   }
 
   // task:{taskId}:description — same gate as the task's project.
@@ -334,11 +287,7 @@ export async function authorizeCollabDoc(
     });
     if (!offering) return deny;
     if (await isCore(userSub)) return allow;
-    const instructor = await prisma.instructorAssignment.findFirst({
-      where: { userId: userSub, offeringId: id },
-      select: { id: true },
-    });
-    return instructor !== null ? allow : deny;
+    return (await isOfferingInstructor(userSub, id)) ? allow : deny;
   }
 
   // edusubmission:{submissionId}:content|feedback — collaborative assignment
@@ -352,7 +301,7 @@ export async function authorizeCollabDoc(
       select: {
         studentId: true,
         assignment: {
-          select: { offeringId: true, session: { select: { offeringId: true } } },
+          select: { offeringId: true, dueAt: true, session: { select: { offeringId: true } } },
         },
       },
     });
@@ -361,14 +310,12 @@ export async function authorizeCollabDoc(
       submission.assignment.offeringId ?? submission.assignment.session?.offeringId;
     if (!offeringId) return deny;
     if (await isCore(userSub)) return allow;
-    const isInstructor =
-      (await prisma.instructorAssignment.findFirst({
-        where: { userId: userSub, offeringId },
-        select: { id: true },
-      })) !== null;
+    const isInstructor = await isOfferingInstructor(userSub, offeringId);
     if (field === "feedback") return isInstructor ? allow : deny;
-    // content doc: the owning student, or an instructor reviewing it.
-    return submission.studentId === userSub || isInstructor ? allow : deny;
+    if (isInstructor) return allow;
+    if (submission.studentId !== userSub) return deny;
+    const closed = submission.assignment.dueAt !== null && submission.assignment.dueAt < new Date();
+    return { allowed: true, readOnly: closed };
   }
 
   // signing:{documentId}:draft — prose draft for a SigningDocument body.

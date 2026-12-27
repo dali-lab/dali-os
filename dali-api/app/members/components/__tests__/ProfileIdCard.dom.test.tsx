@@ -19,7 +19,8 @@ const baseMember = {
   handle: "mirachen",
   classYear: 2027,
   gradProgram: null,
-  major: "Computer Science",
+  majors: ["Computer Science"],
+  minors: [],
   hometown: null,
   currentLocation: null,
   githubUsername: "mira",
@@ -243,7 +244,7 @@ describe("ProfileIdCard worst-case text", () => {
   });
 
   it("breaks a long detail only where it has to, not mid-word at every line end", async () => {
-    await mount({ member: { ...baseMember, major: "Computer Science modified with Digital Arts" } as ProfileMember });
+    await mount({ member: { ...baseMember, majors: ["Computer Science modified with Digital Arts"] } as ProfileMember });
     const major = [...container.querySelectorAll("li span")].find((s) => s.textContent === "Computer Science modified with Digital Arts")!;
     expect(major.className).toContain("wrap-anywhere");
     expect(major.className).not.toContain("break-all");

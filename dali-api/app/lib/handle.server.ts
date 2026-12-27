@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { SYSTEM, emit, withEvents } from "~/lib/events/emit.server";
 
 // User @-handles (e.g. "spark" for Sophie Park). Seeded from first-initial +
 // last-name, kept unique with a numeric suffix, and used to @-mention members
@@ -62,7 +63,10 @@ export async function assignHandleIfMissing(userId: string): Promise<void> {
   // on the same candidate. The unique constraint makes the second write throw
   // P2002 — swallow it, the winner's handle is fine.
   try {
-    await prisma.user.update({ where: { id: userId }, data: { handle } });
+    await withEvents(async (db) => {
+      await db.user.update({ where: { id: userId }, data: { handle } });
+      await emit(db, { type: "member.handle.assigned", entityId: userId, actor: SYSTEM, data: {} });
+    });
   } catch (err) {
     if (!(err instanceof Error && err.message.includes("P2002"))) throw err;
   }

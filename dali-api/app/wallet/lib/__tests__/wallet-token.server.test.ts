@@ -3,13 +3,17 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 // The token functions only read process.env at call time, so setting the secret
 // per-test is enough. prisma is mocked away since these tests exercise the pure
 // sign/verify crypto, not ensure/rotate.
-vi.mock("~/lib/db.server", () => ({ prisma: {} }));
+const db = vi.hoisted(() => ({ user: { update: vi.fn() } }));
+vi.mock("~/lib/db.server", () => ({ prisma: db }));
+vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 
+import { logAuditEvent } from "~/lib/audit";
 import {
   signWalletToken,
   verifyWalletToken,
   memberIdFromToken,
   walletTokensConfigured,
+  rotateWalletSecret,
 } from "~/wallet/lib/wallet-token.server";
 
 const GLOBAL = "test-wallet-global-secret";
@@ -66,5 +70,23 @@ describe("wallet-token", () => {
     delete process.env.WALLET_PASS_SECRET;
     expect(walletTokensConfigured()).toBe(false);
     expect(verifyWalletToken(token, MEMBER)).toEqual({ ok: false });
+  });
+});
+
+describe("rotateWalletSecret", () => {
+  it("stores a fresh secret and audits who rotated it, without the secret", async () => {
+    const request = new Request("http://x/");
+    await rotateWalletSecret("u1", { actorId: "core1", request });
+    const secret = db.user.update.mock.calls[0][0].data.walletPassSecret;
+    expect(db.user.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { walletPassSecret: expect.any(String) } });
+    expect(logAuditEvent).toHaveBeenCalledWith({ action: "wallet.secret.rotate", userId: "core1", targetId: "u1", request });
+    expect(JSON.stringify(vi.mocked(logAuditEvent).mock.calls)).not.toContain(secret);
+  });
+
+  it("audits nothing when the update throws", async () => {
+    db.user.update.mockRejectedValueOnce(new Error("down"));
+    vi.mocked(logAuditEvent).mockClear();
+    await expect(rotateWalletSecret("u1", { actorId: "u1" })).rejects.toThrow("down");
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 });

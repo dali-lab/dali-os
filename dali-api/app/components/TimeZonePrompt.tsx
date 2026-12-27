@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { Z } from "~/components/ui/z";
 import { useFetcher } from "react-router";
 import { Clock } from "lucide-react";
 import { Button } from "~/components/ui/Button";
-import { formatZoneLabel, isValidTimezone } from "~/lib/timezone";
+import { formatZoneLabel, isValidTimezone, shouldOfferZoneChange } from "~/lib/timezone";
 
 // Location-aware timezone nudge (Google-Calendar style). After mount it reads
 // the browser's timezone and compares it to the stored preference:
@@ -50,13 +51,7 @@ export function TimeZonePrompt({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userTimeZone, userTimeZoneIsExplicit]);
 
-  const shouldPrompt =
-    !closed &&
-    detected !== null &&
-    detected !== userTimeZone &&
-    detected !== dismissedZone;
-
-  if (!shouldPrompt) return null;
+  if (closed || !shouldOfferZoneChange(detected, userTimeZone, dismissedZone)) return null;
 
   const busy = fetcher.state !== "idle";
 
@@ -77,11 +72,11 @@ export function TimeZonePrompt({
   }
 
   return (
-    <div className="fixed bottom-4 left-4 z-50 w-80 max-w-[calc(100vw-2rem)] pointer-events-auto">
-      <div className="cal-surface flex flex-col gap-3 rounded-os-card border border-os-container bg-os-card p-4">
+    <div className={`fixed bottom-4 left-4 ${Z.modal} w-80 max-w-[calc(100vw-2rem)] pointer-events-auto`}>
+      <div className="flex flex-col gap-3 rounded-os-card border border-border bg-card p-4">
         <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 text-os-grey">
-            <Clock className="w-4 h-4" />
+          <span className="mt-0.5 text-muted-foreground">
+            <Clock className="size-icon" />
           </span>
           <div className="min-w-0">
             <p className="text-sm font-semibold text-foreground">
@@ -90,17 +85,17 @@ export function TimeZonePrompt({
             <p className="mt-1 text-sm text-muted-foreground">
               Your device is in{" "}
               <span className="font-medium text-foreground">
-                {formatZoneLabel(detected!)}
+                {formatZoneLabel(detected)}
               </span>
               . Times currently show in {formatZoneLabel(userTimeZone)}.
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" onClick={update} disabled={busy}>
+          <Button onClick={update} disabled={busy}>
             Update
           </Button>
-          <Button variant="secondary" size="sm" onClick={keep} disabled={busy}>
+          <Button variant="secondary" onClick={keep} disabled={busy}>
             Keep {formatZoneLabel(userTimeZone).split(" · ")[0]}
           </Button>
         </div>

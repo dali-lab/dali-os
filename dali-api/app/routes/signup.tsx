@@ -6,7 +6,7 @@ import {
   humanDuration,
   MAGIC_LINK_TTL_SECONDS,
 } from "~/email/lib/auth-email";
-import { pickSafeLoginNext } from "~/lib/login-next";
+import { loginLandingUrl, pickSafeLoginNext } from "~/lib/login-next";
 import { requireAuth } from "~/lib/auth";
 import { auth } from "~/lib/betterauth.server";
 import { prisma } from "~/lib/db.server";
@@ -132,7 +132,7 @@ export async function action({ request }: Route.ActionArgs) {
           await auth.api.signInMagicLink({
             body: {
               email: existing.email ?? normalized,
-              callbackURL: next ?? "/",
+              callbackURL: loginLandingUrl(next),
             },
             headers: request.headers,
           });
@@ -161,14 +161,13 @@ export async function action({ request }: Route.ActionArgs) {
 
 // ── Door picker ───────────────────────────────────────────────────────────────
 
-// dali.os door badges: tinted icon squares, matching the prototype's pairs.
 const DOOR_ICONS: Record<Door, { icon: LucideIcon; className: string }> = {
-  member: { icon: UsersRound, className: "bg-[#2f6f7a] text-[#d3f3f7]" },
-  dartmouth: { icon: GraduationCap, className: "bg-[#5d4a7d] text-[#ece0ff]" },
-  partner: { icon: Briefcase, className: "bg-[#7a5a2f] text-[#fbe6c5]" },
+  member: { icon: UsersRound, className: "bg-[var(--os-role-teal-fill)] text-[var(--os-role-teal-ink)]" },
+  dartmouth: { icon: GraduationCap, className: "bg-[var(--os-role-violet-fill)] text-[var(--os-role-violet-ink)]" },
+  partner: { icon: Briefcase, className: "bg-[var(--os-role-sand-fill)] text-[var(--os-role-sand-ink)]" },
 };
 
-const LINK = "font-semibold text-os-accent transition-colors duration-150 hover:text-os-accent-hover";
+const LINK = "font-semibold text-os-accent-ink transition-colors hover:text-os-accent-hover";
 
 function DoorPicker({ next }: { next: string | null }) {
   return (
@@ -181,26 +180,26 @@ function DoorPicker({ next }: { next: string | null }) {
               key={door}
               to={`/signup?door=${door}${next ? `&next=${encodeURIComponent(next)}` : ""}`}
               style={{ animationDelay: `${60 * i}ms` }}
-              className="group flex w-full items-center gap-3 rounded-xl border border-os-container bg-os-card p-3.5 text-left transition-colors duration-150 hover:border-os-container-hi hover:bg-os-card-hover active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40 motion-safe:animate-auth-rise"
+              className="group flex w-full items-center gap-3 rounded-os-card border border-border bg-card p-3.5 text-left transition-colors hover:border-os-container-hi hover:bg-os-card-hover motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:animate-auth-rise"
             >
               <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", className)}>
-                <Icon className="h-[18px] w-[18px]" aria-hidden />
+                <Icon className="size-icon-lg" aria-hidden />
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-sm font-semibold text-foreground">{DOOR_LABELS[door]}</span>
-                <span className="truncate text-xs text-os-grey">{DOOR_DESCRIPTIONS[door]}</span>
+                <span className="truncate text-xs text-muted-foreground">{DOOR_DESCRIPTIONS[door]}</span>
               </span>
               <ChevronRight
-                className="h-4 w-4 shrink-0 text-os-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground"
+               className="size-icon shrink-0 text-os-muted transition-transform duration-open motion-safe:group-hover:translate-x-0.5 group-hover:text-foreground"
                 aria-hidden
               />
             </Link>
           );
         })}
       </div>
-      <p className="mt-6 text-sm text-os-grey">
+      <p className="mt-6 text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link to="/login" className={LINK}>
+        <Link to={loginLandingUrl(next)} className={LINK}>
           Sign in
         </Link>
       </p>
@@ -231,15 +230,15 @@ function DoorSignup({ door, next, actionData }: {
 
   return (
     <>
-      <p className="mb-6 -mt-2 text-sm text-os-grey">{DOOR_BLURBS[door]}</p>
+      <p className="mb-6 -mt-2 text-sm text-muted-foreground">{DOOR_BLURBS[door]}</p>
 
       {sent ? (
         <div
           key="step-sent"
-          className="rounded-xl border border-os-container bg-os-card p-5 motion-safe:animate-auth-step"
+          className="rounded-os-card border border-border bg-card p-5 motion-safe:animate-auth-step"
         >
           <p className="mb-1 font-semibold text-foreground">Check your email</p>
-          <p className="text-sm leading-relaxed text-os-grey">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             We sent an email to <span className="font-medium text-foreground">{sent.email}</span>.
             Open it and follow the link to continue. Sign-in links expire in{" "}
             {humanDuration(MAGIC_LINK_TTL_SECONDS)}.
@@ -249,7 +248,7 @@ function DoorSignup({ door, next, actionData }: {
               to={`/signup?door=${door}${next ? `&next=${encodeURIComponent(next)}` : ""}`}
               className={cn("group inline-flex items-center gap-1.5 text-sm", LINK)}
             >
-              <ArrowLeft className="h-4 w-4 transition-transform duration-150 ease-out group-hover:-translate-x-0.5" aria-hidden />
+              <ArrowLeft className="size-icon transition-transform motion-safe:group-hover:-translate-x-0.5" aria-hidden />
               Use a different email
             </Link>
           </div>
@@ -282,7 +281,6 @@ function DoorSignup({ door, next, actionData }: {
               type="submit"
               icon={Mail}
               loading={submitting}
-              loadingLabel="Sending…"
             >
               Continue with email
             </AuthButton>
@@ -290,15 +288,15 @@ function DoorSignup({ door, next, actionData }: {
         </div>
       )}
 
-      <div className="mt-6 space-y-1.5 text-sm text-os-grey">
+      <div className="mt-6 space-y-1.5 text-sm text-muted-foreground">
         <p>
-          <Link to="/signup" className={LINK}>
+          <Link to={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"} className={LINK}>
             Choose a different account type
           </Link>
         </p>
         <p>
           Already have an account?{" "}
-          <Link to="/login" className={LINK}>
+          <Link to={loginLandingUrl(next)} className={LINK}>
             Sign in
           </Link>
         </p>

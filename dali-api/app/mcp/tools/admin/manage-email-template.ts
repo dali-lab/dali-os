@@ -10,6 +10,7 @@
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { renderEmail } from "~/lib/email";
+import { renderTemplateMail } from "~/email/lib/template-mail.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import {
   emailTemplateDef,
@@ -141,15 +142,16 @@ export async function runManageEmailTemplate(ctx: McpCtx, args: Input) {
       throw new McpInvalidError("Your account has no DALI email address on file.");
     }
 
-    const rendered = renderEmail(copy, def.sample as never);
+    const mail = renderTemplateMail(key, renderEmail(copy, def.sample as never));
     // No dedupKey — a test send must go through every time. Sent as the identity
     // this email really uses, so the From: address matches production.
     const { id } = await enqueueOutbound({
       channel: "email",
       purpose: def.purpose,
       target: user.daliEmail,
-      subject: `[TEST] ${rendered.subject}`,
-      bodyHtml: rendered.html,
+      subject: `[TEST] ${mail.subject}`,
+      bodyHtml: mail.html,
+      bodyText: mail.text,
       eventType: "admin.test_email",
     });
     await drainNow([id]);

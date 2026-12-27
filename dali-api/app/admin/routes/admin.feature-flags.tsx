@@ -2,29 +2,33 @@
 // declares which flags exist; the FeatureFlag row is authoritative for
 // targeting once saved.
 
+import { FilterBar, filterCountText } from "~/components/FilterBar";
+import { ToggleChip } from "~/components/ui/ToggleChip";
 import { redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { useDialog } from "~/components/ui/dialog";
 import type { Route } from "./+types/admin.feature-flags";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Pill } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { FeatureFlagsEmpty } from "~/admin/components/AdminEmptyStates";
 import { useOsChrome } from "~/components/os-chrome";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin, currentTermMemberWhere } from "~/lib/roles";
 import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
-import { fullName } from "~/lib/display";
+import { fullName, formatDateShort } from "~/lib/display";
 import { cn } from "~/lib/cn";
 import { ROLE_TARGETS, type RoleTarget } from "~/lib/feature-flags";
 import { listFlagsForAdmin, type AdminFlagView } from "~/lib/feature-flags.server";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { Toggle } from "~/components/ui/Toggle";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Radio } from "~/components/ui/Radio";
-import { Combobox, InfoTip, Tooltip } from "~/components/ui/floating";
+import { InfoTip, Tooltip } from "~/components/ui/floating";
+import { PersonPicker } from "~/components/ui/PersonPicker";
+import { Button } from "~/components/ui/Button";
 
 export const handle = adminHandle("flags");
 
@@ -39,7 +43,7 @@ const ROLE_LABELS: Record<RoleTarget, string> = {
   isInstructor: "Instructor",
   isInterviewer: "Interviewer",
   isStaff: "Staff",
-  isAlumni: "Alumni",
+  hasAlumniView: "Alumni",
 };
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -105,7 +109,7 @@ export function matchesFlagQuery(
 
 function formatUpdated(iso: string | undefined): string {
   if (!iso) return "Default";
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return formatDateShort(iso);
 }
 
 const sameSet = (a: readonly string[], b: readonly string[]) =>
@@ -151,7 +155,7 @@ function FlagRow({
   updatedAt: string | undefined;
   first: boolean;
 }) {
-  const { actionBtnPrimary, bodyText } = useOsChrome();
+  const { bodyText } = useOsChrome();
   const toggle = usePersistFlag(flag, members.length);
   const save = usePersistFlag(flag, members.length);
   const busy = toggle.fetcher.state !== "idle" || save.fetcher.state !== "idle";
@@ -167,11 +171,11 @@ function FlagRow({
     toggle.fetcher.state !== "idle" && pending?.enabled != null ? pending.enabled : flag.enabled;
 
   const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
-  const addOptions = useMemo(
+  const addPeople = useMemo(
     () =>
       members
         .filter((m) => !userIds.includes(m.id))
-        .map((m) => ({ value: m.id, label: m.email ? `${m.name} · ${m.email}` : m.name })),
+        .map((m) => ({ id: m.id, name: m.name, secondary: m.email })),
     [members, userIds],
   );
 
@@ -204,7 +208,7 @@ function FlagRow({
   const panelId = `flag-${flag.key}-editor`;
 
   return (
-    <li className={cn(!first && "border-t border-os-container/70")}>
+    <li className={cn(!first && "border-t border-border")}>
       <div className="flex items-center gap-4 px-6 py-4">
         <button
           type="button"
@@ -215,7 +219,7 @@ function FlagRow({
         >
           <ChevronDown
             className={cn(
-              "mt-0.5 h-4 w-4 shrink-0 text-os-muted transition-transform",
+              "mt-0.5 size-icon shrink-0 text-os-muted transition-transform",
               !open && "-rotate-90",
             )}
             aria-hidden
@@ -226,7 +230,7 @@ function FlagRow({
               <Pill tone={enabled ? "ok" : "idle"}>{flagTargetSummary({ ...flag, enabled })}</Pill>
               {variantLabel && <Pill>{variantLabel}</Pill>}
             </span>
-            <span className="mt-0.5 block text-sm text-os-grey">
+            <span className="mt-0.5 block text-sm text-muted-foreground">
               <span className="font-medium text-foreground">{flag.label}</span>
               {flag.description && <> · {flag.description}</>}
             </span>
@@ -248,7 +252,7 @@ function FlagRow({
       {open && (
         <div
           id={panelId}
-          className="flex flex-col gap-5 border-t border-os-container/70 px-6 py-5 sm:pl-13"
+          className="flex flex-col gap-5 border-t border-border px-6 py-5 sm:pl-13"
         >
           {!enabled && (
             <p className={bodyText}>
@@ -270,7 +274,7 @@ function FlagRow({
                     description={v.description}
                     className={cn(
                       "rounded-os-item border px-3 py-2.5",
-                      variant === v.value ? "border-os-accent bg-os-accent/5" : "border-os-container",
+                      variant === v.value ? "border-os-accent-ink bg-os-accent-ink/5" : "border-border",
                     )}
                   />
                 ))}
@@ -298,27 +302,16 @@ function FlagRow({
               {ROLE_TARGETS.map((r) => {
                 const on = roles.includes(r);
                 return (
-                  <label
+                  <ToggleChip
                     key={r}
-                    className={cn(
-                      "inline-flex items-center rounded-full border px-3 py-1 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-os-accent/40",
-                      on
-                        ? "border-os-accent/30 bg-os-accent/15 text-os-accent"
-                        : "border-os-container text-os-grey hover:border-os-container-hi hover:text-foreground",
-                      everyone ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-                    )}
+                    on={on}
+                    disabled={everyone}
+                    onToggle={() =>
+                      setRoles((prev) => (prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r]))
+                    }
                   >
-                    <input
-                      type="checkbox"
-                      className="sr-only"
-                      checked={on}
-                      disabled={everyone}
-                      onChange={() =>
-                        setRoles((prev) => (prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r]))
-                      }
-                    />
                     {ROLE_LABELS[r]}
-                  </label>
+                  </ToggleChip>
                 );
               })}
             </div>
@@ -335,7 +328,7 @@ function FlagRow({
                 return (
                   <span
                     key={id}
-                    className="inline-flex items-center gap-1 rounded-full border border-os-container py-1 pl-3 pr-1 text-sm text-foreground"
+                    className="inline-flex items-center gap-1 rounded-full border border-border py-1 pl-3 pr-1 text-sm text-foreground"
                   >
                     {name}
                     <Tooltip content="Remove">
@@ -343,35 +336,32 @@ function FlagRow({
                         type="button"
                         onClick={() => setUserIds((prev) => prev.filter((x) => x !== id))}
                         aria-label={`Remove ${name}`}
-                        className="rounded-full p-0.5 text-os-muted transition-colors hover:bg-os-container hover:text-foreground"
+                        className="rounded-full p-0.5 text-os-muted transition-colors hover:bg-muted hover:text-foreground"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X className="size-icon-sm" />
                       </button>
                     </Tooltip>
                   </span>
                 );
               })}
-              <Combobox
-                value=""
-                options={addOptions}
-                onChange={(id) => setUserIds((prev) => (prev.includes(id) ? prev : [...prev, id]))}
+              <PersonPicker
+                value={null}
+                people={addPeople}
+                onChange={(id) => id && setUserIds((prev) => (prev.includes(id) ? prev : [...prev, id]))}
                 ariaLabel={`Add a person to ${flag.key}`}
                 placeholder="Add a person by name or email"
-                emptyLabel={addOptions.length === 0 ? "Everyone is added" : "No matches"}
-                className="min-w-64 rounded-full border border-dashed border-os-container px-3 py-1 text-sm"
+                noMatchesLabel={addPeople.length === 0 ? "Everyone is added" : "No matches"}
+                className="min-w-64"
               />
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              type="button"
+            <Button pending={save.fetcher.state !== "idle"} variant="primary" type="button"
               disabled={busy || !dirty}
-              onClick={saveDraft}
-              className={cn(actionBtnPrimary, "disabled:cursor-not-allowed disabled:opacity-50")}
-            >
-              {save.fetcher.state !== "idle" ? "Saving…" : "Save"}
-            </button>
+              onClick={saveDraft}>
+              Save
+            </Button>
             {error && <span className="text-xs text-destructive">{error}</span>}
             {justSaved && <span className="text-xs text-os-green">Saved</span>}
           </div>
@@ -384,26 +374,20 @@ function FlagRow({
 export default function AdminFeatureFlags() {
   const { flags, members, updatedAt } = useLoaderData<typeof loader>();
   const { panel, bodyText } = useOsChrome();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const visible = flags.filter((f) => matchesFlagQuery(f, query));
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader section="platform" />
-      <div className="-mt-2 flex flex-col gap-4">
-        <p className={cn(bodyText, "max-w-3xl")}>
-          A flag is on for a user when its switch is on and any target matches: everyone, a listed role,
-          or a named person. Turn the switch off to turn it off for everyone at once. Open a flag to
-          choose who gets it.
-        </p>
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search flags"
-          aria-label="Search flags"
-          containerClassName="md:w-80"
+        <FilterBar
+          search={{ value: query, onChange: setQuery, placeholder: "Search flags" }}
+          columns={[]}
+          count={filterCountText(visible.length, flags.length, ["flag", "flags"])}
+          end={
+            <InfoTip content="A flag is on for someone when its switch is on and any target matches: everyone, a role they have, or their name. Turn the switch off to turn it off for everyone at once." />
+          }
         />
-      </div>
       <ul className={panel}>
         {visible.map((flag, i) => (
           <FlagRow
@@ -416,9 +400,7 @@ export default function AdminFeatureFlags() {
         ))}
         {visible.length === 0 && (
           <li>
-            <EmptyState>
-              {flags.length === 0 ? "No flags registered." : `No flags match "${query}".`}
-            </EmptyState>
+            <FeatureFlagsEmpty hasFlags={flags.length > 0} query={query} onClear={() => setQuery("")} />
           </li>
         )}
       </ul>

@@ -4,6 +4,7 @@ import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { githubAppClient, parseRepo, isNotFound } from "~/lib/github";
 import { normalizeRepo, createIssueForTask, unlinkTaskFromGithub } from "../lib/github-task-sync";
+import { isAllowedRepo } from "~/lib/github-repo-policy.server";
 
 // POST   /api/tasks/:id/github — attach a GitHub issue mirror to a task that
 //        isn't mirrored yet. `repo` must be one of the project's repoUrls
@@ -95,7 +96,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const allowed = task.project.repoUrls
     .map(normalizeRepo)
     .filter((r): r is string => !!r);
-  if (!allowed.includes(normalized)) {
+  if (!allowed.includes(normalized) || !isAllowedRepo(normalized)) {
     return withCors(
       request,
       Response.json({ error: "Repo is not one of the project's repoUrls" }, { status: 400 }),

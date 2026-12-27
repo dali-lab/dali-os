@@ -1,15 +1,25 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("~/calendar/lib/time-entry-writes.server", () => ({
+  deleteTimeEntriesWhere: vi.fn(),
+  upsertTimeEntry: vi.fn(),
+  createTimeEntriesSkippingDuplicates: vi.fn(),
+}));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   forbidden: () => new Response("forbidden", { status: 403 }),
-  redirectNonMemberToPortal: vi.fn(),
+  redirectToPortalUnlessLabMember: vi.fn(),
   isImpersonating: vi.fn(),
 }));
 vi.mock("~/lib/roles", () => ({
-  isLabMemberOrAlum: vi.fn(),
   isLabMember: vi.fn(),
+  isCurrentMember: vi.fn(),
   canViewForms: vi.fn(),
   isCore: vi.fn(),
   currentTerm: vi.fn(),
@@ -33,6 +43,9 @@ vi.mock("~/lib/member-class.server", () => {
     updateClass: vi.fn(),
     removeClass: vi.fn(),
     refreshClass: vi.fn(),
+    keepClassVersion: vi.fn(),
+    optOutOfClassTerm: vi.fn(),
+    setClassXHour: vi.fn(),
     parseDestination: vi.fn((raw: string) => ({ parsed: raw })),
     toMemberClassDTO: vi.fn(),
     buildClassDestinations: vi.fn(),
@@ -99,9 +112,10 @@ vi.mock("~/rooms/lib/rooms.server", () => ({
 }));
 vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.fn() }));
 
+import { deleteTimeEntriesWhere, upsertTimeEntry } from "~/calendar/lib/time-entry-writes.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isLabMember, isLabMemberOrAlum } from "~/lib/roles";
+import { isCurrentMember, isLabMember } from "~/lib/roles";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { setSubCalendarEnabled } from "~/calendar/lib/sub-calendar.server";
 import { resolveTermFilter } from "~/lib/terms";
@@ -110,6 +124,9 @@ import {
   updateClass,
   removeClass,
   refreshClass,
+  keepClassVersion,
+  optOutOfClassTerm,
+  setClassXHour,
   MemberClassError,
 } from "~/lib/member-class.server";
 import { addTimeEntry } from "~/calendar/lib/time-entries.server";
@@ -149,8 +166,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(markCalendarChanged).mockResolvedValue(undefined as never);
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "member" } } as never);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
   vi.mocked(isLabMember).mockResolvedValue(true);
+  vi.mocked(isCurrentMember).mockResolvedValue(true);
   db.$transaction!.mockImplementation(async (fn: unknown) => (fn as (tx: unknown) => unknown)(prisma));
   db.workingHoursDay!.deleteMany!.mockResolvedValue({ count: 0 });
   db.workingHoursDay!.createMany!.mockResolvedValue({ count: 0 });
@@ -169,7 +186,7 @@ describe("submitCalendarAction gating", () => {
   it.each(["subscribe-general-calendar", "toggle-meeting-time-entry", "add-meeting-note", "track-event-as-meeting"])(
     "refuses %s for someone who is not a lab member",
     async (intent) => {
-      vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+      vi.mocked(isLabMember).mockResolvedValue(false);
 
       const res = await post({ intent });
 
@@ -499,6 +516,7 @@ describe("toggle-meeting-time-entry", () => {
   beforeEach(() => {
     db.scheduledMeeting!.findUnique!.mockResolvedValue(meeting());
     vi.mocked(resolveMeetingOccurrence).mockResolvedValue({ originalStart: start, start, end } as never);
+    vi.mocked(deleteTimeEntriesWhere).mockResolvedValue([]);
   });
 
   it("404s a missing or cancelled meeting", async () => {
@@ -507,7 +525,7 @@ describe("toggle-meeting-time-entry", () => {
 
     db.scheduledMeeting!.findUnique!.mockResolvedValue(meeting({ status: "Cancelled" }));
     expect((await post(on))!.status).toBe(404);
-    expect(db.timeEntry!.upsert).not.toHaveBeenCalled();
+    expect(upsertTimeEntry).not.toHaveBeenCalled();
   });
 
   it("refuses someone who was not invited to a scoped meeting", async () => {
@@ -516,37 +534,37 @@ describe("toggle-meeting-time-entry", () => {
     const res = await post(on);
 
     expect(res!.status).toBe(403);
-    expect(db.timeEntry!.upsert).not.toHaveBeenCalled();
+    expect(upsertTimeEntry).not.toHaveBeenCalled();
   });
 
   it("lets the organizer log it even when not on the participant list", async () => {
     db.scheduledMeeting!.findUnique!.mockResolvedValue(meeting({ organizerId: "u1", participantUserIds: [] }));
 
     expect(await post(on)).toBeNull();
-    expect(db.timeEntry!.upsert).toHaveBeenCalled();
+    expect(upsertTimeEntry).toHaveBeenCalled();
   });
 
   it("lets any lab member log an open (None scope) meeting they were not individually invited to", async () => {
     db.scheduledMeeting!.findUnique!.mockResolvedValue(meeting({ scopeType: "None", participantUserIds: [] }));
 
     expect(await post(on)).toBeNull();
-    expect(db.timeEntry!.upsert).toHaveBeenCalled();
+    expect(upsertTimeEntry).toHaveBeenCalled();
   });
 
   it("refuses an alum an open (None scope) meeting they were not invited to", async () => {
-    vi.mocked(isLabMember).mockResolvedValue(false);
+    vi.mocked(isCurrentMember).mockResolvedValue(false);
     db.scheduledMeeting!.findUnique!.mockResolvedValue(meeting({ scopeType: "None", participantUserIds: [] }));
 
     expect((await post(on))?.status).toBe(403);
-    expect(db.timeEntry!.upsert).not.toHaveBeenCalled();
+    expect(upsertTimeEntry).not.toHaveBeenCalled();
   });
 
   it("upserts a Meeting-sourced row from the occurrence, keyed per user and occurrence, with hours from its length", async () => {
     expect(await post(on)).toBeNull();
 
-    expect(db.timeEntry!.upsert).toHaveBeenCalledWith({
-      where: { scheduledMeetingId_occurrenceStart_userId: key },
-      create: {
+    expect(upsertTimeEntry).toHaveBeenCalledWith(
+      { scheduledMeetingId_occurrenceStart_userId: key },
+      {
         ...key,
         source: "Meeting",
         projectId: "p1",
@@ -555,8 +573,8 @@ describe("toggle-meeting-time-entry", () => {
         startTime: start,
         endTime: end,
       },
-      update: { projectId: "p1", date: start, hours: 1.5, startTime: start, endTime: end },
-    });
+      { projectId: "p1", date: start, hours: 1.5, startTime: start, endTime: end },
+    );
   });
 
   it("resolves the occurrence the client named", async () => {
@@ -571,27 +589,27 @@ describe("toggle-meeting-time-entry", () => {
     const res = await post(on);
 
     expect(res!.status).toBe(400);
-    expect(db.timeEntry!.upsert).not.toHaveBeenCalled();
+    expect(upsertTimeEntry).not.toHaveBeenCalled();
   });
 
   it("removes the row and its Google mirror when switched off", async () => {
     const existing = { id: "t1" };
-    db.timeEntry!.findUnique!.mockResolvedValue(existing);
+    vi.mocked(deleteTimeEntriesWhere).mockResolvedValue([existing] as never);
     vi.mocked(removeTimeEntryFromGoogle).mockResolvedValue(undefined as never);
 
     expect(await post({ ...on, onTimesheet: "false" })).toBeNull();
 
     expect(removeTimeEntryFromGoogle).toHaveBeenCalledWith(existing);
-    expect(db.timeEntry!.deleteMany).toHaveBeenCalledWith({ where: key });
+    expect(deleteTimeEntriesWhere).toHaveBeenCalledWith(key);
   });
 
   it("still deletes the row when the Google cleanup fails, and skips cleanup when there is no row", async () => {
-    db.timeEntry!.findUnique!.mockResolvedValue({ id: "t1" });
+    vi.mocked(deleteTimeEntriesWhere).mockResolvedValue([{ id: "t1" }] as never);
     vi.mocked(removeTimeEntryFromGoogle).mockRejectedValue(new Error("gone"));
-    await post({ ...on, onTimesheet: "false" });
-    expect(db.timeEntry!.deleteMany).toHaveBeenCalledTimes(1);
+    expect(await post({ ...on, onTimesheet: "false" })).toBeNull();
+    expect(deleteTimeEntriesWhere).toHaveBeenCalledTimes(1);
 
-    db.timeEntry!.findUnique!.mockResolvedValue(null);
+    vi.mocked(deleteTimeEntriesWhere).mockResolvedValue([]);
     vi.mocked(removeTimeEntryFromGoogle).mockClear();
     await post({ ...on, onTimesheet: "false" });
     expect(removeTimeEntryFromGoogle).not.toHaveBeenCalled();
@@ -601,7 +619,7 @@ describe("toggle-meeting-time-entry", () => {
     db.scheduledMeeting!.findUnique!.mockResolvedValue(meeting({ selectedAt: null }));
 
     expect(await post({ ...on, onTimesheet: "false" })).toBeNull();
-    expect(db.timeEntry!.deleteMany).toHaveBeenCalled();
+    expect(deleteTimeEntriesWhere).toHaveBeenCalledWith(key);
   });
 });
 
@@ -770,6 +788,18 @@ describe("cal-* (linked Google calendars)", () => {
     expect(deleteCalendar).toHaveBeenCalledWith("l1", "c1");
   });
 
+  it("recolors a calendar", async () => {
+    expect(await post({ intent: "cal-recolor", linkId: "l1", calendarId: "c1", color: "#d50000" })).toBeNull();
+    expect(patchCalendar).toHaveBeenCalledWith({ linkId: "l1", calendarId: "c1", color: "#d50000" });
+  });
+
+  it("requires a calendar id and a hex color to recolor", async () => {
+    expect((await post({ intent: "cal-recolor", linkId: "l1", color: "#d50000" }))!.status).toBe(400);
+    expect((await post({ intent: "cal-recolor", linkId: "l1", calendarId: "c1", color: "red" }))!.status).toBe(400);
+    expect((await post({ intent: "cal-recolor", linkId: "l1", calendarId: "c1" }))!.status).toBe(400);
+    expect(patchCalendar).not.toHaveBeenCalled();
+  });
+
   it("requires a calendar id to delete", async () => {
     expect((await post({ intent: "cal-delete", linkId: "l1" }))!.status).toBe(400);
     expect(deleteCalendar).not.toHaveBeenCalled();
@@ -817,8 +847,50 @@ describe("class-* actions", () => {
     expect((await post({ intent: "class-refresh" }))!.status).toBe(400);
   });
 
-  it("adds a class in an allowed term with trimmed fields and timetable provenance", async () => {
-    expect(await post(classFields)).toBeNull();
+  it("keeps the member's version by class id, needs the id, and reports a rejection", async () => {
+    expect(await post({ intent: "class-keep-mine", classId: "c1" })).toBeNull();
+    expect(keepClassVersion).toHaveBeenCalledWith("u1", "c1");
+    expect((await post({ intent: "class-keep-mine" }))!.status).toBe(400);
+
+    vi.mocked(keepClassVersion).mockRejectedValue(new MemberClassError("Class not found"));
+    expect(await bodyOf(await post({ intent: "class-keep-mine", classId: "other" }))).toEqual({
+      status: 400,
+      json: { error: "Class not found" },
+    });
+  });
+
+  it("turns a class's X-hour on and off by class id, and needs the id", async () => {
+    expect(await post({ intent: "class-xhour", classId: "c1", on: "1" })).toBeNull();
+    expect(setClassXHour).toHaveBeenLastCalledWith("u1", "c1", true);
+    expect(await post({ intent: "class-xhour", classId: "c1", on: "0" })).toBeNull();
+    expect(setClassXHour).toHaveBeenLastCalledWith("u1", "c1", false);
+    expect((await post({ intent: "class-xhour", on: "1" }))!.status).toBe(400);
+
+    vi.mocked(setClassXHour).mockRejectedValue(new MemberClassError("This class has no X-hour."));
+    expect(await bodyOf(await post({ intent: "class-xhour", classId: "c1", on: "1" }))).toEqual({
+      status: 400,
+      json: { error: "This class has no X-hour." },
+    });
+  });
+
+  it("sets and clears the not-taking-classes flag for a term", async () => {
+    expect(await post({ intent: "class-term-optout", termId: "t-next" })).toBeNull();
+    expect(optOutOfClassTerm).toHaveBeenLastCalledWith("u1", "t-next", true);
+    expect(await post({ intent: "class-term-optout", termId: "t-next", undo: "1" })).toBeNull();
+    expect(optOutOfClassTerm).toHaveBeenLastCalledWith("u1", "t-next", false);
+    expect((await post({ intent: "class-term-optout" }))!.status).toBe(400);
+  });
+
+  it("adds a timetable class that has no period or custom time", async () => {
+    const { periodCode: _p, ...rest } = classFields;
+    expect((await post({ ...rest, offeringCrn: "12345" }))!.status).toBe(200);
+    expect(createClass).toHaveBeenCalledWith(expect.objectContaining({ periodCode: null, offeringCrn: "12345" }));
+    expect((await post({ ...rest, offeringCrn: "" }))!.status).toBe(400);
+  });
+
+  it("adds a class in an allowed term with trimmed fields and timetable provenance, returning its id", async () => {
+    vi.mocked(createClass).mockResolvedValue("new-class");
+    expect(await bodyOf(await post(classFields))).toEqual({ status: 200, json: { classId: "new-class" } });
 
     expect(createClass).toHaveBeenCalledWith({
       userId: "u1",

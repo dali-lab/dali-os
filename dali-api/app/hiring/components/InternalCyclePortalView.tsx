@@ -1,3 +1,5 @@
+import { Notice } from "~/components/ui/Notice";
+import { PageTitle } from "~/components/PageTitle";
 import { useMemo, useState } from "react";
 import { useFetcher, useRevalidator, Link } from "react-router";
 import type { Question } from "~/types";
@@ -7,7 +9,7 @@ import { visiblePages } from "~/forms/lib/form-logic";
 import { formatInstantWithZoneLabel } from "~/lib/timezone";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { useDialog } from "~/components/ui/dialog";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import type { PortalDomain, PortalLoaderData, PortalTargetDomain } from "~/hiring/lib/internal-cycle-portal.server";
 import { DomainApplicationCard } from "~/hiring/components/ApplicationTracker";
 
@@ -43,14 +45,14 @@ export function InternalCyclePortalView({
   }
   if (data.reason === "choose-cycle") {
     return (
-      <div className="max-w-3xl mx-auto py-10 px-6">
-        <h1 className="font-heading text-2xl font-bold text-foreground mb-6">{copy.chooseCycleTitle}</h1>
+      <div className="max-w-reading mx-auto py-10 px-6">
+        <PageTitle className="mb-6">{copy.chooseCycleTitle}</PageTitle>
         <ul className="flex flex-col gap-3">
           {data.cycles.map((c) => (
             <li key={c.id}>
               <Link
                 to={c.href}
-                className="flex items-center justify-between gap-4 rounded-os-card border border-border bg-card px-5 py-4 hover:border-os-accent/50 transition"
+                className="flex items-center justify-between gap-4 rounded-os-card border border-border bg-card px-5 py-4 hover:border-os-accent-ink/50 transition"
               >
                 <span className="font-medium text-foreground">{c.name}</span>
                 {c.deadline && (
@@ -71,9 +73,9 @@ export function InternalCyclePortalView({
   const withdrawn = draft?.status === "Withdrawn";
 
   return (
-    <div className="max-w-3xl mx-auto py-10 px-6">
+    <div className="max-w-reading mx-auto py-10 px-6">
       <header className="mb-8">
-        <h1 className="font-heading text-2xl font-bold text-foreground mb-1">{copy.heading}</h1>
+        <PageTitle className="mb-1">{copy.heading}</PageTitle>
         <p className="text-sm text-muted-foreground">
           {cycle.name}
           {cycle.deadline && ` · closes ${formatInstantWithZoneLabel(cycle.deadline, viewerTimeZone)}`}
@@ -137,7 +139,6 @@ function Tracker({
           da={da}
           cycleId={cycleId}
           cycleName={cycleName}
-          hasInterviews={tracker.hasInterviews}
           slotDurationMinutes={tracker.slotDurationMinutes}
           viewerTimeZone={viewerTimeZone}
           onRevalidate={() => revalidator.revalidate()}
@@ -151,10 +152,10 @@ function Tracker({
 
 function Message({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="max-w-2xl mx-auto py-16 px-6 text-center">
-      <h2 className="font-heading text-xl font-bold text-foreground mb-2">{title}</h2>
+    <div className="max-w-reading mx-auto py-16 px-6 text-center">
+      <h2 className="text-lg font-bold text-foreground mb-2">{title}</h2>
       <p className="text-sm text-muted-foreground">{children}</p>
-      <Link to="/" className="mt-6 inline-block text-sm text-os-accent hover:underline">
+      <Link to="/" className="mt-6 inline-block text-sm text-os-accent-ink hover:underline">
         Open home
       </Link>
     </div>
@@ -190,7 +191,7 @@ function FormView({
     const closed = new Set(cycle.targetDomains.filter((d) => d.closed).map((d) => d.id));
     return initial.selectedDomainIds.filter((id) => !closed.has(id));
   });
-  const [error, setError] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
   const pages = useMemo(() => visiblePages(cycle.questions, answers), [cycle.questions, answers]);
   const pager = useFormPager(pages);
 
@@ -198,8 +199,11 @@ function FormView({
   const justSaved = fetcher.data && "saved" in fetcher.data && fetcher.state === "idle";
   const submitted = fetcher.data && "submitted" in fetcher.data;
 
+  const serverError: string | null = !busy && fetcher.data && "error" in fetcher.data ? fetcher.data.error : null;
+  const error = localError ?? serverError;
+
   function submitForm(intent: "save-draft" | "submit") {
-    setError(null);
+    setLocalError(null);
     fetcher.submit(
       {
         intent,
@@ -210,10 +214,6 @@ function FormView({
     );
   }
 
-  // Surface server-side validation errors.
-  if (fetcher.data && "error" in fetcher.data && fetcher.data.error && error !== fetcher.data.error) {
-    setError(fetcher.data.error as string);
-  }
   if (submitted) {
     return <SubmittedView submittedBody={submittedBody} portalPath={portalPath} />;
   }
@@ -232,7 +232,7 @@ function FormView({
     <div className="space-y-8">
       {showDomainPicker && (
         <section className={pager.index === 0 ? undefined : "hidden"}>
-          <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-foreground mb-3">
+          <h2 className="text-lg font-semibold text-foreground mb-3">
             Target domains
           </h2>
           <p className="text-xs text-muted-foreground mb-3">
@@ -255,8 +255,8 @@ function FormView({
                   }
                   className={`px-4 py-3 rounded-lg border transition ${
                     checked
-                      ? "border-os-accent bg-os-accent/10"
-                      : "border-border hover:border-os-accent/50"
+                      ? "border-os-accent-ink bg-os-accent-ink/10"
+                      : "border-border hover:border-os-accent-ink/50"
                   }`}
                 />
               );
@@ -266,7 +266,7 @@ function FormView({
       )}
 
       <section className={showDomainPicker && pager.index === 0 ? "hidden" : undefined}>
-        <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-foreground mb-3">
+        <h2 className="text-lg font-semibold text-foreground mb-3">
           Questions
         </h2>
         <div className="space-y-5">
@@ -281,61 +281,51 @@ function FormView({
       </section>
 
       {error && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <Notice tone="danger">
           {error}
-        </div>
+        </Notice>
       )}
       {justSaved && !error && (
-        <div className="rounded-lg border border-os-green/40 bg-os-green/10 px-4 py-3 text-sm text-os-green">
+        <Notice tone="success">
           Draft saved.
-        </div>
+        </Notice>
       )}
 
       <div className="flex flex-wrap items-center gap-3">
         {!pager.isFirst && (
-          <button
-            type="button"
-            onClick={pager.goBack}
-            disabled={busy}
-            className="px-5 py-2 rounded-full border-2 border-border text-sm font-semibold text-muted-foreground hover:border-os-accent hover:text-os-accent transition disabled:opacity-50"
-          >
+          <Button type="button" variant="secondary" onClick={pager.goBack} disabled={busy}>
             Back
-          </button>
+          </Button>
         )}
         {pager.multi && (
           <span className="text-xs text-muted-foreground">
             Step {pager.index + 1 + domainPageOffset} of {pager.pages.length + domainPageOffset}
           </span>
         )}
-        <button
+        <Button pending={busy && fetcher.formData?.get("intent") === "save-draft"}
           type="button"
+          variant="secondary"
           onClick={() => submitForm("save-draft")}
           disabled={busy}
-          className="px-5 py-2 rounded-full border-2 border-border text-sm font-semibold text-muted-foreground hover:border-os-accent hover:text-os-accent transition disabled:opacity-50"
         >
-          {busy && fetcher.formData?.get("intent") === "save-draft" ? "Saving…" : "Save draft"}
-        </button>
+          Save draft
+        </Button>
         {pager.isLast ? (
-          <button
-            type="button"
-            onClick={() => submitForm("submit")}
-            disabled={busy}
-            className={buttonClasses("primary", "md")}
-          >
-            {busy && fetcher.formData?.get("intent") === "submit" ? "Submitting…" : "Submit"}
-          </button>
+          <Button pending={busy && fetcher.formData?.get("intent") === "submit"} type="button" variant="primary" onClick={() => submitForm("submit")} disabled={busy}>
+            Submit
+          </Button>
         ) : (
-          <button
+          <Button
             type="button"
+            variant="primary"
             onClick={() => {
               const missing = pager.goNext((q) => answers[q.key]);
-              if (missing) setError(`"${missing.data.label}" is required.`);
-              else setError(null);
+              if (missing) setLocalError(`"${missing.data.label}" is required.`);
+              else setLocalError(null);
             }}
-            className={buttonClasses("primary", "md")}
           >
             Next
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -362,19 +352,14 @@ function SubmittedView({ submittedBody, portalPath }: { submittedBody: string; p
 
   return (
     <div className="space-y-6">
-      <div className="rounded-os-card border border-os-green/40 bg-os-green/10 px-6 py-8 text-center">
-        <h2 className="font-heading text-xl font-bold text-foreground mb-2">Submitted</h2>
+      <div className="rounded-os-card border border-border bg-card px-6 py-8 text-center">
+        <h2 className="text-base font-semibold text-foreground mb-1">Submitted</h2>
         <p className="text-sm text-muted-foreground">{submittedBody}</p>
       </div>
       <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => void withdraw()}
-          disabled={busy}
-          className="text-sm text-muted-foreground hover:text-destructive hover:underline disabled:opacity-50"
-        >
-          {busy ? "Withdrawing…" : "Withdraw application"}
-        </button>
+        <Button variant="ghost" tone="danger" onClick={() => void withdraw()} pending={busy}>
+          Withdraw application
+        </Button>
       </div>
     </div>
   );

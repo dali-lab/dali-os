@@ -1,10 +1,11 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/forms.edit.$formId";
-import { requireAuth, forbidden, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, forbidden, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { canBuildForm, canCreateForm, canSeeForm } from "~/forms/lib/form-access.server";
 import type { DriveNoticeKey } from "~/drive/lib/drive-notices";
 import { prisma } from "~/lib/db.server";
+import { updateFormFields } from "~/forms/lib/form-page.server";
 import {
   loadFormForEdit,
   runFormsAction,
@@ -19,20 +20,17 @@ import {
   unlinkHiringForm,
 } from "~/forms/lib/form-links.server";
 import { FormDetail } from "~/forms/components/FormDetail";
+import { currentTabSearch, formViewOf } from "~/forms/components/ResultsControls";
 import { parsePageParam } from "~/lib/pagination";
 import { loadVersionResponses } from "~/forms/lib/version-responses.server";
-import { parseMemberColumns } from "~/projects/lib/member-history";
 import {
   applyResultColumnOp,
   parseResultColumns,
-  responseColumnId,
 } from "~/forms/lib/response-columns";
 import { parseColumnOp } from "~/forms/lib/column-ops";
 import { unionResponseColumns } from "~/forms/lib/answer-rows.server";
 import type { Question } from "~/types";
 import { parseFormDataJson } from "~/lib/safe-json";
-import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadVersionSummary } from "~/forms/lib/version-summary.server";
 import { parseAnswerFilters } from "~/forms/lib/answer-filters";
 import { driveRootCrumbs } from "~/drive/lib/drive-crumbs";
@@ -54,8 +52,6 @@ export const meta: Route.MetaFunction = ({ data }) => [
 // The literal "edit" URL segment carries no location and is dropped by
 // Breadcrumbs' DROPPED_SEGMENTS.
 export const handle = {
-  docKey: "form.editor",
-  docTitle: "Forms",
   breadcrumbTrail: (data: unknown) => {
     const d = data as {
       form?: { name: string; iconEmoji: string | null };
@@ -100,7 +96,7 @@ async function viewerRedirect(userId: string, formId: string, request: Request) 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
   if (!(await canBuildForm(auth.user.sub, params.formId, request))) {
     return viewerRedirect(auth.user.sub, params.formId, request);
@@ -111,15 +107,23 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return Response.json({ list: await loadTrackerList(params.formId) });
   }
 
+  const currentTab = currentTabSearch(url.searchParams);
+  if (currentTab) return redirect(`${url.pathname.replace(/\.data$/, "")}${currentTab}`);
+
   const form = await loadFormForEdit(params.formId);
-  if (!form) return redirect("/drive?type=form");
+  if (!form) return redirect("/drive?notice=form-gone");
   // Terms for term-scoped reference questions (e.g. projects active in a
   // chosen term). Newest first so the most likely choices are at the top.
-  const [terms, usages, hiringLinks, driveCrumbs] =
+  const [terms, projects, usages, hiringLinks, driveCrumbs] =
     await Promise.all([
       prisma.term.findMany({
         orderBy: { sortKey: "desc" },
         select: { id: true, code: true },
+      }),
+      prisma.project.findMany({
+        where: { isPrivate: false, status: { not: "Archived" } },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true },
       }),
       formUsages(params.formId),
       loadFormHiringLinks(params.formId),
@@ -130,16 +134,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // hidden — access is governed by that feature, not the Form.
   const managing = managingUsage(usages);
 
-  // Results are per version: `?view=results&version=N` loads that version's
-  // responses (the latest when N is omitted).
+  // Results are per version: `?tab=summary&version=N`, the latest when N is omitted.
+  const tab = formViewOf(url.searchParams);
   const resultsVersion =
-    url.searchParams.get("view") === "results"
+    tab === "summary" || tab === "responses"
       ? (form.versions.find(
           (v) => String(v.versionNumber) === url.searchParams.get("version"),
         ) ?? form.versions[form.versions.length - 1])
       : undefined;
-  const summaryActive =
-    resultsVersion != null && url.searchParams.get("show") !== "responses";
+  const summaryActive = resultsVersion != null && tab === "summary";
   const answers = resultsVersion
     ? parseAnswerFilters(url.searchParams, resultsVersion.questions)
     : [];
@@ -150,14 +153,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
           answers,
         })
       : null;
-  const savedColumns =
-    resultsVersion != null &&
-    (await isFeatureEnabled(
-      "form-response-views",
-      auth.user.sub,
-      await getUserRoles(auth.user.sub, request),
-      request,
-    ));
   const results = resultsVersion && !summaryActive
     ? await loadVersionResponses(form.id, resultsVersion.id, {
         page: parsePageParam(url.searchParams.get("page")),
@@ -165,9 +160,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         slot: url.searchParams.get("slot") ?? "",
         answers,
         questions: resultsVersion.questions,
-        columns: savedColumns
-          ? form.responseColumns
-          : parseMemberColumns(url.searchParams).map((k) => ({ id: responseColumnId(k) })),
+        columns: form.responseColumns,
       })
     : null;
   const tracker = resultsVersion ? await loadTrackerCounts(params.formId) : null;
@@ -178,17 +171,23 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     tracker,
     form,
     terms,
+    projects,
     mappedQuestions: Object.fromEntries(await mappedQuestionFeatures(params.formId)),
     fillers: await formFillers(params.formId),
     usages,
     managing,
     hiringLinks,
     driveCrumbs,
-    page: { workspaceType: form.workspaceType },
+    page: { workspaceType: form.workspaceType, workspaceId: form.workspaceId },
     // Session cookie forwarded to the client so FormBuilderTab can authenticate
     // its Hocuspocus connection for the form's structured collab room.
     collabToken: await getCollabToken(request),
   };
+}
+
+function isEmptyQuestionList(raw: FormDataEntryValue | null): boolean {
+  const parsed = parseFormDataJson(raw);
+  return Array.isArray(parsed) && parsed.length === 0;
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -248,9 +247,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (intent === "response-column") {
-    const roles = await getUserRoles(auth.user.sub, request);
-    if (!(await isFeatureEnabled("form-response-views", auth.user.sub, roles, request)))
-      return forbidden(request);
     const op = parseColumnOp(parseFormDataJson(formData.get("op")));
     if (!op) return Response.json({ error: "Invalid input" }, { status: 400 });
     const [form, versions] = await Promise.all([
@@ -272,10 +268,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       ),
     );
     if (!next) return Response.json({ error: "Unknown column" }, { status: 400 });
-    await prisma.form.update({
-      where: { id: params.formId },
-      data: { responseColumns: next },
-    });
+    await updateFormFields(params.formId, { responseColumns: next }, auth.user.sub, { request });
     return { ok: true };
   }
 
@@ -294,7 +287,16 @@ export async function action({ request, params }: Route.ActionArgs) {
     return sent;
   }
 
-  const result = await runFormsAction(formData, auth.user.sub);
+  if (intent === "save-draft" && isEmptyQuestionList(formData.get("questions"))) {
+    const form = await prisma.form.findUnique({
+      where: { id: params.formId },
+      select: { draftQuestions: true, _count: { select: { versions: true } } },
+    });
+    // An open builder reports no questions when someone else discards the draft.
+    if (form && form.draftQuestions === null && form._count.versions > 0) return { ok: true };
+  }
+
+  const result = await runFormsAction(formData, auth.user.sub, request);
   if ("error" in result)
     return Response.json({ error: result.error }, { status: result.status });
   return result;

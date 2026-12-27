@@ -1,13 +1,11 @@
-// MCP tool: submit_form — submit a response to a published form by public token.
-// Scope: mcp:write. Access gated by formFillAccess (audience rules); no
-// anonymous path — MCP always has a session user.
-
 import {
   formAccessMeta,
   formFillAccess,
   submitMemberForm,
 } from "~/forms/lib/public-form";
+import { applicantFillRedirect } from "~/forms/lib/form-usages.server";
 import {
+  McpError,
   McpForbiddenError,
   McpNotFoundError,
   McpInvalidError,
@@ -52,6 +50,11 @@ export async function runSubmitForm(ctx: McpCtx, args: Args) {
   const meta = await formAccessMeta(args.token);
   if (!meta) {
     throw new McpNotFoundError("Form not found or not published");
+  }
+
+  const elsewhere = await applicantFillRedirect(meta.id);
+  if (elsewhere) {
+    throw new McpError(`This form is filled out at ${elsewhere}.`, 409);
   }
 
   const access = await formFillAccess(meta, ctx.user.id);

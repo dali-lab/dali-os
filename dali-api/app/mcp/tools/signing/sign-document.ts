@@ -3,8 +3,7 @@
 // logging; applies the same audience gate as the app-enforcement layer.
 
 import { recordSignature } from "~/signing/lib/sign.server";
-import { getSignerCohorts } from "~/signing/lib/state.server";
-import { AUDIENCE_RESOLVERS } from "~/signing/lib/audiences";
+import { isInMemberAudience } from "~/signing/lib/state.server";
 import { prisma } from "~/lib/db.server";
 import {
   McpForbiddenError,
@@ -44,20 +43,14 @@ type Args = {
 };
 
 export async function runSignDocument(ctx: McpCtx, args: Args) {
-  // Load the binding to check audience.
   const binding = await prisma.signingBinding.findUnique({
     where: { id: args.bindingId },
-    select: { document: { select: { audience: true } } },
+    select: { termId: true, document: { select: { audience: true, audienceGroupId: true } } },
   });
   if (!binding) throw new McpNotFoundError("Binding not found.");
 
-  // Audience gate: same check as listOutstandingBindings.
-  const cohorts = await getSignerCohorts(ctx.user.id);
-  const resolver = AUDIENCE_RESOLVERS[binding.document.audience];
-  if (!resolver.includes(cohorts)) {
-    throw new McpForbiddenError(
-      "You are not in the audience for this agreement.",
-    );
+  if (!(await isInMemberAudience(ctx.user.id, binding))) {
+    throw new McpForbiddenError("You are not in the audience for this agreement.");
   }
 
   const result = await recordSignature({

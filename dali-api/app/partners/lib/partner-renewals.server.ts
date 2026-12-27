@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, SYSTEM, withEvents, type EventTx } from "~/lib/events/emit.server";
 import type { MaintenancePlan } from "~/generated/prisma/enums";
 import { personName } from "~/lib/core-members.server";
 import { effectivePi } from "./planning-gap";
@@ -148,19 +149,37 @@ export async function loadRenewalCards(
 
 type Db = typeof prisma;
 
-export async function setTermPi(
-  db: Db,
-  input: { projectId: string; termId: string; piUserId: string | null },
-): Promise<boolean> {
-  const { count } = await db.projectTerm.updateMany({
-    where: { projectId: input.projectId, termId: input.termId },
-    data: { piUserId: input.piUserId },
+export async function setTermPi(input: {
+  projectId: string;
+  termId: string;
+  piUserId: string | null;
+  actorId: string;
+  request?: Request;
+}): Promise<boolean> {
+  return withEvents(async (tx) => {
+    const row = await tx.projectTerm.findUnique({
+      where: { projectId_termId: { projectId: input.projectId, termId: input.termId } },
+      select: { piUserId: true },
+    });
+    if (!row) return false;
+    if (row.piUserId === input.piUserId) return true;
+    await tx.projectTerm.update({
+      where: { projectId_termId: { projectId: input.projectId, termId: input.termId } },
+      data: { piUserId: input.piUserId },
+    });
+    await emit(tx, {
+      type: "project.pi.changed",
+      entityId: input.projectId,
+      actor: memberActor(input.actorId),
+      data: { termId: input.termId, from: row.piUserId, to: input.piUserId },
+      request: input.request,
+    });
+    return true;
   });
-  return count > 0;
 }
 
 export async function applyContinue(
-  db: Db,
+  _db: Db,
   input: {
     projectId: string;
     decisionTermId: string;
@@ -168,11 +187,12 @@ export async function applyContinue(
     feeCents: number | null;
     roles: { domainId: string; slots: number }[];
     userId: string;
+    request?: Request;
   } & Partial<NextStepFields>,
 ): Promise<void> {
   const roles = normalizeRoles(input.roles);
   const writes = continueStatusWrites(input.decisionTermId, input.chosenTermId);
-  await db.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     await endMaintenance(tx, input.projectId, input.userId);
     const staleReturn = await skipReturnTerm(tx, input.projectId, input.decisionTermId);
     if (staleReturn && staleReturn !== input.chosenTermId) {
@@ -218,12 +238,20 @@ export async function applyContinue(
         })),
       });
     }
+    await emit(tx, {
+      type: "project.renewal.decided",
+      entityId: input.projectId,
+      actor: memberActor(input.userId),
+      data: { decision: "continue", decisionTermId: input.decisionTermId, chosenTermId: input.chosenTermId },
+      auditMetadata: { renewalIntent: "continue" },
+      request: input.request,
+    });
   });
 }
 
 export async function applyNotContinuing(
-  db: Db,
-  input: { projectId: string; decisionTermId: string; reason: string; userId: string } & Partial<NextStepFields>,
+  _db: Db,
+  input: { projectId: string; decisionTermId: string; reason: string; userId: string; request?: Request } & Partial<NextStepFields>,
 ): Promise<void> {
   const data = {
     isContinuing: false,
@@ -234,7 +262,7 @@ export async function applyNotContinuing(
     setBy: input.userId,
     setAt: new Date(),
   };
-  await db.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     await endMaintenance(tx, input.projectId, input.userId);
     await releaseFormerDecision(tx, input.projectId, input.decisionTermId);
     await tx.projectTermStatus.upsert({
@@ -242,12 +270,20 @@ export async function applyNotContinuing(
       create: { projectId: input.projectId, termId: input.decisionTermId, ...data },
       update: data,
     });
+    await emit(tx, {
+      type: "project.renewal.decided",
+      entityId: input.projectId,
+      actor: memberActor(input.userId),
+      data: { decision: "not_continuing", decisionTermId: input.decisionTermId },
+      auditMetadata: { renewalIntent: "not-continuing" },
+      request: input.request,
+    });
   });
 }
 
 export async function applyUndecided(
-  db: Db,
-  input: { projectId: string; decisionTermId: string; userId?: string } & Partial<NextStepFields>,
+  _db: Db,
+  input: { projectId: string; decisionTermId: string; userId?: string; request?: Request } & Partial<NextStepFields>,
 ): Promise<void> {
   const keepRow = !!input.nextStep;
   const undecidedData = {
@@ -259,8 +295,17 @@ export async function applyUndecided(
     setBy: input.userId ?? null,
     setAt: new Date(),
   };
-  await db.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     await endMaintenance(tx, input.projectId, input.userId ?? null);
+    const decided = () =>
+      emit(tx, {
+        type: "project.renewal.decided",
+        entityId: input.projectId,
+        actor: input.userId ? memberActor(input.userId) : SYSTEM,
+        data: { decision: "undecided", decisionTermId: input.decisionTermId },
+        auditMetadata: { renewalIntent: "undecided" },
+        request: input.request,
+      });
     const decision = await tx.projectTermStatus.findUnique({
       where: { projectId_termId: { projectId: input.projectId, termId: input.decisionTermId } },
       select: { isContinuing: true, term: { select: { sortKey: true } } },
@@ -270,6 +315,7 @@ export async function applyUndecided(
         await tx.projectTermStatus.create({
           data: { projectId: input.projectId, termId: input.decisionTermId, ...undecidedData },
         });
+        await decided();
       }
       return;
     }
@@ -302,21 +348,23 @@ export async function applyUndecided(
       }
       if (status?.isContinuing) await releaseStaffing(tx, input.projectId, termId);
     }
+    await decided();
   });
 }
 
-type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
+type Tx = EventTx;
 
 // Puts the project on (or switches its tier of) the maintenance plan. The
 // decision term is marked not continuing, so it drops out of term planning.
 export async function applyMaintain(
-  db: Db,
+  _db: Db,
   input: {
     projectId: string;
     decisionTermId: string;
     plan: MaintenancePlan;
     feeCents: number | null;
     userId: string;
+    request?: Request;
   } & Partial<NextStepFields>,
 ): Promise<void> {
   const data = {
@@ -328,7 +376,7 @@ export async function applyMaintain(
     setBy: input.userId,
     setAt: new Date(),
   };
-  await db.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     await releaseFormerDecision(tx, input.projectId, input.decisionTermId);
     await tx.projectTermStatus.upsert({
       where: { projectId_termId: { projectId: input.projectId, termId: input.decisionTermId } },
@@ -355,12 +403,27 @@ export async function applyMaintain(
         },
       });
     }
+    await emit(tx, {
+      type: "project.maintenance.changed",
+      entityId: input.projectId,
+      actor: memberActor(input.userId),
+      data: { change: open ? "plan_changed" : "started", plan: input.plan },
+      request: input.request,
+    });
+    await emit(tx, {
+      type: "project.renewal.decided",
+      entityId: input.projectId,
+      actor: memberActor(input.userId),
+      data: { decision: "maintain", decisionTermId: input.decisionTermId },
+      auditMetadata: { renewalIntent: "maintain" },
+      request: input.request,
+    });
   });
 }
 
 export async function setMaintenancePlan(
   db: Db,
-  input: { projectId: string; plan: MaintenancePlan },
+  input: { projectId: string; plan: MaintenancePlan; actorId: string; request?: Request },
 ): Promise<"ok" | "not-on-plan"> {
   const open = await db.projectMaintenance.findFirst({
     where: { projectId: input.projectId, endedAt: null },
@@ -376,18 +439,35 @@ export async function setMaintenancePlan(
     Mild: settings?.maintenanceMildCents,
     Medium: settings?.maintenanceMediumCents,
   }[input.plan];
-  await db.projectMaintenance.update({
-    where: { id: open.id },
-    data: { plan: input.plan, ...(price != null ? { feeCents: price } : {}) },
+  await withEvents(async (tx) => {
+    await tx.projectMaintenance.update({
+      where: { id: open.id },
+      data: { plan: input.plan, ...(price != null ? { feeCents: price } : {}) },
+    });
+    await emit(tx, {
+      type: "project.maintenance.changed",
+      entityId: input.projectId,
+      actor: memberActor(input.actorId),
+      data: { change: "plan_changed", plan: input.plan },
+      request: input.request,
+    });
   });
   return "ok";
 }
 
 async function endMaintenance(tx: Tx, projectId: string, userId: string | null): Promise<void> {
-  await tx.projectMaintenance.updateMany({
+  const { count } = await tx.projectMaintenance.updateMany({
     where: { projectId, endedAt: null },
     data: { endedAt: new Date(), endedById: userId },
   });
+  if (count > 0) {
+    await emit(tx, {
+      type: "project.maintenance.changed",
+      entityId: projectId,
+      actor: userId ? memberActor(userId) : SYSTEM,
+      data: { change: "ended" },
+    });
+  }
 }
 
 // Before a decision that stops term work: undo the term a skip pointed at,

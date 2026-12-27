@@ -1,0 +1,1 @@
+ALTER TYPE "WorkspaceType" ADD VALUE IF NOT EXISTS 'Core';

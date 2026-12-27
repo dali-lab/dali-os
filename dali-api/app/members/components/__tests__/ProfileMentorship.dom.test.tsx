@@ -423,13 +423,11 @@ describe("past pairings", () => {
 });
 
 describe("mentee switcher", () => {
-  it("sits with the cards it switches, and never shrinks under them", async () => {
+  it("sits with the cards it switches", async () => {
     for (const mode of ["self"] as const) {
       await mount(base(mode, { mentees: [pairing("p2", "Casey"), pairing("p3", "Marcus")] }));
       const toggle = container.querySelector('[aria-label="Mentees"]')!;
-      expect(toggle.className).toContain("shrink-0");
-      const group = toggle.parentElement!;
-      expect(group.getAttribute("data-testid")).toBe("mentee-cards");
+      const group = toggle.closest<HTMLElement>("[data-testid=mentee-cards]")!;
       expect(group.className).toContain("gap-2");
       expect(group.querySelector("section h3")!.textContent).toMatch(/^Casey's goals$/);
       act(() => root.unmount());
@@ -439,11 +437,10 @@ describe("mentee switcher", () => {
   });
 
 
-  it("wraps instead of hiding mentees off the edge, and tells apart two mentees with one first name", async () => {
+  it("tells apart two mentees with one first name", async () => {
     const sam2 = { ...pairing("p4", "Sam"), person: { ...person("u-p4", "Sam"), name: "Sam Lee" } };
     await mount(base("self", { mentees: [pairing("p2", "Sam"), sam2, pairing("p3", "Casey")] }));
     const tabs = container.querySelector('[aria-label="Mentees"]')!;
-    expect(tabs.className).toContain("flex-wrap");
     expect([...tabs.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Sam D.", "Sam L.", "Casey"]);
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { uploadProjectCoverThumb } from "~/projects/lib/project-cover-upload";
 import { useFetcher } from "react-router";
 import { Camera, Trash2 } from "lucide-react";
 import {
@@ -6,7 +7,9 @@ import {
   MAX_UPLOAD_LABEL,
   fileMatchesAccept,
 } from "~/lib/file-validation";
+import { InitialCover } from "~/components/cover/InitialCover";
 import { CoverThumb } from "~/components/cover/CoverThumb";
+import { ThumbImage } from "~/components/ThumbImage";
 import { PhotoCropModal } from "~/components/PhotoCropModal";
 import { useDialog } from "~/components/ui/dialog";
 
@@ -150,6 +153,8 @@ export function ProjectImageBanner({
         throw new Error("Upload failed");
       }
 
+      await uploadProjectCoverThumb(uploadedKey, blob);
+
       const newPreview = URL.createObjectURL(blob);
       if (previewBlobUrl.current) URL.revokeObjectURL(previewBlobUrl.current);
       previewBlobUrl.current = newPreview;
@@ -185,9 +190,13 @@ export function ProjectImageBanner({
   }
 
   const busy = uploading || fetcher.state !== "idle";
-  const initial = projectName.trim().charAt(0).toUpperCase() || "?";
 
   const clickable = canEdit && !busy;
+  const placeholder = fallbackCover ? (
+    <CoverThumb url={fallbackCover} className="h-full w-full" />
+  ) : (
+    <InitialCover name={projectName} />
+  );
 
   return (
     <div className="flex flex-col gap-1">
@@ -204,16 +213,9 @@ export function ProjectImageBanner({
           }`}
         >
           {previewUrl ? (
-            <img src={previewUrl} alt="" className="w-full h-full object-cover" />
-          ) : fallbackCover ? (
-            <CoverThumb url={fallbackCover} className="h-full w-full" />
+            <ThumbImage src={previewUrl} className="w-full h-full object-cover" fallback={placeholder} />
           ) : (
-            // Default banner: deterministic gradient + project initial.
-            <div className="w-full h-full bg-gradient-to-br from-os-accent/30 via-os-accent/15 to-os-green/20 flex items-center justify-center">
-              <span className="font-heading font-bold text-5xl text-os-accent/70">
-                {initial}
-              </span>
-            </div>
+            placeholder
           )}
 
           {busy && (
@@ -229,15 +231,13 @@ export function ProjectImageBanner({
         </button>
 
         {canEdit && !busy && (
-          /* Kept out of sight until you hover the banner (or tab into them),
-             so the controls don't sit permanently over the image. */
-          <div className="absolute bottom-2 right-2 flex items-center gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+          <div className="absolute bottom-2 right-2 flex items-center gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 touch:opacity-100">
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-md bg-black/55 hover:bg-black/70 text-white text-xs font-medium px-2.5 py-1.5 opacity-90 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[var(--os-on-art-chip)] hover:bg-[var(--os-on-art-chip-hover)] text-[var(--os-on-art-ink)] text-xs font-medium px-2.5 py-1.5 opacity-90 transition-colors"
             >
-              <Camera className="w-4 h-4" />
+              <Camera className="size-icon" />
               {previewUrl ? "Replace image" : "Upload image"}
             </button>
             {previewUrl && (
@@ -245,9 +245,9 @@ export function ProjectImageBanner({
                 type="button"
                 onClick={handleRemove}
                 aria-label="Remove project image"
-                className="inline-flex items-center gap-1.5 rounded-md bg-black/55 hover:bg-black/70 text-white text-xs font-medium px-2.5 py-1.5 opacity-90 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-md bg-[var(--os-on-art-chip)] hover:bg-[var(--os-on-art-chip-hover)] text-[var(--os-on-art-ink)] text-xs font-medium px-2.5 py-1.5 opacity-90 transition-colors"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="size-icon" />
                 Remove
               </button>
             )}
@@ -263,7 +263,7 @@ export function ProjectImageBanner({
         className="hidden"
       />
 
-      {error && <p className="text-xs text-os-red">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
 
       <PhotoCropModal
         open={cropSrc !== null}

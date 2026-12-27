@@ -1,3 +1,6 @@
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useEffect, useMemo, useState } from "react";
 import {
   Link,
@@ -19,7 +22,7 @@ import {
   Send,
 } from "lucide-react";
 import type { Route } from "./+types/mentorship.browse";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { getCollabToken } from "~/lib/collab-token.server";
@@ -32,15 +35,11 @@ import { isCore, currentTerm } from "~/lib/roles";
 import { TemplatesModal } from "../components/TemplatesModal";
 import { NudgeModal } from "../components/NudgeModal";
 import { MentorGridTable } from "../components/MentorGrid";
-import { EmptyState } from "~/components/ui/EmptyState";
-import { BackLink } from "../components/BackLink";
-import { Tooltip } from "~/components/ui/floating";
-import { TermFilter } from "~/components/TermFilter";
+import { MentorshipGridEmpty } from "~/mentorship/components/MentorshipEmptyStates";
+import { TermPicker } from "~/components/TermPicker";
 import { browseTermId } from "../lib/browse-term";
 import { ALL_TERMS, type TermOption } from "~/lib/terms.shared";
 import { openWarningMemberIds, warningsEnabledFor } from "../lib/warnings.server";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { useOsChrome } from "~/components/os-chrome";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { buildGrid, type MentorGridResult } from "../lib/mentor-grid.server";
@@ -60,6 +59,10 @@ import type { FormAssignment } from "../lib/form-assignments";
 import { LinkFormsModal } from "../components/TermFormStatus";
 import { AssignFormModal } from "../components/AssignFormModal";
 import { listSelectableForms } from "~/projects/lib/form-slots";
+
+export const handle = {
+  breadcrumbTrail: [LISTS.mentorship, LISTS.mentorshipNotes],
+};
 
 export const meta: Route.MetaFunction = () => [
   { title: "Notes · DALI OS" },
@@ -104,7 +107,7 @@ type LoaderData = {
   termForms: TermForms | null;
   formAssignments: FormAssignment[];
   pairCount: number;
-  formOptions: { id: string; name: string }[];
+  formOptions: { id: string; name: string; published: boolean }[];
   isCore: boolean;
   warningsEnabled: boolean;
   warnedIds: string[];
@@ -134,7 +137,7 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   if (!(await canViewMentorship(auth.user.sub))) {
     throw new Response("Forbidden", { status: 403 });
   }
@@ -298,7 +301,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     termForms,
     formAssignments,
     pairCount,
-    formOptions: formOptions.map((f) => ({ id: f.id, name: f.name })),
+    formOptions,
     isCore: viewerIsCore,
     viewerId: auth.user.sub,
     collabToken: await getCollabToken(request),
@@ -339,7 +342,12 @@ export async function action({ request }: Route.ActionArgs) {
   ) {
     return Response.json({ error: "Bad request" }, { status: 400 });
   }
-  await setTermForm(termId, domainId, role, formId || null);
+  const result = await setTermForm(termId, domainId, role, formId || null, auth.user.sub, request, undefined, {
+    allowMove: form.get("allowMove") === "1",
+  });
+  if (!result.ok) {
+    return Response.json({ error: result.error, needsMove: result.needsMove ?? false }, { status: result.needsMove ? 409 : 400 });
+  }
   return { ok: true };
 }
 
@@ -369,8 +377,7 @@ function searchGrid(
 
 export default function MentorshipBrowse() {
   const data = useLoaderData() as LoaderData;
-  const { pageTitle } = useOsChrome();
-  const [params] = useSearchParams();
+    const [params] = useSearchParams();
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [nudgeOpen, setNudgeOpen] = useState(false);
   const [nudgingId, setNudgingId] = useState<string | null>(null);
@@ -462,7 +469,7 @@ export default function MentorshipBrowse() {
         sentInEnv: boolean;
       };
       if (!d.sentInEnv) {
-        toast("Slack DMs are prod-only — nothing was sent in this environment.", {
+        toast("Slack messages only go out in production. Nothing was sent in this environment.", {
           variant: "info",
         });
       } else if (d.skippedNoSlack.length) {
@@ -480,70 +487,7 @@ export default function MentorshipBrowse() {
 
   return (
     <main className="flex flex-col gap-6">
-      <BackLink to="/mentorship">Back to Mentorship</BackLink>
-      <header className="flex items-center justify-between gap-3 flex-wrap">
-        <h1 className={pageTitle}>Mentorship notes</h1>
-        <div className="flex items-center gap-2 ml-auto">
-          {data.isCore && (
-            <Tooltip content={data.filters.termId ? null : "Pick a term first."}>
-              <span>
-                <button
-                  type="button"
-                  onClick={() => setAssignFormOpen(true)}
-                  disabled={!data.filters.termId}
-                  className="os-edit-btn disabled:opacity-50"
-                >
-                  <FilePlus2 className="w-4 h-4 text-os-grey" aria-hidden />
-                  Assign form
-                </button>
-              </span>
-            </Tooltip>
-          )}
-          {data.termForms && (
-            <Tooltip content={data.filters.termId ? null : "Pick a term first."}>
-              <span>
-                <button
-                  type="button"
-                  onClick={() => setLinkFormsOpen(true)}
-                  disabled={!data.filters.termId}
-                  className="os-edit-btn disabled:opacity-50"
-                >
-                  <Link2 className="w-4 h-4 text-os-grey" aria-hidden />
-                  Link forms
-                </button>
-              </span>
-            </Tooltip>
-          )}
-          {canNudge && (
-            <button
-              type="button"
-              onClick={() => setNudgeOpen(true)}
-              className="os-edit-btn"
-            >
-              <Send className={cn("w-4 h-4", "text-os-grey")} aria-hidden />
-              Message unfilled
-            </button>
-          )}
-          {data.isCore && (
-            <button
-              type="button"
-              onClick={() => setTemplatesOpen(true)}
-              className="os-edit-btn"
-            >
-              <LayoutTemplate
-                className={cn("w-4 h-4", "text-os-grey")}
-                aria-hidden
-              />
-              Templates
-            </button>
-          )}
-          <TermFilter
-            terms={data.options.terms}
-            selected={data.filters.termId || ALL_TERMS}
-            clearOnChange={["termId"]}
-          />
-        </div>
-      </header>
+      <PageTitle hidden>Mentorship notes</PageTitle>
 
 
       {data.isCore && (
@@ -569,25 +513,69 @@ export default function MentorshipBrowse() {
         />
       )}
 
-      <div className="flex items-center gap-3 flex-wrap">
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search mentors and mentees…"
-          aria-label="Search mentors and mentees"
-          containerClassName="flex-1 min-w-[200px] max-w-[420px]"
-        />
-        <div className="min-w-[220px] flex-1">
-          <ColumnFilters
-            columns={FILTER_COLUMNS}
-            rows={allRows}
-            filters={columnFilters.filters}
-            onChange={columnFilters.setFilters}
-            shownCount={shownCount}
-            noun={["pair", "pairs"]}
+      <ColumnFilters
+        lead={
+          <TermPicker
+            terms={data.options.terms}
+            selected={data.filters.termId || ALL_TERMS}
+            clearOnChange={["termId"]}
           />
-        </div>
-      </div>
+        }
+        search={{ value: query, onChange: setQuery, placeholder: "Search mentors and mentees" }}
+        end={
+          <>
+          {data.isCore && (
+            <Button
+              variant="secondary"
+              onClick={() => setAssignFormOpen(true)}
+              disabledReason={!data.filters.termId && "Pick a term first."}
+            >
+              <FilePlus2 className="size-icon text-muted-foreground" aria-hidden />
+              Assign form
+            </Button>
+          )}
+          {data.termForms && (
+            <Button
+              variant="secondary"
+              onClick={() => setLinkFormsOpen(true)}
+              disabledReason={!data.filters.termId && "Pick a term first."}
+            >
+              <Link2 className="size-icon text-muted-foreground" aria-hidden />
+              Link forms
+            </Button>
+          )}
+          {canNudge && (
+            <button
+              type="button"
+              onClick={() => setNudgeOpen(true)}
+              className={buttonClasses("secondary")}
+            >
+              <Send className={cn("size-icon", "text-muted-foreground")} aria-hidden />
+              Message unfilled
+            </button>
+          )}
+          {data.isCore && (
+            <button
+              type="button"
+              onClick={() => setTemplatesOpen(true)}
+              className={buttonClasses("secondary")}
+            >
+              <LayoutTemplate
+                className={cn("size-icon", "text-muted-foreground")}
+                aria-hidden
+              />
+              Templates
+            </button>
+          )}
+          </>
+        }
+        columns={FILTER_COLUMNS}
+        rows={allRows}
+        filters={columnFilters.filters}
+        onChange={columnFilters.setFilters}
+        shownCount={shownCount}
+        noun={["pair", "pairs"]}
+      />
 
       {assignFormOpen && data.isCore && data.filters.termId && (
         <AssignFormModal
@@ -614,14 +602,16 @@ export default function MentorshipBrowse() {
         />
       )}
 
-      {!data.grid.termSelected ? (
-        <EmptyState>Pick a term to see the weekly mentorship grid.</EmptyState>
-      ) : groups.length === 0 ? (
-        <EmptyState>
-          {data.grid.mentors.length > 0
-            ? `No mentors or mentees match "${query.trim()}".`
-            : "No mentorship pairs match these filters."}
-        </EmptyState>
+      {!data.grid.termSelected || groups.length === 0 ? (
+        <MentorshipGridEmpty
+          termSelected={data.grid.termSelected}
+          hasMentors={data.grid.mentors.length > 0}
+          query={query}
+          onClear={() => {
+            setQuery("");
+            columnFilters.setFilters([]);
+          }}
+        />
       ) : (
         <MentorGridTable
           groups={groups}

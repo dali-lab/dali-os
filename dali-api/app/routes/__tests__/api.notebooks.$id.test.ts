@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: unknown, res: unknown) => res,
   handlePreflight: () => null,
 }));
+vi.mock("~/calendar/lib/series-offer.server", () => ({ seriesOfferAfterMove: vi.fn(async () => null) }));
 vi.mock("~/calendar/lib/notebooks.server", () => {
   class NotebookError extends Error {
     constructor(
@@ -27,13 +28,15 @@ vi.mock("~/calendar/lib/notebooks.server", () => {
     getNotebook: vi.fn(),
     mergeNotebooks: vi.fn(),
     setNotebookTemplate: vi.fn(),
+    trashNote: vi.fn(),
     trashNotebook: vi.fn(),
   };
 });
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import * as lib from "~/calendar/lib/notebooks.server";
 import { logAuditEvent } from "~/lib/audit";
+import { seriesOfferAfterMove } from "~/calendar/lib/series-offer.server";
 import { action, loader } from "~/routes/api.notebooks.$id";
 
 const NotebookError = lib.NotebookError;
@@ -51,7 +54,7 @@ function post(body: unknown, method = "POST") {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
 });
 
 describe("GET /api/notebooks/:id", () => {
@@ -64,7 +67,7 @@ describe("GET /api/notebooks/:id", () => {
   });
 
   it("gates on membership and maps a hidden notebook to 404", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValueOnce({
+    vi.mocked(requireLabMemberSession).mockResolvedValueOnce({
       ok: false,
       response: new Response("no", { status: 403 }),
     } as never);
@@ -100,35 +103,68 @@ describe("POST /api/notebooks/:id", () => {
     expect(lib.addToNotebook).toHaveBeenCalledWith("d1", "nb1", "u1");
   });
 
+  it("add-page leaves the body as it was when there is no series offer", async () => {
+    expect(await (await post({ intent: "add-page", pageId: "d1" })).json()).toEqual({ ok: true });
+  });
+
+  it("add-page carries the series offer for a repeating meeting note", async () => {
+    const offer = { meetingId: "m1", meetingTitle: "Sync", notebookId: "nb1", notebookTitle: "Notes", occurrenceStart: null };
+    vi.mocked(seriesOfferAfterMove).mockResolvedValueOnce(offer);
+    const body = await (await post({ intent: "add-page", pageId: "d1" })).json();
+    expect(body).toEqual({ ok: true, seriesOffer: offer });
+    expect(seriesOfferAfterMove).toHaveBeenCalledWith("d1", "nb1", "u1", expect.any(Request));
+  });
+
   it("merge-into reports how many tabs moved", async () => {
     vi.mocked(lib.mergeNotebooks).mockResolvedValue({ moved: 3 });
     const res = await post({ intent: "merge-into", targetId: "nb2" });
     expect(await res.json()).toEqual({ ok: true, moved: 3 });
-    expect(lib.mergeNotebooks).toHaveBeenCalledWith("nb1", "nb2", "u1");
+    expect(lib.mergeNotebooks).toHaveBeenCalledWith("nb1", "nb2", "u1", expect.any(Request));
   });
 
   it("dissolve", async () => {
     vi.mocked(lib.dissolveNotebook).mockResolvedValue({ moved: 2 });
     expect(await (await post({ intent: "dissolve" })).json()).toEqual({ ok: true, moved: 2 });
-    expect(lib.dissolveNotebook).toHaveBeenCalledWith("nb1", "u1");
+    expect(lib.dissolveNotebook).toHaveBeenCalledWith("nb1", "u1", expect.any(Request));
   });
 
   it("trash", async () => {
     expect((await post({ intent: "trash" })).status).toBe(200);
-    expect(lib.trashNotebook).toHaveBeenCalledWith("nb1", "u1");
+    expect(lib.trashNotebook).toHaveBeenCalledWith("nb1", "u1", expect.any(Request));
   });
 
-  it("logs merge, dissolve and trash against the notebook being changed", async () => {
+  it("trash-note trashes that note of this notebook as the caller", async () => {
+    vi.mocked(lib.trashNote).mockResolvedValue({ notebookTrashed: false });
+    const res = await post({ intent: "trash-note", pageId: "doc1" });
+    expect(await res.json()).toEqual({ ok: true, notebookTrashed: false });
+    expect(lib.trashNote).toHaveBeenCalledWith("doc1", "u1", "nb1", expect.any(Request));
+    expect(logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it("trash-note reports when the notebook went with its last note", async () => {
+    vi.mocked(lib.trashNote).mockResolvedValue({ notebookTrashed: true });
+    expect(await (await post({ intent: "trash-note", pageId: "doc1" })).json()).toEqual({ ok: true, notebookTrashed: true });
+  });
+
+  it("trash-note returns the refusal", async () => {
+    vi.mocked(lib.trashNote).mockRejectedValue(new NotebookError("Only the note's owner can delete it", 403));
+    const res = await post({ intent: "trash-note", pageId: "doc1" });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "Only the note's owner can delete it" });
+  });
+
+  it("trash-note needs a pageId", async () => {
+    expect((await post({ intent: "trash-note" })).status).toBe(400);
+    expect(lib.trashNote).not.toHaveBeenCalled();
+  });
+
+  it("leaves the merge and dissolve audit rows to the owners", async () => {
     vi.mocked(lib.mergeNotebooks).mockResolvedValue({ moved: 3 });
     vi.mocked(lib.dissolveNotebook).mockResolvedValue({ moved: 2 });
     await post({ intent: "merge-into", targetId: "nb2" });
     await post({ intent: "dissolve" });
     await post({ intent: "trash" });
-    expect(vi.mocked(logAuditEvent).mock.calls.map(([e]) => [e.action, e.userId, e.targetId, e.metadata])).toEqual([
-      ["notebook.merge", "u1", "nb1", { intoNotebookId: "nb2", moved: 3 }],
-      ["notebook.dissolve", "u1", "nb1", { moved: 2 }],
-      ["notebook.trash", "u1", "nb1", undefined],
-    ]);
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("logs nothing when the notebook change fails or is not an audited intent", async () => {
@@ -142,7 +178,7 @@ describe("POST /api/notebooks/:id", () => {
   });
 
   it("returns the session gate's response when not a member", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({
+    vi.mocked(requireLabMemberSession).mockResolvedValue({
       ok: false,
       response: new Response("no", { status: 403 }),
     } as never);

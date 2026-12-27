@@ -22,7 +22,7 @@ import { loader, action } from "../api.activities.$id";
 
 const m = prisma as any;
 const activity = { id: "a1", name: "Hunt", kind: "scavenger", scoring: "Individual" };
-const mech = { summarize: vi.fn(), onAction: vi.fn() };
+const mech: { summarize: any; onAction: any; unlocks?: any } = { summarize: vi.fn(), onAction: vi.fn() };
 
 function load() {
   return loader({ request: new Request("http://localhost/api/activities/a1"), params: { id: "a1" }, context: {} } as never);
@@ -52,6 +52,21 @@ beforeEach(() => {
 });
 
 describe("GET /api/activities/:id", () => {
+  it("hands over the member's unlocked codes while the activity is live", async () => {
+    mech.unlocks = vi.fn(async () => ({ k: "HERE" }));
+    try {
+      expect(((await load()) as any).unlocks).toEqual({ k: "HERE" });
+      expect(mech.unlocks).toHaveBeenCalledWith(activity, "u1");
+
+      vi.mocked(getActivityForMember).mockResolvedValue({ activity, assigned: true, active: false, team: null } as never);
+      mech.unlocks.mockClear();
+      expect(((await load()) as any).unlocks).toEqual({});
+      expect(mech.unlocks).not.toHaveBeenCalled();
+    } finally {
+      delete mech.unlocks;
+    }
+  });
+
   it("401s an unauthenticated caller", async () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: false } as never);
     const res = (await load()) as Response;
@@ -94,6 +109,7 @@ describe("GET /api/activities/:id", () => {
       nameByUserId: { u2: "Ada Lovelace", u3: "Grace Hopper" },
       progress: { found: 3 },
       results: [{ rank: 1 }],
+      unlocks: {},
     });
     expect(m.user.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: { in: ["u2", "u3"] } } }),

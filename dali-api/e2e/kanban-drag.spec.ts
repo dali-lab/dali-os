@@ -16,13 +16,13 @@ import type { Locator, Page } from '@playwright/test';
 // move past that threshold before it engages; we step the mouse to be safe.
 // The whole card — title included — is the drag source (no grip handle, no
 // selectable text); a sub-threshold press still counts as the click that
-// opens the task modal.
+// opens the task panel.
 
 // Test ids, not Tailwind classes: the selectors silently stopped matching when
 // the dali.os design changed the column and card dress.
 const COLUMN = '[data-testid="board-column"]';
 // The card container — the sortable wrapper spreads the drag listeners onto it.
-const CARD = '[data-testid="task-card"]';
+const CARD = '[data-testid="progress-card"]';
 
 const column = (page: Page, label: string): Locator =>
   page.locator(COLUMN).filter({ hasText: label }).first();
@@ -81,11 +81,10 @@ test.describe('KanbanBoard drag (TaskBoard)', () => {
     // shared DB by moving tasks between columns). The login cookie set by
     // loginAs is reused by page.request.
     const cardTitle = `E2E drag ${Date.now()}`;
-    // A non-Backlog task needs a deadline server-side (the create endpoint
-    // rejects dateless scheduled work), so give the Todo card a due date.
-    const dueAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    // No deadline: the server files a planned task in the current sprint with
+    // a default deadline, which is the sprint the board opens on.
     const created = await page.request.post(`/api/projects/${PROJECT_ID}/tasks`, {
-      data: { title: cardTitle, status: 'Todo', dueAt },
+      data: { title: cardTitle, status: 'Todo' },
     });
     expect(created.ok()).toBe(true);
 

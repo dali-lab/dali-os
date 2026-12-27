@@ -5,7 +5,8 @@
 import { McpForbiddenError, McpInvalidError, McpNotFoundError } from "../../errors";
 import type { McpCtx, McpTool } from "../../registry";
 import { findDomain, listViewerJourneys, loadJourneyById } from "~/journeys/lib/journeys.server";
-import { getJourneyProgress, sameContent } from "~/journeys/lib/journey";
+import { getJourneyProgress } from "~/journeys/lib/journey";
+import { countChanges, draftChanges } from "~/journeys/lib/journey-diff";
 import { validateJourney } from "~/journeys/lib/journey-validation";
 import { editPath, journeyPath } from "~/journeys/lib/paths";
 import type { JourneyContent } from "~/journeys/lib/types";
@@ -32,8 +33,8 @@ export const LIST_JOURNEYS: McpTool = {
     const journeys = await listViewerJourneys(viewer, domain ? { domainId: domain.id } : {});
     return {
       journeys: journeys.map((j) => {
-        const shown = (j.published ?? j.draft) as JourneyContent;
-        const progress = j.published && j.completed ? getJourneyProgress(j.published, new Set(j.completed)) : null;
+        const shown = ((!j.role && j.pinned) || j.published || j.draft) as JourneyContent;
+        const progress = j.published && j.completed ? getJourneyProgress(j.pinned ?? j.published, new Set(j.completed)) : null;
         return {
           id: j.id,
           title: shown.title,
@@ -41,14 +42,14 @@ export const LIST_JOURNEYS: McpTool = {
           domain: j.domain,
           role: j.role,
           isPublished: j.published !== null,
-          hasUnpublishedChanges: j.draft ? !j.published || !sameContent(j.draft, j.published) : undefined,
+          hasUnpublishedChanges: j.draft ? !j.published || countChanges(draftChanges(j.published, j.draft)) > 0 : undefined,
           modules: shown.modules.length,
           progress: progress ? { ...progress, started: true } : null,
           url: journeyPath(j.domain.slug, j.id),
           ...(j.role ? { editUrl: editPath(j.domain.slug, j.id) } : {}),
         };
       }),
-      canCreateIn: viewer.isCore ? "any domain" : viewer.leadDomainIds.length ? "the domains you lead" : "none",
+      canCreateIn: viewer.isCore || viewer.isInstructor ? "any domain" : viewer.leadDomainIds.length ? "the domains you lead" : "none",
     };
   },
 };
@@ -61,6 +62,7 @@ async function moduleDetail(m: JourneyContent["modules"][number], full: boolean)
     duration: m.duration,
     dependsOn: m.dependsOn,
     position: m.position,
+    driveDeck: m.deck ? { pageId: m.deck.pageId, title: m.deck.title, publishedSlides: m.deck.copy?.slides.length ?? null } : null,
   };
   if (!full) {
     return {
@@ -89,7 +91,7 @@ export const GET_JOURNEY: McpTool = {
   def: {
     name: "get_journey",
     description:
-      "Read one onboarding journey. `version` draft (editors only, the default for them) or published. `detail` outline (module graph, page titles, counts) or full (page bodies and slide bodies as Markdown, lab files and steps, whiteboard and document labs with their checks, quiz questions with answers; full is editors only). With full, pass `moduleId` to expand only that module and keep the others as outline, which keeps a large journey readable one module at a time. Also returns what still blocks publishing.",
+      "Read one onboarding journey. `version` draft (editors only, the default for them) or published. `detail` outline (module graph, page titles, counts) or full (page bodies and slide bodies as Markdown, lab files and steps, whiteboard and document labs with their checks, quiz questions with answers; full is editors only). A module can show a Drive slide deck instead of its own slides: `driveDeck` names it, with `publishedSlides` counting the copy made when the journey was last published (null before that); read the deck itself with get_slide_deck. With full, pass `moduleId` to expand only that module and keep the others as outline, which keeps a large journey readable one module at a time. Also returns what still blocks publishing.",
     inputSchema: inputSchema({
       type: "object" as const,
       properties: {

@@ -5,10 +5,11 @@ vi.mock("~/lib/db.server", () => ({
 }));
 vi.mock("~/forms/lib/answer-rows.server", () => ({
   buildReferenceLabelMaps: vi.fn(),
+  buildAnswerLabelMaps: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { buildReferenceLabelMaps } from "~/forms/lib/answer-rows.server";
+import { buildAnswerLabelMaps, buildReferenceLabelMaps } from "~/forms/lib/answer-rows.server";
 import { loadVersionSummary } from "~/forms/lib/version-summary.server";
 import type { Question } from "~/types";
 
@@ -23,6 +24,7 @@ const questions: Question[] = [
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(buildReferenceLabelMaps).mockResolvedValue(new Map([["r", new Map([["p1", "Alpha"]])]]));
+  vi.mocked(buildAnswerLabelMaps).mockResolvedValue(new Map());
 });
 
 function stub(answers: unknown[], slots: string[] = []) {
@@ -64,6 +66,18 @@ describe("loadVersionSummary", () => {
     expect(out.summary.total).toBe(3);
     const ref = out.summary.questions[1];
     expect(ref).toMatchObject({ kind: "choice", bars: [{ label: "Alpha", count: 2 }] });
+  });
+
+  it("names a reference answer the viewer's option list no longer offers instead of filing it under Other", async () => {
+    vi.mocked(buildAnswerLabelMaps).mockResolvedValue(new Map([["r", new Map([["p9", "Archived"]])]]));
+    stub([{ r: "p1" }, { r: "p9" }]);
+    const out = await loadVersionSummary("f1", { id: "v1", questions });
+    expect(out.summary.questions[1]).toMatchObject({
+      bars: expect.arrayContaining([
+        expect.objectContaining({ label: "Alpha", count: 1 }),
+        expect.objectContaining({ label: "Archived", count: 1 }),
+      ]),
+    });
   });
 
   it("counts only the submissions the answer filters matched, and ignores no search", async () => {

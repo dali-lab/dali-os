@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 // DriveBrowser — the unified Drive's browser, in three views over one model.
 //
 // VIEWS: Miller columns (the default, Finder-style), list and grid. Search
@@ -9,13 +10,14 @@
 // Also here: type filter, search, drag-and-drop internal move, drag-to-upload,
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, useId, type ReactNode } from "react";
+import { EmptyFolderLine } from "~/components/drive/EmptyFolderLine";
 import { DndContext, DragOverlay, pointerWithin } from "@dnd-kit/core";
-import { ChevronLeft, ChevronRight, Search, X, List as ListIcon, LayoutGrid, Upload, Columns } from "lucide-react";
+import { ChevronLeft, ChevronRight, List as ListIcon, LayoutGrid, Upload, Columns } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
-import { listedUnderFilter, type DriveTypeFilter } from "~/components/drive/type-filter";
+import { type DriveTypeFilter } from "~/components/drive/type-filter";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
-import { ContextMenu, Tooltip, isInFloatingLayer } from "~/components/ui/floating";
+import { ContextMenu, isInFloatingLayer } from "~/components/ui/floating";
 import { useSidePanel } from "~/components/side-panel/use-side-panel";
 import { ShareDialog, type ShareTarget } from "~/components/sharing/ShareDialog";
 import { useRevalidator } from "react-router";
@@ -24,6 +26,7 @@ import { notebookRequest, sendJson } from "~/components/notebooks/notebook-reque
 import { cn } from "~/lib/cn";
 import { FAVORITES_SPACE_KEY, isProcessRootSpace, SHARED_SPACE_KEY } from "~/drive/lib/drive-spaces";
 import { LoadMore } from "~/components/ui/Pager";
+import { Button } from "~/components/ui/Button";
 import { useClientSlice } from "~/hooks/useClientSlice";
 import { crumbsFor } from "~/components/drive/location";
 import { downloadItems } from "~/components/drive/download-files";
@@ -33,14 +36,8 @@ import { useDriveSelection } from "~/components/drive/use-drive-selection";
 import { useDriveKeyboard } from "~/components/drive/use-drive-keyboard";
 import { useDriveDnd } from "~/components/drive/use-drive-dnd";
 import { FolderSettingsModal } from "~/components/drive/FolderSettingsModal";
-import { EmptyState } from "~/components/ui/EmptyState";
-import {
-  PageRowControls,
-  usePageRowScoped,
-  type PageRowControl,
-  type PageSearchControl,
-  type PageToggleControl,
-} from "~/components/os-page";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { FilterBar, type FilterSearch } from "~/components/FilterBar";
 import { meetingsOptionFor } from "~/components/drive/receiver-options";
 import { Breadcrumb } from "./Breadcrumb";
 import { columnLevels, openRowIdAt, ColumnScopeRow, ColumnItemRow, MillerColumn, type ColumnLevel } from "./ColumnView";
@@ -49,29 +46,48 @@ import { DriveQuickPreview } from "./DriveQuickPreview";
 import { itemMenuItems } from "./RowActionsMenu";
 import { ScopeContents } from "./ScopeContents";
 import { ScopeList } from "./ScopeList";
+import { useSpacesLayout } from "./spaces/spaces-layout";
 import { SearchResults } from "./SearchResults";
 import { BesideContext, besideTarget, type BesideState } from "./beside";
-import { childrenAt, sortItems, searchAll, type SortKey, type SortDir, type ViewMode, type DriveLocation } from "./browser-items";
+import { listingAt, searchAll, withContentHits, restoredViewMode, type SortKey, type SortDir, type ViewMode, type DriveLocation } from "./browser-items";
 import { focusPane, isPlainDocument, FileDropContext, DROP_OVERLAY, type FileDropOptions } from "./drop-zone";
 import { itemIcon } from "./item-icons";
+import { RenameContext, type RenameState } from "./inline-rename";
+import { useContentSearch } from "./use-content-search";
+import { canRenameInPlace } from "~/components/drive/item-menu";
 import type { RowHandlers, RowActions } from "./row-types";
+import { Segmented, type SegmentedOption } from "~/components/ui/Segmented";
+import { IconButton } from "~/components/ui/IconButton";
+
+const VIEW_OPTIONS = [
+  { value: "columns", label: "Column view", icon: Columns, testId: "drive-view-columns" },
+  { value: "list", label: "List view", icon: ListIcon, testId: "drive-view-list" },
+  { value: "grid", label: "Grid view", icon: LayoutGrid, testId: "drive-view-grid" },
+] satisfies SegmentedOption<ViewMode>[];
 export type { RowHandlers, RowActions } from "./row-types";
 export type { FileDropOptions } from "./drop-zone";
+
+export type DriveToolbar = { search: FilterSearch; end: ReactNode };
 
 export type DriveBrowserProps = {
   scopes: DriveTreeScope[];
   currentScopeId: string | null;
   currentFolderId: string | null;
   typeFilter: DriveTypeFilter;
+  onClearType?: () => void;
+  /** Drop every filter the host holds, for a search that matches nothing. */
+  onClearFilters?: () => void;
   search: string;
   onSearchChange: (q: string) => void;
   onNavigate: (scopeId: string | null, folderId: string | null) => void;
   /** Step the host's browser history. Omitted when the host has none (the project tab keeps its folder in state), and Back / Forward then walk the browser's own trail of visited folders. */
   onHistory?: (delta: -1 | 1) => void;
-  /** A row to select and scroll to once, when the browser first shows it (Reveal in Drive). */
-  initialSelectedId?: string;
-  /** A row to select and scroll to whenever this changes, once it appears in the listing (a freshly created item). */
+  /** A row to select and scroll to whenever this changes, once it appears in the listing (a freshly created item, or Show in Drive). */
   revealId?: string;
+  /** Start renaming the revealed row in place (a new folder). */
+  revealRename?: boolean;
+  /** Called once the revealed row has been selected, so the host can let go of it. */
+  onRevealed?: () => void;
   onOpenItem: (item: DriveItem) => void;
   /** Open a document in the side panel. Omitted, the browser offers no way to open beside. */
   onOpenBeside?: (item: DriveItem) => void;
@@ -87,18 +103,19 @@ export type DriveBrowserProps = {
   /** Move every item in the set to another drive/folder (picker + confirm in the hub). */
   onBulkMove?: (items: DriveItem[]) => void;
   /** Move items from one drive scope to another (confirm + re-scope handled by hub). */
-  onMoveToScope?: (sourceScopeId: string, destScopeId: string, items: DriveItem[]) => void;
+  onMoveToScope?: (sourceScopeId: string, destScopeId: string, items: DriveItem[], destFolderId?: string | null) => void;
   /** Upload files dropped from the desktop into the current scope+folder. */
   onUploadFiles?: (files: File[], options?: FileDropOptions) => void;
-  filterControl?: ReactNode;
+  /** The toolbar row, built around the browser's own search, view switch and New menu. Without it the row holds just those. */
+  filterControl?: (toolbar: DriveToolbar) => ReactNode;
   newMenu?: ReactNode;
-  /** With a page row above, the controls to hand it, built around the browser's own search and view toggle; those leave the listing header. Without one, the standalone toolbar stays. */
-  rowControls?: (own: { search: PageSearchControl; view: PageToggleControl | null }) => PageRowControl[];
-  /** Overflow ("…") menu for the toolbar's occasional destinations. Owned by
-   *  the hub; sits at the end of the row, right of the search field. */
-  overflowMenu?: ReactNode;
+  /** Who a space is for, in place of the trail while its top level is open. */
+  placeLine?: ReactNode;
+  /** Facts about the space, before Select. */
+  placeEnd?: ReactNode;
+  parentCrumb?: { label: string; onSelect: () => void };
+  onLeaveToDrive?: () => void;
   /** Tag chip row, rendered under the toolbar. Owned by the hub. */
-  tagChips?: ReactNode;
   /**
    * Keep only items carrying a selected tag. Its *presence* means the filter is
    * on — the hub passes undefined when nothing is selected — so there is no
@@ -113,6 +130,10 @@ export type DriveBrowserProps = {
   /** Called once when the Share dialog closes after sharing changed, so the
    *  host can reload the listing and refresh each row's audience. */
   onSharingChanged?: () => void;
+  /** A write inside the browser changed these drives (all loaded drives when omitted); the host refetches only them. */
+  onChanged?: (scopeIds?: string[]) => void;
+  /** Drives whose contents a search found items in and that are not loaded yet. */
+  onNeedScopes?: (scopeIds: string[]) => void;
   /**
    * When set, the browser is locked to the single scope whose id matches this
    * value. Column 0 (the scope list) is suppressed — the user is already inside
@@ -143,12 +164,15 @@ export function DriveBrowser({
   currentScopeId,
   currentFolderId,
   typeFilter,
+  onClearType,
+  onClearFilters,
   search,
   onSearchChange,
   onNavigate,
   onHistory,
-  initialSelectedId,
   revealId,
+  revealRename,
+  onRevealed,
   onOpenItem,
   onOpenBeside,
   onMove,
@@ -160,13 +184,16 @@ export function DriveBrowser({
   onUploadFiles,
   filterControl,
   newMenu,
-  rowControls,
-  overflowMenu,
-  tagChips,
+  placeLine,
+  placeEnd,
+  parentCrumb,
+  onLeaveToDrive,
   tagFilter,
   onShareItem,
   onTagClick,
   onSharingChanged,
+  onChanged,
+  onNeedScopes,
   embeddedScopeId,
   onTogglePartnerVisible,
   hasActivePartner,
@@ -201,11 +228,14 @@ export function DriveBrowser({
     if (failed) toast.error(failed.error ?? "Something went wrong");
     if (results.some((r) => r.ok)) {
       toast.success(`Added to ${notebook.title}`);
-      void revalidator.revalidate();
+      if (onChanged) onChanged(currentScopeId ? [currentScopeId] : undefined);
+      else void revalidator.revalidate();
     }
   }
 
   const [folderSettings, setFolderSettings] = useState<{ item: DriveItem; scopeId: string } | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; scopeId: string } | null>(null);
+  const clickTrail = useRef({ id: "", at: 0, wasSoleSelection: false });
 
   function meetingsOptionIn(scopeId: string, folderId: string) {
     if (!receiverViewer) return null;
@@ -229,6 +259,11 @@ export function DriveBrowser({
     const inSelection = (item: DriveItem) => selected.has(item.id) && selectedItems.length > 1;
     return {
       ...base,
+      onRename: (item: DriveItem) => {
+        if (!canRenameInPlace(item)) return;
+        if (base.onRenameTo) setRenaming({ id: item.id, scopeId });
+        else base.onRename(item);
+      },
       onDownload: (item: DriveItem) => void download(inSelection(item) ? selectedItems : [item]),
       onDelete: (item: DriveItem) =>
         inSelection(item) && onBulkDelete ? onBulkDelete(selectedItems) : base.onDelete(item),
@@ -256,7 +291,9 @@ export function DriveBrowser({
         // ones, and the fallback claimed they were.
         const wt =
           !scope || scope.id === "lab" || isProcessRootSpace(scope.id)
-            ? "Lab"
+            ? scope?.id === "core"
+              ? "Core"
+              : "Lab"
             : scope.id === "mine"
               ? "Member"
               : scope.id === "education"
@@ -274,7 +311,8 @@ export function DriveBrowser({
   // keyboard, Quick Look and rename talk about: the last one clicked, checked
   // or arrowed to.
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "name", dir: "asc" });
-  const [viewMode, setViewMode] = useState<ViewMode>("columns");
+  const spacesLayout = useSpacesLayout();
+  const [viewMode, setViewMode] = useState<ViewMode>(spacesLayout ? "list" : "columns");
   useEffect(() => {
     setSort((prev) =>
       currentScopeId === SHARED_SPACE_KEY
@@ -284,14 +322,13 @@ export function DriveBrowser({
           : prev,
     );
   }, [currentScopeId]);
-  // Search rests collapsed as a round icon button; focus (or a query already in
-  // the box) stretches it into a field.
-  const [searchFocused, setSearchFocused] = useState(false);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
   // Item queued for the spacebar Quick Look overlay (null = closed).
   const [previewItem, setPreviewItem] = useState<DriveItem | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const dndId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const lastPointerType = useRef<string>("");
+  const [selecting, setSelecting] = useState(false);
 
   // Visited locations, oldest first, with `cursor` marking where in that trail
   // the browser currently sits — the state behind the toolbar's < > pair.
@@ -311,16 +348,15 @@ export function DriveBrowser({
   // Which column the keyboard drives: up/down move within it, left/right step
   // between columns.
   const [focusLevel, setFocusLevel] = useState(() => Math.max(0, levels.length - 1));
-  // Restore the saved view mode after mount.
   useEffect(() => {
+    let saved: string | null = null;
     try {
-      const saved = window.localStorage.getItem("dali_drive_view");
-      if (saved === "grid") setViewMode("grid");
-      else if (saved === "list") setViewMode("list");
-      // default stays "columns"
+      saved = window.localStorage.getItem("dali_drive_view");
     } catch {
       /* ignore */
     }
+    setViewMode(restoredViewMode(saved, window.matchMedia?.("(max-width: 767px)").matches ?? false, spacesLayout));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function changeView(v: ViewMode) {
@@ -367,11 +403,18 @@ export function DriveBrowser({
   // "tagged X" the way a folder path expresses location.
   const searching = search.trim().length > 0 || !!tagFilter;
   const columnsActive = viewMode === "columns" && !searching;
-  const searchExpanded = searchFocused || search.length > 0;
-  const inRow = usePageRowScoped() && !!rowControls;
+  const contentHits = useContentSearch(searching ? search : "");
+  useEffect(() => {
+    const unloaded = new Set(scopes.filter((sc) => sc.loaded === false).map((sc) => sc.id));
+    const wanted = [...new Set(contentHits.flatMap((h) => (h.scopeId && unloaded.has(h.scopeId) ? [h.scopeId] : [])))];
+    if (wanted.length > 0) onNeedScopes?.(wanted);
+  }, [contentHits, scopes, onNeedScopes]);
   const allHits = useMemo(
-    () => (searching ? searchAll(scopes, search, typeFilter, tagFilter) : []),
-    [searching, scopes, search, typeFilter, tagFilter],
+    () =>
+      searching
+        ? withContentHits(searchAll(scopes, search, typeFilter, tagFilter), contentHits, scopes, typeFilter, tagFilter)
+        : [],
+    [searching, scopes, search, typeFilter, tagFilter, contentHits],
   );
   const tagFilterRef = useRef({ fn: tagFilter, generation: 0 });
   if (tagFilterRef.current.fn !== tagFilter) {
@@ -385,10 +428,7 @@ export function DriveBrowser({
 
   const listing = useMemo(() => {
     if (!currentScope) return [];
-    const kids = childrenAt(currentScope.items, currentFolderId).filter(
-      (it) => listedUnderFilter(it, typeFilter),
-    );
-    return sortItems(kids, sort.key, sort.dir);
+    return listingAt(currentScope.items, currentFolderId, typeFilter, sort);
   }, [currentScope, currentFolderId, typeFilter, sort]);
 
   /** Row order of the list, grid and search views (columns order rows per column). */
@@ -431,13 +471,24 @@ export function DriveBrowser({
     listing,
     currentScopeId,
     currentFolderId,
-    initialSelectedId,
     revealId,
     followRow: (id) => {
       const level = levelIndexOf(id);
       if (level > 0) setFocusLevel(level);
     },
   });
+
+  const revealedFor = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!revealId) revealedFor.current = undefined;
+    if (!revealId || revealedFor.current === revealId) return;
+    const entry = itemIndex.get(revealId);
+    if (!entry) return;
+    revealedFor.current = revealId;
+    if (revealRename && getInternalScopeActions(entry.scopeId).onRenameTo) setRenaming({ id: revealId, scopeId: entry.scopeId });
+    onRevealed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealId, revealRename, itemIndex]);
 
   // Follow the keyboard: bring the focused row into view (horizontally as well,
   // since a deep trail scrolls the columns off-screen).
@@ -466,6 +517,12 @@ export function DriveBrowser({
   function handleRowClick(id: string, e: ReactMouseEvent<HTMLElement>) {
     // A row's own menu renders in a portal but its clicks still bubble here.
     if (isInFloatingLayer(e.target)) return;
+    const now = Date.now();
+    if (clickTrail.current.id !== id || now - clickTrail.current.at > 600) {
+      clickTrail.current = { id, at: now, wasSoleSelection: selected.size === 1 && selected.has(id) };
+    } else {
+      clickTrail.current.at = now;
+    }
     const altItem = e.altKey && onOpenBeside ? itemIndex.get(id)?.item : undefined;
     if (altItem && besideTarget(altItem)) {
       e.stopPropagation();
@@ -480,7 +537,8 @@ export function DriveBrowser({
       shiftKey: e.shiftKey,
       anchorInPool: !!anchorId && poolIds.includes(anchorId),
       suppressed: suppressClickRef.current,
-      touch: (e.nativeEvent as Partial<PointerEvent>).pointerType === "touch",
+      touch: ((e.nativeEvent as Partial<PointerEvent>).pointerType || lastPointerType.current) === "touch",
+      selecting,
     });
     e.stopPropagation();
     if (intent === "ignore") {
@@ -510,6 +568,15 @@ export function DriveBrowser({
   function handleRowDoubleClick(id: string, e: ReactMouseEvent<HTMLElement>) {
     if (isInFloatingLayer(e.target)) return;
     e.stopPropagation();
+    const entry = itemIndex.get(id);
+    const onName = (e.target as Element).closest("[data-item-title]") !== null;
+    if (entry && onName && clickTrail.current.id === id && clickTrail.current.wasSoleSelection) {
+      const actions = getInternalScopeActions(entry.scopeId);
+      if (actions.onRenameTo && canRenameInPlace(entry.item)) {
+        actions.onRename(entry.item);
+        return;
+      }
+    }
     const level = levelIndexOf(id);
     if (level > 0) setFocusLevel(level);
     focusOnly(id, false);
@@ -608,7 +675,7 @@ export function DriveBrowser({
 
   // Bulk actions apply to a scope's listing AND to multi-selected search results
   // (search offers the same interactions as browsing).
-  const showBulk = selected.size > 1 && (searching || !!currentScope);
+  const showBulk = (selected.size > 1 || (selecting && selected.size > 0)) && (searching || !!currentScope);
 
   // ── Miller column helpers ──────────────────────────────────────────────────
 
@@ -642,11 +709,7 @@ export function DriveBrowser({
     if (level.kind === "root") return [];
     const scope = scopeForLevel(level);
     if (!scope) return [];
-    const folderId = level.folderId;
-    const kids = childrenAt(scope.items, folderId).filter(
-      (it) => listedUnderFilter(it, typeFilter),
-    );
-    return sortItems(kids, sort.key, sort.dir);
+    return listingAt(scope.items, level.folderId, typeFilter, sort);
   }
 
   // Get the scope id for a given column level (for actions).
@@ -663,125 +726,29 @@ export function DriveBrowser({
   // nowhere to go greys out rather than disappearing, so the controls beside it
   // never shift sideways.
   const historyPair = (
-    <div data-testid="drive-history" className="inline-flex shrink-0 items-center gap-1">
-      <Tooltip content="Back">
-        <button
-          type="button"
-          data-testid="drive-back"
-          aria-label="Back"
-          disabled={!canGoBack}
-          onClick={(e) => {
+    <div data-testid="drive-history" className="inline-flex shrink-0 items-center">
+      <IconButton
+        label="Back"
+        icon={ChevronLeft}
+        size="md"
+        data-testid="drive-back"
+        disabled={!canGoBack}
+        onClick={(e) => {
             e.stopPropagation();
             goHistory(-1);
           }}
-          className="os-icon-btn disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-os-grey"
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-      </Tooltip>
-      <Tooltip content="Forward">
-        <button
-          type="button"
-          data-testid="drive-forward"
-          aria-label="Forward"
-          disabled={!canGoForward}
-          onClick={(e) => {
+      />
+      <IconButton
+        label="Forward"
+        icon={ChevronRight}
+        size="md"
+        data-testid="drive-forward"
+        disabled={!canGoForward}
+        onClick={(e) => {
             e.stopPropagation();
             goHistory(1);
           }}
-          className="os-icon-btn disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-os-grey"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      </Tooltip>
-    </div>
-  );
-
-  const viewToggle = (
-    <div className="inline-flex shrink-0 items-center gap-1">
-      {(
-        [
-          ["columns", Columns, "Column view"],
-          ["list", ListIcon, "List view"],
-          ["grid", LayoutGrid, "Grid view"],
-        ] as const
-      ).map(([mode, Icon, label]) => (
-        <Tooltip key={mode} content={label}>
-          <button
-            type="button"
-            data-testid={`drive-view-${mode}`}
-            aria-label={label}
-            aria-pressed={viewMode === mode}
-            onClick={(e) => {
-              e.stopPropagation();
-              changeView(mode);
-            }}
-            className={cn("os-icon-btn", viewMode === mode && "bg-os-container text-foreground")}
-          >
-            <Icon className="w-4 h-4" />
-          </button>
-        </Tooltip>
-      ))}
-    </div>
-  );
-
-  // Search rests as a round icon button at the end of the header and stretches
-  // into a field on focus — the Finder / Safari toolbar move. It stays open
-  // while it holds a query, so results are never one blur away from losing the
-  // search that produced them.
-  const searchField = (
-    <div
-      className={cn(
-        "relative shrink-0 transition-[width] duration-200 ease-out",
-        // Collapsed, it is a circle the size of the header's other controls, so
-        // the row reads as one set.
-        searchExpanded ? "w-52" : "w-8",
-      )}
-    >
-      <Search
-        className={cn(
-          "pointer-events-none absolute top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground transition-all duration-200",
-          searchExpanded ? "left-2.5" : "left-1/2 -translate-x-1/2",
-        )}
       />
-      <input
-        ref={searchInputRef}
-        type="search"
-        value={search}
-        data-testid="drive-search"
-        aria-label="Search Drive"
-        placeholder={searchExpanded ? "Search Drive" : ""}
-        onFocus={() => setSearchFocused(true)}
-        onBlur={() => setSearchFocused(false)}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key === "Escape") {
-            onSearchChange("");
-            searchInputRef.current?.blur();
-          }
-        }}
-        onChange={(e) => onSearchChange(e.target.value)}
-        className={cn(
-          "h-8 w-full rounded-full border border-border bg-card text-sm text-foreground",
-          "placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/40",
-          "pl-8 transition-all duration-200",
-          searchExpanded ? "pr-8 cursor-text" : "pr-0 cursor-pointer",
-        )}
-      />
-      {search && (
-        <button
-          type="button"
-          aria-label="Clear search"
-          onClick={(e) => {
-            e.stopPropagation();
-            onSearchChange("");
-          }}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
-      )}
     </div>
   );
 
@@ -798,7 +765,8 @@ export function DriveBrowser({
       suppressClickRef.current = false;
       return;
     }
-    if (atDriveTop && (e.target as Element).closest("[data-drive-pane]")) {
+    const target = e.target as Element;
+    if (atDriveTop && target.closest("[data-drive-pane]") && !target.closest("button, a[href], input, [role=button]")) {
       onNavigate(null, null);
       return;
     }
@@ -816,28 +784,22 @@ export function DriveBrowser({
   });
   const paneMarquee = useMarquee(marqueeFor(null));
 
-  const rowSearch: PageSearchControl = {
-    kind: "search",
-    key: "search",
-    label: "Search files",
-    value: search,
-    onChange: onSearchChange,
-    testId: "drive-search",
+  const toolbar: DriveToolbar = {
+    search: {
+      value: search,
+      onChange: onSearchChange,
+      placeholder: embeddedScopeId ? "Search files" : "Search Drive",
+      testId: "drive-search",
+    },
+    end: (
+      <>
+        {!searching && (
+          <Segmented iconOnly ariaLabel="View" value={viewMode} onChange={changeView} options={VIEW_OPTIONS} />
+        )}
+        {newMenu}
+      </>
+    ),
   };
-  const rowView: PageToggleControl | null = searching
-    ? null
-    : {
-        kind: "toggle",
-        key: "view",
-        label: "View",
-        value: viewMode,
-        onChange: (v) => changeView(v as ViewMode),
-        options: [
-          { value: "columns", label: "Column view", icon: Columns, testId: "drive-view-columns" },
-          { value: "list", label: "List view", icon: ListIcon, testId: "drive-view-list" },
-          { value: "grid", label: "Grid view", icon: LayoutGrid, testId: "drive-view-grid" },
-        ],
-      };
 
   const draggedCount = activeDrag ? draggedItemsFor(activeDrag).length : 0;
 
@@ -845,6 +807,22 @@ export function DriveBrowser({
   const besideState = useMemo<BesideState>(
     () => ({ open: onOpenBeside ?? null, activeId: sidePanel?.id ?? null }),
     [onOpenBeside, sidePanel?.id],
+  );
+
+  const renameState = useMemo<RenameState>(
+    () => ({
+      id: renaming?.id ?? null,
+      save: (item, title) => {
+        if (renaming) getInternalScopeActions(renaming.scopeId).onRenameTo?.(item, title);
+      },
+      stop: () => {
+        setRenaming(null);
+        listRef.current?.focus({ preventScroll: true });
+        columnsContainerRef.current?.focus({ preventScroll: true });
+      },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [renaming, scopes],
   );
 
   const rowHandlers: RowHandlers = {
@@ -857,49 +835,64 @@ export function DriveBrowser({
   return (
     <>
     <BesideContext.Provider value={besideState}>
+    <RenameContext.Provider value={renameState}>
     <FileDropContext.Provider value={fileOverFolder}>
-    <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-      <div ref={rootRef} className="flex flex-col gap-3" data-testid="drive-browser" onClick={handleBackgroundClick}>
-        {inRow && <PageRowControls controls={rowControls!({ search: rowSearch, view: rowView })} />}
-        {/* ── Page toolbar: filters on the left, actions on the right ──
-            Navigation, view and search live on the listing's own header
-            instead — they act on the table, so they belong to it. ── */}
-        <div className="flex items-center gap-3 flex-wrap">
-          {filterControl}
-
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            {newMenu}
-            {overflowMenu}
-          </div>
+    <DndContext id={dndId} sensors={sensors} collisionDetection={pointerWithin} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+      <div
+        ref={rootRef}
+        className="flex flex-col gap-3"
+        data-testid="drive-browser"
+        onClick={handleBackgroundClick}
+        onPointerDownCapture={(e) => {
+          lastPointerType.current = e.pointerType;
+        }}
+        onTouchStartCapture={() => {
+          lastPointerType.current = "touch";
+        }}
+      >
+        <div onClick={(e) => e.stopPropagation()}>
+          {filterControl ? filterControl(toolbar) : <FilterBar columns={[]} search={toolbar.search} end={toolbar.end} />}
         </div>
 
-        {tagChips}
-
         <div className="flex gap-3 min-w-0 items-start">
-          {/* The listing is a window: one surface whose header carries
-              where you are (the trail), how you got there (< >), how you are
-              looking at it (the view toggle) and what you are looking for
-              (search). The page title above no longer has a stray folder name
-              hanging under it, and every control that acts on the table now
-              sits on the table. */}
-          <div className="relative min-w-0 flex-1 overflow-hidden rounded-os-card bg-background p-5">
-            <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className={cn("relative min-w-0 flex-1 overflow-hidden rounded-os-card", !spacesLayout && "p-3 md:p-5")}>
+            <div className="mb-3 flex min-w-0 items-center gap-x-1.5">
               {historyPair}
-              <Breadcrumb
-                currentScope={currentScope}
-                folderCrumbs={folderCrumbs}
-                onNavigate={(scopeId, folderId) => {
-                  if (!consumeSuppressedClick()) onNavigate(scopeId, folderId);
-                }}
-                dragging={!!activeDrag}
-                showRoot={!embeddedScopeId}
-              />
-              {!inRow && (
-                <div className="ml-auto flex shrink-0 items-center gap-2">
-                  {!searching && viewToggle}
-                  {searchField}
-                </div>
-              )}
+              <div className="min-w-0 flex-1">
+                {placeLine && !searching ? (
+                  placeLine
+                ) : (
+                  <Breadcrumb
+                    currentScope={currentScope}
+                    folderCrumbs={folderCrumbs}
+                    onNavigate={(scopeId, folderId) => {
+                      if (consumeSuppressedClick()) return;
+                      if (scopeId === null && onLeaveToDrive) onLeaveToDrive();
+                      else onNavigate(scopeId, folderId);
+                    }}
+                    dragging={!!activeDrag}
+                    showRoot={!spacesLayout && (!embeddedScopeId || !!onLeaveToDrive)}
+                    parentCrumb={spacesLayout ? undefined : parentCrumb}
+                  />
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {placeEnd}
+                {(currentScope || searching) && (
+                  <Button
+                    variant="ghost"
+                    data-testid="drive-select-mode"
+                    aria-pressed={selecting}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (selecting) clearSelection();
+                      setSelecting(!selecting);
+                    }}
+                  >
+                    {selecting ? "Done" : "Select"}
+                  </Button>
+                )}
+              </div>
             </div>
           {columnsActive ? (
             /* ── MILLER COLUMNS ─────────────────────────────────────────── */
@@ -909,7 +902,7 @@ export function DriveBrowser({
               data-drive-pane
               onKeyDown={onPaneKeyDown}
               className={cn(
-                "min-w-0 overflow-x-auto rounded-os-item border border-border focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-os-accent/30",
+                "min-w-0 overflow-x-auto rounded-os-card border border-border bg-card focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
                 // Room under the columns for the floating selection bar.
                 showBulk && "pb-14",
               )}
@@ -921,8 +914,8 @@ export function DriveBrowser({
             >
               {uploadOver && !fileOverFolder && (
                 <div className={DROP_OVERLAY}>
-                  <span className="flex items-center gap-2 text-sm font-medium text-os-accent">
-                    <Upload className="w-4 h-4" /> Drop files to upload
+                  <span className="flex items-center gap-2 text-sm font-medium text-os-accent-ink">
+                    <Upload className="size-icon" /> Drop files to upload
                   </span>
                 </div>
               )}
@@ -971,11 +964,15 @@ export function DriveBrowser({
                       testid={`drive-col-${levelIdx}`}
                       isEmpty={items.length === 0}
                       emptyMessage={
-                        sId === SHARED_SPACE_KEY
+                        scopes.find((sc) => sc.id === sId)?.loaded === false
+                          ? <SkeletonRows rows={4} lines={1} />
+                          : typeFilter !== "all"
+                          ? "Nothing of that type here."
+                          : sId === SHARED_SPACE_KEY
                           ? "Documents shared with you by name appear here."
                           : sId === FAVORITES_SPACE_KEY
                             ? "Items you favorite appear here."
-                            : <EmptyState className="py-6">This folder is empty.</EmptyState>
+                            : <EmptyState art="folder-upload" title="This folder is empty" className="py-6"><EmptyFolderLine /></EmptyState>
                       }
                       marquee={marqueeFor(levelIdx)}
                     >
@@ -1031,8 +1028,9 @@ export function DriveBrowser({
                 onDragLeave={onFileDragLeave}
                 onDrop={onFileDrop}
                 className={cn(
-                  "relative min-w-0 min-h-[420px] overflow-hidden rounded-os-item border border-border select-none",
-                  "p-1.5 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-os-accent/30",
+                  "relative min-w-0 min-h-[420px] overflow-hidden rounded-os-item select-none",
+                  !spacesLayout && "border border-border",
+                  spacesLayout ? "focus:outline-none" : "p-1.5 focus:outline-none",
                   // Room under the last row for the floating selection bar.
                   // Padding below the content moves nothing above it.
                   showBulk && "pb-14",
@@ -1040,8 +1038,8 @@ export function DriveBrowser({
               >
                 {uploadOver && !fileOverFolder && (
                   <div className={DROP_OVERLAY}>
-                    <span className="flex items-center gap-2 text-sm font-medium text-os-accent">
-                      <Upload className="w-4 h-4" /> Drop files to upload
+                    <span className="flex items-center gap-2 text-sm font-medium text-os-accent-ink">
+                      <Upload className="size-icon" /> Drop files to upload
                     </span>
                   </div>
                 )}
@@ -1056,6 +1054,13 @@ export function DriveBrowser({
                     onOpenLocation={onNavigate}
                     getScopeActions={getInternalScopeActions}
                     onToggleFavorite={onToggleFavorite}
+                    onClear={
+                      onClearFilters &&
+                      (() => {
+                        onSearchChange("");
+                        onClearFilters();
+                      })
+                    }
                   />
                 ) : !currentScope ? (
                   // In embedded mode the scope is always pre-selected, so this
@@ -1087,6 +1092,7 @@ export function DriveBrowser({
                       hasActivePartner && onTogglePartnerVisible ? onTogglePartnerVisible : undefined
                     }
                     dragging={!!activeDrag}
+                    onClearType={typeFilter === "all" ? undefined : onClearType}
                   />
                 )}
               </div>
@@ -1124,7 +1130,7 @@ export function DriveBrowser({
         {activeDrag && (
           <div
             data-testid="drive-drag-ghost"
-            className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 shadow-lg text-base"
+            className="flex items-center gap-2 rounded-md border border-border bg-popover px-3 py-1.5 shadow-lg text-base"
           >
             {itemIcon(activeDrag.item)}
             <span className="font-medium text-foreground">
@@ -1135,6 +1141,7 @@ export function DriveBrowser({
       </DragOverlay>
     </DndContext>
     </FileDropContext.Provider>
+    </RenameContext.Provider>
     </BesideContext.Provider>
 
     {/* In-place Share dialog — mounted outside DndContext so DnD events don't

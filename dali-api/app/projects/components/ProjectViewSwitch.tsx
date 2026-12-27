@@ -1,7 +1,7 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { Link } from "react-router";
-import { Building2, Globe, Handshake } from "lucide-react";
+import { Building2, Globe, Handshake, PanelsTopLeft } from "lucide-react";
 import { PageBarMenuItems, usePageBarSlot } from "~/components/shell/page-bar-slot";
-import { Menu } from "~/components/ui/floating";
 
 // A project has three read surfaces — the internal hub, the partner preview,
 // and the public showcase preview — and each one's header offers the other
@@ -21,33 +21,39 @@ const VIEWS = {
     icon: Globe,
     href: (id: string) => `/projects/${id}/public-view`,
   },
+  showcase: {
+    label: "Website card",
+    icon: PanelsTopLeft,
+    href: (id: string) => `/projects/${id}/showcase`,
+  },
 } as const;
 
 export type ProjectViewKey = keyof typeof VIEWS;
 
 // Renders links to every view except the one currently open, so the header
-// control reads as a toggle in place rather than a "back" link.
+// control reads as a toggle in place rather than a "back" link. The website
+// card only exists once the showcase is published, so its link is opt-in.
 export function ProjectViewSwitch({
   projectId,
   current,
+  showcasePublished = false,
 }: {
   projectId: string;
   current: ProjectViewKey;
+  showcasePublished?: boolean;
 }) {
-  const others = (Object.keys(VIEWS) as ProjectViewKey[]).filter((k) => k !== current);
+  const others = (Object.keys(VIEWS) as ProjectViewKey[]).filter(
+    (k) => k !== current && (k !== "showcase" || showcasePublished),
+  );
   const inPageBar = usePageBarSlot();
   if (inPageBar) {
     return (
-      <PageBarMenuItems>
-        {others.map((key) => {
-          const { label, icon: Icon, href } = VIEWS[key];
-          return (
-            <Menu.LinkItem key={key} to={href(projectId)} icon={<Icon className="h-3.5 w-3.5" />}>
-              {label}
-            </Menu.LinkItem>
-          );
+      <PageBarMenuItems
+        items={others.map((key) => {
+          const { label, icon, href } = VIEWS[key];
+          return { group: "overflow", key: `view-${key}`, label, icon, to: href(projectId) };
         })}
-      </PageBarMenuItems>
+      />
     );
   }
   return (
@@ -55,8 +61,8 @@ export function ProjectViewSwitch({
       {others.map((key) => {
         const { label, icon: Icon, href } = VIEWS[key];
         return (
-          <Link key={key} to={href(projectId)} className="os-edit-btn">
-            <Icon className="w-4 h-4" />
+          <Link key={key} to={href(projectId)} className={buttonClasses("secondary")}>
+            <Icon className="size-icon" />
             {label}
           </Link>
         );

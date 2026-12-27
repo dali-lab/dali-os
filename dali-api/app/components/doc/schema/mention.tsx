@@ -23,7 +23,8 @@ import {
 } from "~/lib/mention-search";
 import { MentionHoverCard } from "./MentionHoverCard";
 import { Tooltip } from "~/components/ui/floating";
-import { TaskStatusDot, taskMentionHoverContent, useTaskMentionCard } from "./TaskMentionHoverCard";
+import { StatusDot } from "~/projects/progress/PropertyChip";
+import { taskMentionHoverContent, useTaskMentionCard } from "./TaskMentionHoverCard";
 import {
   createContext,
   useCallback,
@@ -43,19 +44,19 @@ export {
 
 // Same chip styling as the legacy MENTION_CLASS.
 const MENTION_CLASS =
-  "rounded bg-os-accent/15 px-1 py-0.5 font-medium text-os-accent";
+  "rounded-md bg-os-accent-ink/15 px-1 py-0.5 font-medium text-os-accent-ink";
 
 // Page mention chip: muted blue tint to visually distinguish from @user coral
 // mentions. Click navigates to the page (window.location so it works inside
 // the contenteditable tree in both editable and read-only contexts).
 const PAGE_MENTION_CLASS =
-  "rounded bg-primary/10 px-1 py-0.5 font-medium text-primary cursor-pointer hover:bg-primary/20";
+  "rounded-md bg-primary/10 px-1 py-0.5 font-medium text-primary cursor-pointer hover:bg-primary/20";
 
 // Task mention chip: same shape as the page-mention chip, teal-tinted so it
 // reads as a third distinct mention family (coral @user, blue page, teal
-// task) and carries a small status dot (TaskStatusDot).
+// task) and carries a small status dot (StatusDot).
 const TASK_MENTION_CLASS =
-  "inline-flex items-center gap-1 rounded bg-os-accent/10 px-1 py-0.5 font-medium text-os-accent cursor-pointer hover:bg-os-accent/20";
+  "inline-flex items-center gap-1 rounded-md bg-os-accent-ink/10 px-1 py-0.5 font-medium text-os-accent-ink cursor-pointer hover:bg-os-accent-ink/20";
 
 // ─── Live page-title resolution ──────────────────────────────────────────────
 //
@@ -180,7 +181,7 @@ function usePageMentionTitle(pageId: string, fallbackLabel: string): string {
 
 export const MentionSpec = createReactInlineContentSpec(mentionConfig, {
   render: ({ inlineContent }) => (
-    <MentionHoverCard userId={inlineContent.props.id}>
+    <MentionHoverCard userId={inlineContent.props.id} label={inlineContent.props.label}>
       <span className={MENTION_CLASS} data-mention-id={inlineContent.props.id}>
         @{inlineContent.props.label}
       </span>
@@ -188,15 +189,18 @@ export const MentionSpec = createReactInlineContentSpec(mentionConfig, {
   ),
 });
 
+export const PageMentionHrefContext = createContext<(pageId: string) => string>((pageId) => `/documents/${pageId}`);
+
 function PageMentionChip({ pageId, storedLabel }: { pageId: string; storedLabel: string }) {
   const label = usePageMentionTitle(pageId, storedLabel);
+  const hrefFor = useContext(PageMentionHrefContext);
   return (
     <span
       className={PAGE_MENTION_CLASS}
       data-page-mention-id={pageId}
       onClick={(e) => {
         e.preventDefault();
-        if (pageId) window.location.href = `/documents/${pageId}`;
+        if (pageId) window.location.href = hrefFor(pageId);
       }}
       title={`Open page: ${label}`}
     >
@@ -226,7 +230,7 @@ function TaskMentionChip({ taskId, projectId, label }: { taskId: string; project
           }
         }}
       >
-        <TaskStatusDot status={status} />
+        <StatusDot status={status} size="sm" />
         {label}
       </span>
     </Tooltip>

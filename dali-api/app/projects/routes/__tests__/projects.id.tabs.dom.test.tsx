@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 import { MemoryRouter } from "react-router";
+import { FeatureFlagsProvider } from "~/components/FeatureFlags";
 import type { ReactNode } from "react";
 
 vi.mock("~/lib/db.server");
@@ -8,7 +9,7 @@ vi.mock("react-router", async (orig) => ({
   ...(await orig<typeof import("react-router")>()),
   useActionData: () => undefined,
 }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectNonMemberToPortal: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectToPortalUnlessLabMember: vi.fn() }));
 vi.mock("../../lib/project-detail.server", () => ({ loadProjectDetail: vi.fn() }));
 vi.mock("../../lib/project-detail-actions.server", () => ({ runProjectDetailAction: vi.fn() }));
 vi.mock("~/components/collab/PresenceBar", () => ({ PresenceBar: () => null }));
@@ -16,7 +17,6 @@ vi.mock("~/components/collab/PresenceProvider", () => ({
   PresenceProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 vi.mock("../../components/ProjectViewSwitch", () => ({ ProjectViewSwitch: () => null }));
-vi.mock("../../components/TaskBoard", () => ({ TaskBoard: () => <div data-testid="board" /> }));
 vi.mock("~/mentorship/components/ProjectMentorshipTab", () => ({
   ProjectMentorshipTab: () => <div data-testid="mentorship" />,
 }));
@@ -32,6 +32,9 @@ vi.mock("~/projects/components/detail/ProjectSettings", () => ({
 vi.mock("~/projects/components/detail/OverviewTab", () => ({
   OverviewTab: () => <div data-testid="details" />,
 }));
+vi.mock("~/projects/components/detail/ProjectOverview", () => ({
+  ProjectOverview: () => <div data-testid="overview" />,
+}));
 vi.mock("~/projects/components/detail/ProjectDriveTab", async () => {
   const { PageRowControls } = await import("~/components/os-page");
   const { Upload } = await import("lucide-react");
@@ -43,12 +46,12 @@ vi.mock("~/projects/components/detail/ProjectDriveTab", async () => {
     ),
   };
 });
-vi.mock("~/projects/components/detail/PlanningTab", async () => {
+vi.mock("~/projects/progress/ProgressTab", async () => {
   const { PageRowControls } = await import("~/components/os-page");
   const { Plus } = await import("lucide-react");
   return {
-    PlanningTab: () => (
-      <div data-testid="planning">
+    ProgressTab: () => (
+      <div data-testid="progress-tab">
         <PageRowControls controls={[{ key: "new", label: "New", icon: Plus, primary: true, onClick: () => {} }]} />
       </div>
     ),
@@ -56,12 +59,15 @@ vi.mock("~/projects/components/detail/PlanningTab", async () => {
 });
 
 import { renderDom, click } from "~/test-utils/render";
+import { OverflowMenu } from "~/components/shell/OverflowMenu";
+import { PageBarSlotProvider } from "~/components/shell/page-bar-slot";
 import ProjectDetail from "../projects.$id";
 
 function loaderData(over: Record<string, unknown> = {}) {
   return {
     project: { id: "p1", name: "Atlas", partners: [] },
     teams: [],
+    progress: { boardKind: "Standard" },
     boardOptions: { epics: [], members: [], terms: [], currentTermId: null },
     tasks: [],
     canEdit: true,
@@ -72,19 +78,25 @@ function loaderData(over: Record<string, unknown> = {}) {
   };
 }
 
-function mount(search: string, over: Record<string, unknown> = {}) {
+function mount(search: string, over: Record<string, unknown> = {}, flags: Record<string, boolean> = {}) {
   const Page = ProjectDetail as unknown as (p: { loaderData: unknown }) => ReactNode;
   return renderDom(
-    <MemoryRouter initialEntries={[`/projects/p1${search}`]}>
-      <Page loaderData={loaderData(over)} />
-    </MemoryRouter>,
+    <FeatureFlagsProvider flags={flags}>
+      <MemoryRouter initialEntries={[`/projects/p1${search}`]}>
+        <PageBarSlotProvider>
+          <OverflowMenu />
+          <Page loaderData={loaderData(over)} />
+        </PageBarSlotProvider>
+      </MemoryRouter>
+    </FeatureFlagsProvider>,
   );
 }
 
-const tabs = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[role="tab"]')];
+const tabs = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[data-slot="tabs"] a')];
+const settingsTab = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-slot="settings"] a[aria-label="Settings"]');
 const selected = (c: HTMLElement) =>
   tabs(c)
-    .filter((t) => t.getAttribute("aria-selected") === "true")
+    .filter((t) => t.getAttribute("aria-current") === "page")
     .map((t) => t.textContent);
 
 describe("project page tabs", () => {
@@ -99,10 +111,35 @@ describe("project page tabs", () => {
     expect(container.querySelector('[data-testid="header"]')).toBe(header);
   });
 
+  it("keeps Project details with the old layout while the project-overview flag is off", () => {
+    const { container } = mount("?tab=details");
+    expect(container.querySelector('[data-testid="details"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="overview"]')).toBeNull();
+    expect(tabs(container).map((t) => t.textContent)).toContain("Project details");
+  });
+
+  it("shows the new Overview layout and tab name when the project-overview flag is on", () => {
+    const { container } = mount("?tab=details", {}, { "project-overview": true });
+    expect(container.querySelector('[data-testid="overview"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="details"]')).toBeNull();
+    expect(selected(container)).toEqual(["Overview"]);
+    expect(tabs(container).map((t) => t.textContent)).not.toContain("Project details");
+  });
+
   it("opens on Progress with no param", () => {
     const { container } = mount("");
     expect(selected(container)).toEqual(["Progress"]);
-    expect(container.querySelector('[data-testid="planning"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="progress-tab"]')).not.toBeNull();
+  });
+
+  it("shows the progress tab with no feature flag involved", () => {
+    const { container } = mount("");
+    expect(container.querySelector('[data-testid="progress-tab"]')).not.toBeNull();
+  });
+
+  it("shows no progress tab when the server sent no progress data", () => {
+    const { container } = mount("", { progress: null });
+    expect(container.querySelector('[data-testid="progress-tab"]')).toBeNull();
   });
 
   it.each([
@@ -124,30 +161,31 @@ describe("project page tabs", () => {
     expect(container.querySelector('[data-testid="mentorship"]')).toBeNull();
   });
 
-  it("shows settings with no tab selected for ?tab=settings", () => {
+  it("ends the row with an icon-only settings tab, and ?tab=settings opens it", () => {
     const { container } = mount("?tab=settings");
     expect(selected(container)).toEqual([]);
+    expect(settingsTab(container)!.getAttribute("aria-current")).toBe("page");
     expect(container.querySelector('[data-testid="settings-view"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="planning"]')).toBeNull();
-    const gear = container.querySelector<HTMLElement>('button[aria-label="Settings"]')!;
-    expect(gear.getAttribute("aria-pressed")).toBe("true");
-  });
-
-  it("puts the gear outside the tablist, and opens settings from it", () => {
-    const { container } = mount("");
-    const gear = container.querySelector<HTMLElement>('button[aria-label="Settings"]')!;
-    expect(gear.closest('[role="tablist"]')).toBeNull();
-    click(gear);
-    expect(container.querySelector('[data-testid="settings-view"]')).not.toBeNull();
-    expect(selected(container)).toEqual([]);
+    expect(container.querySelector('[data-testid="progress-tab"]')).toBeNull();
     click(tabs(container).find((t) => t.textContent === "Drive")!);
     expect(container.querySelector('[data-testid="settings-view"]')).toBeNull();
     expect(selected(container)).toEqual(["Drive"]);
+    expect(settingsTab(container)!.hasAttribute("aria-current")).toBe(false);
+    click(settingsTab(container)!);
+    expect(container.querySelector('[data-testid="settings-view"]')).not.toBeNull();
   });
 
-  it("hides the gear and ignores ?tab=settings for viewers who cannot see settings", () => {
+  it("opens the Settings tab from the page menu", () => {
+    const { container } = mount("");
+    click(container.querySelector('button[aria-label="More actions"]')!);
+    click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((r) => r.textContent === "Settings")!);
+    expect(settingsTab(container)!.getAttribute("aria-current")).toBe("page");
+  });
+
+  it("has no settings tab or row, and ignores ?tab=settings, for viewers who cannot see settings", () => {
     const { container } = mount("?tab=settings", { canViewScope: false });
-    expect(container.querySelector('button[aria-label="Settings"]')).toBeNull();
+    expect(settingsTab(container)).toBeNull();
+    expect(container.querySelector('button[aria-label="More actions"]')).toBeNull();
     expect(container.querySelector('[data-testid="settings-view"]')).toBeNull();
     expect(selected(container)).toEqual(["Progress"]);
   });

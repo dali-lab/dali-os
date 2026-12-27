@@ -1,4 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", async (orig) => {
@@ -10,12 +16,12 @@ vi.mock("~/lib/s3.server", () => ({
   headObject: vi.fn(),
   isS3Configured: vi.fn(() => true),
 }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({ createFileWithVersion: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { getUploadPost, headObject, isS3Configured } from "~/lib/s3.server";
-import { logAuditEvent } from "~/lib/audit";
+import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 import { MAX_FILE_STORE_BYTES } from "~/lib/file-validation";
 import {
   runCreateProjectFileUpload,
@@ -25,11 +31,9 @@ import {
 const db = prisma as unknown as {
   project: { findUnique: ReturnType<typeof vi.fn> };
   projectFileVersion: { findFirst: ReturnType<typeof vi.fn> };
-  $transaction: ReturnType<typeof vi.fn>;
 };
 
-const txFile = { create: vi.fn(), update: vi.fn() };
-const txVersion = { create: vi.fn() };
+const versionArg = (call = 0) => vi.mocked(createFileWithVersion).mock.calls[call][0].version;
 
 const KEY = "uploads/project-files/p1/0b5e8f3c-1a2b-4c3d-8e9f-0123456789ab-final_deck.pdf";
 
@@ -40,11 +44,7 @@ beforeEach(() => {
   vi.mocked(isS3Configured).mockReturnValue(true);
   db.project.findUnique.mockResolvedValue({ id: "p1" });
   db.projectFileVersion.findFirst.mockResolvedValue(null);
-  txFile.create.mockResolvedValue({ id: "f1" });
-  txVersion.create.mockResolvedValue({ id: "v1" });
-  db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) =>
-    fn({ projectFile: txFile, projectFileVersion: txVersion }),
-  );
+  vi.mocked(createFileWithVersion).mockResolvedValue({ id: "f1", versionId: "v1" });
   vi.mocked(getUploadPost).mockResolvedValue({
     url: "https://bucket.s3.amazonaws.com/",
     fields: {
@@ -143,32 +143,21 @@ describe("finalize_project_file_upload", () => {
     vi.mocked(headObject).mockResolvedValue({ sizeBytes: 73_400_320, contentType: "application/pdf" });
   });
 
-  it("records the size and type storage reports, and audits the create", async () => {
+  it("records the size and type storage reports", async () => {
     const res = await runFinalizeProjectFileUpload("u1", { projectId: "p1", key: KEY });
 
     expect(headObject).toHaveBeenCalledWith(KEY);
-    expect(txFile.create).toHaveBeenCalledWith({
-      data: { projectId: "p1", title: "final_deck.pdf" },
-      select: { id: true },
-    });
-    expect(txVersion.create).toHaveBeenCalledWith({
-      data: {
-        fileId: "f1",
+    expect(createFileWithVersion).toHaveBeenCalledWith({
+      actorId: "u1",
+      via: "mcp",
+      file: { projectId: "p1", title: "final_deck.pdf" },
+      version: {
         s3Key: KEY,
         fileName: "final_deck.pdf",
         contentType: "application/pdf",
         sizeBytes: 73_400_320,
-        uploadedById: "u1",
       },
-      select: { id: true },
     });
-    expect(txFile.update).toHaveBeenCalledWith({
-      where: { id: "f1" },
-      data: { currentVersionId: "v1" },
-    });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "projectFile.create", userId: "u1", targetId: "f1" }),
-    );
     expect(res).toMatchObject({ fileId: "f1", sizeBytes: 73_400_320, contentType: "application/pdf" });
     expect(res.src).toBe(`/api/upload/raw?key=${encodeURIComponent(KEY)}`);
   });
@@ -180,11 +169,11 @@ describe("finalize_project_file_upload", () => {
       fileName: "Final Deck.pdf",
       title: "Final deck (v3)",
     });
-    expect(txFile.create).toHaveBeenCalledWith({
-      data: { projectId: "p1", title: "Final deck (v3)" },
-      select: { id: true },
+    expect(vi.mocked(createFileWithVersion).mock.calls[0][0].file).toEqual({
+      projectId: "p1",
+      title: "Final deck (v3)",
     });
-    expect(txVersion.create.mock.calls[0][0].data.fileName).toBe("Final Deck.pdf");
+    expect(versionArg().fileName).toBe("Final Deck.pdf");
   });
 
   it.each([
@@ -198,7 +187,7 @@ describe("finalize_project_file_upload", () => {
       status: 400,
     });
     expect(headObject).not.toHaveBeenCalled();
-    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(createFileWithVersion).not.toHaveBeenCalled();
   });
 
   it("refuses a caller who can't edit the project", async () => {
@@ -215,7 +204,7 @@ describe("finalize_project_file_upload", () => {
       status: 404,
       message: expect.stringContaining("HTTP 204"),
     });
-    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(createFileWithVersion).not.toHaveBeenCalled();
   });
 
   it("returns the existing file on a retry instead of adding it twice", async () => {
@@ -223,7 +212,7 @@ describe("finalize_project_file_upload", () => {
     const res = await runFinalizeProjectFileUpload("u1", { projectId: "p1", key: KEY });
     expect(res).toMatchObject({ fileId: "f-existing", alreadyFinalized: true });
     expect(headObject).not.toHaveBeenCalled();
-    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(createFileWithVersion).not.toHaveBeenCalled();
   });
 
   it("refuses an object over 100 MB even though the policy should have stopped it", async () => {
@@ -231,7 +220,7 @@ describe("finalize_project_file_upload", () => {
     await expect(runFinalizeProjectFileUpload("u1", { projectId: "p1", key: KEY })).rejects.toMatchObject({
       status: 400,
     });
-    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(createFileWithVersion).not.toHaveBeenCalled();
   });
 
   it("refuses a blocked file name given at finalize", async () => {
@@ -248,12 +237,12 @@ describe("finalize_project_file_upload", () => {
     });
     const res = await runFinalizeProjectFileUpload("u1", { projectId: "p1", key });
     expect(res).toMatchObject({ fileId: "f1", key });
-    expect(txVersion.create.mock.calls[0][0].data.fileName).toBe("draft..final.pdf");
+    expect(versionArg().fileName).toBe("draft..final.pdf");
   });
 
   it("defaults the file name to the whole segment when the key has no uuid", async () => {
     await runFinalizeProjectFileUpload("u1", { projectId: "p1", key: "uploads/project-files/p1/report.pdf" });
-    expect(txVersion.create.mock.calls[0][0].data.fileName).toBe("report.pdf");
+    expect(versionArg().fileName).toBe("report.pdf");
   });
 
   it("refuses an object whose stored type is blocked, whatever the name", async () => {
@@ -262,7 +251,7 @@ describe("finalize_project_file_upload", () => {
       status: 400,
       message: "File type not allowed",
     });
-    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(createFileWithVersion).not.toHaveBeenCalled();
   });
 
   it("points at the POST when storage can't find the key (403 without ListBucket)", async () => {
@@ -279,4 +268,8 @@ describe("finalize_project_file_upload", () => {
       message: "File storage is not configured in this environment",
     });
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

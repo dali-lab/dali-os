@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
-import { FilterBar, type FilterBarColumn } from "~/components/FilterBar";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+
+import { FilterBar, filterCountText, type FilterBarColumn, type FilterSearch } from "~/components/FilterBar";
 import { MultiSelectList } from "~/components/ui/floating";
 import { DateField } from "~/components/ui/DateField";
 import { FormField } from "~/components/ui/FormField";
@@ -15,8 +16,10 @@ import {
 } from "~/forms/lib/answer-filters";
 import { NUMBER_PATTERN } from "~/forms/lib/version-summary";
 
+type FilterChange = AnswerFilter | null | ((current?: AnswerFilter) => AnswerFilter | null);
+
 export function useAnswerFilters(questions: FilterableQuestion[]) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const active = useMemo(() => parseAnswerFilters(searchParams, questions), [searchParams, questions]);
   const update = (change: (current: AnswerFilter[]) => AnswerFilter[]) =>
     setSearchParams((prev) => withAnswerFilters(prev, change(parseAnswerFilters(prev, questions))), {
@@ -25,8 +28,9 @@ export function useAnswerFilters(questions: FilterableQuestion[]) {
     });
   return {
     active,
-    setFilter(key: string, filter: AnswerFilter | null) {
+    setFilter(key: string, change: FilterChange) {
       update((current) => {
+        const filter = typeof change === "function" ? change(current.find((f) => f.key === key)) : change;
         const rest = current.filter((f) => f.key !== key);
         if (!filter) return rest;
         const at = current.findIndex((f) => f.key === key);
@@ -37,8 +41,7 @@ export function useAnswerFilters(questions: FilterableQuestion[]) {
 }
 
 export function responseCountText(matching: number, total: number) {
-  const noun = total === 1 ? "response" : "responses";
-  return matching === total ? `${total} ${noun}` : `${matching} of ${total} ${noun}`;
+  return filterCountText(matching, total, ["response", "responses"]);
 }
 
 function useDebounced(value: string, apply: (value: string) => void) {
@@ -76,23 +79,21 @@ function RangeInputs({
 }: {
   type: FilterableQuestion["type"];
   range: { min?: string; max?: string };
-  onChange: (range: { min?: string; max?: string }) => void;
+  onChange: (edge: "min" | "max", value: string) => void;
 }) {
   const { formClass } = useOsChrome();
-  const set = (edge: "min" | "max", value: string) =>
-    onChange({ min: range.min, max: range.max, [edge]: value || undefined });
   if (type === "date") {
     return (
       <div className="grid grid-cols-2 gap-2 px-1.5 pt-1.5">
-        <DateField mode="date" ariaLabel="From date" placeholder="From" value={range.min ?? ""} onChange={(v) => set("min", v)} />
-        <DateField mode="date" ariaLabel="To date" placeholder="To" value={range.max ?? ""} onChange={(v) => set("max", v)} />
+        <DateField mode="date" ariaLabel="From date" placeholder="From" value={range.min ?? ""} onChange={(v) => onChange("min", v)} />
+        <DateField mode="date" ariaLabel="To date" placeholder="To" value={range.max ?? ""} onChange={(v) => onChange("max", v)} />
       </div>
     );
   }
   return (
     <div className={cn(formClass, "grid grid-cols-2 gap-2 px-1.5 pt-1.5")}>
-      <BoundInput label="Min" value={range.min ?? ""} onChange={(v) => set("min", v)} />
-      <BoundInput label="Max" value={range.max ?? ""} onChange={(v) => set("max", v)} />
+      <BoundInput label="Min" value={range.min ?? ""} onChange={(v) => onChange("min", v)} />
+      <BoundInput label="Max" value={range.max ?? ""} onChange={(v) => onChange("max", v)} />
     </div>
   );
 }
@@ -105,7 +106,7 @@ function PresenceItems({
   onPick: (kind: "answered" | "blank" | null) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label="Answer presence" className="mt-2 border-t border-os-container pt-1.5">
+    <div role="radiogroup" aria-label="Answer presence" className="mt-2 border-t border-border pt-1.5">
       {(
         [
           ["answered", "Answered"],
@@ -122,7 +123,7 @@ function PresenceItems({
             onClick={() => onPick(checked ? null : kind)}
             className={cn(
               "flex h-9 w-full items-center rounded-lg px-2.5 text-left text-sm transition-colors hover:bg-os-hover focus-visible:bg-os-hover focus-visible:outline-none",
-              checked ? "font-semibold text-os-accent" : "text-foreground",
+              checked ? "font-semibold text-os-accent-ink" : "text-foreground",
             )}
           >
             {label}
@@ -141,7 +142,7 @@ function QuestionPicker({
 }: {
   question: FilterableQuestion;
   current?: AnswerFilter;
-  setFilter: (filter: AnswerFilter | null) => void;
+  setFilter: (change: FilterChange) => void;
   autoFocus: boolean;
 }) {
   const { key } = question;
@@ -152,10 +153,13 @@ function QuestionPicker({
         <MultiSelectList
           values={values}
           options={question.options ?? []}
-          onToggle={(v) => {
-            const next = values.includes(v) ? values.filter((x) => x !== v) : [...values, v];
-            setFilter(next.length ? { key, kind: "is", values: next } : null);
-          }}
+          onToggle={(v) =>
+            setFilter((now) => {
+              const picked = now?.kind === "is" ? now.values : [];
+              const next = picked.includes(v) ? picked.filter((x) => x !== v) : [...picked, v];
+              return next.length ? { key, kind: "is", values: next } : null;
+            })
+          }
           onClear={() => setFilter(null)}
           clearLabel={`Clear ${question.label.toLowerCase()}`}
           ariaLabel={question.label}
@@ -173,12 +177,13 @@ function QuestionPicker({
         <RangeInputs
           type={question.type}
           range={current?.kind === "range" ? current : {}}
-          onChange={({ min, max }) =>
-            setFilter(
-              min === undefined && max === undefined
-                ? null
-                : { key, kind: "range", ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) },
-            )
+          onChange={(edge, value) =>
+            setFilter((now) => {
+              const range: { min?: string; max?: string } = { ...(now?.kind === "range" ? now : {}), [edge]: value || undefined };
+              const { min, max } = range;
+              if (min === undefined && max === undefined) return null;
+              return { key, kind: "range", ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) };
+            })
           }
         />
       )}
@@ -191,22 +196,30 @@ export function ResultsFilterBar({
   questions,
   slotOptions,
   count,
+  search,
+  end,
 }: {
   questions: FilterableQuestion[];
   slotOptions: string[];
   count: string;
+  search?: FilterSearch;
+  end?: ReactNode;
 }) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const { active, setFilter } = useAnswerFilters(questions);
   const slot = searchParams.get("slot") ?? "";
 
-  const setSlot = (value: string) => {
-    const next = new URLSearchParams(searchParams);
-    next.delete("page");
-    if (value) next.set("slot", value);
-    else next.delete("slot");
-    setSearchParams(next, { replace: true, preventScrollReset: true });
-  };
+  const setSlot = (value: string) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("page");
+        if (value) next.set("slot", value);
+        else next.delete("slot");
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
 
   const columns: FilterBarColumn[] = questions.map((q) => {
     const current = active.find((f) => f.key === q.key);
@@ -249,13 +262,15 @@ export function ResultsFilterBar({
     });
   }
 
-  if (columns.length === 0) return null;
+  const clearAll = () =>
+    setSearchParams(
+      (prev) => {
+        const next = withAnswerFilters(prev, []);
+        next.delete("slot");
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
 
-  const clearAll = () => {
-    const next = withAnswerFilters(searchParams, []);
-    next.delete("slot");
-    setSearchParams(next, { replace: true, preventScrollReset: true });
-  };
-
-  return <FilterBar columns={columns} onClearAll={clearAll} count={count} />;
+  return <FilterBar search={search} columns={columns} onClearAll={clearAll} count={count} end={end} />;
 }

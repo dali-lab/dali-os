@@ -3,6 +3,7 @@ import { Select } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Toggle } from "~/components/ui/Toggle";
 import { cn } from "~/lib/cn";
+import { TextArea } from "~/components/ui/TextArea";
 
 // The one timesheet block shared by the Create Event modal and the edit
 // composer. It is purely presentational: the parent owns the role-key ENCODING
@@ -17,7 +18,6 @@ export function TimesheetFields({
   workNote,
   onWorkNoteChange,
   description,
-  fieldClass,
   control = "toggle",
   className,
 }: {
@@ -31,8 +31,6 @@ export function TimesheetFields({
   onWorkNoteChange: (next: string) => void;
   /** Context-specific helper under the toggle (create vs edit vs repeating). */
   description: ReactNode;
-  /** The host modal's field styling, so the inputs match their container. */
-  fieldClass: string;
   /** "toggle" is a standalone well with a switch; "checkbox" is a row for a
    *  well that holds other checkbox rows, with the details indented under it. */
   control?: "toggle" | "checkbox";
@@ -40,7 +38,7 @@ export function TimesheetFields({
 }) {
   const asCheckbox = control === "checkbox";
   return (
-    <div className={cn(!asCheckbox && "rounded-md border border-border bg-muted/20 p-3", className)}>
+    <div className={cn(!asCheckbox && "rounded-lg border border-border bg-os-well p-3", className)}>
       {asCheckbox ? (
         <Checkbox
           checked={isWork}
@@ -65,19 +63,18 @@ export function TimesheetFields({
               onChange={onRoleKeyChange}
               placeholder="Pick a role…"
               options={roleOptions}
-              buttonClassName={cn(fieldClass, "inline-flex w-full items-center justify-between gap-1")}
+              buttonClassName="w-full"
             />
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
               What did you work on? <span className="text-destructive">*</span>
             </label>
-            <textarea
+            <TextArea
               value={workNote}
               onChange={(e) => onWorkNoteChange(e.target.value)}
               placeholder="Briefly describe what you worked on…"
               rows={2}
-              className={cn(fieldClass, "w-full resize-y")}
             />
           </div>
         </div>

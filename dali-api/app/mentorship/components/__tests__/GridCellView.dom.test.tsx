@@ -12,9 +12,11 @@ const cell = (extra: Partial<GridCell>): GridCell => ({
   week: 4,
   weekOfIso: "2026-10-19T00:00:00Z",
   state: "submitted",
+  due: false,
   noteId: "n4",
   vibe: "Good",
   canCreate: false,
+  canOpen: true,
   ...extra,
 });
 
@@ -105,7 +107,7 @@ describe("GridCellView", () => {
     act(() => root.render(createElement(NotePreview, { noteId: "loading-1", week: 2 })));
     const line = [...container.querySelectorAll("span")].find((s) => s.textContent === "Loading…")!;
     expect(line.className).toBe("text-os-muted");
-    expect(container.querySelector("span")!.className).toBe("text-xs text-os-grey");
+    expect(container.querySelector("span")!.className).toBe("text-xs text-muted-foreground");
     vi.unstubAllGlobals();
   });
 

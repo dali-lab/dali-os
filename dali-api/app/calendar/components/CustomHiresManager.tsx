@@ -4,6 +4,9 @@ import { Plus, X } from "lucide-react";
 import { AnchoredCard } from "~/components/ui/floating/AnchoredCard";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
+import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Manage the non-DALI jobs a member logs hours against. Lives next to the
 // timesheet role list because that's the only place these are used: they exist
@@ -97,7 +100,7 @@ export function CustomHiresManager({
             : "text-muted-foreground hover:bg-muted hover:text-foreground",
         )}
       >
-        <Plus className="h-3.5 w-3.5" />
+        <Plus className="size-icon-sm" />
         Add role
       </button>
 
@@ -107,7 +110,7 @@ export function CustomHiresManager({
           excludeRef={btnRef}
           onClose={close}
           ariaLabel="Add role"
-          className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl cal-surface p-3"
+          className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 os-surface p-3"
         >
           <p className="text-xs text-muted-foreground">Jobs outside DALI you log hours against.</p>
 
@@ -119,10 +122,11 @@ export function CustomHiresManager({
                   className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-xs text-foreground"
                 >
                   {h.label}
-                  <button
-                    type="button"
+                  <IconButton
+                    label={`Remove ${h.label}`}
+                    icon={X}
+                    tone="destructive"
                     disabled={!h.id}
-                    aria-label={`Remove ${h.label}`}
                     onPointerDown={(e) => {
                       // Pointer-down (not click): a document capture listener
                       // on the popover would otherwise unmount this node
@@ -131,10 +135,10 @@ export function CustomHiresManager({
                       e.stopPropagation();
                       onArchive(h);
                     }}
-                    className="text-muted-foreground hover:text-destructive disabled:opacity-60"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
+                    onClick={(e) => {
+                      if (e.detail === 0) onArchive(h);
+                    }}
+                  />
                 </li>
               ))}
             </ul>
@@ -150,21 +154,20 @@ export function CustomHiresManager({
             }}
             className="flex items-center gap-2"
           >
-            <input
-              type="text"
+            <TextInput
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               maxLength={80}
               placeholder="e.g. Baker Library front desk"
-              className="min-w-0 flex-1 rounded-full border border-border bg-background px-3 py-1.5 text-sm text-foreground"
+              className="flex-1 rounded-full"
             />
-            <button
+            <Button variant="primary"
               type="submit"
               disabled={!label.trim()}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-os-accent px-4 py-1.5 text-sm font-semibold text-os-bg hover:bg-os-accent-hover disabled:opacity-50"
+              className="shrink-0"
             >
-              <Plus className="h-3.5 w-3.5" /> Add
-            </button>
+              <Plus className="size-icon-sm" /> Add
+            </Button>
           </form>
         </AnchoredCard>
       )}

@@ -5,6 +5,7 @@ describe("driveNoticeMessage", () => {
   it("names the message for a known key", () => {
     expect(driveNoticeMessage("form-view-only")).toMatch(/not edit/);
     expect(driveNoticeMessage("form-no-access")).toMatch(/access/);
+    expect(driveNoticeMessage("form-gone")).toBe("That form no longer exists.");
   });
 
   it("ignores anything else", () => {

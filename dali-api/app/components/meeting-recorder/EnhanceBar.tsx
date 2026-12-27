@@ -1,7 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import { ListChecks, MoreHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { Link } from "react-router";
-import { Avatar } from "~/components/ui/Avatar";
 import { buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Menu, MenuItem } from "~/components/ui/floating";
@@ -9,31 +8,12 @@ import { enhanceWasUndone, useActionItemDraft, type ActionItemDraft } from "./ac
 import { BAR_ATTR } from "./block-dom";
 import { BarTransition, type BarContent } from "./BarTransition";
 import { CALL_AUDIO_OFF_DETAIL, micSilentDetail } from "./capture-warnings";
-import { DUR, enterRef } from "./motion";
-import { PopIn } from "./PopIn";
 import { deriveRailState, ENHANCE_AGAIN_TIP } from "./RecordingRail";
-import { ProcessingWaveform } from "./ProcessingWaveform";
-import { describeProcessing } from "./processing-progress";
-import { speakerLabelFor } from "./transcript";
 import type { UseMeetingRecording } from "./use-meeting-recording";
-import type { Channel } from "./types";
-
-const RISE_IN = enterRef([{ opacity: 0, transform: `translateY(${DUR.swapRisePx}px)` }, { opacity: 1, transform: "none" }], DUR.enhanceButton, {
-  delay: DUR.enhanceButtonDelay,
-});
-
-const MAX_AVATARS = 5;
+import { Spinner } from "~/components/ui/Spinner";
 
 function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
-
-function speakerNamesFor(rec: UseMeetingRecording): string[] {
-  const counts = { mic: 0, call: 0 } as Record<Channel, number>;
-  for (const key of rec.speakerKeys) counts[key.startsWith("call") ? "call" : "mic"]++;
-  return rec.speakerKeys.map((key) =>
-    speakerLabelFor({ channel: key.startsWith("call") ? "call" : "mic", speaker: key }, counts, rec.speakers, rec.roster, rec.speakerNames),
-  );
 }
 
 function BarShell({
@@ -52,12 +32,12 @@ function BarShell({
   note?: ReactNode;
 }) {
   return (
-    <div role="region" aria-label="Recording progress" {...{ [BAR_ATTR]: "" }} className="border-b border-os-accent/20 bg-os-accent/5 px-4 py-2.5 sm:px-7">
+    <div role="region" aria-label="Recording progress" {...{ [BAR_ATTR]: "" }} className="border-b border-os-accent-ink/20 bg-os-accent-ink/5 px-4 py-2.5 sm:px-7">
       <div className="flex min-h-9 flex-wrap items-center gap-x-3.5 gap-y-2.5">
-        {icon && <span className="text-os-accent">{icon}</span>}
+        {icon && <span className="text-os-accent-ink">{icon}</span>}
         <div aria-live="polite" className="flex min-w-[170px] flex-col">
           <span className="text-sm font-bold text-foreground">{title}</span>
-          {detail && <span className="text-[12.5px] tabular-nums text-muted-foreground">{detail}</span>}
+          {detail && <span className="text-xs tabular-nums text-muted-foreground">{detail}</span>}
         </div>
         {middle}
         {actions && <div className="ml-auto flex items-center gap-1.5">{actions}</div>}
@@ -69,7 +49,7 @@ function BarShell({
 
 function ghost(onClick: () => void, label: string) {
   return (
-    <button type="button" onClick={onClick} className={buttonClasses("ghost", "sm")}>
+    <button type="button" onClick={onClick} className={buttonClasses("ghost")}>
       {label}
     </button>
   );
@@ -78,7 +58,7 @@ function ghost(onClick: () => void, label: string) {
 function BarMenu({ rec, enhanceAgain }: { rec: UseMeetingRecording; enhanceAgain: () => void }) {
   if (!rec.canEdit) return null;
   return (
-    <Menu align="right" ariaLabel="More" trigger={<IconButton label="More" icon={MoreHorizontal} />}>
+    <Menu align="right" ariaLabel="Actions for these notes" trigger={<IconButton label="Actions for these notes" icon={MoreHorizontal} />}>
       <MenuItem onSelect={enhanceAgain} label="Enhance again">
         <span className="flex flex-col text-left">
           <span>Enhance again</span>
@@ -106,11 +86,11 @@ function tasksBar(rec: UseMeetingRecording, draft: ActionItemDraft | null): BarC
       key: "tasks-created",
       node: (
         <BarShell
-          icon={<ListChecks className="h-4 w-4" aria-hidden />}
+          icon={<ListChecks className="size-icon" aria-hidden />}
           title={`Added ${plural(draft.created, "task")}`}
           actions={
             draft.boardProjectId ? (
-              <Link to={`/projects/${draft.boardProjectId}?tab=progress`} className={buttonClasses("ghost", "sm")}>
+              <Link to={`/projects/${draft.boardProjectId}?tab=progress`} className={buttonClasses("ghost")}>
                 View board
               </Link>
             ) : null
@@ -126,9 +106,9 @@ function tasksBar(rec: UseMeetingRecording, draft: ActionItemDraft | null): BarC
     key: "tasks",
     node: (
       <BarShell
-        icon={<ListChecks className="h-4 w-4" aria-hidden />}
+        icon={<ListChecks className="size-icon" aria-hidden />}
         title={plural(draft.untaskedCount, "suggested task")}
-        middle={<p className="min-w-0 flex-1 text-[13px] text-muted-foreground">Check owners and dates, then add them.</p>}
+        middle={<p className="min-w-0 flex-1 text-sm text-muted-foreground">Check owners and dates, then add them.</p>}
         actions={
           <>
             {ghost(draft.dismiss, "Not now")}
@@ -136,9 +116,9 @@ function tasksBar(rec: UseMeetingRecording, draft: ActionItemDraft | null): BarC
               type="button"
               onClick={() => void draft.create()}
               disabled={draft.busy || draft.addableCount === 0}
-              className={buttonClasses("primary", "sm")}
+              className={buttonClasses("primary")}
             >
-              {draft.busy ? "Adding…" : "Add all"}
+              {draft.busy ? <Spinner label="Adding" className="text-current" /> : "Add all"}
             </button>
             <BarMenu rec={rec} enhanceAgain={() => void rec.enhanceNow()} />
           </>
@@ -203,82 +183,23 @@ function ReviewNotes({ rec }: { rec: UseMeetingRecording }) {
   );
 }
 
-function readyBar(rec: UseMeetingRecording, state: "ready" | "inserted", celebrate: boolean, owner: string): BarContent {
-  if (!rec.canEdit) return null;
-  if (state === "inserted" && !rec.aiEnabled) return null;
-  const names = speakerNamesFor(rec);
-  const minutes = Math.max(1, Math.round(rec.recordedSeconds / 60));
-  const detail = `${minutes} min${names.length > 0 ? ` · ${plural(names.length, "speaker")}` : ""}${owner}`;
-  const label = !rec.aiEnabled ? "Insert transcript" : state === "ready" && rec.currentlyUntouched() ? "Write notes" : "Enhance notes";
-  const showWave = celebrate && state === "ready";
-  return {
-    key: state,
-    node: (
-      <BarShell
-        title={state === "inserted" ? "Transcript inserted" : "Transcript ready"}
-        detail={detail}
-        middle={
-          <>
-            {showWave && (
-              <ProcessingWaveform stage="ready" fraction={1} lines={rec.sortedLines} totalSeconds={rec.recordedSeconds} />
-            )}
-            {names.length > 0 ? (
-              <span className="flex items-center" aria-hidden>
-                {names.slice(0, MAX_AVATARS).map((name, i) => (
-                  <PopIn key={i} from={0.6} ms={DUR.avatar} delay={i * DUR.avatarStagger} enabled={celebrate} className={i === 0 ? "" : "-ml-1.5"}>
-                    <Avatar name={name} size="compact" className="ring-2 ring-background" />
-                  </PopIn>
-                ))}
-              </span>
-            ) : null}
-          </>
-        }
-        actions={
-          <>
-            {rec.aiEnabled && state === "ready" && (
-              <button type="button" onClick={() => rec.insert(null)} disabled={rec.busy} className={buttonClasses("ghost", "sm")}>
-                Insert transcript
-              </button>
-            )}
-            <button
-              ref={celebrate ? RISE_IN : undefined}
-              type="button"
-              onClick={!rec.aiEnabled ? () => rec.insert(null) : () => void rec.enhanceNow()}
-              disabled={!rec.hasTranscript || rec.busy}
-              className={buttonClasses("primary", "sm")}
-            >
-              {label}
-            </button>
-          </>
-        }
-      />
-    ),
-  };
-}
-
 /**
- * The lifecycle bar under the notebook tabs (specs/archive/enhance-progress-and-
- * review-motion.md section 3): processing, ready, enhancing, and the pending
- * review's Keep all / Revert all, and the tasks step. Renders nothing for
- * every other state.
+ * The bar under the notebook tabs: what the recording dock and panel can't
+ * carry. Mic warnings while recording, a failed or empty transcript, the
+ * pending review's Keep all / Revert all, a stale preview, and the tasks step.
+ * Recording, transcribing, ready and enhancing live in the dock and panel.
  */
 export function EnhanceBar({ rec }: { rec: UseMeetingRecording }) {
   const state = deriveRailState(rec);
   const draft = useActionItemDraft();
-  const cameFromProcessing = useRef(false);
-  if (state === "processing") cameFromProcessing.current = true;
-  else if (state !== "ready") cameFromProcessing.current = false;
-  return <BarTransition content={barContent(rec, state, draft, cameFromProcessing.current)} />;
+  return <BarTransition content={barContent(rec, state, draft)} />;
 }
 
 function barContent(
   rec: UseMeetingRecording,
   state: ReturnType<typeof deriveRailState>,
   draft: ActionItemDraft | null,
-  celebrate: boolean,
 ): BarContent {
-  const owner = rec.remote ? ` · ${rec.remote.ownerIsYou ? "another device" : rec.remote.ownerName}` : "";
-
   switch (state) {
     case "recording":
       if (rec.noSound) {
@@ -295,32 +216,13 @@ function barContent(
         ? { key: "callAudioOff", node: <BarShell title="Call audio is off" detail={CALL_AUDIO_OFF_DETAIL} /> }
         : null;
 
-    case "processing": {
-      const d = describeProcessing(rec.processingStage ?? "starting", rec.progress);
-      return {
-        key: "processing",
-        node: (
-          <BarShell
-            title={d.title}
-            detail={d.detail}
-            middle={<ProcessingWaveform stage={rec.processingStage ?? "starting"} fraction={d.fraction} />}
-            actions={
-              rec.canDiscard ? (
-                <IconButton label="Discard recording" icon={Trash2} tone="destructive" onClick={() => void rec.discard()} />
-              ) : null
-            }
-          />
-        ),
-      };
-    }
-
     case "failed":
       return {
         key: "failed",
         node: (
           <BarShell
             title="Transcription failed"
-            middle={<p className="min-w-0 flex-1 text-[13px] text-muted-foreground">{rec.error ?? "Something went wrong while transcribing."}</p>}
+            middle={<p className="min-w-0 flex-1 text-sm text-muted-foreground">{rec.error ?? "Something went wrong while transcribing."}</p>}
             actions={
               rec.canEdit ? (
                 <>
@@ -328,7 +230,7 @@ function barContent(
                     <IconButton label="Discard recording" icon={Trash2} tone="destructive" onClick={() => void rec.discard()} />
                   )}
                   {rec.drives && !rec.finalized && (
-                    <button type="button" onClick={() => void rec.retryProcessing()} className={buttonClasses("primary", "sm")}>
+                    <button type="button" onClick={() => void rec.retryProcessing()} className={buttonClasses("primary")}>
                       Try again
                     </button>
                   )}
@@ -340,8 +242,7 @@ function barContent(
       };
 
     case "enhanced":
-      if (!enhanceWasUndone(rec)) return tasksBar(rec, draft);
-      return readyBar(rec, "ready", celebrate, owner);
+      return enhanceWasUndone(rec) ? null : tasksBar(rec, draft);
 
     case "noSpeech":
       return {
@@ -349,54 +250,23 @@ function barContent(
         node: <BarShell title="No speech was captured" detail="Nothing was transcribed from this recording. Discard it and record again." />,
       };
 
-    case "ready":
-    case "inserted":
-      return readyBar(rec, state, celebrate, owner);
-
-    case "generating":
-      return {
-        key: "generating",
-        node: (
-          <BarShell
-            title={
-              <>
-                Enhancing
-                <span aria-hidden className="ml-1 inline-flex gap-0.5 align-middle">
-                  {[0, 1, 2].map((i) => (
-                    <i
-                      key={i}
-                      data-dot
-                      style={{ animation: "enhance-dot-pulse 1.2s ease-in-out infinite", animationDelay: `${i * 160}ms` }}
-                      className="inline-block h-1 w-1 rounded-full bg-current motion-reduce:[animation:none]"
-                    />
-                  ))}
-                </span>
-              </>
-            }
-            detail="Reading your notes and the transcript"
-            actions={ghost(rec.cancelEnhanceGenerating, "Cancel")}
-            note={<EnhanceErrorNote rec={rec} />}
-          />
-        ),
-      };
-
     case "pendingReview": {
       return {
         key: "review",
         node: (
           <BarShell
-            icon={<Sparkles className="h-4 w-4" aria-hidden />}
+            icon={<Sparkles className="size-icon" aria-hidden />}
             title={<ReviewTitle rec={rec} />}
             middle={
               rec.canEdit ? (
-                <p className="min-w-0 flex-1 text-[13px] text-muted-foreground">Edit any line to keep it. Your own lines stay as typed.</p>
+                <p className="min-w-0 flex-1 text-sm text-muted-foreground">Edit any line to keep it. Your own lines stay as typed.</p>
               ) : null
             }
             actions={
               rec.canEdit ? (
                 <>
                   {ghost(() => rec.revertAll(), "Revert all")}
-                  <button type="button" onClick={() => rec.keepAll()} className={buttonClasses("primary", "sm")}>
+                  <button type="button" onClick={() => rec.keepAll()} className={buttonClasses("primary")}>
                     Keep all
                   </button>
                   <BarMenu rec={rec} enhanceAgain={() => void rec.revertAllAndEnhanceAgain()} />
@@ -423,7 +293,7 @@ function barContent(
             actions={
               <>
                 {ghost(rec.dismissStalePreview, "Cancel")}
-                <button type="button" onClick={rec.reloadStalePreview} className={buttonClasses("primary", "sm")}>
+                <button type="button" onClick={rec.reloadStalePreview} className={buttonClasses("primary")}>
                   Reload preview
                 </button>
               </>

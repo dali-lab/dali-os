@@ -1,0 +1,35 @@
+import { formatDateShort } from "~/lib/display";
+import { Link } from "react-router";
+import { buttonClasses } from "~/components/ui/Button";
+import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
+
+export type CancelledMeeting = {
+  meetingId: string;
+  meetingTitle: string;
+  occurrenceIso: string;
+  cancelledOnIso: string | null;
+};
+
+const shortDate = (iso: string) => formatDateShort(iso);
+
+export function cancelledMeetingLine(meeting: CancelledMeeting): string {
+  if (meeting.cancelledOnIso) return `${meeting.meetingTitle} was cancelled on ${shortDate(meeting.cancelledOnIso)}.`;
+  return `${meeting.meetingTitle} on ${shortDate(meeting.occurrenceIso)} was cancelled.`;
+}
+
+export function CancelledMeetingBanner({ meeting }: { meeting: CancelledMeeting }) {
+  return (
+    <div
+      data-testid="cancelled-meeting-banner"
+      className="flex items-center justify-between gap-3 rounded-os-card bg-popover px-4 py-3 border border-border"
+    >
+      <p className="text-sm text-foreground">{cancelledMeetingLine(meeting)}</p>
+      <Link
+        to={meetingOccurrenceHref(meeting.meetingId, meeting.occurrenceIso)}
+        className={buttonClasses("ghost", "sm", "shrink-0")}
+      >
+        Meeting page
+      </Link>
+    </div>
+  );
+}

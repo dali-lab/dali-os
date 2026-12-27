@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { prisma } from "~/lib/db.server";
+import { logAuditEvent } from "~/lib/audit";
 
 // Signed member token carried in the barcode of a member's Apple/Google Wallet
 // membership pass. Format:
@@ -186,10 +187,19 @@ export function verifyWalletAuthToken(memberId: string, token: string): boolean 
  * in profile-page.server.ts) nudges registered devices to re-fetch the refreshed
  * pass carrying the new barcode.
  */
-export async function rotateWalletSecret(userId: string): Promise<void> {
+export async function rotateWalletSecret(
+  userId: string,
+  audit: { actorId: string; request?: Request },
+): Promise<void> {
   const secret = crypto.randomBytes(24).toString("base64url");
   await prisma.user.update({
     where: { id: userId },
     data: { walletPassSecret: secret },
+  });
+  await logAuditEvent({
+    action: "wallet.secret.rotate",
+    userId: audit.actorId,
+    targetId: userId,
+    request: audit.request,
   });
 }

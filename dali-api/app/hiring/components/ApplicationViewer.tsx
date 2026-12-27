@@ -1,24 +1,25 @@
-import { Fragment, useState, useRef, useCallback, useEffect, useMemo } from 'react'
+import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
+import { Z } from '~/components/ui/z'
+import { Button } from '~/components/ui/Button'
 import { autoUpdate, flip, FloatingPortal, offset, shift, useFloating } from '@floating-ui/react'
 import { cn } from '~/lib/cn'
-import { X } from 'lucide-react'
+import { Lock, X } from 'lucide-react'
 import type { Question } from '~/types'
 import { DocEditor } from '~/components/doc'
 import { useDialog } from '~/components/ui/dialog'
 import { isEmptyBlocks } from '~/lib/blocks'
+import { answerText, BLANK_ANSWER, isLayoutOnly } from '~/forms/lib/form-answers'
 import { visibleQuestions } from '~/forms/lib/form-logic'
 import { AnswerDisplay } from '~/hiring/components/ApplicationAnswers'
-import {
-  PANEL_CARD as CARD,
-  PANEL_HEADER as CARD_HEADER,
-  PANEL_TITLE as CARD_TITLE,
-} from '~/components/ApplicantPanel'
+import { TextArea } from "~/components/ui/TextArea"
+import { useMediaQuery } from '~/hooks/useIsMobile'
+import { PANEL_CARD } from '~/components/ApplicantPanel'
+import { SectionHeading } from '~/components/SectionHeading'
+import { HIDDEN_ANSWER } from '~/hiring/lib/blind-answers'
+import { IconButton } from "~/components/ui/IconButton";
 
-// Question types where the answer is a URL or structured value rather than
-// freeform prose. We render these via AnswerDisplay (download links, etc.)
-// instead of AnnotatableField — annotating an S3 path or a github URL is
-// never useful.
 const NON_ANNOTATABLE_TYPES: ReadonlyArray<Question['type']> = [
+  'reference',
   'file',
   'github_url',
   'figma_url',
@@ -47,6 +48,7 @@ interface Popover {
 }
 
 const VIEWPORT_MARGIN = 8
+export const TOUCH_SELECTION_SETTLE_MS = 600
 
 // Hover tooltip for existing annotations. Positioned with fixed viewport
 // coordinates and clamped so highlights near a screen edge don't clip it.
@@ -110,7 +112,7 @@ function AnnotationMark({
       <mark
         ref={ref}
         // <mark> defaults to black text, which vanishes on dark mode's dark fills.
-        className={`cursor-pointer rounded-sm text-inherit ${COLOR_CLASSES[ann.color]}`}
+        className={`cursor-pointer rounded-md text-inherit ${COLOR_CLASSES[ann.color]}`}
         onMouseEnter={showTooltip}
         onMouseLeave={() => setTooltip(null)}
         onClick={(e) => {
@@ -123,14 +125,14 @@ function AnnotationMark({
       {tooltip && (
         <FloatingPortal>
         <span
-          className="fixed z-50 pointer-events-none -translate-x-1/2"
+          className={cn('fixed pointer-events-none -translate-x-1/2', Z.modal)}
           style={{ left: tooltip.left, top: tooltip.top, bottom: tooltip.bottom, maxWidth: TOOLTIP_MAX_WIDTH }}
         >
-          {tooltip.below && <span className="block w-2 h-2 bg-os-fg rotate-45 mx-auto -mb-1" />}
-          <span className="block bg-os-fg text-os-bg text-xs rounded-lg px-3 py-2 whitespace-pre-wrap shadow-lg">
+          {tooltip.below && <span className="block w-2 h-2 bg-foreground rotate-45 mx-auto -mb-1" />}
+          <span className="block bg-foreground text-background text-xs rounded-lg px-3 py-2 whitespace-pre-wrap shadow-lg">
             {ann.comment}
           </span>
-          {!tooltip.below && <span className="block w-2 h-2 bg-os-fg rotate-45 mx-auto -mt-1" />}
+          {!tooltip.below && <span className="block w-2 h-2 bg-foreground rotate-45 mx-auto -mt-1" />}
         </span>
         </FloatingPortal>
       )}
@@ -207,7 +209,7 @@ function AnnotatableField({
   const [pendingComment, setPendingComment] = useState('')
   const [pendingColor, setPendingColor] = useState<HighlightColor>('yellow')
 
-  const handleMouseUp = useCallback(() => {
+  const captureSelection = useCallback(() => {
     if (readOnly) return
     const sel = window.getSelection()
     if (!sel || sel.isCollapsed || !containerRef.current) return
@@ -230,6 +232,22 @@ function AnnotatableField({
     setPendingColor('yellow')
     sel.removeAllRanges()
   }, [fieldKey, readOnly])
+
+  const touchOnly = useMediaQuery('(hover: none)')
+  const popoverOpen = popover !== null
+  useEffect(() => {
+    if (!touchOnly || readOnly || popoverOpen) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const onSelectionChange = () => {
+      clearTimeout(timer)
+      timer = setTimeout(captureSelection, TOUCH_SELECTION_SETTLE_MS)
+    }
+    document.addEventListener('selectionchange', onSelectionChange)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('selectionchange', onSelectionChange)
+    }
+  }, [touchOnly, readOnly, popoverOpen, captureSelection])
 
   const handleAnnotationClick = useCallback(
     (annotationId: string, rect: DOMRect) => {
@@ -294,30 +312,28 @@ function AnnotatableField({
 
   return (
     <div ref={containerRef} className="relative">
-      <div onMouseUp={handleMouseUp}
-        className="text-base text-foreground whitespace-pre-wrap leading-relaxed select-text cursor-text">
+      <div onMouseUp={captureSelection}
+        className="text-sm text-foreground whitespace-pre-wrap leading-relaxed select-text cursor-text">
         {renderAnnotatedText(value, fieldKey, annotations, handleAnnotationClick,
           popover && !popover.annotationId ? { start: popover.start, end: popover.end, color: pendingColor } : undefined)}
       </div>
 
       {popover && (
         <FloatingPortal>
-          <div className="fixed inset-0 z-40" onClick={() => setPopover(null)} />
+          <div className={cn('fixed inset-0', Z.chromeTop)} onClick={() => setPopover(null)} />
           <div
             ref={refs.setFloating}
             role="dialog"
             aria-label={readOnly ? 'Annotation' : popover.annotationId ? 'Edit annotation' : 'Add annotation'}
-            className="z-50 bg-card rounded-xl shadow-xl border border-border p-3 w-64 max-w-[calc(100vw-2rem)]"
+            className={cn(Z.modal, 'bg-popover rounded-xl shadow-xl border border-border p-3 w-64 max-w-[calc(100vw-2rem)]')}
             style={floatingStyles}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <span className="text-xs font-semibold text-muted-foreground">
                 {readOnly ? 'Annotation' : popover.annotationId ? 'Edit annotation' : 'Add annotation'}
               </span>
-              <button type="button" aria-label="Close" onClick={() => setPopover(null)} className="text-muted-foreground/70 hover:text-muted-foreground">
-                <X className="w-3.5 h-3.5" />
-              </button>
+              <IconButton label="Close" icon={X} onClick={() => setPopover(null)} />
             </div>
             {readOnly ? (
               pendingComment ? (
@@ -330,24 +346,23 @@ function AnnotatableField({
                 <div className="flex gap-1.5 mb-2">
                   {COLOR_OPTIONS.map((c) => (
                     <button key={c} onClick={() => setPendingColor(c)}
-                      className={`w-6 h-6 rounded-full border-2 transition-transform ${c === 'yellow' ? 'bg-os-amber/25' : c === 'green' ? 'bg-os-green/25' : c === 'red' ? 'bg-destructive/25' : 'bg-os-accent/30'} ${pendingColor === c ? 'border-os-grey scale-110' : 'border-transparent'}`} />
+                      className={`w-6 h-6 rounded-full border-2 transition-transform ${c === 'yellow' ? 'bg-os-amber/25' : c === 'green' ? 'bg-os-green/25' : c === 'red' ? 'bg-destructive/25' : 'bg-os-accent/30'} ${pendingColor === c ? 'border-muted-foreground scale-110' : 'border-transparent'}`} />
                   ))}
                 </div>
-                <textarea autoFocus rows={3} value={pendingComment}
+                <TextArea size="sm" autoFocus rows={3} value={pendingComment}
                   onChange={(e) => setPendingComment(e.target.value)}
                   placeholder="Add a comment... (optional)"
-                  className="w-full text-sm text-foreground border border-border rounded-lg p-2 resize-none focus:outline-none focus:ring-1 focus:ring-os-accent/60"
                   onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSave(); if (e.key === 'Escape') setPopover(null) }}
                 />
                 <div className="flex gap-2 mt-2">
-                  <button onClick={handleSave} className="flex-1 text-xs font-medium bg-os-accent text-os-bg rounded-lg py-1.5 hover:bg-os-accent/90">
+                  <Button variant="primary" className="flex-1" onClick={handleSave}>
                     {popover.annotationId ? 'Update' : 'Highlight'}
-                  </button>
+                  </Button>
                   {popover.annotationId && (
                     <button onClick={() => void handleDelete()} className="text-xs font-medium text-destructive hover:text-destructive/80 px-2">Remove</button>
                   )}
                 </div>
-                <p className="text-[10px] text-muted-foreground/70 mt-1.5 text-center">⌘↵ to save · Esc to cancel</p>
+                <p className="text-xs text-os-muted mt-1.5 text-center">⌘↵ to save · Esc to cancel</p>
               </>
             )}
           </div>
@@ -385,11 +400,22 @@ export interface ApplicationViewerProps {
     }>
   }
   questionLabels: Record<string, string>
+  referenceLabels?: Record<string, string>
   initialAnnotations?: object[]
   onAnnotationsChange?: (annotations: object[]) => void
   // Read-only mode: render annotations but disallow creating / editing /
   // deleting them. Used to display another reviewer's review.
   readOnly?: boolean
+}
+
+export function answerShown(
+  question: Question | undefined,
+  value: unknown,
+  referenceLabels?: Record<string, string>,
+): string {
+  if (question?.type !== 'reference') return answerText(value)
+  const ids = Array.isArray(value) ? value.map(String) : [answerText(value)]
+  return ids.map((id) => referenceLabels?.[id] ?? id).join(', ')
 }
 
 function buildQuestionMap(questions: Question[]): Record<string, Question> {
@@ -398,15 +424,13 @@ function buildQuestionMap(questions: Question[]): Record<string, Question> {
   return map
 }
 
-const LAYOUT_TYPES: ReadonlyArray<Question['type']> = ['info', 'pageBreak']
-
 // Every question that was asked, in form order (so a draft shows the blanks
 // too), then any saved answers whose question is no longer on the form.
 export function answerEntries(
   questions: Question[],
   answers: Record<string, unknown>,
 ): Array<[string, unknown]> {
-  const real = questions.filter((q) => !LAYOUT_TYPES.includes(q.type))
+  const real = questions.filter((q) => !isLayoutOnly(q.type))
   const known = new Set(real.map((q) => q.key))
   const shown = new Set(visibleQuestions(real, answers).map((q) => q.key))
   return [
@@ -415,7 +439,99 @@ export function answerEntries(
   ]
 }
 
-export function ApplicationViewer({ application, questionLabels, initialAnnotations, onAnnotationsChange, readOnly = false }: ApplicationViewerProps) {
+type AnswerEntry = [key: string, value: unknown]
+
+const WRITTEN_TYPES: ReadonlyArray<Question['type']> = ['textarea', 'skills_rating']
+const SHORT_ANSWER_MAX = 80
+
+/** Facts sit two to a row; anything that reads as a paragraph gets the full width. */
+export function isWrittenAnswer(question: Question | undefined, value: unknown): boolean {
+  if (!question) return true
+  if (question.type === 'text') return answerText(value).length > SHORT_ANSWER_MAX
+  return WRITTEN_TYPES.includes(question.type)
+}
+
+const listOf = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
+
+function AnswerSection({
+  title,
+  hint,
+  description,
+  descriptionKey,
+  entries,
+  questions,
+  questionLabels = {},
+  referenceLabels,
+  fieldKeyPrefix = '',
+  columns = false,
+  fieldProps,
+}: {
+  title: string
+  hint?: string
+  description?: unknown
+  descriptionKey?: string
+  entries: AnswerEntry[]
+  questions: Record<string, Question>
+  questionLabels?: Record<string, string>
+  referenceLabels?: Record<string, string>
+  fieldKeyPrefix?: string
+  columns?: boolean
+  fieldProps: Omit<AnnotatableFieldProps, 'fieldKey' | 'value'>
+}) {
+  const labelOf = (key: string) => questions[key]?.data.label ?? questionLabels[key] ?? key
+  const hidden = entries.filter(([, value]) => value === HIDDEN_ANSWER).map(([key]) => labelOf(key))
+  const shown = entries.filter(([, value]) => value !== HIDDEN_ANSWER)
+  const hasIntro = !isEmptyBlocks(description)
+  return (
+    <section className="flex flex-col gap-2">
+      <SectionHeading title={title} hint={hint} />
+      {(hasIntro || entries.length > 0) && (
+        <div className={cn(PANEL_CARD, 'flex flex-col gap-5 p-5')}>
+          {hasIntro && (
+            <DocEditor
+              key={descriptionKey}
+              features="notes"
+              density="compact"
+              editable={false}
+              initialContent={description}
+            />
+          )}
+          {hidden.length > 0 && (
+            <p className="flex items-start gap-2 rounded-lg bg-os-well px-3 py-2 text-sm text-muted-foreground">
+              <Lock className="mt-0.5 size-icon-sm shrink-0" aria-hidden />
+              {listOf.format(hidden)} {hidden.length === 1 ? 'is' : 'are'} hidden while you review.
+            </p>
+          )}
+          {shown.length > 0 && (
+            <div className={cn('grid grid-cols-1 gap-x-8 gap-y-5', columns && 'sm:grid-cols-2')}>
+              {shown.map(([key, value]) => {
+                const question = questions[key]
+                return (
+                  <div key={key} className="min-w-0 [overflow-wrap:anywhere]">
+                    <h3 className="mb-0.5 text-xs font-normal text-muted-foreground">{labelOf(key)}</h3>
+                    {value == null || value === '' ? (
+                      <span className="text-sm text-muted-foreground">{BLANK_ANSWER}</span>
+                    ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
+                      <AnswerDisplay question={question} answer={answerShown(question, value, referenceLabels)} />
+                    ) : (
+                      <AnnotatableField
+                        fieldKey={`${fieldKeyPrefix}${key}`}
+                        value={answerShown(question, value, referenceLabels)}
+                        {...fieldProps}
+                      />
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+export function ApplicationViewer({ application, questionLabels, referenceLabels, initialAnnotations, onAnnotationsChange, readOnly = false }: ApplicationViewerProps) {
   const [annotations, setAnnotations] = useState<Annotation[]>((initialAnnotations as Annotation[]) ?? [])
 
   // Re-sync when the parent swaps the annotation set (e.g. selecting a
@@ -450,139 +566,64 @@ export function ApplicationViewer({ application, questionLabels, initialAnnotati
 
   const fieldProps = { annotations, onAddAnnotation: addAnnotation, onUpdateAnnotation: updateAnnotation, onDeleteAnnotation: deleteAnnotation, readOnly }
 
-  const generalQuestions =
-    (application.generalChallengeVersion?.questions as unknown as Question[] | undefined) ?? []
-  const generalQuestionsByKey = buildQuestionMap(generalQuestions)
+  const questionsOf = (version: { questions: unknown } | null | undefined) =>
+    (version?.questions as unknown as Question[] | undefined) ?? []
+  const answersOf = (answers: unknown) => (answers ?? {}) as Record<string, unknown>
+
+  const general = application.generalChallengeVersion
+  const generalQuestions = buildQuestionMap(questionsOf(general))
+  const generalEntries = answerEntries(questionsOf(general), answersOf(application.answers))
+  const written = generalEntries.filter(([key, value]) => isWrittenAnswer(generalQuestions[key], value))
+  const facts = generalEntries.filter((entry) => !written.includes(entry))
+  const shared = { questionLabels, referenceLabels, fieldProps }
 
   return (
     <div className="space-y-6">
-      {/* General answers */}
-      <div className={CARD}>
-        <div className={CARD_HEADER}>
-          <h2 className={CARD_TITLE}>General information</h2>
-        </div>
-        <div className="px-6 pb-6 pt-3 space-y-6">
-          {!isEmptyBlocks(application.generalChallengeVersion?.description) && (
-            <div className="rounded-os-item bg-os-well px-4 py-3">
-              <DocEditor
-                key={application.generalChallengeVersion?.id ?? 'general'}
-                features="notes"
-                density="compact"
-                editable={false}
-                initialContent={application.generalChallengeVersion!.description}
-              />
-            </div>
-          )}
-          {answerEntries(generalQuestions, (application.answers ?? {}) as Record<string, unknown>).map(([key, value]) => {
-            const question = generalQuestionsByKey[key]
-            const label = question?.data.label ?? questionLabels[key] ?? key
-            return (
-              <div key={key}>
-                <h3 className="text-sm font-medium text-os-grey mb-1.5">{label}</h3>
-                {value == null || value === '' ? (
-                  <span className="text-muted-foreground italic">—</span>
-                ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
-                  <AnswerDisplay question={question} answer={String(value ?? '')} />
-                ) : (
-                  <AnnotatableField fieldKey={key} value={String(value ?? '')} {...fieldProps} />
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </div>
+      {(facts.length > 0 || !isEmptyBlocks(general?.description)) && (
+        <AnswerSection
+          title="About the applicant"
+          description={general?.description}
+          descriptionKey={general?.id ?? 'general'}
+          entries={facts}
+          questions={generalQuestions}
+          columns
+          {...shared}
+        />
+      )}
+      {written.length > 0 && (
+        <AnswerSection title="Written answers" entries={written} questions={generalQuestions} {...shared} />
+      )}
 
-      {/* Domain challenge answers */}
-      {application.domainApplications.map((dapp) => {
+      {application.domainApplications.flatMap((dapp) => {
         const cv = dapp.challengeVersion
-        const directDomain = dapp.domain
-        const domainName = cv?.domain?.displayName ?? cv?.domain?.name ?? directDomain?.displayName ?? directDomain?.name ?? 'Domain'
+        const domain = cv?.domain ?? dapp.domain
+        const domainName = domain?.displayName ?? domain?.name ?? 'Domain'
         const ci = dapp.continuedInterest
-        const ciQuestions = (ci?.questions as unknown as Question[] | undefined) ?? []
-        const ciQuestionsByKey = buildQuestionMap(ciQuestions)
-        // Below the application it was filed on top of.
-        const continuedInterestCard = ci && (
-          <div key={`${dapp.id}:continued`} className={CARD}>
-            <div className={CARD_HEADER}>
-              <h2 className={CARD_TITLE}>{domainName} continued interest</h2>
-              <p className="text-sm text-os-grey mt-1">
-                Reusing the application waitlisted in {ci.fromCycleName}.
-              </p>
-            </div>
-            <div className="px-6 pb-6 pt-3 space-y-6">
-              {answerEntries(ciQuestions, (ci.answers ?? {}) as Record<string, unknown>).map(([key, value]) => {
-                const question = ciQuestionsByKey[key]
-                return (
-                  <div key={key}>
-                    <h3 className="text-sm font-medium text-os-grey mb-1.5">{question?.data.label ?? key}</h3>
-                    {value == null || value === '' ? (
-                      <span className="text-muted-foreground italic">—</span>
-                    ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
-                      <AnswerDisplay question={question} answer={String(value ?? '')} />
-                    ) : (
-                      <AnnotatableField fieldKey={`${dapp.id}:continued:${key}`} value={String(value ?? '')} {...fieldProps} />
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )
-        if (!cv) {
-          // Fellowship domain selection — no challenge content to render.
-          return (
-            <Fragment key={dapp.id}>
-              <div className={CARD}>
-                <div className={cn(CARD_HEADER, 'pb-5')}>
-                  <h2 className={CARD_TITLE}>{domainName}</h2>
-                  <p className="text-sm text-os-grey mt-1">Target domain. This cycle has no challenge.</p>
-                </div>
-              </div>
-              {continuedInterestCard}
-            </Fragment>
-          )
-        }
-        const challengeQuestions = (cv.questions as unknown as Question[] | undefined) ?? []
-        const challengeQuestionsByKey = buildQuestionMap(challengeQuestions)
-        return (
-          <Fragment key={dapp.id}>
-          <div className={CARD}>
-            <div className={CARD_HEADER}>
-              <h2 className={CARD_TITLE}>{domainName} challenge</h2>
-            </div>
-            <div className="px-6 pb-6 pt-3 space-y-6">
-              {!isEmptyBlocks(cv.description) && (
-                <div className="rounded-os-item bg-os-well px-4 py-3">
-                  <DocEditor
-                    key={dapp.id}
-                    features="notes"
-                    density="compact"
-                    editable={false}
-                    initialContent={cv.description}
-                  />
-                </div>
-              )}
-              {answerEntries(challengeQuestions, (dapp.answers ?? {}) as Record<string, unknown>).map(([key, value]) => {
-                const question = challengeQuestionsByKey[key]
-                const label = question?.data.label ?? questionLabels[key] ?? key
-                return (
-                  <div key={key}>
-                    <h3 className="text-sm font-medium text-os-grey mb-1.5">{label}</h3>
-                    {value == null || value === '' ? (
-                      <span className="text-muted-foreground italic">—</span>
-                    ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
-                      <AnswerDisplay question={question} answer={String(value ?? '')} />
-                    ) : (
-                      <AnnotatableField fieldKey={`${dapp.id}:${key}`} value={String(value ?? '')} {...fieldProps} />
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-          {continuedInterestCard}
-          </Fragment>
-        )
+        return [
+          <AnswerSection
+            key={dapp.id}
+            title={cv ? `${domainName} challenge` : domainName}
+            hint={cv ? undefined : 'This cycle has no challenge.'}
+            description={cv?.description}
+            descriptionKey={dapp.id}
+            entries={cv ? answerEntries(questionsOf(cv), answersOf(dapp.answers)) : []}
+            questions={buildQuestionMap(questionsOf(cv))}
+            fieldKeyPrefix={`${dapp.id}:`}
+            {...shared}
+          />,
+          ci && (
+            <AnswerSection
+              key={`${dapp.id}:continued`}
+              title={`${domainName} continued interest`}
+              hint={`Reusing the application waitlisted in ${ci.fromCycleName}.`}
+              entries={answerEntries(questionsOf(ci), answersOf(ci.answers))}
+              questions={buildQuestionMap(questionsOf(ci))}
+              fieldKeyPrefix={`${dapp.id}:continued:`}
+              referenceLabels={referenceLabels}
+              fieldProps={fieldProps}
+            />
+          ),
+        ]
       })}
     </div>
   )

@@ -4,25 +4,22 @@
 // confidentiality sign upsert.
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { afterCommit, emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { getClientIp } from "~/lib/request-meta";
 import { fullName } from "~/lib/display";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { bakeSigningBody, collectSigningFields } from "~/lib/signing-fields";
+import { CLOSED_MESSAGE, closedReason } from "./closed";
 import { resolveSigningVariablesForSigner } from "./variables.server";
 import { sendSignatureReceipt } from "./notify.server";
+import { invalidateLayoutCache } from "~/lib/layout-cache.server";
 
 export interface RecordSignatureArgs {
   bindingId: string;
   signerUserId: string;
   fieldValues: Record<string, unknown>;
   request: Request;
-  // Which party's slot this signature fills. "member" is the primary signer
-  // (a member / mentor); "mentee" is a mentee countersigning a mentorship
-  // agreement. Validation + the sig field lookup key off this role, and the
-  // row is written under it — the @@unique([bindingId, signerUserId, roleKey])
-  // keeps one signature per (binding, signer, role). Defaults to "member" so
-  // every existing caller is unchanged.
+  // "member" (a member or mentor) or "mentee" (a mentee countersigning). Only this role's fields are kept.
   roleKey?: string;
   // Whether to email the signer their thank-you receipt now. Defaults true.
   // The co-signed mentorship flow passes false so the route can defer the
@@ -43,6 +40,7 @@ export type RecordSignatureResult =
 
 export async function recordSignature(
   args: RecordSignatureArgs,
+  tx?: EventTx,
 ): Promise<RecordSignatureResult> {
   const roleKey = args.roleKey ?? "member";
   const binding = await prisma.signingBinding.findUnique({
@@ -51,24 +49,34 @@ export async function recordSignature(
       id: true,
       versionId: true,
       termId: true,
+      scopeKey: true,
+      rescindedAt: true,
       version: { select: { body: true } },
-      document: { select: { name: true } },
+      document: { select: { name: true, requiresMenteeCountersign: true, archivedAt: true } },
       term: { select: { code: true } },
     },
   });
   if (!binding) return { ok: false, error: "Agreement not found." };
+  const closed = closedReason(binding);
+  if (closed) return { ok: false, error: CLOSED_MESSAGE[closed] };
 
   // Normalize the in-force body to block JSON first (legacy ProseMirror
   // version rows convert on read; fieldIds survive conversion 1:1) so every
   // NEW frozen snapshot is block JSON. Existing frozenBody rows are never
   // touched — they render via the legacy PM walker forever.
   const body = ensureBlocks(binding.version.body);
-  const fields = collectSigningFields(body);
+  const fields = collectSigningFields(body).filter(
+    (f) => f.role === roleKey && f.type !== "adminSignatureField",
+  );
+  const ownFieldIds = new Set(fields.map((f) => f.fieldId));
+  const fieldValues = Object.fromEntries(
+    Object.entries(args.fieldValues).filter(([id]) => ownFieldIds.has(id)),
+  );
 
   // Validate every required field for the acting role is filled.
   for (const f of fields) {
-    if (f.role !== roleKey || !f.required) continue;
-    const v = args.fieldValues[f.fieldId];
+    if (!f.required) continue;
+    const v = fieldValues[f.fieldId];
     const filled =
       f.type === "checkboxField" ? v === true || v === "true" : v != null && String(v).trim() !== "";
     if (!filled) return { ok: false, error: "Please complete all required fields before signing." };
@@ -76,10 +84,8 @@ export async function recordSignature(
 
   // The typed-name affirmation is the signer's signature/initial field value;
   // fall back to their known name so the record is never blank.
-  const sigField = fields.find(
-    (f) => f.role === roleKey && (f.type === "signatureField" || f.type === "initialField"),
-  );
-  let typedName = sigField ? String(args.fieldValues[sigField.fieldId] ?? "").trim() : "";
+  const sigField = fields.find((f) => f.type === "signatureField" || f.type === "initialField");
+  let typedName = sigField ? String(fieldValues[sigField.fieldId] ?? "").trim() : "";
   if (!typedName) {
     const u = await prisma.user.findUnique({
       where: { id: args.signerUserId },
@@ -92,50 +98,64 @@ export async function recordSignature(
     termCode: binding.term?.code ?? undefined,
     role: roleKey === "mentee" ? "mentee" : "member",
     termId: binding.termId ?? undefined,
+    bindingId: binding.id,
+    versionId: binding.versionId,
   });
   const variables = { ...resolvedVariables, ...(args.variables ?? {}) };
   const frozenBody = bakeSigningBody(body, {
-    fieldValues: args.fieldValues,
+    fieldValues,
     variables,
   });
 
-  await prisma.signingSignature.upsert({
-    where: {
-      bindingId_signerUserId_roleKey: {
+  await withEventsTx(tx, async (db) => {
+    const signature = await db.signingSignature.upsert({
+      where: {
+        bindingId_signerUserId_roleKey_versionId: {
+          bindingId: args.bindingId,
+          signerUserId: args.signerUserId,
+          roleKey,
+          versionId: binding.versionId,
+        },
+      },
+      create: {
         bindingId: args.bindingId,
+        versionId: binding.versionId,
         signerUserId: args.signerUserId,
         roleKey,
+        typedName,
+        ip: getClientIp(args.request) ?? null,
+        userAgent: args.request.headers.get("user-agent") || null,
+        fieldValues: fieldValues as object,
+        frozenBody: frozenBody as object,
       },
-    },
-    create: {
-      bindingId: args.bindingId,
-      versionId: binding.versionId,
-      signerUserId: args.signerUserId,
-      roleKey,
-      typedName,
-      ip: getClientIp(args.request) ?? null,
-      userAgent: args.request.headers.get("user-agent") || null,
-      fieldValues: args.fieldValues as object,
-      frozenBody: frozenBody as object,
-    },
-    update: {
-      versionId: binding.versionId,
-      signedAt: new Date(),
-      typedName,
-      ip: getClientIp(args.request) ?? null,
-      userAgent: args.request.headers.get("user-agent") || null,
-      fieldValues: args.fieldValues as object,
-      frozenBody: frozenBody as object,
-    },
+      update: {
+        signedAt: new Date(),
+        typedName,
+        ip: getClientIp(args.request) ?? null,
+        userAgent: args.request.headers.get("user-agent") || null,
+        fieldValues: fieldValues as object,
+        frozenBody: frozenBody as object,
+      },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "signing.signature.recorded",
+      entityId: signature.id,
+      actor: memberActor(args.signerUserId),
+      data: { bindingId: args.bindingId, versionId: binding.versionId, roleKey },
+      auditTargetId: args.bindingId,
+      request: args.request,
+    });
   });
 
-  await logAuditEvent({
-    action: "signing.sign",
-    userId: args.signerUserId,
-    targetId: args.bindingId,
-    metadata: { versionId: binding.versionId },
-    request: args.request,
-  });
+  const menteeTermId = binding.termId;
+  if (roleKey === "member" && binding.document.requiresMenteeCountersign && menteeTermId) {
+    afterCommit(() => {
+      void clearMenteeGates(args.signerUserId, menteeTermId).catch((err) =>
+        console.error("[signing] mentee gate clear failed:", err),
+      );
+    });
+  }
 
   // Email the signer a thank-you with a PDF copy attached — FIRE-AND-FORGET.
   // The signature is already durably recorded, and rendering the PDF (headless
@@ -145,14 +165,24 @@ export async function recordSignature(
   // when the caller defers it (co-signed mentorship receipts, sent once both
   // parties have signed).
   if (args.sendReceipt ?? true) {
-    void sendSignatureReceipt({
-      signerUserId: args.signerUserId,
-      bindingId: args.bindingId,
-      versionId: binding.versionId,
-      documentName: binding.document.name,
-      frozenBody,
-    }).catch((err) => console.error("[signing] receipt send failed:", err));
+    afterCommit(() => {
+      void sendSignatureReceipt({
+        signerUserId: args.signerUserId,
+        bindingId: args.bindingId,
+        versionId: binding.versionId,
+        documentName: binding.document.name,
+        frozenBody,
+      }).catch((err) => console.error("[signing] receipt send failed:", err));
+    });
   }
 
   return { ok: true };
+}
+
+async function clearMenteeGates(mentorUserId: string, termId: string): Promise<void> {
+  const pairs = await prisma.mentorshipPair.findMany({
+    where: { mentorUserId, termId },
+    select: { menteeUserId: true },
+  });
+  invalidateLayoutCache("gates", pairs.map((p) => p.menteeUserId));
 }

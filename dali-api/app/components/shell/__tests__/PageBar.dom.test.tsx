@@ -4,18 +4,17 @@ import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { PageBar } from "~/components/shell/PageBar";
-import { PageBarMenuItems, PageBarPortal, PageBarSlotProvider } from "~/components/shell/page-bar-slot";
+import { PageBarMenuItems, PageBarPortal, PageBarSlotProvider, PageBarTitle } from "~/components/shell/page-bar-slot";
 import { FeatureFlagsProvider } from "~/components/FeatureFlags";
 import { ToastProvider } from "~/components/ui/toast";
-import { Menu } from "~/components/ui/floating";
 import { ProjectViewSwitch } from "~/projects/components/ProjectViewSwitch";
 import { Mail } from "lucide-react";
 import { DEFAULT_AREA_TINT } from "~/lib/nav-areas";
 import { adoptDesktopSession, resetLiveSession } from "~/components/meeting-recorder/live-session";
 
 vi.mock("~/lib/desktop-candidate", () => ({ useIsBrowserDesktopCandidate: () => false }));
-vi.mock("~/components/page-docs/PageDocButton", () => ({
-  PageDocButton: () => createElement("button", { type: "button", "aria-label": "Open this page's guide" }),
+vi.mock("~/components/help/HelpButton", () => ({
+  HelpButton: () => createElement("button", { type: "button" }, "Help"),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -60,7 +59,7 @@ async function mount({
   });
 }
 
-const bar = () => container.firstElementChild!.querySelector<HTMLElement>(".h-11, .h-\\[54px\\]")!;
+const bar = () => container.firstElementChild!.querySelector<HTMLElement>(".h-os-pagebar, .h-\\[54px\\]")!;
 const barButtons = () =>
   [...bar().lastElementChild!.querySelectorAll<HTMLElement>("button, a")].map((el) => el.getAttribute("aria-label") ?? el.textContent);
 const openMenu = () =>
@@ -68,6 +67,8 @@ const openMenu = () =>
     container.querySelector<HTMLElement>('button[aria-label="More actions"]')!.click();
   });
 const menuItems = () => [...document.body.querySelectorAll('[role="menuitem"]')];
+
+const duplicate = { group: "place", key: "duplicate", label: "Duplicate", onSelect: () => {} } as const;
 
 afterEach(() => {
   act(() => root.unmount());
@@ -101,10 +102,11 @@ describe("PageBar overflow", () => {
     expect(tile.style.getPropertyValue("--tile-tint")).toBe(DEFAULT_AREA_TINT);
   });
 
-  it("shows the guide, favorite and one more-actions button, and nothing else by default", async () => {
+  it("shows Help, Ask, favorite and one more-actions button, and nothing else by default", async () => {
     await mount();
     expect(barButtons()).toEqual([
-      "Open this page's guide",
+      "Help",
+      "Ask",
       "Add this page to favorites",
       "More actions",
     ]);
@@ -125,35 +127,48 @@ describe("PageBar overflow", () => {
             ],
           },
         ),
-        createElement(
-          PageBarMenuItems,
-          null,
-          createElement(Menu.Item, null, "Download PDF"),
-          createElement(Menu.Item, null, "Duplicate"),
-        ),
+        createElement(PageBarMenuItems, { items: [{ group: "contents", key: "pdf", label: "Download PDF", onSelect: () => {} }, duplicate] }),
       ),
     });
     expect(barButtons()).toEqual([
       "Record",
       "Share",
-      "Open this page's guide",
+      "Help",
+      "Ask",
       "Add this page to favorites",
       "More actions",
     ]);
     await openMenu();
-    expect(menuItems().map((el) => el.textContent)).toEqual(["Download PDF", "Duplicate", "Copy link⌘⇧C"]);
+    expect(menuItems().map((el) => el.textContent)).toEqual(["Copy link⌘⇧C", "Duplicate", "Download PDF"]);
   });
 
   it("never renders two more buttons when a page contributes entries", async () => {
-    await mount({ page: createElement(PageBarMenuItems, null, createElement(Menu.Item, null, "Duplicate")) });
+    await mount({ page: createElement(PageBarMenuItems, { items: [duplicate] }) });
     expect(container.querySelectorAll('button[aria-label="More actions"]')).toHaveLength(1);
     expect(container.querySelectorAll("[aria-haspopup='menu']")).toHaveLength(1);
   });
 
   it("separates the page's entries from the shell's", async () => {
-    await mount({ page: createElement(PageBarMenuItems, null, createElement(Menu.Item, null, "Duplicate")) });
+    await mount({ page: createElement(PageBarMenuItems, { items: [duplicate] }) });
     await openMenu();
     expect(document.body.querySelectorAll("hr")).toHaveLength(1);
+  });
+
+  it("renames from the menu, in the crumb", async () => {
+    await mount({ page: createElement(PageBarTitle, { title: "Notes", onRename: () => {} }) });
+    await openMenu();
+    expect(menuItems().map((el) => el.textContent)).toEqual(["Copy link⌘⇧C", "Rename"]);
+    await act(async () => {
+      (menuItems()[1] as HTMLElement).click();
+      await new Promise((r) => setTimeout(r, 5));
+    });
+    expect(container.querySelector<HTMLInputElement>("input[aria-label='Page name']")!.value).toBe("Notes");
+  });
+
+  it("offers no Rename on a page that can't be renamed", async () => {
+    await mount({ page: createElement(PageBarTitle, { title: "Notes" }) });
+    await openMenu();
+    expect(menuItems().map((el) => el.textContent)).toEqual(["Copy link⌘⇧C"]);
   });
 
   it("shows the copy link shortcut and copies when chosen", async () => {
@@ -208,7 +223,8 @@ describe("PageBar status slot", () => {
     expect(barButtons()).toEqual([
       "Share",
       "Presence",
-      "Open this page's guide",
+      "Help",
+      "Ask",
       "Add this page to favorites",
       "More actions",
     ]);
@@ -224,7 +240,7 @@ describe("PageBar top spacing", () => {
 
   it("stays compact when the tab strip shows", async () => {
     await mount({ tabs: true });
-    expect(bar().className).toContain("h-11");
+    expect(bar().className).toContain("h-os-pagebar");
     expect(bar().className).not.toContain("pt-2.5");
   });
 });
@@ -253,5 +269,32 @@ describe("PageBar recording pill", () => {
     const right = bar().lastElementChild!;
     expect(right.firstElementChild?.textContent).toContain("Weekly sync");
     expect(barButtons().indexOf("Stop recording")).toBeLessThan(barButtons().indexOf("Page action"));
+  });
+});
+
+describe("PageBar on a phone", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function narrow(matches: boolean) {
+    vi.stubGlobal("matchMedia", (media: string) => ({ matches, media, addEventListener() {}, removeEventListener() {} }));
+  }
+
+  it("moves the star into the menu and keeps More actions outside the scrolling cluster", async () => {
+    narrow(true);
+    await mount();
+    const starButton = container.querySelector<HTMLElement>('button[aria-label="Add this page to favorites"]')!;
+    expect(starButton.className).toContain("max-md:hidden");
+    const scroller = starButton.closest(".overflow-x-auto")!;
+    expect(scroller.className).toContain("md:contents");
+    expect(scroller.contains(container.querySelector('button[aria-label="More actions"]'))).toBe(false);
+    await openMenu();
+    expect(menuItems().map((el) => el.textContent)).toContain("Add to favorites");
+  });
+
+  it("keeps the star out of the menu at desktop widths", async () => {
+    narrow(false);
+    await mount();
+    await openMenu();
+    expect(menuItems().map((el) => el.textContent)).not.toContain("Add to favorites");
   });
 });

@@ -1,9 +1,6 @@
-import { expect, setFeatureFlag, test } from './lib/demo';
+import { expect, test } from './lib/demo';
 
 test('Save a slide to the library and add a poll', async ({ page, stage, loginAs }) => {
-  await setFeatureFlag('drive-slides', true);
-  await setFeatureFlag('slides-collab', true);
-  await setFeatureFlag('slides-live', true);
   await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
 
   const created = await page.request.post('/api/lab-documents', { data: { title: 'Kickoff deck', kind: 'Slides' } });
@@ -30,6 +27,6 @@ test('Save a slide to the library and add a poll', async ({ page, stage, loginAs
   await page.waitForTimeout(800);
 
   await stage.click(page.getByRole('button', { name: 'New slide' }).first());
-  await stage.click(page.getByRole('radio', { name: 'Library' }));
+  await stage.click(page.getByRole('tab', { name: 'Library' }));
   await stage.pause(1200);
 });

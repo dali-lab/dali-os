@@ -18,12 +18,14 @@ vi.mock("~/collab/server", () => ({
   getCollabServer: vi.fn(),
 }));
 
-vi.mock("~/collab/persistence", () => ({
-  restoreVersion: vi.fn().mockResolvedValue(undefined),
+vi.mock("~/collab/versions.server", () => ({
+  restoreCollabVersion: vi.fn().mockResolvedValue(undefined),
+  nameCollabVersion: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { prisma } from "~/lib/db.server";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
+import { nameCollabVersion } from "~/collab/versions.server";
 import {
   NAME_COLLAB_VERSION_TOOL,
   runNameCollabVersion,
@@ -68,9 +70,11 @@ describe("name_collab_version", () => {
 
     const out = await runNameCollabVersion("u1", { versionId: "v1", label: "My label" });
     expect(out).toEqual({ ok: true, label: "My label" });
-    expect(mockPrisma.collabDocumentVersion.update).toHaveBeenCalledWith({
-      where: { id: "v1" },
-      data: { label: "My label" },
+    expect(nameCollabVersion).toHaveBeenCalledWith({
+      versionId: "v1",
+      documentName: "doc:p1:body",
+      label: "My label",
+      actor: { kind: "member", userId: "u1" },
     });
   });
 
@@ -81,10 +85,7 @@ describe("name_collab_version", () => {
 
     const out = await runNameCollabVersion("u1", { versionId: "v1", label: "" });
     expect(out).toEqual({ ok: true, label: null });
-    expect(mockPrisma.collabDocumentVersion.update).toHaveBeenCalledWith({
-      where: { id: "v1" },
-      data: { label: null },
-    });
+    expect(nameCollabVersion).toHaveBeenCalledWith(expect.objectContaining({ versionId: "v1", label: null }));
   });
 
   it("is accessible to read-only viewers (readOnly=true does not block naming)", async () => {

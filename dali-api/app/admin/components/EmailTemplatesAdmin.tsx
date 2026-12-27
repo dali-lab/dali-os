@@ -2,24 +2,36 @@
 // operator-editable email: the templates grouped by registry area on the left,
 // the open one's editor, preview and history on the right.
 
+import { formatDateShort } from "~/lib/display";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Form, useFetcher, useNavigation, useSearchParams } from "react-router";
-import { AlertTriangle, History, RotateCcw, Send } from "lucide-react";
+import { useFetcher, useSearchParams } from "react-router";
+import { AlertTriangle, Eye, Send } from "lucide-react";
 
-import { Modal, ModalHeader } from "~/components/Modal";
+import { SectionHeading } from "~/components/SectionHeading";
+import { Modal, ModalClose, MODAL_TITLE_CLASS } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useToast } from "~/components/ui/toast";
 import { Pill } from "~/components/ui/Pill";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
+import { SaveBar } from "~/components/ui/SaveBar";
+import { useSaveError } from "~/hooks/useSaveError";
 import { cn } from "~/lib/cn";
 import {
   EMAIL_TEMPLATE_KEYS,
   emailTemplateDef,
+  sampleWith,
   type EmailTemplateKey,
   type WhenMissing,
 } from "~/email/lib/registry";
 import { renderEmail } from "~/lib/email";
+import { MailBody } from "~/email/components/MailBody";
+import { renderTemplateMailAt } from "~/email/lib/template-mail";
 import { extractPlaceholders, TEMPLATE_VARIABLES_REGISTRY } from "~/lib/template-variables";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 const TITLE_ID = "admin-email-editor-title";
 
@@ -71,6 +83,27 @@ function lint(text: string, allowed: readonly string[]) {
   };
 }
 
+type TemplateSaveResult = { saved?: true; rolledBack?: true; testSent?: true; error?: string };
+
+/** Sends the open template's changes. It lives above TemplatePanel, which remounts when the stored copy changes. */
+function useTemplateSave(templateKey: EmailTemplateKey, onSaved?: () => void) {
+  const toast = useToast();
+  const fetcher = useFetcher<TemplateSaveResult>({ key: `email-template:${templateKey}` });
+  const handled = useRef<unknown>(null);
+  useEffect(() => {
+    const d = fetcher.data;
+    if (fetcher.state !== "idle" || !d || handled.current === d) return;
+    handled.current = d;
+    if (d.testSent) toast.success("Test sent to your DALI email");
+    else if (d.rolledBack) toast.success("Version restored");
+    else if (d.saved) {
+      toast.success("Saved. Every send uses it from now on");
+      onSaved?.();
+    }
+  }, [fetcher.state, fetcher.data, toast, onSaved]);
+  return fetcher;
+}
+
 export function EmailTemplatesAdmin({
   rows,
   versions,
@@ -85,6 +118,7 @@ export function EmailTemplatesAdmin({
   const byKey = useMemo(() => new Map(rows.map((r) => [r.key, r])), [rows]);
   const areas = useMemo(() => groupByArea(query, byKey), [query, byKey]);
   const row = byKey.get(openKey) ?? null;
+  const fetcher = useTemplateSave(openKey);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -94,10 +128,10 @@ export function EmailTemplatesAdmin({
       >
         <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search emails" />
         <div className="-mr-2 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-2">
-        {areas.length === 0 && <p className="px-3 text-sm text-os-muted">No emails match that search.</p>}
+        {areas.length === 0 && <NoResults title="No emails match" onClear={() => setQuery("")} />}
         {areas.map(({ area, keys }) => (
           <div key={area} className="flex flex-col gap-1">
-            <p className="px-3 text-xs font-semibold text-os-muted">{area}</p>
+            <h2 className="px-3 text-xs font-semibold text-os-muted">{area}</h2>
             {keys.map((key) => {
               const active = key === openKey;
               const r = byKey.get(key);
@@ -109,14 +143,14 @@ export function EmailTemplatesAdmin({
                   onClick={() => setSearchParams({ key }, { replace: true, preventScrollReset: true })}
                   className={cn(
                     "flex items-center justify-between gap-2 rounded-os-item px-3 py-2 text-left text-sm transition-colors",
-                    active ? "bg-os-container text-foreground" : "text-os-grey hover:bg-os-hover hover:text-foreground",
+                    active ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-os-hover hover:text-foreground",
                   )}
                 >
                   <span className="min-w-0 truncate">{emailTemplateDef(key).label}</span>
                   {r?.edited ? (
-                    <span className="shrink-0 text-[11px] text-os-muted">Edited</span>
+                    <span className={cn("shrink-0 text-xs", active ? "text-foreground" : "text-os-muted")}>Edited</span>
                   ) : emailTemplateDef(key).whenMissing !== "default" ? (
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-os-amber" aria-label="Not written yet" />
+                    <AlertTriangle className={cn("size-icon-sm shrink-0", active ? "text-foreground" : "text-os-amber")} aria-label="Not written yet" />
                   ) : null}
                 </button>
               );
@@ -132,6 +166,7 @@ export function EmailTemplatesAdmin({
         templateKey={openKey}
         row={row}
         versions={versions}
+        fetcher={fetcher}
       />
     </div>
   );
@@ -161,37 +196,76 @@ function TemplatePanel({
   templateKey,
   row,
   versions,
+  fetcher,
+  onClose,
+  sample,
 }: {
   templateKey: EmailTemplateKey;
   row: AdminEmailRow | null;
   versions: AdminEmailVersion[];
+  fetcher: ReturnType<typeof useTemplateSave>;
+  onClose?: () => void;
+  sample?: Record<string, string>;
 }) {
   const os = useOsChrome();
   const toast = useToast();
   const def = emailTemplateDef(templateKey);
-  const fetcher = useFetcher<{ saved?: true; rolledBack?: true; testSent?: true; error?: string }>();
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const viewing = versions.find((v) => v.id === viewingId) ?? null;
+  const previewRef = useRef<HTMLElement>(null);
+  const [dataAtMount] = useState(fetcher.data);
+  const refused = fetcher.data === dataAtMount ? null : (fetcher.data?.error ?? null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [subject, setSubject] = useState(row?.subject ?? "");
   const [body, setBody] = useState(row?.body ?? "");
   const dirty = subject !== (row?.subject ?? "") || body !== (row?.body ?? "");
   const busy = fetcher.state !== "idle";
+  const [saveError, clearError] = useSaveError(refused, busy);
 
   const warnings = useMemo(() => lint(`${subject}\n${body}`, def.variables), [subject, body, def.variables]);
-  const preview = useMemo(() => renderEmail({ subject, body }, def.sample as never), [subject, body, def.sample]);
+  const sampleJson = sample ? JSON.stringify(sample) : "";
+  const preview = useMemo(
+    () =>
+      renderTemplateMailAt(
+        typeof window === "undefined" ? "" : window.location.origin,
+        templateKey,
+        renderEmail(
+          viewing ?? { subject, body },
+          sampleWith(templateKey, sampleJson ? JSON.parse(sampleJson) : null) as never,
+        ),
+      ),
+    [viewing, subject, body, templateKey, sampleJson],
+  );
 
-  const handled = useRef<unknown>(null);
+  const view = (id: string | null) => {
+    setViewingId(id);
+    if (id) previewRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  };
+
+  const restoreForm = (v: AdminEmailVersion, label: string) => (
+    <fetcher.Form method="post" action={EDITOR_ROUTE}>
+      <input type="hidden" name="intent" value="rollback" />
+      <input type="hidden" name="key" value={templateKey} />
+      <input type="hidden" name="versionId" value={v.id} />
+      <input type="hidden" name="stay" value="1" />
+      <button type="submit" className={buttonClasses("secondary")} disabled={busy}>
+        {label}
+      </button>
+    </fetcher.Form>
+  );
+
+  const shownRefusal = useRef<unknown>(null);
   useEffect(() => {
-    const d = fetcher.data;
-    if (fetcher.state !== "idle" || !d || handled.current === d) return;
-    handled.current = d;
-    if (d.error) toast.error(d.error);
-    else if (d.testSent) toast.success("Test sent to your DALI email");
-    else if (d.saved) toast.success("Saved. Every send uses it from now on");
-    else if (d.rolledBack) toast.success("Version restored");
-  }, [fetcher.state, fetcher.data, toast]);
+    if (fetcher.state !== "idle" || !refused || shownRefusal.current === fetcher.data) return;
+    shownRefusal.current = fetcher.data;
+    if (onClose || !dirty) toast.error(refused);
+  }, [fetcher.state, fetcher.data, refused, toast, onClose]);
 
   const submit = (intent: "save" | "send-test") =>
-    fetcher.submit({ intent, key: templateKey, subject, body, stay: "1" }, { method: "post", action: EDITOR_ROUTE });
+    fetcher.submit(
+      { intent, key: templateKey, subject, body, stay: "1", ...(sampleJson && { sample: sampleJson }) },
+      { method: "post", action: EDITOR_ROUTE },
+    );
 
   const insert = (v: string) => {
     const token = `{{${v}}}`;
@@ -209,62 +283,61 @@ function TemplatePanel({
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <section className={cn(os.panel, os.panelPad, os.formClass, "flex flex-col gap-5")} aria-label={`${def.label} template`}>
+      <section
+        className={cn(onClose ? "" : cn(os.panel, os.panelPad), os.formClass, "flex flex-col gap-5")}
+        aria-label={`${def.label} template`}
+      >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className={os.sectionTitle}>{def.label}</h2>
+              <h2 id={onClose ? TITLE_ID : undefined} className={onClose ? MODAL_TITLE_CLASS : os.sectionTitle}>
+                {def.label}
+              </h2>
               <Pill>{def.area}</Pill>
             </div>
-            <p className="mt-1 text-sm text-os-grey">{def.description}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{def.description}</p>
           </div>
           <div className="flex gap-2">
-            <button
-              type="button"
-              className={os.actionBtn()}
-              disabled={busy || (!subject.trim() && !body.trim())}
+            <Button
+              variant="secondary"
+              disabled={busy}
+              disabledReason={!subject.trim() && !body.trim() ? "Write a subject or body to send a test" : undefined}
               onClick={() => submit("send-test")}
             >
               <Send className={os.actionIcon} /> Send test
-            </button>
-            <button type="button" className={os.actionBtnPrimary} disabled={busy || !dirty} onClick={() => submit("save")}>
-              Save
-            </button>
+            </Button>
+            {onClose && (
+              <>
+                <Button disabled={busy || !dirty} onClick={() => submit("save")}>
+                  Save
+                </Button>
+                <ModalClose onClose={onClose} />
+              </>
+            )}
           </div>
         </div>
 
         {(unwritten || !row?.edited) && (
           <p className={cn("flex items-center gap-2 text-sm", unwritten ? "text-os-amber" : "text-os-muted")}>
-            {unwritten && <AlertTriangle className="h-4 w-4 shrink-0" />}
+            {unwritten && <AlertTriangle className="size-icon shrink-0" />}
             {uneditedLabel(def.whenMissing)}
           </p>
         )}
 
         <label className={os.fieldLabel}>
           Subject
-          <input value={subject} onChange={(e) => setSubject(e.target.value)} />
+          <TextInput value={subject} onChange={(e) => setSubject(e.target.value)} />
         </label>
         <label className={os.fieldLabel}>
           Body
-          <textarea
-            ref={bodyRef}
-            rows={12}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            className="resize-y font-mono text-[13px] leading-relaxed"
-          />
+          <TextArea ref={bodyRef} rows={12} mono className="leading-relaxed" value={body} onChange={(e) => setBody(e.target.value)} />
         </label>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-os-muted">Insert</span>
           {def.variables.map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => insert(v)}
-              className="rounded-full bg-os-well px-2.5 py-1 font-mono text-xs text-os-accent transition-colors hover:bg-os-container"
-            >
+            <Button key={v} variant="secondary" size="sm" className="font-mono" onClick={() => insert(v)}>
               {`{{${v}}}`}
-            </button>
+            </Button>
           ))}
         </div>
         <p className="text-xs text-os-muted">Leave both fields empty to turn this email off. Sends as {def.purpose}.</p>
@@ -280,42 +353,86 @@ function TemplatePanel({
           </p>
         )}
       </section>
+      {!onClose && (
+          <SaveBar
+            dirty={dirty}
+            saving={busy}
+            error={saveError}
+            leaveOn={["key"]}
+            changed={[def.label]}
+            onDiscard={() => {
+              clearError();
+              setSubject(row?.subject ?? "");
+              setBody(row?.body ?? "");
+            }}
+            onSave={() => submit("save")}
+          />
+      )}
 
-      <section className="flex flex-col gap-3" aria-label="Preview">
-        <h2 className="text-sm font-semibold text-os-grey">Preview with sample values</h2>
-        <div className={cn(os.panel, os.panelPad, "text-sm")}>
-          <p className="mb-3 font-semibold text-foreground">{preview.subject}</p>
-          {/* Safe: renderEmail runs the body through DOMPurify. */}
-          <div className="text-os-grey" dangerouslySetInnerHTML={{ __html: preview.html }} />
-        </div>
+      <section ref={previewRef} className="flex scroll-mt-6 flex-col gap-3" aria-label="Preview">
+        <SectionHeading title={sample ? "Preview with this cycle's dates and sample values" : "Preview with sample values"} />
+        {viewing && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-popover px-4 py-2.5 border border-border"
+          >
+            <p className="min-w-0 text-sm text-foreground">
+              Showing v{viewing.versionNumber}{" "}
+              <span className="text-os-muted">
+                by {viewing.author}, {formatDate(viewing.createdAt)}
+              </span>
+            </p>
+            <div className="flex gap-2">
+              <button type="button" className={buttonClasses("secondary")} onClick={() => view(null)}>
+                Back to current
+              </button>
+              {restoreForm(viewing, "Restore this version")}
+            </div>
+          </div>
+        )}
+        <p className="text-sm text-muted-foreground">
+          Subject: <span className="font-semibold text-foreground">{preview.subject}</span>
+        </p>
+        <MailBody html={preview.html} text={preview.text} />
       </section>
 
       <section className="flex flex-col gap-3" aria-label="Version history">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-os-grey">
-          <History className="h-4 w-4" /> Version history
-        </h2>
+        <SectionHeading title="Version history" />
         <ol className={os.panel}>
-          {versions.map((v, i) => (
-            <li key={v.id} className={cn("flex items-center gap-4 px-6 py-3", i > 0 && "border-t border-os-container/70")}>
-              <span className="w-8 text-sm tabular-nums text-os-muted">v{v.versionNumber}</span>
-              <span className="min-w-0 flex-1 truncate text-sm text-foreground">
-                {v.author} <span className="text-os-muted">· {new Date(v.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
-              </span>
-              {i === 0 ? (
-                <span className="text-xs text-os-muted">Current</span>
-              ) : (
-                <fetcher.Form method="post" action={EDITOR_ROUTE}>
-                  <input type="hidden" name="intent" value="rollback" />
-                  <input type="hidden" name="key" value={templateKey} />
-                  <input type="hidden" name="versionId" value={v.id} />
-                  <input type="hidden" name="stay" value="1" />
-                  <button type="submit" className={os.actionBtn()} disabled={busy}>
-                    Restore
-                  </button>
-                </fetcher.Form>
-              )}
-            </li>
-          ))}
+          {versions.map((v, i) => {
+            const current = i === 0 && !!row?.edited;
+            const shown = v.id === viewingId;
+            return (
+              <li
+                key={v.id}
+                className={cn(
+                  "flex items-center gap-4 px-6 py-3",
+                  i > 0 && "border-t border-border",
+                  shown && "bg-os-hover",
+                )}
+              >
+                <span className="w-8 text-sm tabular-nums text-os-muted">v{v.versionNumber}</span>
+                <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+                  {v.author}, <span className="text-os-muted">{formatDate(v.createdAt)}</span>
+                </span>
+                {current ? (
+                  <span className="text-xs text-os-muted">Current</span>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <IconButton
+                      label={`Preview v${v.versionNumber}`}
+                      tooltip={shown ? "Back to current" : "Preview this version"}
+                      icon={Eye}
+                      size="md"
+                      aria-pressed={shown}
+                      onClick={() => view(shown ? null : v.id)}
+                    />
+                    {restoreForm(v, "Restore")}
+                  </div>
+                )}
+              </li>
+            );
+          })}
           {versions.length === 0 && (
             <li className="px-6 py-10 text-center text-sm text-os-muted">No saved versions yet.</li>
           )}
@@ -327,6 +444,10 @@ function TemplatePanel({
 
 const EDITOR_ROUTE = "/core/communications/email";
 
+function formatDate(iso: string) {
+  return formatDateShort(iso);
+}
+
 // The same editor, opened over whatever page the email is used on (a hiring
 // cycle's Setup tab) so editing it doesn't mean leaving that page. It reads and
 // writes through the Core email route, so that route's Core-only check and its
@@ -334,202 +455,31 @@ const EDITOR_ROUTE = "/core/communications/email";
 export function EmailEditorModal({
   templateKey,
   onClose,
+  sample,
 }: {
   templateKey: EmailTemplateKey;
   onClose: () => void;
+  sample?: Record<string, string>;
 }) {
   const loader = useFetcher<{ rows: AdminEmailRow[]; versions: AdminEmailVersion[] }>();
   useEffect(() => {
     loader.load(`${EDITOR_ROUTE}?key=${encodeURIComponent(templateKey)}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [templateKey]);
+  const fetcher = useTemplateSave(templateKey, onClose);
   if (!loader.data) return null;
   const row = loader.data.rows.find((r) => r.key === templateKey) ?? null;
   return (
-    <EmailEditor
-      // Reseeds the fields when a restore swaps the copy underneath them.
-      key={row?.updatedAt ?? "unedited"}
-      templateKey={templateKey}
-      row={row}
-      versions={loader.data.versions}
-      onClose={onClose}
-    />
-  );
-}
-
-function EmailEditor({
-  templateKey,
-  row,
-  versions,
-  onClose,
-}: {
-  templateKey: EmailTemplateKey;
-  row: AdminEmailRow | null;
-  versions: AdminEmailVersion[];
-  /** Set when opened in place on another page: saves stay on that page. */
-  onClose?: () => void;
-}) {
-  const [, setSearchParams] = useSearchParams();
-  const def = emailTemplateDef(templateKey);
-  const nav = useNavigation();
-  const fetcher = useFetcher<{ saved?: true; error?: string }>();
-  const inPlace = !!onClose;
-  const EditorForm = inPlace ? fetcher.Form : Form;
-  const formProps = inPlace ? { action: EDITOR_ROUTE } : {};
-  const busy = inPlace ? fetcher.state !== "idle" : nav.state !== "idle";
-  const saved = fetcher.state === "idle" && !!fetcher.data?.saved;
-  useEffect(() => {
-    if (saved) onClose?.();
-  }, [saved]);
-  // On the list, closing just drops ?key= — the list is the same route.
-  const close =
-    onClose ??
-    (() =>
-      setSearchParams((p) => {
-        p.delete("key");
-        return p;
-      }));
-  const [subject, setSubject] = useState(row?.subject ?? "");
-  const [body, setBody] = useState(row?.body ?? "");
-
-  const warnings = useMemo(
-    () => lint(`${subject}\n${body}`, def.variables),
-    [subject, body, def.variables],
-  );
-  const preview = useMemo(
-    () => renderEmail({ subject, body }, def.sample as never),
-    [subject, body, def.sample],
-  );
-
-  return (
-    <Modal
-      open
-      onClose={close}
-      labelledBy={TITLE_ID}
-      containerClassName={modalCardClass("max-w-2xl")}
-    >
-      <ModalHeader
-        titleId={TITLE_ID}
-        title={def.label}
-        subtitle={def.description}
-        onClose={close}
+    <Modal open onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("wide")}>
+      <TemplatePanel
+        key={row?.updatedAt ?? "unedited"}
+        templateKey={templateKey}
+        row={row}
+        versions={loader.data.versions}
+        fetcher={fetcher}
+        onClose={onClose}
+        sample={sample}
       />
-      <div className="space-y-4">
-
-        <EditorForm method="post" {...formProps} className="space-y-4">
-          <input type="hidden" name="intent" value="save" />
-          <input type="hidden" name="key" value={templateKey} />
-          {inPlace && <input type="hidden" name="stay" value="1" />}
-
-          <label className="block">
-            <span className="text-sm font-medium">Subject</span>
-            <input
-              name="subject"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              className="mt-1 w-full border rounded px-2 py-1.5 text-sm bg-transparent"
-            />
-          </label>
-
-          <label className="block">
-            <span className="text-sm font-medium">Body</span>
-            <textarea
-              name="body"
-              rows={14}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              className="mt-1 w-full border rounded px-2 py-1.5 text-sm font-mono bg-transparent"
-            />
-          </label>
-
-          <p className="text-xs text-muted-foreground">
-            Supports{" "}
-            {def.variables.map((v, i) => (
-              <span key={v}>
-                {i > 0 ? ", " : ""}
-                <code>{`{{${v}}}`}</code>
-              </span>
-            ))}
-            . Leave both fields empty to turn this email off.
-          </p>
-
-          {warnings.unknown.length > 0 ? (
-            <p className="text-xs text-os-amber">
-              Not a known variable: {warnings.unknown.map((t) => `{{${t}}}`).join(", ")}. These
-              ship as literal text — placeholders are case-sensitive.
-            </p>
-          ) : null}
-          {warnings.unfilled.length > 0 ? (
-            <p className="text-xs text-os-amber">
-              Never filled for this email: {warnings.unfilled.map((t) => `{{${t}}}`).join(", ")}.
-            </p>
-          ) : null}
-          {fetcher.state === "idle" && fetcher.data?.error ? (
-            <p className="text-xs text-os-red">{fetcher.data.error}</p>
-          ) : null}
-
-          <div className="flex items-center gap-2">
-            <button
-              type="submit"
-              disabled={busy}
-              className="px-3 py-1.5 text-sm rounded bg-foreground text-background disabled:opacity-50"
-            >
-              Save changes
-            </button>
-            <button
-              type="submit"
-              name="intent"
-              value="send-test"
-              disabled={busy || (!subject.trim() && !body.trim())}
-              className="px-3 py-1.5 text-sm rounded border disabled:opacity-50"
-            >
-              Send test to me
-            </button>
-          </div>
-        </EditorForm>
-
-        <div>
-          <h3 className="text-sm font-medium mb-1">Preview</h3>
-          <p className="text-xs text-muted-foreground mb-2">
-            Rendered with sample values, through the same path as a real send.
-          </p>
-          <div className="border rounded p-3 text-sm">
-            <p className="font-medium mb-2">{preview.subject}</p>
-            {/* Safe: renderEmail runs the body through DOMPurify. */}
-            <div dangerouslySetInnerHTML={{ __html: preview.html }} />
-          </div>
-        </div>
-
-        {versions.length > 0 ? (
-          <div>
-            <h3 className="text-sm font-medium mb-1">History</h3>
-            <div className="border rounded divide-y">
-              {versions.map((v) => (
-                <div key={v.id} className="flex items-center gap-3 p-2 text-xs">
-                  <span className="font-medium shrink-0">v{v.versionNumber}</span>
-                  <span className="min-w-0 flex-1 truncate">{v.subject}</span>
-                  <span className="text-muted-foreground shrink-0">
-                    {new Date(v.createdAt).toLocaleDateString()} · {v.author}
-                  </span>
-                  <EditorForm method="post" {...formProps} className="shrink-0">
-                    <input type="hidden" name="intent" value="rollback" />
-                    <input type="hidden" name="key" value={templateKey} />
-                    <input type="hidden" name="versionId" value={v.id} />
-                    {inPlace && <input type="hidden" name="stay" value="1" />}
-                    <button
-                      type="submit"
-                      className="inline-flex items-center gap-1 underline"
-                      title="Restore this version as a new one"
-                    >
-                      <RotateCcw className="w-3 h-3" /> Restore
-                    </button>
-                  </EditorForm>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : null}
-      </div>
     </Modal>
   );
 }

@@ -32,7 +32,7 @@ import {
   type CommentReactionData,
 } from "@blocknote/core/comments";
 import type { CommentMeta, CommentReactionInfo } from "./comment-reactions";
-import type { BodySegment } from "~/lib/comment-body";
+import { segmentsToPlainText, type BodySegment } from "~/lib/comment-body";
 import { anchorElementId, anchorSlideId, type SlideScope } from "~/lib/slide-comments";
 import { subscribeCommentNudges } from "./comment-nudges";
 
@@ -57,6 +57,7 @@ interface ApiComment {
   authorId: string;
   authorPhotoUrl?: string | null;
   body: string; // JSON-stringified CommentBody OR plain text for legacy rows
+  bodyJson?: BodySegment[] | null;
   anchor: { kind?: string; from?: string; to?: string; slideId?: string; elementId?: string } | null;
   createdAt: string;
   reactions?: ApiReaction[];
@@ -64,20 +65,23 @@ interface ApiComment {
 
 // ── Body serialisation helpers ───────────────────────────────────────────────
 
-/** Extract a human-readable preview from a CommentBody block array. */
+/** The plain text of a comment, with mentions as "@handle". */
 export function bodyToPlainText(body: CommentBody): string {
-  if (!Array.isArray(body)) return String(body ?? "");
-  const parts: string[] = [];
-  for (const block of body) {
-    if (Array.isArray(block?.content)) {
-      for (const inline of block.content) {
-        if (inline?.type === "text" && typeof inline.text === "string") {
-          parts.push(inline.text);
-        }
-      }
-    }
-  }
-  return parts.join("").trim();
+  return segmentsToPlainText(blockBodyToSegments(body)).trim();
+}
+
+/** The editor body for stored segments. */
+export function segmentsToBlockBody(segments: BodySegment[]): CommentBody {
+  return [
+    {
+      type: "paragraph",
+      content: segments.map((s) =>
+        s.type === "mention"
+          ? { type: "mention", props: { id: s.userId, label: s.label } }
+          : { type: "text", text: s.text, styles: {} },
+      ),
+    },
+  ];
 }
 
 /**
@@ -229,7 +233,7 @@ function toCommentData(c: ApiComment): CommentData {
       authorPhotoUrl: c.authorPhotoUrl ?? null,
       reactionInfo: reactionInfo(c.reactions ?? []),
     } satisfies CommentMeta,
-    body: deserializeBody(c.body),
+    body: c.bodyJson?.length ? segmentsToBlockBody(c.bodyJson) : deserializeBody(c.body),
   };
 }
 
@@ -663,11 +667,7 @@ export class DaliThreadStore extends ThreadStore {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ intent: "edit", body: bodyText, bodyJson }),
     });
-    if (!res.ok) {
-      // If the endpoint doesn't exist yet (W3 not deployed), swallow silently —
-      // the store state will still reflect the old body until next refetch.
-      return;
-    }
+    if (!res.ok) throw new Error(`updateComment failed: ${res.status}`);
     await this.refetch();
   }
 

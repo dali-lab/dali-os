@@ -12,12 +12,14 @@ let root: Root;
 let router: ReturnType<typeof createMemoryRouter>;
 let current: [string, (next: string) => void];
 
+let paged: [string, (next: string) => void];
 let choice: [Tab, (next: Tab) => void];
 const TABS = ["overview", "cleanup", "requests"] as const;
 type Tab = (typeof TABS)[number];
 
 function Probe({ debounceMs }: { debounceMs?: number }) {
   current = useSearchParamState("q", { debounceMs });
+  paged = useSearchParamState("q", { resets: "page" });
   choice = useSearchParamChoice<Tab>("tab", TABS, "overview");
   return null;
 }
@@ -66,6 +68,12 @@ describe("useSearchParamState", () => {
     await mount(["/list?term=t1&q=ada"]);
     await set("");
     expect(search()).toBe("?term=t1");
+  });
+
+  it("drops the page a new value makes stale", async () => {
+    await mount(["/list?q=ada&page=3"]);
+    await act(async () => paged[1]("grace"));
+    expect(search()).toBe("?q=grace");
   });
 
   it("leaves history alone when the value doesn't change", async () => {

@@ -134,29 +134,29 @@ describe("settings.notifications action", () => {
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
   });
 
-  describe("digest-hour intent", () => {
-    it("stores a picked hour", async () => {
-      const res = await post({ intent: "digest-hour", hour: "18" });
-      expect(res).toEqual({ ok: true, error: null });
-      expect(mockPrisma.user.update).toHaveBeenCalledWith({
-        where: { id: "u1" },
-        data: { digestHourEt: 18 },
-      });
-      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  describe("the digest time, saved with the choices", () => {
+    const choices = { "education.discussion:present": "1", "education.discussion:email": "Daily" };
+
+    it("stores both", async () => {
+      expect(await post({ ...choices, hour: "18" })).toEqual({ ok: true, error: null });
+      expect(mockPrisma.notificationPreference.upsert).toHaveBeenCalledOnce();
+      expect(mockPrisma.user.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { digestHourEt: 18 } });
     });
 
     it("stores null when the pick is the lab default, so admin changes follow", async () => {
-      await post({ intent: "digest-hour", hour: "9" });
-      expect(mockPrisma.user.update).toHaveBeenCalledWith({
-        where: { id: "u1" },
-        data: { digestHourEt: null },
-      });
+      await post({ ...choices, hour: "9" });
+      expect(mockPrisma.user.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { digestHourEt: null } });
     });
 
-    it("rejects an hour that isn't offered", async () => {
-      const res = await post({ intent: "digest-hour", hour: "3" });
-      expect(res).toEqual({ ok: false, error: "Pick one of the listed times." });
+    it("leaves it alone when it wasn't sent", async () => {
+      await post(choices);
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it("rejects an hour that isn't offered, and saves nothing", async () => {
+      expect(await post({ ...choices, hour: "3" })).toEqual({ ok: false, error: "Pick one of the listed times." });
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
+      expect(mockPrisma.notificationPreference.upsert).not.toHaveBeenCalled();
     });
   });
 });

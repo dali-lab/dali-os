@@ -1,6 +1,6 @@
 # DALI OS Mobile
 
-Expo (React Native) member app for iOS and Android: Time, Project, Calendar, Notes, and Pass tabs. It talks to `dali-api` through `/api/mobile/*` and records meeting notes through `/api/meeting-recordings/*` (contract: `src/api/contract.ts`). Recording needs transcription configured on the server.
+Expo (React Native) member app for iOS and Android: Time, Project, Calendar, Notes, and Pass tabs, plus expenses from the profile sheet. It talks to `dali-api` through `/api/mobile/*` and records meeting notes through `/api/meeting-recordings/*` (contract: `src/api/contract.ts`). Recording needs transcription configured on the server.
 
 ## Develop
 
@@ -69,7 +69,7 @@ npx eas-cli update --channel production --message "…"
 src/
   App.tsx        stages (landing, syncing, app) and the five tabs
   api/           contract types, fetch client, server environments
-  contexts/      Auth, Data (me, projects, calendar, pass), Time (timesheet, timer), Notes (recordings, recorder)
+  contexts/      Auth, Data (me, projects, calendar, pass), Time (timesheet, timer), Notes (recordings, recorder), Expenses
   notes/         PCM framing and the chunk upload queue for recording
   components/    ui/ primitives, brand/ (tiles, logo loader), one folder per tab
   theme.ts       design tokens and the twrnc `tw` helper (tailwind.config.js)

@@ -6,6 +6,7 @@ import { prisma } from "~/lib/db.server";
 import {
   INDEX_MAX_CHARS,
   indexPageBody,
+  markPageIndexed,
   normalizeIndexText,
   searchPageContent,
 } from "~/lib/doc-search.server";
@@ -57,13 +58,25 @@ describe("indexPageBody", () => {
     expect(params).toContain("Onboarding flow notes");
   });
 
-  it("drops the row when a page's body is emptied, rather than storing blank text", async () => {
-    await indexPageBody("p1", "   \n  ", new Date());
+  it("stores an emptied page as blank text stamped with its source time, so the sweep does not pick it again", async () => {
+    const stamp = new Date("2026-09-01T00:00:00Z");
+    await indexPageBody("p1", "   \n  ", stamp);
 
-    expect(mockPrisma.$executeRaw).not.toHaveBeenCalled();
-    expect(mockPrisma.pageSearchIndex.deleteMany).toHaveBeenCalledWith({
-      where: { pageId: "p1" },
-    });
+    expect(mockPrisma.pageSearchIndex.deleteMany).not.toHaveBeenCalled();
+    const [, ...params] = mockPrisma.$executeRaw.mock.calls[0];
+    expect(params).toEqual(["p1", "", "", stamp]);
+  });
+});
+
+describe("markPageIndexed", () => {
+  it("only moves the stamp on an existing row", async () => {
+    const stamp = new Date("2026-09-01T00:00:00Z");
+    await markPageIndexed("p1", stamp);
+
+    const [strings, ...params] = mockPrisma.$executeRaw.mock.calls[0];
+    const sql = strings.join("?");
+    expect(params).toEqual(["p1", stamp]);
+    expect(sql).toMatch(/DO UPDATE SET\s+"sourceUpdatedAt" = EXCLUDED."sourceUpdatedAt",\s+"indexedAt" = now\(\)\s*$/);
   });
 });
 

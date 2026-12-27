@@ -62,7 +62,7 @@ export async function requestUrlCheck(url: string, type: UrlQuestionType): Promi
       const errorBody = await res.json().catch(() => ({}));
       const message =
         res.status === 429
-          ? "Too many checks — please wait a moment and try again"
+          ? "Too many checks. Wait a moment and try again."
           : errorBody.error ?? `Unexpected error (${res.status})`;
       return { status: "error" as const, url, message };
     }

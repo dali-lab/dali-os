@@ -18,10 +18,12 @@ import type { Route } from "./+types/api.meeting-recordings.$id";
 import { z } from "zod";
 import type { Prisma } from "~/generated/prisma/client";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
+import { isAiEnabled } from "~/lib/ai.server";
+import { memberActor } from "~/lib/events/actor";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { canEditProject } from "~/lib/project-access";
+import { canEditProject } from "~/lib/project-access.server";
+import { projectForRecording } from "~/calendar/lib/meeting-known-terms.server";
 import { deletePrefix } from "~/lib/transcription/chunks.server";
 import { parseCaptureReport } from "~/lib/transcription/capture-report";
 import {
@@ -29,6 +31,7 @@ import {
   canRecordInto,
   claimRecording,
   documentTitle,
+  deleteRecordings,
   finalizeEmpty,
   finishRecording,
   parseSpeakerMap,
@@ -92,19 +95,6 @@ function parseCreateTasksItems(raw: unknown): CreateTasksItem[] | null {
   return items;
 }
 
-/** The note's project, from its documentName ("doc:<pageId>:body") — null
- *  when the note isn't a Drive page on a project (ad-hoc docs, other rooms). */
-async function projectForRecording(documentName: string): Promise<string | null> {
-  const [entity, pageId] = documentName.split(":");
-  if (entity !== "doc" || !pageId) return null;
-  const page = await prisma.page.findUnique({
-    where: { id: pageId },
-    select: { workspaceType: true, workspaceId: true },
-  });
-  if (!page || page.workspaceType !== "Project" || !page.workspaceId) return null;
-  return page.workspaceId;
-}
-
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
@@ -144,6 +134,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       enhancedBy: rec.enhancedBy ?? null,
       reviewedAt: (rec.notes as StoredEnhanceNotes | null)?.reviewedAt ?? null,
       lastChunkAt: rec.lastChunkAt?.toISOString() ?? null,
+      aiEnabled: isAiEnabled(),
     });
   }
 
@@ -176,14 +167,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
     await deletePrefix(rec.id);
-    await prisma.meetingRecording.delete({ where: { id: rec.id } });
-    await logAuditEvent({
-      action: "recording.discard",
-      userId: auth.user.sub,
-      targetId: rec.id,
-      metadata: { ownerId: rec.userId, documentName: rec.documentName, status: rec.status },
-      request,
-    });
+    await deleteRecordings([rec], memberActor(auth.user.sub), { reason: "user", request });
     return Response.json({ ok: true });
   }
   if (request.method !== "POST") {
@@ -215,9 +199,6 @@ export async function action({ request, params }: Route.ActionArgs) {
       const noteProjectId = await projectForRecording(rec.documentName);
       const projectIds = new Map<number, string>();
       for (const item of items) {
-        if (item.status && item.status !== "Backlog" && !item.dueAt) {
-          return Response.json({ error: "Give the task a deadline, or create it in Backlog." }, { status: 400 });
-        }
         if (noteProjectId) {
           if (item.projectId && item.projectId !== noteProjectId) {
             return Response.json({ error: "That project doesn't match this meeting." }, { status: 400 });
@@ -294,6 +275,8 @@ export async function action({ request, params }: Route.ActionArgs) {
             dueAt,
             status: item.status,
             sourceRecordingId: rec.id,
+            offTeam: "skip",
+            request,
           });
         } catch (err) {
           await saveTaskIds();
@@ -396,7 +379,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         return Response.json({ error: "ownerOnly" }, { status: 403 });
       }
     }
-    await requestStop(rec);
+    await requestStop(rec, { actorId: auth.user.sub, final: body.final === true, byOwner: isOwner, request });
     if (body.final === true) {
       if (rec.channels.length > 0) {
         await startProcessing(rec);
@@ -404,13 +387,6 @@ export async function action({ request, params }: Route.ActionArgs) {
         await finalizeEmpty(rec);
       }
     }
-    await logAuditEvent({
-      action: "recording.stop",
-      userId: auth.user.sub,
-      targetId: rec.id,
-      metadata: { final: body.final === true, byOwner: isOwner },
-      request,
-    });
     return Response.json({ ok: true });
   }
 

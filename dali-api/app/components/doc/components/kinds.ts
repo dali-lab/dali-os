@@ -283,8 +283,6 @@ export function parseComponentData(kind: string, json: string): ComponentData {
   }
 }
 
-/** Only web links, mail links and in-app paths. Anything else (javascript:,
- * data:) is dropped — component data is member-authored. */
 const STRUCTURAL_FIELDS = new Set(["layout", "tone", "open", "height", "current"]);
 
 /** What a component starts with when a member inserts it: the kind's settings, but none of its sample content. */
@@ -292,6 +290,13 @@ export function blankComponentData(def: KindDef): ComponentData {
   const fields: Record<string, string> = {};
   for (const [k, v] of Object.entries(def.defaults.fields)) fields[k] = STRUCTURAL_FIELDS.has(k) ? v : "";
   return { fields, items: [] };
+}
+
+export function isEmptyComponent(def: KindDef, { fields, items }: ComponentData): boolean {
+  if (!def.itemFields) return false;
+  const filled = (values: Record<string, string>) =>
+    Object.entries(values).some(([k, v]) => !STRUCTURAL_FIELDS.has(k) && v.trim() !== "");
+  return !filled(fields) && !items.some(filled);
 }
 
 /** Categories a collection offers as filters: the ones listed, then any an item uses that the list lacks. */
@@ -315,16 +320,15 @@ export function filterCollection<T extends Record<string, string>>(items: T[], c
   return items.filter((it) => (it.category ?? "").trim().toLowerCase() === category.toLowerCase());
 }
 
-const BLOCKED_SCHEMES = new Set(["javascript", "data", "vbscript", "file", "blob", "about"]);
-
+/** Only web links, mail, tel and slack links, anchors and in-app paths; bare hosts like dali.dartmouth.edu get https.
+ * Anything else (javascript:, data:) is dropped because component data is member-authored. */
 export function safeHref(value: string | undefined): string | undefined {
   const v = value?.trim();
   if (!v) return undefined;
+  if (/^(https?:\/\/|mailto:|tel:|slack:)/i.test(v)) return v;
   if (v.startsWith("/") && !v.startsWith("//")) return v;
   if (v.startsWith("#")) return v;
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(v)?.[1]?.toLowerCase();
-  if (scheme) return BLOCKED_SCHEMES.has(scheme) || /\s/.test(v) ? undefined : v;
-  if (/^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(v)) return `https://${v}`;
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}([/?#]\S*)?$/i.test(v)) return `https://${v}`;
   return undefined;
 }
 

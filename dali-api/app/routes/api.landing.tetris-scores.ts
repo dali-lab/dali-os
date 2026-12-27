@@ -1,5 +1,5 @@
 import type { Route } from "./+types/api.landing.tetris-scores";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { MAX_SCORE, readLeaderboard, recordScore } from "~/lib/tetris-scores.server";
 
@@ -30,7 +30,7 @@ function isBody(x: unknown): x is Body {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
   return withCors(request, Response.json(await readLeaderboard(gate.auth.user.sub)));
 }
@@ -43,7 +43,7 @@ export async function action({ request }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
   }
 
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
 
   let body: unknown;

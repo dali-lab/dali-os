@@ -1,10 +1,11 @@
 import { Users } from "lucide-react";
+import { Button } from "~/components/ui/Button";
 
 export function PageBarShareButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-label="Share" className="os-edit-btn os-edit-btn--strong h-8">
-      <Users className="h-4 w-4" />
-      <span className="hidden sm:inline">Share</span>
-    </button>
+    <Button variant="secondary" onClick={onClick} className="max-md:px-2.5">
+      <Users className="size-icon" aria-hidden />
+      <span className="max-md:sr-only">Share</span>
+    </Button>
   );
 }

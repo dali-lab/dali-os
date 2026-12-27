@@ -17,7 +17,7 @@ const member = (over: Partial<AccessMember> = {}): AccessMember => ({
   email: "maya@dali.dartmouth.edu",
   photoUrl: null,
   isLabMember: true,
-  isAlumni: false,
+  isAlum: false,
   access: "none",
   envAdmin: false,
   coreTitles: [],
@@ -113,7 +113,7 @@ describe("domainRoster", () => {
     const members = [
       member({ id: "a", domains: eng("P3", true) }),
       member({ id: "b", domains: eng("P1") }),
-      member({ id: "c", domains: eng("P1"), isAlumni: true }),
+      member({ id: "c", domains: eng("P1"), isAlum: true }),
       member({ id: "d" }),
     ];
     const r = domainRoster(members, "eng");

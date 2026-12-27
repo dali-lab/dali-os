@@ -1,5 +1,7 @@
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
 import { useLoaderData } from "react-router";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { getUserRoles, isProjectMember } from "~/lib/roles";
@@ -11,9 +13,9 @@ import type { Route } from "./+types/calendar.scan.$meetingId";
 export const meta: Route.MetaFunction = () => [{ title: "Scan check-in · DALI OS" }];
 
 export const handle = {
-  breadcrumb: (data: unknown) => {
-    const d = data as { meetingLabel?: string } | undefined;
-    return d?.meetingLabel ? `Scan · ${d.meetingLabel}` : "Scan check-in";
+  breadcrumbTrail: (data: unknown) => {
+    const d = data as { meetingId?: string; meetingLabel?: string };
+    return [LISTS.attendance, { label: d.meetingLabel || "Event", to: `/calendar/meeting/${d.meetingId}` }, { label: "Scan check-in" }];
   },
 };
 
@@ -25,7 +27,7 @@ export const handle = {
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) throw portalRedirect;
 
   const roles = await getUserRoles(auth.user.sub, request);
@@ -66,7 +68,7 @@ export default function CalendarScanPage() {
     <div className="flex w-full flex-col gap-6 pb-10">
       <header className="flex flex-col gap-2">
         <span className="os-field-label">Scan check-in</span>
-        <h1 className={pageTitle}>{data.meetingLabel}</h1>
+        <PageTitle>{data.meetingLabel}</PageTitle>
         <p className={bodyText}>Hold each member's wallet pass up to the camera.</p>
       </header>
 

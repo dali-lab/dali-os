@@ -19,6 +19,9 @@ export type PeriodMeeting = {
   /** Minutes from local midnight. */
   startMin: number;
   endMin: number;
+  location?: string | null;
+  startDate?: string;
+  endDate?: string;
 };
 
 export type DartmouthPeriod = {
@@ -118,10 +121,10 @@ export function formatMinuteOfDay(min: number): string {
 }
 
 /** One-line summary for a period picker option, e.g.
- *  "10 · MWF 10:10 AM–11:15 AM (x-hr Th)". */
+ *  "10 · MWF 10:10 AM–11:15 AM (X-hour Th)". */
 export function periodSummary(p: DartmouthPeriod): string {
   const days = weekdayLabel(p.main.days);
   const time = `${formatMinuteOfDay(p.main.startMin)}–${formatMinuteOfDay(p.main.endMin)}`;
-  const x = p.xhour ? ` (x-hr ${weekdayLabel(p.xhour.days)})` : "";
+  const x = p.xhour ? ` (X-hour ${weekdayLabel(p.xhour.days)})` : "";
   return `${p.code} · ${days} ${time}${x}`;
 }

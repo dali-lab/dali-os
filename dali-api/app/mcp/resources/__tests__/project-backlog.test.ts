@@ -1,8 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/roles", async (orig) => {
+  const real = await orig<typeof import("~/lib/roles")>();
+  return { ...real, isCore: vi.fn() };
+});
 
 import { prisma } from "~/lib/db.server";
+import { isCore } from "~/lib/roles";
 import {
   matchProjectBacklogUri,
   readProjectBacklogResource,
@@ -47,8 +52,9 @@ describe("project-backlog resource", () => {
         status: "Todo",
         priority: "High",
         epicId: "e1",
-        epic: { title: "Onboarding" },
+        epic: { title: "Onboarding", archivedAt: new Date("2026-12-01") },
         dueAt: null,
+        dependencies: [],
         assignees: [{ user: { id: "u1", firstName: "A", lastName: "B" } }],
       },
     ]);
@@ -57,6 +63,7 @@ describe("project-backlog resource", () => {
     expect(data.tasks[0]).toMatchObject({
       id: "t1",
       epicTitle: "Onboarding",
+      epicArchived: true,
       assignees: [{ id: "u1", name: "A B" }],
     });
   });
@@ -79,6 +86,7 @@ describe("project-backlog resource", () => {
       epicId: null,
       epic: null,
       dueAt: null,
+      dependencies: [],
       assignees: [],
     }));
     mockPrisma.task.findMany.mockResolvedValue(rows);
@@ -90,5 +98,28 @@ describe("project-backlog resource", () => {
     });
     expect(data.tasks).toHaveLength(200);
     expect(data).toMatchObject({ total: 350, truncated: true });
+  });
+
+  it("lists tasks with no sprint, not archived, with their carry and deadline flags", async () => {
+    mockPrisma.project.findUnique.mockResolvedValue({ id: "p1", name: "Alpha", kind: "Standard" });
+    mockPrisma.task.findMany.mockResolvedValue([
+      { id: "t1", title: "T", status: "Todo", priority: "Normal", epicId: null, epic: null, dueAt: null, dueAtDefault: true, carryCount: 3, dependencies: [], assignees: [] },
+    ]);
+    const data = JSON.parse(await readProjectBacklogResource("p1"));
+    expect(mockPrisma.task.findMany.mock.calls[0][0].where).toMatchObject({
+      projectId: "p1",
+      sprintStartsOn: null,
+      archivedAt: null,
+    });
+    expect(data.tasks[0]).toMatchObject({ dueAtDefault: true, carryCount: 3 });
+  });
+
+  it("keeps the Core board backlog from callers who are not Core", async () => {
+    mockPrisma.project.findUnique.mockResolvedValue({ id: "p1", name: "Core", kind: "CoreBoard" });
+    mockPrisma.task.findMany.mockResolvedValue([]);
+    vi.mocked(isCore).mockResolvedValue(false);
+    await expect(readProjectBacklogResource("p1", "u1")).rejects.toMatchObject({ status: 403 });
+    vi.mocked(isCore).mockResolvedValue(true);
+    await expect(readProjectBacklogResource("p1", "u1")).resolves.toContain("Core");
   });
 });

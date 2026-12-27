@@ -1,8 +1,7 @@
 // MCP tool: manage_offering_materials — create, move-page, move-file, and
 // set-material-session for offering materials (instructor/Core only).
 // Reuses createMaterialPage, moveMaterialPage, moveMaterialFile from lms.server.ts
-// and the set-material-session prisma update from the manage route (inline here,
-// matching what the route does: prisma.page.update({ data: { sessionId } })).
+// and the set-material-session update from the manage route.
 // Gate: isOfferingManager.
 // Scope: mcp:write.
 
@@ -17,6 +16,7 @@ import {
 } from "~/education/lib/lms.server";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { prisma } from "~/lib/db.server";
+import { updatePage } from "~/drive/lib/page-update.server";
 import {
   requireForAction,
   McpNotFoundError,
@@ -222,7 +222,6 @@ export async function runManageOfferingMaterials(ctx: McpCtx, args: Args) {
     }
 
     case "set_material_session": {
-      // The manage route does this inline: prisma.page.update({ data: { sessionId } }).
       // Validate that the page belongs to this offering first.
       const page = await prisma.page.findUnique({
         where: { id: args.pageId! },
@@ -245,10 +244,7 @@ export async function runManageOfferingMaterials(ctx: McpCtx, args: Args) {
           throw new McpNotFoundError("Session not found in this offering");
         }
       }
-      await prisma.page.update({
-        where: { id: args.pageId! },
-        data: { sessionId: args.sessionId ?? null },
-      });
+      await updatePage({ pageId: args.pageId!, data: { sessionId: args.sessionId ?? null }, actorId: ctx.user.id });
       return { ok: true };
     }
   }

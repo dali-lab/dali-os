@@ -10,7 +10,7 @@ import { submitCalendarAction } from "~/calendar/lib/calendar-actions.server";
 // inside the portal rail, /calendar inside the member one.
 export { default, handle, shouldRevalidate } from "~/calendar/routes/calendar";
 
-export const meta: Route.MetaFunction = () => [{ title: "Calendar · DALI" }];
+export const meta: Route.MetaFunction = () => [{ title: "Calendar · DALI OS" }];
 
 export async function loader({ request }: Route.LoaderArgs) {
   return loadCalendarData(request, { portal: true });

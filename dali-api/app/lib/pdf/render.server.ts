@@ -227,7 +227,7 @@ export async function renderSvgToPng(svg: string, size: number): Promise<string 
 }
 
 /** A custom HTML element drawn at w by h as `image/png;base64,...`, or null when its frame did not load in time. */
-export async function renderHtmlToPng(markup: string, size: { w: number; h: number }, opts: { hardTimeoutMs?: number } = {}): Promise<string | null> {
+export async function renderHtmlToPng(markup: string, size: { w: number; h: number }, opts: { hardTimeoutMs?: number; waitUntil?: "domcontentloaded" | "load" } = {}): Promise<string | null> {
   return serialized(async () => {
     const browser = await getBrowser();
     const context = await browser.newContext({ viewport: { width: Math.round(size.w), height: Math.round(size.h) } });
@@ -237,7 +237,7 @@ export async function renderHtmlToPng(markup: string, size: { w: number; h: numb
         async () => {
           await guardContext(context as unknown as RoutableContext);
           const page = await context.newPage();
-          await page.setContent(markup, { waitUntil: "domcontentloaded" });
+          await page.setContent(markup, { waitUntil: opts.waitUntil ?? "domcontentloaded" });
           if ((await settleHtmlFrames(page as unknown as SettlePage)) > 0) return null;
           const png = await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: Math.round(size.w), height: Math.round(size.h) } });
           return `image/png;base64,${Buffer.from(png).toString("base64")}`;

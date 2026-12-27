@@ -7,7 +7,7 @@ describe("CoverageHeatmap", () => {
   it("shows a loading state before coverage arrives", () => {
     const { container } = renderDom(<CoverageHeatmap coverage={null} />);
     expect(container.textContent).toContain("Availability coverage");
-    expect(container.textContent).toContain("Loading…");
+    expect(container.querySelector("[aria-label='Loading coverage']")).not.toBeNull();
   });
 
   it("says there are no future slots when the window is empty", () => {

@@ -1,9 +1,9 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useState } from "react";
 import { cn } from "~/lib/cn";
-import { Select, type SelectOption } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
-import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
+import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { slotBlockerMessage, type SlotBlocker } from "~/hiring/lib/slot-blockers";
 
 export const DURATION_OPTIONS = [15, 20, 25, 30, 45, 60]
@@ -64,14 +64,14 @@ export function BookableSlotsCard({ coverage }: { coverage: CoverageData | null 
       ) : (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {domains.map((d) => (
-            <div key={d.domainId} className="flex flex-col gap-0.5 rounded-os-item bg-os-well px-4 py-3">
+            <div key={d.domainId} className="flex flex-col gap-0.5 rounded-os-item bg-popover px-4 py-3 border border-border">
               <span className="text-sm font-semibold text-foreground">{d.domainName}</span>
               {d.blocker ? (
                 <span className="text-sm text-os-amber">
                   No slots. {slotBlockerMessage(d.blocker, { bookingNoticeHours: d.bookingNoticeHours })}
                 </span>
               ) : (
-                <span className="text-sm text-os-grey">
+                <span className="text-sm text-muted-foreground">
                   {d.bookableSlotCount} slot{d.bookableSlotCount === 1 ? '' : 's'} open
                 </span>
               )}
@@ -83,28 +83,6 @@ export function BookableSlotsCard({ coverage }: { coverage: CoverageData | null 
   )
 }
 
-// A list filter: "all" plus each value present in the list.
-export function FilterSelect({ label, value, onChange, allLabel, values }: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  allLabel: string
-  values: string[]
-}) {
-  const { formTrigger } = useOsChrome()
-  return (
-    <div className="w-48">
-      <Select
-        ariaLabel={label}
-        value={value}
-        onChange={onChange}
-        options={[{ value: 'all', label: allLabel }, ...values.map((v): SelectOption => ({ value: v, label: v }))]}
-        buttonClassName={rowTrigger(formTrigger)}
-      />
-    </div>
-  )
-}
-
 export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null }) {
   const [showEmpty, setShowEmpty] = useState(false)
   const { bodyText } = useOsChrome()
@@ -112,9 +90,11 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
   if (!coverage || coverage.slots.length === 0) {
     return (
       <SetupCard title="Availability coverage">
-        <p className={cn(bodyText, 'py-3 text-center')}>
-          {coverage ? 'No future slots in the interview window.' : 'Loading…'}
-        </p>
+        {coverage ? (
+          <p className={cn(bodyText, 'py-3 text-center')}>No future slots in the interview window.</p>
+        ) : (
+          <SkeletonRows rows={3} lines={1} label="Loading coverage" />
+        )}
       </SetupCard>
     )
   }
@@ -186,7 +166,7 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
       description={`${totalFreeHours.toFixed(0)} interviewer-hours offered · ${totalBooked} booked · ${slotHours < 1 ? `${coverage.slotDurationMinutes} min` : `${slotHours} h`} slots`}
       action={
         hiddenCount > 0 && (
-          <button type="button" onClick={() => setShowEmpty((v) => !v)} className={buttonClasses('ghost', 'sm')}>
+          <button type="button" onClick={() => setShowEmpty((v) => !v)} className={buttonClasses('ghost')}>
             {showEmpty ? `Hide ${hiddenCount} empty slot${hiddenCount === 1 ? '' : 's'}` : `Show ${hiddenCount} empty slot${hiddenCount === 1 ? '' : 's'}`}
           </button>
         )
@@ -196,7 +176,7 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
         <table className="text-[11px] border-separate border-spacing-[2px] leading-none">
           <thead>
             <tr>
-              <th className="text-left px-1.5 py-0.5 text-os-grey font-medium sticky left-0 bg-os-card z-10">Time</th>
+              <th className="text-left px-1.5 py-0.5 text-muted-foreground font-medium sticky left-0 bg-card z-10">Time</th>
               {days.map((day) => (
                 <th key={day} className="px-1.5 py-0.5 text-center font-semibold text-foreground/80 whitespace-nowrap">
                   {formatDay(day)}
@@ -207,7 +187,7 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
           <tbody>
             {times.map((time) => (
               <tr key={time}>
-                <td className="px-1.5 py-0.5 text-right text-os-grey font-medium sticky left-0 bg-os-card whitespace-nowrap">
+                <td className="px-1.5 py-0.5 text-right text-muted-foreground font-medium sticky left-0 bg-card whitespace-nowrap">
                   {formatTime(time)}
                 </td>
                 {days.map((day) => {
@@ -229,7 +209,7 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
                     <td
                       key={`${day}-${time}`}
                       title={tooltip}
-                      className={`px-1.5 py-0.5 text-center font-semibold rounded ${cellColor(free)} relative min-w-[36px]`}
+                      className={`px-1.5 py-0.5 text-center font-semibold rounded-md ${cellColor(free)} relative min-w-[36px]`}
                     >
                       {free}
                       {booked > 0 && (
@@ -237,7 +217,7 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
                           {Array.from({ length: Math.min(booked, 3) }).map((_, i) => (
                             <span key={i} className="w-1.5 h-1.5 rounded-full bg-os-accent" />
                           ))}
-                          {booked > 3 && <span className="text-[9px] text-os-accent font-bold leading-none">+</span>}
+                          {booked > 3 && <span className="text-[10px] text-os-accent-ink font-bold leading-none">+</span>}
                         </span>
                       )}
                     </td>
@@ -248,21 +228,21 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
           </tbody>
         </table>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-os-grey">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-muted/40 border border-border" />0
+          <span className="w-3 h-3 rounded-md bg-muted/40 border border-border" />0
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-os-amber/15" />1–2 thin
+          <span className="w-3 h-3 rounded-md bg-os-amber/15" />1–2 thin
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-os-green/15" />3–4
+          <span className="w-3 h-3 rounded-md bg-os-green/15" />3–4
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-os-green/15" />5–6
+          <span className="w-3 h-3 rounded-md bg-os-green/15" />5–6
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-os-green/25" />7+
+          <span className="w-3 h-3 rounded-md bg-os-green/25" />7+
         </span>
         <span className="inline-flex items-center gap-1.5 ml-2">
           <span className="w-1.5 h-1.5 rounded-full bg-os-accent" />booked

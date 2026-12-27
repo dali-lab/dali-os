@@ -22,13 +22,13 @@ export interface IcsEventParams {
   sequence: number;
 }
 
-function uid(interviewId: string): string {
+export function interviewIcsUid(interviewId: string): string {
   return `interview-${interviewId}@dali.dartmouth.edu`;
 }
 
 export function buildInviteIcs(params: IcsEventParams): string {
   return buildIcs({
-    uid: uid(params.interviewId),
+    uid: interviewIcsUid(params.interviewId),
     method: "REQUEST",
     summary: params.summary,
     startTime: params.startTime,
@@ -46,7 +46,7 @@ export function buildCancelIcs(
   params: Pick<IcsEventParams, "interviewId" | "summary" | "startTime" | "endTime" | "organizer" | "attendees" | "sequence">,
 ): string {
   return buildIcs({
-    uid: uid(params.interviewId),
+    uid: interviewIcsUid(params.interviewId),
     method: "CANCEL",
     summary: params.summary,
     startTime: params.startTime,

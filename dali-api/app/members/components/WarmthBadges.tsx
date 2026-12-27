@@ -1,4 +1,19 @@
+import { StatusTag } from "~/components/ui/Pill";
 import { Tooltip } from "~/components/ui/floating";
+
+/** Small "New" pill in the design's accent, shown on recently-joined active members. */
+export function NewBadge() {
+  return (
+    <Tooltip
+      content="Joined the lab within the last 30 days."
+      variant="rich"
+    >
+      <span className="inline-flex shrink-0">
+        <StatusTag word="New" />
+      </span>
+    </Tooltip>
+  );
+}
 
 /** Cake marker shown when today is the member's birthday. */
 export function BirthdayBadge() {
@@ -14,7 +29,7 @@ export function BirthdayBadge() {
 /** A quiet accent dot for recently-joined members — a hint, not a badge. */
 export function NewDot() {
   return (
-    <Tooltip content="New — joined the lab within the last 30 days." variant="rich">
+    <Tooltip content="New: joined the lab in the last 30 days." variant="rich">
       <span
         role="img"
         aria-label="New member"

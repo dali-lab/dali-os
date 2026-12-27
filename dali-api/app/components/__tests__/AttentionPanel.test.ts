@@ -8,9 +8,11 @@ import {
   hasAttentionContent,
   mergedFeed,
   splitFeed,
+  stackFeed,
   unloadedCounts,
   FEED_TAB_LABELS,
   type AttentionNotification,
+  type FeedCard,
 } from "~/components/AttentionPanel";
 import type { ProjectWorkItem } from "~/lib/project-work";
 import type { OpenTask } from "~/components/NotificationBell";
@@ -119,7 +121,7 @@ describe("splitFeed", () => {
       ],
       [
         notif({ id: "n1", eventType: "meeting.cancelled" }),
-        notif({ id: "n2", eventType: "project.sprint_closed", link: "/projects/p1" }),
+        notif({ id: "n2", eventType: "task.github_update", link: "/projects/p1" }),
       ],
       [],
     );
@@ -211,7 +213,7 @@ describe("attentionTotal", () => {
   it("equals the sum of the tab counts", () => {
     const tasks = [task("a"), pingFor("w1"), pingFor("gone")];
     const totals = { generalTasks: 40, projectTasks: 3 };
-    const counts = feedTabCounts(splitFeed(tasks, [], [project("w1")]), unloadedCounts(tasks, [project("w1")], totals));
+    const counts = feedTabCounts(splitFeed(tasks, [], [project("w1")]), unloadedCounts(tasks, [], [project("w1")], totals));
     expect(attentionTotal(tasks, [], [project("w1")], totals)).toBe(counts.work + counts.admin);
   });
 });
@@ -230,7 +232,7 @@ describe("generalTaskCount", () => {
         { eventType: null },
         { eventType: undefined },
         { eventType: "task.due_reminder" },
-        { eventType: "project.sprint_closed" },
+        { eventType: "task.github_update" },
       ]),
     ).toBe(3);
   });
@@ -240,19 +242,37 @@ describe("unloadedCounts", () => {
   it("puts unloaded General tasks on General, not the task pings past the page", () => {
     // 77 open tasks, 50 loaded (2 of them General); 10 General in all.
     const loaded = [
-      { eventType: "meeting.invite" },
-      { eventType: "pagedoc.mention" },
-      ...Array.from({ length: 48 }, () => ({ eventType: "task.assigned" })),
+      { id: "g1", eventType: "meeting.invite" },
+      { id: "g2", eventType: "pagedoc.mention" },
+      ...Array.from({ length: 48 }, (_, i) => ({ id: `p${i}`, eventType: "task.assigned" })),
     ];
-    expect(unloadedCounts(loaded, [], { generalTasks: 10 })).toEqual({ work: 0, admin: 8 });
+    expect(unloadedCounts(loaded, [], [], { generalTasks: 10 })).toEqual({ work: 0, admin: 8 });
   });
 
   it("adds unloaded project tasks to Project work", () => {
-    expect(unloadedCounts([], [work("w1")], { projectTasks: 6 })).toEqual({ work: 5, admin: 0 });
+    expect(unloadedCounts([], [], [work("w1")], { projectTasks: 6 })).toEqual({ work: 5, admin: 0 });
   });
 
   it("is zero without server totals", () => {
-    expect(unloadedCounts([{ eventType: "meeting.invite" }], [work("w1")])).toEqual({ work: 0, admin: 0 });
+    expect(unloadedCounts([{ id: "g1", eventType: "meeting.invite" }], [], [work("w1")])).toEqual({ work: 0, admin: 0 });
+  });
+
+  it("does not re-count an unread General notification already loaded in the feed", () => {
+    // 3 open General rows in all; one is a loaded task card, one is loaded via
+    // the notification feed (past the tasks page). Only the third is unloaded.
+    const tasks = [{ id: "t1", eventType: "meeting.invite" }];
+    const loadedExtra = notif({ id: "n-extra", eventType: "document.shared_with_you" });
+    expect(unloadedCounts(tasks, [loadedExtra], [], { generalTasks: 3 })).toEqual({ work: 0, admin: 1 });
+  });
+
+  it("still counts the remainder against read and Tasks-area feed rows", () => {
+    const tasks = [{ id: "t1", eventType: "meeting.invite" }];
+    const readExtra = notif({ id: "n-read", readAt: "2026-09-12T13:00:00.000Z" });
+    const workExtra = notif({ id: "n-work", eventType: "task.comment" });
+    const duplicate = notif({ id: "t1" });
+    expect(
+      unloadedCounts(tasks, [readExtra, workExtra, duplicate], [], { generalTasks: 3 }),
+    ).toEqual({ work: 0, admin: 2 });
   });
 });
 
@@ -283,5 +303,38 @@ describe("feedTabCounts", () => {
 describe("FEED_TAB_LABELS", () => {
   it("names the non-project tab General", () => {
     expect(FEED_TAB_LABELS).toEqual({ work: "Project work", admin: "General" });
+  });
+});
+
+describe("stackFeed", () => {
+  const n = (id: string, eventType?: string): FeedCard => ({ type: "notification", notification: notif({ id, eventType }) });
+  const ids = (cards: FeedCard[]) => cards.map((c) => (c.type === "notification" ? c.notification.id : ""));
+
+  it("folds cards of the same kind into one stack where the first sits", () => {
+    const out = stackFeed([n("a", "meeting.invite"), n("b", "meeting.reminder"), n("c", "meeting.invite"), n("d", "meeting.invite")]);
+    expect(out.map((e) => e.type)).toEqual(["stack", "card"]);
+    const stack = out[0]!;
+    expect(stack.type === "stack" && stack.label).toBe("Meeting invites");
+    expect(stack.type === "stack" && ids(stack.cards)).toEqual(["a", "c", "d"]);
+  });
+
+  it("leaves a lone card of a kind as it is", () => {
+    const out = stackFeed([n("a", "meeting.invite"), n("b", "meeting.reminder")]);
+    expect(out.map((e) => e.type)).toEqual(["card", "card"]);
+  });
+
+  it("never stacks cards with no kind, or project work", () => {
+    const project: FeedCard = {
+      type: "project",
+      item: { id: "p1" } as unknown as ProjectWorkItem,
+      pings: [],
+    };
+    const out = stackFeed([n("a"), n("b"), project, { ...project }]);
+    expect(out.every((e) => e.type === "card")).toBe(true);
+  });
+
+  it("names an unknown kind plainly", () => {
+    const out = stackFeed([n("a", "custom.thing"), n("b", "custom.thing")]);
+    expect(out[0]!.type === "stack" && out[0]!.label).toBe("Similar updates");
   });
 });

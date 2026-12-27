@@ -39,17 +39,30 @@ const MEETING_ROW = {
   meetingTypeLabel: null,
   project: { id: "proj-1", name: "DALI App" },
   organizer: { firstName: "Alice", lastName: "Smith", daliEmail: "alice@dali.dartmouth.edu" },
+  organizerId: "u-1",
+  participantUserIds: ["u-2"],
+  optionalUserIds: [],
   attendance: [
     {
+      userId: "u-1",
       occurrenceStart: new Date("2026-09-10T14:00:00Z"),
       present: true,
+      status: "Here",
+      late: false,
       markedAt: new Date("2026-09-10T14:05:00Z"),
+      checkedInAt: new Date("2026-09-10T14:05:00Z"),
+      absenceNote: null,
       user: { id: "u-1", firstName: "Bob", lastName: "Jones", daliEmail: "bob@dali.dartmouth.edu" },
     },
     {
+      userId: "u-2",
       occurrenceStart: new Date("2026-09-10T14:00:00Z"),
       present: false,
+      status: null,
+      late: false,
       markedAt: null,
+      checkedInAt: null,
+      absenceNote: null,
       user: { id: "u-2", firstName: "Carol", lastName: "Lee", daliEmail: "carol@dali.dartmouth.edu" },
     },
   ],
@@ -204,13 +217,74 @@ describe("get_attendance_overview", () => {
   });
 
   it("returns counts without attendee rows when includeAttendees is false", async () => {
+    const occ = new Date("2026-09-10T14:00:00Z");
+    const r = (userId: string, status: string | null) => ({ userId, occurrenceStart: occ, present: status === "Here", status, late: false });
     (prisma.scheduledMeeting.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([
-      { ...MEETING_ROW, attendance: [{ present: true }, { present: false }, { present: true }] },
+      { ...MEETING_ROW, participantUserIds: ["u-2", "u-3"], attendance: [r("u-1", "Here"), r("u-2", null), r("u-3", "Here")] },
     ]);
     const out = await runGetAttendanceOverview(makeCtx(), { includeAttendees: false });
     expect(out.events[0]).toMatchObject({ invited: 3, checkedIn: 2, checkInRate: 67 });
     expect(out.events[0]).not.toHaveProperty("attendees");
     const call = (prisma.scheduledMeeting.findMany as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    expect(call.select.attendance).toEqual({ select: { present: true } });
+    expect(call.select.attendance).toEqual({
+      select: { userId: true, occurrenceStart: true, present: true, status: true, late: true },
+    });
+  });
+
+  it("adds status, late, optional and reason to each attendee", async () => {
+    const out = await runGetAttendanceOverview(makeCtx(), {});
+    expect(out.events[0].attendees![0]).toMatchObject({
+      status: "Here",
+      late: false,
+      optional: false,
+      reason: null,
+      checkedInAt: "2026-09-10T14:05:00.000Z",
+    });
+    expect(out.events[0].attendees![1]).toMatchObject({ status: null, checkedInAt: null });
+  });
+
+  it("counts each sitting with the app's rate: excused and optional people out, optional people who came in", async () => {
+    const first = new Date("2026-09-10T14:00:00Z");
+    const second = new Date("2026-09-17T14:00:00Z");
+    const r = (userId: string, occurrenceStart: Date, status: string | null, late = false) => ({
+      userId,
+      occurrenceStart,
+      present: status === "Here",
+      status,
+      late,
+    });
+    (prisma.scheduledMeeting.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([
+      {
+        ...MEETING_ROW,
+        organizerId: "org",
+        participantUserIds: ["a", "b", "opt"],
+        optionalUserIds: ["opt"],
+        attendance: [
+          r("org", first, "Here"),
+          r("a", first, "Here", true),
+          r("b", first, "Excused"),
+          r("org", second, "Here"),
+          r("a", second, "Absent"),
+          r("opt", second, "Here"),
+        ],
+      },
+    ]);
+    const out = await runGetAttendanceOverview(makeCtx(), { includeAttendees: false });
+    expect(out.events[0].summary).toEqual({
+      here: 4,
+      late: 1,
+      absent: 1,
+      excused: 1,
+      notMarked: 1,
+      optionalNotCounted: 1,
+      expected: 6,
+      attendanceRate: 67,
+    });
+  });
+
+  it("has no attendance rate for a meeting with no recorded sittings", async () => {
+    (prisma.scheduledMeeting.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([{ ...MEETING_ROW, attendance: [] }]);
+    const out = await runGetAttendanceOverview(makeCtx(), {});
+    expect(out.events[0].summary.attendanceRate).toBeNull();
   });
 });

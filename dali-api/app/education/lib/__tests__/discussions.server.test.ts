@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("../notifications.server", () => ({
   educationLink: vi.fn((u: { id: string }, offeringId: string) => `/edu/${u.id}/${offeringId}`),
@@ -9,12 +12,13 @@ vi.mock("../notifications.server", () => ({
 vi.mock("../announcements.server", () => ({
   postAnnouncement: vi.fn(),
   deleteAnnouncement: vi.fn(),
+  canPostInDiscussion: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
-import { postAnnouncement, deleteAnnouncement } from "../announcements.server";
+import { postAnnouncement, deleteAnnouncement, canPostInDiscussion } from "../announcements.server";
 import {
   listThreads,
   listThreadPage,
@@ -29,6 +33,7 @@ const db = prisma as unknown as M;
 
 beforeEach(() => {
   vi.resetAllMocks();
+  (prisma as unknown as { $transaction: unknown }).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
 });
 
 const author = (id: string, firstName = "Ada", lastName = "Lovelace") => ({ id, firstName, lastName });
@@ -103,6 +108,22 @@ describe("createPost", () => {
       where.id.in.map((id: string) => ({ id, daliEmail: `${id}@example.edu` })),
     );
     vi.mocked(notify).mockResolvedValue(undefined as never);
+    vi.mocked(canPostInDiscussion).mockResolvedValue({ allowed: true, isManager: false });
+  });
+
+  it("rejects someone who is neither enrolled nor managing the offering", async () => {
+    vi.mocked(canPostInDiscussion).mockResolvedValue({ allowed: false, isManager: false });
+    expect(await createPost(base)).toEqual({ error: "Forbidden", status: 403 });
+    expect(canPostInDiscussion).toHaveBeenCalledWith("off-1", "st-1");
+    expect(db.educationDiscussionPost.create).not.toHaveBeenCalled();
+  });
+
+  it("a manager who isn't an assigned instructor notifies enrollees, not instructors", async () => {
+    vi.mocked(canPostInDiscussion).mockResolvedValue({ allowed: true, isManager: true });
+    db.educationApplication.findMany.mockResolvedValue([{ applicantUserId: "st-1" }]);
+    await createPost({ ...base, authorId: "core-1" });
+    const ids = (vi.mocked(notify).mock.calls[0][0] as any).recipients.map((r: any) => r.userId);
+    expect(ids).toEqual(["st-1"]);
   });
 
   it("rejects an empty post", async () => {
@@ -116,6 +137,20 @@ describe("createPost", () => {
     db.educationDiscussionPost.findUnique.mockResolvedValueOnce({ offeringId: "off-2", parentId: null });
     expect(await createPost({ ...base, parentId: "x" })).toMatchObject({ status: 404 });
     expect(db.educationDiscussionPost.create).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing and notifies nobody when the insert throws", async () => {
+    db.educationDiscussionPost.create.mockRejectedValueOnce(new Error("db"));
+    await expect(createPost(base)).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed tx instead of opening a transaction", async () => {
+    const tx = { educationDiscussionPost: { create: vi.fn().mockResolvedValue({ id: "tx1" }) } };
+    await createPost(base, tx as never);
+    expect((prisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ entityId: "tx1" }));
   });
 
   it("rejects replying to a reply", async () => {
@@ -134,17 +169,16 @@ describe("createPost", () => {
       body: "Hello",
       parentId: null,
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "education.discussion.post",
-        userId: "st-1",
-        targetId: "p1",
-        metadata: { offeringId: "off-1", reply: false },
-      }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.discussion.post_created",
+      entityId: "p1",
+      actor: { kind: "member", userId: "st-1" },
+      data: { offeringId: "off-1", reply: false },
+      request: undefined,
+    });
   });
 
-  it("a student's top-level post notifies every instructor with a hub link", async () => {
+  it("a student's top-level post notifies every instructor with a course link", async () => {
     await createPost(base);
     const arg = vi.mocked(notify).mock.calls[0][0] as any;
     expect(arg.eventType).toBe("education.discussion");
@@ -154,9 +188,18 @@ describe("createPost", () => {
       vars: { contextName: "Intro", itemDetail: "Hello" },
     });
     expect(arg.recipients).toEqual([
-      { userId: "ins-1", link: "/edu/ins-1/off-1/hub?tab=discussions" },
-      { userId: "ins-2", link: "/edu/ins-2/off-1/hub?tab=discussions" },
+      { userId: "ins-1", link: "/education/off-1?tab=discussions" },
+      { userId: "ins-2", link: "/education/off-1?tab=discussions" },
     ]);
+  });
+
+  it.each([
+    ["ins-1", "/education/off-1?tab=discussions"],
+    ["st-2", "/edu/st-2/off-1?tab=discussions"],
+  ])("a reply to %s links to the page they can open", async (parentAuthor, link) => {
+    db.educationDiscussionPost.findUnique.mockResolvedValue({ offeringId: "off-1", parentId: null, authorId: parentAuthor });
+    await createPost({ ...base, parentId: "root" });
+    expect((vi.mocked(notify).mock.calls[0][0] as any).recipients).toEqual([{ userId: parentAuthor, link }]);
   });
 
   it("an instructor's top-level post notifies Approved enrollees, not themself", async () => {
@@ -189,8 +232,9 @@ describe("createPost", () => {
     const arg = vi.mocked(notify).mock.calls[0][0] as any;
     expect(arg.message.copyKey).toBe("education.discussion.reply");
     expect(arg.recipients.map((r: any) => r.userId)).toEqual(["st-9"]);
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ metadata: { offeringId: "off-1", reply: true } }),
+    expect(emit).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({ data: { offeringId: "off-1", reply: true } }),
     );
   });
 
@@ -212,7 +256,7 @@ describe("createPost", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(notify).mockRejectedValue(new Error("down"));
     expect(await createPost(base)).toEqual({ ok: true, id: "p1" });
-    expect(logAuditEvent).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalled();
     spy.mockRestore();
   });
 
@@ -244,9 +288,20 @@ describe("deletePost", () => {
     db.educationDiscussionPost.findUnique.mockResolvedValue({ offeringId: "off-1", authorId: "u1" });
     expect(await deletePost(args)).toEqual({ ok: true });
     expect(db.educationDiscussionPost.delete).toHaveBeenCalledWith({ where: { id: "p1" } });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "education.discussion.delete", userId: "u1", targetId: "p1" }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.discussion.post_deleted",
+      entityId: "p1",
+      actor: { kind: "member", userId: "u1" },
+      data: { offeringId: "off-1" },
+      request: undefined,
+    });
+  });
+
+  it("emits nothing when the delete throws", async () => {
+    db.educationDiscussionPost.findUnique.mockResolvedValue({ offeringId: "off-1", authorId: "u1" });
+    db.educationDiscussionPost.delete.mockRejectedValueOnce(new Error("db"));
+    await expect(deletePost(args)).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("lets a manager delete anyone's post", async () => {

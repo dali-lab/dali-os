@@ -3,12 +3,16 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     educationOffering: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
-    educationSession: { findFirst: vi.fn(), findMany: vi.fn(), createMany: vi.fn() },
+    educationSession: { findFirst: vi.fn(), findMany: vi.fn(), createManyAndReturn: vi.fn() },
     instructorAssignment: { createMany: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), isCore: vi.fn() }));
 vi.mock("~/lib/promotion-notify.server", () => ({ notifyAdminsOfPromotion: vi.fn() }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn() }));
@@ -36,12 +40,14 @@ function form(fields: Record<string, string>): FormData {
 }
 
 const createdTimes = () =>
-  (sessions.createMany.mock.calls[0][0] as { data: { datetime: Date }[] }).data.map((d) =>
+  (sessions.createManyAndReturn.mock.calls[0][0] as { data: { datetime: Date }[] }).data.map((d) =>
     d.datetime.toISOString(),
   );
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: unknown) => unknown) => fn(prisma)) as never);
+  sessions.createManyAndReturn.mockResolvedValue([] as never);
   vi.mocked(isCore).mockResolvedValue(true);
   vi.mocked(isOfferingManager).mockResolvedValue(true);
   vi.mocked(currentTerm).mockResolvedValue(null as never);
@@ -51,6 +57,14 @@ beforeEach(() => {
 });
 
 describe("generate-sessions interval mode", () => {
+  it("requires a session length", async () => {
+    offering.findUnique.mockResolvedValue({ id: "o1", sessions: [] } as never);
+    expect(
+      await runOfferingAction(form({ intent: "generate-sessions", startDatetime: "2026-10-27T14:00", count: "3" }), "u1"),
+    ).toEqual({ error: "Session length in minutes is required", status: 400 });
+    expect(sessions.createManyAndReturn).not.toHaveBeenCalled();
+  });
+
   it("keeps the time of day across the fall clock change", async () => {
     offering.findUnique.mockResolvedValue({ id: "o1", sessions: [] } as never);
 
@@ -60,10 +74,13 @@ describe("generate-sessions interval mode", () => {
         startDatetime: "2026-10-27T14:00",
         count: "3",
         intervalDays: "7",
+        durationMinutes: "90",
       }),
       "u1",
     );
 
+    const created = (sessions.createManyAndReturn.mock.calls[0][0] as { data: { datetime: Date; endsAt: Date }[] }).data;
+    expect(created.every((d) => d.endsAt.getTime() - d.datetime.getTime() === 90 * 60_000)).toBe(true);
     expect(createdTimes()).toEqual([
       "2026-10-27T18:00:00.000Z", // 2:00 PM EDT
       "2026-11-03T19:00:00.000Z", // 2:00 PM EST
@@ -80,6 +97,7 @@ describe("duplicate-offering", () => {
       title: null,
       location: null,
       datetime: new Date(datetime),
+      endsAt: new Date(new Date(datetime).getTime() + 3_600_000),
     })),
     type: "Workshop",
     title: "Intro",
@@ -106,12 +124,16 @@ describe("duplicate-offering", () => {
     const data = (offering.create.mock.calls[0][0] as {
       data: {
         registrationOpensAt: Date;
-        sessions: { create: { datetime: Date }[] };
+        sessions: { create: { datetime: Date; endsAt: Date }[] };
       };
     }).data;
     expect(data.sessions.create.map((s) => s.datetime.toISOString())).toEqual([
       "2027-01-12T19:00:00.000Z", // 2:00 PM EST
       "2027-01-19T19:00:00.000Z",
+    ]);
+    expect(data.sessions.create.map((s) => s.endsAt.toISOString())).toEqual([
+      "2027-01-12T20:00:00.000Z",
+      "2027-01-19T20:00:00.000Z",
     ]);
     // The source window opened 56 days before its first session, at noon.
     expect(data.registrationOpensAt.toISOString()).toBe("2026-11-17T17:00:00.000Z");

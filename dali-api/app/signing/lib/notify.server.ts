@@ -8,27 +8,20 @@ import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { type EmailAttachment } from "~/lib/gmail";
 import { getFrontendUrl } from "~/lib/app-env";
-import { renderDocumentPdf } from "~/lib/pdf/document-pdf.server";
+import { renderDocumentPdf, safeFilename } from "~/lib/pdf/document-pdf.server";
 import type { PMNode } from "~/collab/export-html";
 import type { DocBlock } from "~/collab/blocknote-server";
 import { AUDIENCE_RESOLVERS } from "./audiences";
 import { getSignedCopyBody } from "./state.server";
+import { menteesOf, mentorsOf } from "./mentorship.server";
+import { publishNotificationChange } from "~/lib/notify-stream.server";
+import { invalidateLayoutCache } from "~/lib/layout-cache.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { renderFramedEmail } from "~/email/lib/layout.server";
-// Was a byte-identical private copy here; app/lib/email.ts owns the one escaper.
 import { escapeHtml } from "~/lib/email";
+import { displayEmail } from "~/lib/display";
 
-function safeFilename(s: string): string {
-  return s.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "agreement";
-}
-
-// Emails the signer a "thank you for signing" receipt with a PDF copy of the
-// completed agreement attached. A signing receipt is transactional — always
-// wanted, and the PDF attachment needs the direct sendEmail path — so it sends
-// directly rather than through notify()/preferences. Best-effort by contract:
-// callers invoke it AFTER the signature is durably recorded and swallow errors,
-// so a mail hiccup never fails the sign. sendEmail itself skips on dev and
-// redirects to the test inbox on staging.
+// Transactional, so it skips notification preferences; it still goes through the outbox.
 export async function sendSignatureReceipt(args: {
   signerUserId: string;
   bindingId: string;
@@ -54,13 +47,7 @@ export async function sendSignatureReceipt(args: {
     },
   });
   if (!user) return;
-  // Same address chain as the notify() email path (netId fallback covers portal
-  // students who have no daliEmail).
-  const to =
-    user.daliEmail ??
-    user.dartmouthEmail ??
-    user.personalEmail ??
-    (user.netId ? `${user.netId}@dartmouth.edu` : null);
+  const to = displayEmail(user) || null;
   if (!to) return;
 
   // Render the frozen archival body to a PDF copy. If it fails, still send the
@@ -72,7 +59,7 @@ export async function sendSignatureReceipt(args: {
       args.frozenBody as PMNode | DocBlock[],
     );
     attachments = [
-      { filename: `${safeFilename(args.documentName)}.pdf`, mimeType: "application/pdf", content: pdf },
+      { filename: `${safeFilename(args.documentName, "agreement")}.pdf`, mimeType: "application/pdf", content: pdf },
     ];
   } catch (err) {
     console.error("[signing] receipt PDF render failed:", err);
@@ -99,7 +86,7 @@ export async function sendSignatureReceipt(args: {
       ].join("\n\n"),
     },
     // Transactional: a receipt for something you signed is not suppressible.
-    { footer: "transactional" },
+    { footer: "transactional", blocksSeed: "signing.receipt" },
   );
 
   const { id } = await enqueueOutbound({
@@ -119,7 +106,88 @@ export async function sendSignatureReceipt(args: {
   await drainNow([id]);
 }
 
+const REQUEST_EVENTS = ["document.sign_request", "document.countersign_request"];
+
+const roundSuffix = (rescindCount: number) => (rescindCount > 0 ? `:r${rescindCount}` : "");
+
+const reasonLine = (note: string | null | undefined) => (note ? `Reason: ${note}` : "");
+
+async function askedToSign(bindingId: string): Promise<string[]> {
+  const rows = await prisma.notification.findMany({
+    where: { eventType: { in: REQUEST_EVENTS }, link: `/sign/${bindingId}` },
+    distinct: ["recipientUserId"],
+    select: { recipientUserId: true },
+  });
+  return rows.map((r) => r.recipientUserId);
+}
+
+async function priorSigners(bindingId: string): Promise<Set<string>> {
+  const [asked, signed] = await Promise.all([
+    askedToSign(bindingId),
+    prisma.signingSignature.findMany({
+      where: { bindingId, roleKey: "member" },
+      select: { signerUserId: true },
+    }),
+  ]);
+  return new Set([...asked, ...signed.map((s) => s.signerUserId)]);
+}
+
+export async function clearSignRequests(bindingId: string): Promise<void> {
+  const where = {
+    eventType: { in: REQUEST_EVENTS },
+    link: `/sign/${bindingId}`,
+    readAt: null,
+  };
+  const open = await prisma.notification.findMany({ where, select: { recipientUserId: true } });
+  if (open.length === 0) return;
+  await prisma.notification.updateMany({ where, data: { readAt: new Date() } });
+  publishNotificationChange([...new Set(open.map((r) => r.recipientUserId))]);
+}
+
+export async function notifyRescinded(bindingId: string): Promise<number> {
+  const binding = await prisma.signingBinding.findUnique({
+    where: { id: bindingId },
+    select: {
+      versionId: true,
+      rescindNote: true,
+      rescindCount: true,
+      document: { select: { name: true } },
+    },
+  });
+  if (!binding) return 0;
+
+  const [asked, signatures] = await Promise.all([
+    askedToSign(bindingId),
+    prisma.signingSignature.findMany({
+      where: { bindingId, versionId: binding.versionId, roleKey: { in: ["member", "mentee"] } },
+      select: { signerUserId: true },
+    }),
+  ]);
+  await clearSignRequests(bindingId);
+  invalidateLayoutCache("gates", asked);
+
+  const signed = new Set(signatures.map((s) => s.signerUserId));
+  const userIds = [...new Set([...asked, ...signed])];
+  if (userIds.length === 0) return 0;
+  await notify({
+    eventType: "document.withdrawn",
+    message: {
+      vars: { itemTitle: binding.document.name, itemDetail: reasonLine(binding.rescindNote) },
+      link: `/sign/${bindingId}`,
+    },
+    recipients: userIds.map((userId) => ({
+      userId,
+      copyKey: signed.has(userId) ? "document.withdrawn.signed" : "document.withdrawn",
+      dedupKey: `signing.withdrawn:${bindingId}:${userId}${roundSuffix(binding.rescindCount)}`,
+    })),
+  });
+  return userIds.length;
+}
+
 // Send the "please sign" notification to a binding's outstanding signers.
+//
+// Pass { update } when the version replaces another: anyone who dealt with the
+// earlier one is told it changed.
 //
 // By DEFAULT this skips members already notified for THIS binding + in-force
 // version, so re-issuing a term's agreements (e.g. after finalizing more teams)
@@ -130,7 +198,7 @@ export async function sendSignatureReceipt(args: {
 // (the agreements console "remind" action does this on purpose).
 export async function notifySignRequest(
   bindingId: string,
-  opts: { force?: boolean } = {},
+  opts: { force?: boolean; update?: { note: string | null } } = {},
 ): Promise<void> {
   const binding = await prisma.signingBinding.findUnique({
     where: { id: bindingId },
@@ -138,12 +206,14 @@ export async function notifySignRequest(
       id: true,
       versionId: true,
       termId: true,
+      rescindedAt: true,
+      rescindCount: true,
       document: {
         select: { name: true, gateScope: true, audience: true, audienceGroupId: true },
       },
     },
   });
-  if (!binding) return;
+  if (!binding || binding.rescindedAt) return;
   if (binding.document.gateScope !== "App") return;
 
   // The document's audience, minus anyone who already signed the in-force version.
@@ -161,6 +231,12 @@ export async function notifySignRequest(
   const eligible = audience.filter((p) => !signedSet.has(p.id));
   if (eligible.length === 0) return;
 
+  const asked = opts.update ? await priorSigners(bindingId) : new Set<string>();
+  const updateVars = {
+    itemTitle: binding.document.name,
+    itemDetail: reasonLine(opts.update?.note),
+  };
+
   // Idempotency is the notify() dedupKey. A per-(binding, version, signer)
   // forever key means re-issuing a term's agreements no-ops for members already
   // notified for the in-force version, while a NEW version in force (different
@@ -176,9 +252,10 @@ export async function notifySignRequest(
     },
     recipients: eligible.map((p) => ({
       userId: p.id,
+      ...(asked.has(p.id) ? { copyKey: "document.sign_request.updated" as const, vars: updateVars } : {}),
       dedupKey: opts.force
         ? null
-        : `signing.request:${bindingId}:${binding.versionId}:${p.id}`,
+        : `signing.request:${bindingId}:${binding.versionId}:${p.id}${roundSuffix(binding.rescindCount)}`,
     })),
   });
 }
@@ -200,24 +277,22 @@ export async function notifyCountersignRequest(
       id: true,
       versionId: true,
       termId: true,
+      rescindCount: true,
       document: { select: { name: true, gateScope: true, requiresMenteeCountersign: true } },
     },
   });
   if (!binding || !binding.termId) return;
   if (binding.document.gateScope !== "App" || !binding.document.requiresMenteeCountersign) return;
 
-  const [pairs, countersigned] = await Promise.all([
-    prisma.mentorshipPair.findMany({
-      where: { mentorUserId, termId: binding.termId },
-      select: { menteeUserId: true },
-    }),
+  const [pairedMentees, countersigned] = await Promise.all([
+    menteesOf(mentorUserId, binding.termId),
     prisma.signingSignature.findMany({
       where: { bindingId, roleKey: "mentee", versionId: binding.versionId },
       select: { signerUserId: true },
     }),
   ]);
   const done = new Set(countersigned.map((s) => s.signerUserId));
-  const menteeIds = [...new Set(pairs.map((p) => p.menteeUserId))].filter((id) => !done.has(id));
+  const menteeIds = pairedMentees.filter((id) => !done.has(id));
   if (menteeIds.length === 0) return;
 
   await notify({
@@ -229,7 +304,7 @@ export async function notifyCountersignRequest(
     },
     recipients: menteeIds.map((userId) => ({
       userId,
-      dedupKey: `countersign.request:${bindingId}:${binding.versionId}:${userId}`,
+      dedupKey: `countersign.request:${bindingId}:${binding.versionId}:${userId}${roundSuffix(binding.rescindCount)}`,
     })),
   });
 }
@@ -285,11 +360,7 @@ export async function sendCoSignedReceipts(
   // than only the first mentee to countersign (one shared binding, so without
   // this the copy overlay + receipt dedup both collapse to the earliest signer).
   if (!binding.termId) return;
-  const pairs = await prisma.mentorshipPair.findMany({
-    where: { menteeUserId, termId: binding.termId },
-    select: { mentorUserId: true },
-  });
-  const mentorIds = [...new Set(pairs.map((p) => p.mentorUserId))];
+  const mentorIds = await mentorsOf(menteeUserId, binding.termId);
   if (mentorIds.length === 0) return;
   const signedMentors = await prisma.signingSignature.findMany({
     where: {

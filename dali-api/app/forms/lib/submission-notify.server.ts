@@ -1,13 +1,12 @@
+import { APPLICATION_TZ, formatDateTimeInZone } from "~/lib/timezone";
 import { createHash } from "node:crypto";
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { renderEmailTemplate } from "~/email/lib/templates.server";
 import { emailTemplateDef } from "~/email/lib/registry";
-import { renderFramedEmail } from "~/email/lib/layout.server";
-import { htmlToPlainText } from "~/lib/email";
+import { renderTemplateMail } from "~/email/lib/template-mail.server";
 import { EMAIL_PATTERN } from "~/forms/lib/form-answers";
-import { formatDateTime } from "~/lib/display";
 import type { Question } from "~/types";
 import { buildResponseGrid } from "./answer-rows.server";
 import { formUsages, managingUsage } from "./form-usages.server";
@@ -34,6 +33,7 @@ export async function notifyFormSubmission(args: {
       },
     });
     if (!form?.notifyOnSubmission) return;
+    if (managingUsage(await formUsages(form.id))) return;
     // The creator doesn't need to hear about their own submission.
     if (args.submitterUserId && args.submitterUserId === form.createdById) {
       return;
@@ -53,7 +53,7 @@ export async function notifyFormSubmission(args: {
       createdByUserId: args.submitterUserId ?? null,
       message: {
         vars: { itemTitle: form.name, personName: name || "Anonymous" },
-        link: `/forms/edit/${form.id}?view=results`,
+        link: `/forms/edit/${form.id}?tab=summary`,
       },
       recipients: [{ userId: form.createdById }],
     });
@@ -134,7 +134,7 @@ export async function sendFormReceipt(args: {
     const questions = (submission.formVersion.questions as unknown as Question[]) ?? [];
     const answers = (submission.answers ?? {}) as Record<string, unknown>;
     const formName = oneLine(form.name, 200);
-    const submittedAt = `${formatDateTime(submission.createdAt)} ET`;
+    const submittedAt = `${formatDateTimeInZone(submission.createdAt, APPLICATION_TZ)} ET`;
 
     let target: string | null;
     let recipientUserId: string | null = null;
@@ -168,15 +168,7 @@ export async function sendFormReceipt(args: {
 
     const rendered = await renderEmailTemplate(templateKey, vars);
     if (!rendered) return;
-    const mail = renderFramedEmail(
-      {
-        subject: rendered.subject,
-        preheader: rendered.subject,
-        bodyHtml: rendered.html,
-        text: htmlToPlainText(rendered.html),
-      },
-      { footer: emailTemplateDef(templateKey).footer },
-    );
+    const mail = renderTemplateMail(templateKey, rendered);
     const { id } = await enqueueOutbound({
       channel: "email",
       purpose: emailTemplateDef(templateKey).purpose,

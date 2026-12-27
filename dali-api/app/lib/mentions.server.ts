@@ -46,13 +46,6 @@ export function extractMentionUserIds(json: unknown): string[] {
   return [...ids];
 }
 
-/** Build a safe app-relative deep link that opens a page's docs modal. Rejects
- * absolute / protocol-relative paths so a notification link stays on-origin. */
-export function pageDocLink(path: string | undefined | null): string {
-  if (!path || !path.startsWith("/") || path.startsWith("//")) return "/";
-  return path.includes("?") ? `${path}&doc=1` : `${path}?doc=1`;
-}
-
 /** Resolve bare handles to the user ids that own them. Unknown handles drop. */
 export async function resolveHandles(handles: string[]): Promise<string[]> {
   if (handles.length === 0) return [];
@@ -65,7 +58,7 @@ export async function resolveHandles(handles: string[]): Promise<string[]> {
 
 /** Notify a set of mentioned users, excluding the actor and de-duping. `link`
  * is the app-relative path the notification should open (the page the mention
- * happened on, typically with ?doc=1 so the guide modal auto-opens). */
+ * happened on). */
 export async function notifyMentions(args: {
   recipientUserIds: string[];
   actorId: string;

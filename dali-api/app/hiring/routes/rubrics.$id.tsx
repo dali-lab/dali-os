@@ -1,11 +1,20 @@
-import { redirect } from 'react-router'
+import { LISTS } from "~/lib/page-trails";
+import { redirect, useLoaderData } from 'react-router'
 import type { Route } from './+types/rubrics.$id'
 import { prisma } from '~/lib/db.server'
+import { HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { requireCoreOrDomainLead } from "~/lib/auth";
-import { logAuditEvent } from '~/lib/audit'
+import { createRubricVersion, renameRubric } from '~/hiring/lib/rubrics.server'
 import { redirectToLogin } from '~/lib/login-next'
 import { getCollabToken } from "~/lib/collab-token.server";
 import { RubricDetail } from '~/hiring/components/RubricDetail'
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.hiringLibrary,
+    { label: (data as { rubric?: { name?: string } }).rubric?.name || "Rubric" },
+  ],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const name = (data as any)?.rubric?.name
@@ -16,15 +25,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const gate = await requireCoreOrDomainLead(request)
   if (!gate.ok) return gate.response
 
-  const rubric = await prisma.rubric.findUniqueOrThrow({
+  const rubric = await prisma.rubric.findUnique({
     where: { id: params.id },
     include: {
       versions: {
-        include: { createdBy: true },
+        include: { createdBy: { select: HIRING_STAFF_USER_SELECT } },
         orderBy: { versionNumber: 'asc' },
       },
     },
   })
+  if (!rubric) throw new Response('Not found', { status: 404 })
 
   // Session token passed to useSharedArray for the rubric:{id}:draft collab room.
   const collabToken = await getCollabToken(request)
@@ -37,7 +47,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!gate.ok) return gate.response
   const auth = gate.auth
 
-  const user = await prisma.user.findUnique({ where: { id: auth.user.sub } })
+  const user = await prisma.user.findUnique({ where: { id: auth.user.sub }, select: { id: true } })
   if (!user) return redirectToLogin(request)
 
   const formData = await request.formData()
@@ -47,33 +57,23 @@ export async function action({ request, params }: Route.ActionArgs) {
     const criteriaJson = formData.get('criteria') as string
     const criteria = JSON.parse(criteriaJson || '[]')
 
-    const lastVersion = await prisma.rubricVersion.findFirst({
-      where: { rubricId: params.id },
-      orderBy: { versionNumber: 'desc' },
-    })
-    const versionNumber = (lastVersion?.versionNumber ?? 0) + 1
-
-    const created = await prisma.rubricVersion.create({
-      data: {
-        rubricId: params.id,
-        versionNumber,
-        criteria,
-        createdById: user.id,
-      },
-    })
-
-    await logAuditEvent({
-      action: 'rubric.version.create',
-      userId: user.id,
-      targetId: created.id,
-      metadata: { rubricId: params.id, versionNumber, criteriaCount: Array.isArray(criteria) ? criteria.length : 0 },
-      request,
-    })
+    await createRubricVersion({ rubricId: params.id, criteria, actorId: user.id, request })
 
     return redirect(`/hiring/rubrics/${params.id}`)
+  }
+
+  if (intent === 'rename') {
+    const name = String(formData.get('name') ?? '').trim()
+    if (!name) return Response.json({ error: 'Enter a name' }, { status: 400 })
+    if (!(await renameRubric({ rubricId: params.id, name, actorId: user.id, request }))) {
+      throw new Response('Not found', { status: 404 })
+    }
   }
 
   return null
 }
 
-export default RubricDetail
+export default function RubricPage() {
+  const { rubric } = useLoaderData<typeof loader>()
+  return <RubricDetail key={rubric.id} />
+}

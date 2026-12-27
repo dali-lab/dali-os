@@ -113,4 +113,14 @@ describe("CollectionView", () => {
     const noLink = [...container.querySelectorAll(".dali-cmp-coll__tile")].find((t) => t.textContent?.includes("No link"))!;
     expect(noLink.tagName).toBe("DIV");
   });
+
+  it("says when a category or the whole collection has nothing in it", () => {
+    mount({ ...data, fields: { ...data.fields, categories: "Design, Research" } });
+    click(chip("Research"));
+    expect(container.textContent).toContain("Nothing in this category yet.");
+    act(() => root.unmount());
+    container.remove();
+    mount({ fields: { title: "Plain", categories: "" }, items: [] });
+    expect(container.textContent).toContain("Nothing here yet.");
+  });
 });

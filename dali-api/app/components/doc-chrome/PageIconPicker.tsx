@@ -1,7 +1,9 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { Popover, Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { Z } from "~/components/ui/z";
+import { TextInput } from "~/components/ui/TextInput";
 
 // Notion-style page icon. Surfaces Page.iconEmoji (persisted by the host via
 // onChange). No emoji-picker dependency in the repo, so this is a small curated
@@ -26,7 +28,7 @@ export function PageIconPicker({
   size?: "lg" | "md";
 }) {
   const editable = canEdit ?? false;
-  const emojiSize = size === "md" ? "text-2xl" : "text-4xl";
+  const emojiSize = size === "md" ? "text-2xl" : "text-3xl";
 
   // Read-only: show the icon if set, otherwise render nothing so the title
   // sits flush.
@@ -49,7 +51,7 @@ export function PageIconPicker({
             className={
               iconEmoji
                 ? cn(emojiSize, "leading-none hover:opacity-80")
-                : "text-xs text-muted-foreground hover:text-foreground rounded border border-dashed border-border px-2 py-1"
+                : buttonClasses("ghost", "sm")
             }
           >
             {iconEmoji ?? "Add icon"}
@@ -68,15 +70,15 @@ export function PageIconPicker({
                   onChange(emoji);
                   close();
                 }}
-                className="flex h-7 w-7 items-center justify-center rounded text-lg hover:bg-muted"
+                className="flex h-7 w-7 items-center justify-center rounded-md text-lg hover:bg-muted"
               >
                 {emoji}
               </button>
             ))}
           </div>
           <div className="mt-2 flex items-center gap-2">
-            <input
-              type="text"
+            <TextInput
+              size="sm"
               defaultValue={iconEmoji ?? ""}
               maxLength={8}
               placeholder="Paste emoji"
@@ -87,7 +89,7 @@ export function PageIconPicker({
                 onChange(v || null);
                 close();
               }}
-              className="w-24 rounded border border-border bg-background px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-os-accent/40"
+              className="w-24"
             />
             {iconEmoji && (
               <button
@@ -96,7 +98,7 @@ export function PageIconPicker({
                   onChange(null);
                   close();
                 }}
-                className="rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 Remove
               </button>

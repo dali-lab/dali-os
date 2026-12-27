@@ -1,10 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/partners/lib/partner-notify.server", () => ({ notifyPartners: vi.fn() }));
+vi.mock("~/partners/lib/partner-notify.server", () => ({
+  notifyPartners: vi.fn(),
+  requirePartnerNotifyRecipients: vi.fn(),
+  notifyDelivered: (r: { inApp: number; emailed: number; slackDmed: number }) =>
+    r.inApp + r.emailed + r.slackDmed > 0,
+}));
 
 import { prisma } from "~/lib/db.server";
-import { notifyPartners } from "~/partners/lib/partner-notify.server";
+import { notifyPartners, requirePartnerNotifyRecipients } from "~/partners/lib/partner-notify.server";
 import { runPartnerStaleSweep, isoWeekKey } from "~/jobs/partner-stale-sweep.server";
 
 const mockPrisma = prisma as unknown as Record<
@@ -12,6 +17,7 @@ const mockPrisma = prisma as unknown as Record<
   Record<string, ReturnType<typeof vi.fn>>
 >;
 const mockNotifyPartners = notifyPartners as unknown as ReturnType<typeof vi.fn>;
+const mockRoster = requirePartnerNotifyRecipients as unknown as ReturnType<typeof vi.fn>;
 
 const NOW = new Date("2026-10-06T12:00:00Z");
 const WEEK = isoWeekKey(NOW);
@@ -32,6 +38,7 @@ beforeEach(() => {
   mockPrisma.partnerCrmSettings.findUnique.mockResolvedValue(null);
   mockPrisma.partnerApplication.findMany.mockResolvedValue([]);
   mockNotifyPartners.mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 });
+  mockRoster.mockResolvedValue(["core1"]);
 });
 
 describe("isoWeekKey", () => {
@@ -105,5 +112,49 @@ describe("runPartnerStaleSweep", () => {
         take: 200,
       }),
     );
+  });
+
+  it("passes the roster once and does not count a card already nagged this week", async () => {
+    mockPrisma.partnerApplication.findMany.mockResolvedValue([app({ id: "a1" }), app({ id: "a2" })]);
+    mockNotifyPartners
+      .mockResolvedValueOnce({ inApp: 0, emailed: 0, slackDmed: 0 })
+      .mockResolvedValueOnce({ inApp: 2, emailed: 0, slackDmed: 0 });
+
+    const result = await runPartnerStaleSweep({ now: NOW, lastSuccessAt: null, settings: {} });
+
+    expect(mockRoster).toHaveBeenCalledTimes(1);
+    expect(mockNotifyPartners).toHaveBeenCalledWith(expect.objectContaining({ recipientUserIds: ["core1"] }));
+    expect(result.items).toBe(1);
+  });
+
+  it("throws when a card is stale and nobody is on the Core roster", async () => {
+    mockPrisma.partnerApplication.findMany.mockResolvedValue([app()]);
+    mockRoster.mockRejectedValue(new Error("No Core members or partner leads to notify"));
+
+    await expect(runPartnerStaleSweep({ now: NOW, lastSuccessAt: null, settings: {} })).rejects.toThrow(
+      "No Core members or partner leads to notify",
+    );
+  });
+
+  it("does not look up the roster when no card is stale", async () => {
+    mockPrisma.partnerApplication.findMany.mockResolvedValue([
+      app({ lastActivityAt: new Date("2026-10-05T00:00:00Z") }),
+    ]);
+
+    await runPartnerStaleSweep({ now: NOW, lastSuccessAt: null, settings: {} });
+
+    expect(mockRoster).not.toHaveBeenCalled();
+  });
+
+  it("counts a failed send and keeps going with the other cards", async () => {
+    mockPrisma.partnerApplication.findMany.mockResolvedValue([app({ id: "a1" }), app({ id: "a2" })]);
+    mockNotifyPartners.mockRejectedValueOnce(new Error("notify down"));
+
+    const result = await runPartnerStaleSweep({ now: NOW, lastSuccessAt: null, settings: {} });
+
+    expect(mockNotifyPartners).toHaveBeenCalledTimes(2);
+    expect(result.items).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(result.errors).toEqual(["application a1: notify down"]);
   });
 });

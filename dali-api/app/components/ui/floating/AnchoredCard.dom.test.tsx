@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createRef } from "react";
 import { act } from "react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderDom } from "~/test-utils/render";
 import { AnchoredCard } from "./AnchoredCard";
 
@@ -12,6 +12,20 @@ beforeAll(() => {
     disconnect() {}
   } as unknown as typeof ResizeObserver;
 });
+
+function setViewport(width: number) {
+  window.matchMedia = ((query: string) => {
+    const max = /max-width:\s*(\d+)px/.exec(query);
+    return {
+      matches: max ? width <= Number(max[1]) : false,
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    };
+  }) as unknown as typeof window.matchMedia;
+}
+
+beforeEach(() => setViewport(1280));
 
 const rect = { left: 100, right: 200, top: 100, bottom: 130, width: 100, height: 30, x: 100, y: 100, toJSON() {} } as DOMRect;
 
@@ -30,6 +44,23 @@ describe("AnchoredCard", () => {
     renderDom(<AnchoredCard anchor={rect} onClose={() => {}} ariaLabel="New event">body</AnchoredCard>);
     expect(card().getAttribute("aria-label")).toBe("New event");
     expect(card().textContent).toContain("body");
+  });
+
+  it("leaves the document's other blocks untouched when it opens from inside an editor", () => {
+    const trigger = createRef<HTMLDivElement>();
+    renderDom(
+      <div>
+        <p id="page">page</p>
+        <div className="ProseMirror">
+          <p id="block">block</p>
+          <div ref={trigger}>
+            <AnchoredCard anchor={rect} excludeRef={trigger} onClose={() => {}}>body</AnchoredCard>
+          </div>
+        </div>
+      </div>,
+    );
+    expect(document.querySelector("#page")!.hasAttribute("data-floating-ui-inert")).toBe(true);
+    expect(document.querySelector("#block")!.hasAttribute("data-floating-ui-inert")).toBe(false);
   });
 
   it("closes on Escape", () => {
@@ -103,5 +134,24 @@ describe("AnchoredCard", () => {
     renderDom(<AnchoredCard anchor={null} onClose={() => {}}>body</AnchoredCard>);
     expect(card().style.left).toBe("50%");
     expect(card().style.top).toBe("72px");
+  });
+});
+
+describe("AnchoredCard on a phone", () => {
+  it("ignores the anchor and centers the card below md", () => {
+    setViewport(375);
+    const edge = { ...rect, left: 330, right: 370, x: 330, toJSON() {} } as DOMRect;
+    renderDom(<AnchoredCard anchor={edge} onClose={() => {}} className="w-[26rem]">body</AnchoredCard>);
+    expect(card().style.left).toBe("50%");
+    expect(card().style.transform).toBe("translateX(-50%)");
+    expect(card().className).toContain("max-md:max-w-[calc(100vw-16px)]");
+    expect(card().className).toContain("max-md:max-h-[calc(100dvh-80px)]");
+  });
+
+  it("stays anchored at desktop widths", () => {
+    setViewport(1280);
+    renderDom(<AnchoredCard anchor={rect} onClose={() => {}}>body</AnchoredCard>);
+    expect(card().style.left).not.toBe("50%");
+    expect(card().style.transform).not.toBe("translateX(-50%)");
   });
 });

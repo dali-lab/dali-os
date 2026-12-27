@@ -10,6 +10,7 @@
 // TipTap's stopEvent (BlockNote's underlying engine) lets inputs/checkboxes inside inline content stay live
 // under editable:false. Fill values live in HOST state via ctx.onFieldChange.
 
+import { Checkbox } from "~/components/ui/Checkbox";
 import { createReactInlineContentSpec } from "@blocknote/react";
 import { useContext } from "react";
 import {
@@ -85,8 +86,7 @@ function SigningFieldRenderer({ type, ...props }: FieldProps & { type: SigningFi
       const checked = isCheckboxChecked(seeded ?? baked);
       return (
         <span className={fillFieldClass(required, checked)} data-field-id={fieldId}>
-          <input
-            type="checkbox"
+          <Checkbox
             checked={checked}
             onChange={(e) => ctx.onFieldChange?.(fieldId, e.target.checked)}
           />
@@ -134,7 +134,7 @@ function SigningFieldRenderer({ type, ...props }: FieldProps & { type: SigningFi
     );
   }
 
-  // view mode (incl. the author's "Preview as signer"), or another role's field
+  // view mode (incl. the author's preview), or another role's field
   // while someone else fills. Render a faithful, typed placeholder that mirrors
   // what the signer sees — never an anonymous blank line.
   const text = fieldDisplayText(type, seeded ?? baked);
@@ -174,7 +174,7 @@ function SigningFieldRenderer({ type, ...props }: FieldProps & { type: SigningFi
   // Unfilled field → a typed, captioned placeholder line so its kind is clear
   // (a signature line reads "(Signature)", initials "(Initials)", etc.).
   const caption =
-    type === "adminSignatureField" ? `${FIELD_LABEL[type]} — unassigned` : fieldCaption(type, label);
+    type === "adminSignatureField" ? `${FIELD_LABEL[type]}, unassigned` : fieldCaption(type, label);
   return (
     <span className="signing-field signing-field--placeholder" data-field-id={fieldId} title={caption}>
       <span className={`signing-field__line signing-field__line--${type}`} />

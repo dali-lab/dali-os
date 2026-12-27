@@ -2,6 +2,7 @@ import type { Route } from "./+types/api.page-templates";
 import { z } from "zod";
 import { requireAuth } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
+import { isHttpError } from "~/lib/http-error";
 import { parseJson } from "~/lib/validate";
 import { listPageTemplates } from "~/drive/lib/page-templates.server";
 import { duplicatePage } from "~/drive/lib/page-copy.server";
@@ -19,7 +20,7 @@ import type { WorkspaceType } from "~/generated/prisma/client";
 
 const PostBodySchema = z.object({
   templatePageId: z.string().min(1),
-  targetWorkspaceType: z.enum(["Lab", "Project", "EducationOffering", "Member"]),
+  targetWorkspaceType: z.enum(["Lab", "Core", "Project", "EducationOffering", "Member"]),
   targetWorkspaceId: z.string().optional(),
   targetParentPageId: z.string().optional(),
   // Optional title override; if omitted the template title is used as-is.
@@ -67,11 +68,12 @@ export async function action({ request }: Route.ActionArgs) {
       workspaceTypeOverride: body.targetWorkspaceType as WorkspaceType,
       workspaceIdOverride: body.targetWorkspaceId ?? null,
       parentPageIdOverride: body.targetParentPageId ?? null,
+      request,
     });
     return withCors(request, Response.json({ id: result.id }));
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Something went wrong";
-    const status = message === "Permission denied" ? 403 : message === "Page not found" ? 404 : 500;
-    return withCors(request, Response.json({ error: message }, { status }));
+    if (isHttpError(err)) return withCors(request, Response.json({ error: err.message }, { status: err.status }));
+    console.error("[page-templates] create failed:", err);
+    return withCors(request, Response.json({ error: "Couldn't create the document" }, { status: 500 }));
   }
 }

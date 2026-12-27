@@ -8,7 +8,7 @@ vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/auth")>()),
   requireAuth: mockRequireAuth,
-  isNonMember: vi.fn().mockResolvedValue(false),
+  isLabMemberSession: vi.fn().mockResolvedValue(true),
 }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,

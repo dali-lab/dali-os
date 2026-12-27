@@ -75,7 +75,7 @@ describe("PostComments", () => {
 
   it("sets off mentions in a comment body", () => {
     render(ui());
-    expect(container.querySelector("span.text-os-accent")?.textContent).toBe("@ada");
+    expect(container.querySelector("span.text-os-accent-ink")?.textContent).toBe("@ada");
   });
 
   it("deletes only after a destructive confirm", async () => {

@@ -1,0 +1,290 @@
+import { formatDateShort } from "~/lib/display";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { Table } from "~/components/ui/Table";
+import { GraduationCap } from "lucide-react";
+import { FilterBar, choiceFilter } from "~/components/FilterBar";
+import { StatusCounts } from "~/components/StatusCounts";
+import type { StatusMeaning } from "~/lib/status-meaning";
+import { useMemo, useState } from "react";
+import { useRevalidator } from "react-router";
+import { Send, SlidersHorizontal } from "lucide-react";
+import { PageRowControls } from "~/components/os-page";
+import { useOsChrome } from "~/components/os-chrome";
+import { Checkbox } from "~/components/ui/Checkbox";
+import { Pill } from "~/components/ui/Pill";
+import { SortableTh } from "~/components/ui/SortableTh";
+import { useDialog } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
+import { useRowSelection } from "~/hooks/useRowSelection";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
+import { BarButton, BulkBarShell } from "~/projects/progress/list/bulk-bar-parts";
+import { AddAlumDialog } from "./outreach/AddAlumDialog";
+import { useOutreachOptional } from "./outreach/outreach-context";
+import { SendInvitesDialog } from "./SendInvitesDialog";
+import { RosterDisplay } from "./RosterDisplay";
+import { ROSTER_STAGES, ROSTER_STAGE_LABELS, rosterNoMatchTitle, stageCounts, type RosterStage } from "~/alumni/lib/roster-stage";
+import {
+  DEFAULT_ROSTER_SORT,
+  ROSTER_COLUMNS,
+  ROSTER_COLUMN_LABELS,
+  classYearOptions,
+  copyableEmails,
+  filterRosterRows,
+  nextRosterSort,
+  parseClassYear,
+  parseRosterStage,
+  planSelection,
+  sortRosterRows,
+  type RosterColumn,
+  type RosterRow,
+  type RosterSort,
+} from "~/alumni/lib/roster-rows";
+import { plural, postRosterAction, type NewLinksResponse } from "~/alumni/lib/roster-client";
+
+const STAGE_DOTS: Record<RosterStage, StatusMeaning> = {
+  notInvited: "unset",
+  invited: "queued",
+  linkExpired: "waiting",
+  signedIn: "active",
+  onboarded: "done",
+};
+
+
+
+function inviteCell(r: RosterRow, fmt: (iso: string) => string): string {
+  if (!r.inviteSentAt) return "Not sent";
+  const when = r.inviteUsedAt ? `Used ${fmt(r.inviteUsedAt)}` : r.stage === "linkExpired" && r.inviteExpiresAt ? `Expired ${fmt(r.inviteExpiresAt)}` : `Sent ${fmt(r.inviteSentAt)}`;
+  return r.batch ? `${r.batch} · ${when}` : when;
+}
+
+export function RosterTab({ rows }: { rows: RosterRow[] }) {
+  const timeZone = useUserTimeZone();
+  const fmt = (iso: string) => formatDateShort(iso, timeZone);
+  const os = useOsChrome();
+  const toast = useToast();
+  const dialog = useDialog();
+  const revalidator = useRevalidator();
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 200 });
+  const [stageParam, setStageParam] = useSearchParamState("stage");
+  const [yearParam, setYearParam] = useSearchParamState("year");
+  const [sort, setSort] = useState<RosterSort>(DEFAULT_ROSTER_SORT);
+  const [columns, setColumns] = useState<Record<RosterColumn, boolean>>({ stage: true, contact: true, invite: true, lastSignIn: true });
+  const [inviting, setInviting] = useState<string[] | null>(null);
+  const outreach = useOutreachOptional();
+  const [adding, setAdding] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const stage = parseRosterStage(stageParam);
+  const classYear = parseClassYear(yearParam);
+  const counts = useMemo(
+    () => stageCounts(filterRosterRows(rows, { stage: null, classYear, query }).map((r) => r.stage)),
+    [rows, classYear, query],
+  );
+  const years = useMemo(() => classYearOptions(rows), [rows]);
+  const shown = useMemo(
+    () => sortRosterRows(filterRosterRows(rows, { stage, classYear, query }), sort),
+    [rows, stage, classYear, query, sort],
+  );
+  const shownIds = useMemo(() => shown.map((r) => r.id), [shown]);
+  const { selected, allSelected, someSelected, clear, toggleAll, onRowChange } = useRowSelection(shownIds);
+  const selectedRows = useMemo(() => shown.filter((r) => selected.has(r.id)), [shown, selected]);
+  const plan = useMemo(() => planSelection(selectedRows), [selectedRows]);
+  const shownPlan = useMemo(() => planSelection(shown), [shown]);
+  const visibleColumns = ROSTER_COLUMNS.filter((c) => columns[c]);
+  const refresh = () => revalidator.revalidate();
+
+  async function sendNewLinks() {
+    setBusy(true);
+    try {
+      const res = await postRosterAction<NewLinksResponse>({ intent: "newLinks", userIds: plan.newLink });
+      const held = res.cooldown + res.notEligible;
+      toast.success(`Sent ${plural(res.queued, "new link", "new links")}.${held > 0 ? ` ${held} skipped.` : ""}`);
+      clear();
+      refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not send the links.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setBatch() {
+    const batch = await dialog.prompt({
+      title: "Set batch",
+      description: "Renames the batch on the latest invite of each selected alum who has one.",
+      label: "Batch name",
+      confirmLabel: "Set batch",
+      validate: (v) => (v.trim() && v.trim().length <= 80 ? null : "Enter a name up to 80 characters"),
+    });
+    if (batch === null) return;
+    setBusy(true);
+    try {
+      const res = await postRosterAction<{ updated: number }>({ intent: "setBatch", userIds: selectedRows.map((r) => r.id), batch: batch.trim() });
+      toast.success(`Updated ${plural(res.updated, "invite", "invites")}.`);
+      clear();
+      refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not set the batch.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyEmails() {
+    const emails = copyableEmails(selectedRows);
+    try {
+      await navigator.clipboard.writeText(emails.join(", "));
+      toast.success(`Copied ${plural(emails.length, "address", "addresses")}.`);
+    } catch {
+      toast.error("Could not copy the addresses.");
+    }
+  }
+
+  const controls = [
+    {
+      kind: "custom" as const,
+      key: "display",
+      label: "Display",
+      icon: SlidersHorizontal,
+      render: () => <RosterDisplay columns={columns} onChange={setColumns} />,
+    },
+    {
+      key: "send",
+      label: "Send invites",
+      icon: Send,
+      primary: true,
+      disabled: shownPlan.invite.length === 0,
+      onClick: () => setInviting(shownPlan.invite),
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageRowControls controls={controls} />
+
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search alumni" }}
+        columns={[
+          choiceFilter({
+            key: "year",
+            label: "Class year",
+            icon: GraduationCap,
+            value: classYear === null ? null : String(classYear),
+            options: years.map((y) => ({ value: String(y), label: String(y) })),
+            onChange: (next) => setYearParam(next ?? ""),
+          }),
+        ]}
+      />
+
+      <StatusCounts<RosterStage>
+        label="Stage"
+        bar
+        counts={ROSTER_STAGES.map((s) => ({ value: s, label: ROSTER_STAGE_LABELS[s], dot: STAGE_DOTS[s], count: counts[s] }))}
+        value={stage}
+        onChange={(next) => setStageParam(next ?? "")}
+      />
+
+      <Table minWidth={720}>
+          <thead>
+            <tr>
+              <th data-check className="w-10">
+                <Checkbox
+                  tone="os"
+                  aria-label="Select all alumni"
+                  checked={allSelected}
+                  indeterminate={someSelected}
+                  disabled={shown.length === 0}
+                  onChange={toggleAll}
+                />
+              </th>
+              <SortableTh label="Name" sortKey="name" sort={sort} onSort={(k) => setSort((c) => nextRosterSort(c, k))} />
+              {visibleColumns.map((c) => (
+                <SortableTh key={c} label={ROSTER_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={(k) => setSort((cur) => nextRosterSort(cur, k))} />
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.length === 0 && (
+              <tr>
+                <td colSpan={visibleColumns.length + 2}>
+                  <NoResults
+                    title={rosterNoMatchTitle(stage, query)}
+                    onClear={() => {
+                      setQuery("");
+                      setStageParam("");
+                      setYearParam("");
+                    }}
+                  />
+                </td>
+              </tr>
+            )}
+            {shown.map((r) => (
+              <tr key={r.id} data-selected={selected.has(r.id) || undefined}>
+                <td data-check className="w-10">
+                  <Checkbox
+                    tone="os"
+                    aria-label={`Select ${r.name}`}
+                    checked={selected.has(r.id)}
+                    onChange={onRowChange(r.id)}
+                  />
+                </td>
+                <td>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span data-testid="roster-name" className="font-medium text-foreground">{r.name}</span>
+                    {r.classYear && <span className="text-xs text-muted-foreground">{r.classYear}</span>}
+                    {r.dartmouthOnly && <Pill>Dartmouth address only</Pill>}
+                  </div>
+                </td>
+                {columns.stage && (
+                  <td>
+                    <Pill dot={STAGE_DOTS[r.stage]}>{ROSTER_STAGE_LABELS[r.stage]}</Pill>
+                  </td>
+                )}
+                {columns.contact && <td className="text-muted-foreground">{r.contactEmail ?? "No address"}</td>}
+                {columns.invite && <td className="whitespace-nowrap text-muted-foreground">{inviteCell(r, fmt)}</td>}
+                {columns.lastSignIn && (
+                  <td className="whitespace-nowrap text-muted-foreground">{r.lastActiveAt ? fmt(r.lastActiveAt) : "Never"}</td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+
+      {selectedRows.length > 0 && (
+        <BulkBarShell count={selectedRows.length} busy={busy} ariaLabel="Edit selected alumni" testId="roster-bulk-bar" onClear={clear}>
+          {plan.invite.length > 0 && <BarButton onClick={() => setInviting(plan.invite)}>Send invite</BarButton>}
+          {plan.newLink.length > 0 && <BarButton onClick={sendNewLinks}>Send new link</BarButton>}
+          <BarButton onClick={setBatch}>Set batch</BarButton>
+          <BarButton onClick={copyEmails}>Copy emails</BarButton>
+          {outreach && <BarButton onClick={() => setAdding(selectedRows.map((r) => r.id))}>Add to an initiative</BarButton>}
+          {plan.skipped > 0 && (
+            <span className="px-2 text-xs text-muted-foreground">{plural(plan.skipped, "row", "rows")} not eligible for a send</span>
+          )}
+        </BulkBarShell>
+      )}
+
+      {adding && outreach && (
+        <AddAlumDialog
+          seed={{}}
+          fixedAlumIds={adding}
+          ownerOptions={outreach.owners}
+          currentUserId={outreach.currentUserId}
+          onClose={() => setAdding(null)}
+          onDone={clear}
+        />
+      )}
+
+      {inviting && (
+        <SendInvitesDialog
+          userIds={inviting}
+          onClose={() => setInviting(null)}
+          onDone={() => {
+            clear();
+            refresh();
+          }}
+        />
+      )}
+    </div>
+  );
+}

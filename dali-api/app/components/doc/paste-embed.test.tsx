@@ -5,7 +5,7 @@ import { locales as multiColumnLocales } from "@blocknote/xl-multi-column";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EDITOR_PRESETS, type EditorPresetName } from "./features";
+import { EDITOR_PRESETS, type Features } from "./features";
 import { applyPasteEmbed, docPasteHandler, offerIsCurrent, PASTE_OFFER_EVENT, type PasteOffer } from "./paste-embed";
 import { PasteAsMenu } from "./PasteAsMenu";
 import { buildSchema, type DocEditorInstance } from "./schema/build";
@@ -15,9 +15,9 @@ import { buildSchema, type DocEditorInstance } from "./schema/build";
 const URL_ = "https://youtu.be/OY8fr2E96lg";
 const text = (value: string) => ({ type: "text", text: value, styles: {} });
 
-function editorWith(content: unknown[], preset: EditorPresetName = "resource") {
+function editorWith(content: unknown[], features: Features = EDITOR_PRESETS.resource) {
   const editor = BlockNoteEditor.create({
-    schema: buildSchema(EDITOR_PRESETS[preset]),
+    schema: buildSchema(features),
     dictionary: { ...en, multi_column: multiColumnLocales.en },
     initialContent: content,
   } as never) as unknown as DocEditorInstance;
@@ -95,7 +95,7 @@ describe("docPasteHandler", () => {
   });
 
   it("makes no offer on a surface without video blocks", () => {
-    expect(pasteAtEnd(editorWith([paragraph()], "notes")).offers).toEqual([]);
+    expect(pasteAtEnd(editorWith([paragraph()], EDITOR_PRESETS.notes)).offers).toEqual([]);
   });
 });
 
@@ -149,8 +149,8 @@ describe("applyPasteEmbed", () => {
 });
 
 describe("PasteAsMenu", () => {
-  async function opened(preset: EditorPresetName = "resource") {
-    const editor = editorWith([paragraph()], preset);
+  async function opened(features: Features = EDITOR_PRESETS.resource) {
+    const editor = editorWith([paragraph()], features);
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -179,7 +179,7 @@ describe("PasteAsMenu", () => {
   });
 
   it("drops Bookmark on a surface without bookmarks", async () => {
-    await opened("guide");
+    await opened({ files: true });
     expect(rows()).toEqual(["Embed video", "URL"]);
   });
 

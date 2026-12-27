@@ -12,7 +12,7 @@ test('Every Drive item has the same top bar', async ({ page, stage, loginAs }) =
   await page.waitForTimeout(600);
 
   await stage.click(bar);
-  await expect(page.getByRole('menuitem', { name: 'Form settings' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Settings', exact: true })).toBeVisible();
   await page.waitForTimeout(1500);
   await page.keyboard.press('Escape');
 

@@ -5,10 +5,15 @@ vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn() };
 });
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/groups.server", () => ({ ensureProjectGroup: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
+import { emit } from "~/lib/events/emit.server";
 import { ensureProjectGroup } from "~/lib/groups.server";
 import {
   runCreateProject,
@@ -17,6 +22,7 @@ import {
 } from "~/mcp/tools/create-project";
 
 const mockPrisma = prisma as unknown as {
+  $transaction: ReturnType<typeof vi.fn>;
   project: { create: ReturnType<typeof vi.fn> };
   term: { findMany: ReturnType<typeof vi.fn> };
   domain: { findMany: ReturnType<typeof vi.fn> };
@@ -26,7 +32,8 @@ const mockPrisma = prisma as unknown as {
 beforeEach(() => {
   vi.clearAllMocks();
   (isCore as ReturnType<typeof vi.fn>).mockResolvedValue(true);
-  mockPrisma.project.create.mockResolvedValue({ id: "p1", name: "Alpha" });
+  mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(mockPrisma));
+  mockPrisma.project.create.mockResolvedValue({ id: "p1", name: "Alpha", kind: "Standard", status: "Active" });
   mockPrisma.term.findMany.mockResolvedValue([{ id: "t1" }, { id: "t2" }]);
   mockPrisma.domain.findMany.mockResolvedValue([{ id: "d1" }, { id: "d2" }]);
   mockPrisma.partnerOrg.findUnique.mockResolvedValue({ id: "org1" });
@@ -47,6 +54,24 @@ describe("create_project", () => {
       CreateProjectError,
     );
     expect(mockPrisma.project.create).not.toHaveBeenCalled();
+  });
+
+  it("emits project.created in the create transaction, attributed to the caller", async () => {
+    await runCreateProject("u1", { name: "Alpha" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "project.created",
+      entityId: "p1",
+      actor: { kind: "member", userId: "u1" },
+      data: { kind: "Standard", status: "Active" },
+      request: undefined,
+    });
+  });
+
+  it("emits nothing and creates no group when the insert throws", async () => {
+    mockPrisma.project.create.mockRejectedValueOnce(new Error("db down"));
+    await expect(runCreateProject("u1", { name: "Alpha" })).rejects.toThrow("db down");
+    expect(emit).not.toHaveBeenCalled();
+    expect(ensureProjectGroup).not.toHaveBeenCalled();
   });
 
   it("creates a minimal project and its group", async () => {

@@ -1,8 +1,10 @@
-import { Modal } from "~/components/Modal";
+import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { QuestionList } from "~/hiring/components/ApplicationAnswers";
-import { getDomainColor, getPickedQuestions, visibleGeneralParts, type DomainShape } from "~/hiring/lib/apply-sections";
+import { getDomainColor, getPickedQuestions, visibleGeneralParts, type DomainLock, type DomainShape } from "~/hiring/lib/apply-sections";
+import { returnsLine } from "~/hiring/lib/apply-check";
+import { joinNames } from "~/hiring/lib/tracker-stage";
 import { termCodeLabel } from "~/lib/display";
 import type { Question } from "~/types";
 
@@ -13,12 +15,14 @@ export type ApplyReviewModalProps = {
   onClose: () => void;
   onConfirm: () => void;
   submitting: boolean;
+  /** Domains that stay behind because they are not finished. */
+  leftOut?: string[];
   isAlreadySubmitted: boolean;
   startTermOptions: { id: string; code: string }[];
   startTermId: string | null;
   selectedDomainIds: string[];
   domains: DomainShape[];
-  closedDomainIds: Set<string>;
+  lockedDomains: Record<string, DomainLock>;
   formQuestions: Question[];
   answers: Record<string, string>;
   domainAnswers: Record<string, Record<string, string>>;
@@ -33,12 +37,13 @@ export function ApplyReviewModal({
   onClose,
   onConfirm,
   submitting,
+  leftOut = [],
   isAlreadySubmitted,
   startTermOptions,
   startTermId,
-  selectedDomainIds,
+  selectedDomainIds: allSelectedDomainIds,
   domains,
-  closedDomainIds,
+  lockedDomains,
   formQuestions,
   answers,
   domainAnswers,
@@ -47,30 +52,35 @@ export function ApplyReviewModal({
   continuedInterest,
   continuedAnswers,
 }: ApplyReviewModalProps) {
+  const lockedAs = (...locks: DomainLock[]) => allSelectedDomainIds.filter(id => locks.includes(lockedDomains[id]));
+  const namesOf = (ids: string[]) =>
+    ids.map(id => domains.find(d => d.id === id)?.name).filter((name): name is string => !!name);
+  const selectedDomainIds = allSelectedDomainIds.filter(
+    id => !lockedDomains[id] || ["inReview", "returning"].includes(lockedDomains[id]),
+  );
+  const returningNames = namesOf(lockedAs("returning"));
+  const unsentNames = namesOf(lockedAs("unsent"));
   return (
     <Modal
       open={open}
       onClose={onClose}
       labelledBy="review-modal-title"
       disableEscape={submitting}
-      containerClassName={modalCardClass("max-w-2xl")}
+      containerClassName={modalCardClass("large")}
     >
-      <h3 id="review-modal-title" className="font-heading text-base font-bold text-foreground mb-1">
-        {isAlreadySubmitted ? "Review your changes" : "Review your application"}
-      </h3>
-      <p className="text-sm text-muted-foreground mb-5">
-        Take one last look at your answers before {isAlreadySubmitted ? "updating" : "submitting"}. You can still go back to edit.
-      </p>
+      <ModalHeader
+        titleId="review-modal-title"
+        title={isAlreadySubmitted ? "Review your changes" : "Review your application"}
+        subtitle={`Read your answers once more before you ${isAlreadySubmitted ? "send the changes" : "submit"}. You can still go back and edit.`}
+        onClose={onClose}
+      />
 
       <div className="space-y-5">
-        {/* Start term is a first-class field, not an answer, so it is not
-            in any QuestionList below. validateForReview guarantees one is
-            picked whenever the cycle offers a choice. */}
         {startTermOptions.length > 0 && (
-          <div className="rounded-os-card bg-os-card px-5 py-4">
-            <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+          <div className="rounded-os-card bg-card px-5 py-4 border border-border">
+            <h3 className="text-sm font-semibold text-foreground mb-1">
               Start term
-            </h4>
+            </h3>
             <p className="text-sm text-foreground">
               {(() => {
                 const picked = startTermOptions.find(t => t.id === startTermId);
@@ -80,23 +90,26 @@ export function ApplyReviewModal({
           </div>
         )}
 
-        {/* The per-domain cards below only appear for domains with
-            questions, so list the picks themselves here. */}
-        <div className="rounded-os-card bg-os-card px-5 py-4">
-          <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+        <div className="rounded-os-card bg-card px-5 py-4 border border-border">
+          <h3 className="text-sm font-semibold text-foreground mb-1">
             Domains
-          </h4>
+          </h3>
           <p className="text-sm text-foreground">
             {selectedDomainIds
               .map(id => domains.find(d => d.id === id)?.name)
               .filter(Boolean)
               .join(", ") || "None selected"}
           </p>
+          {leftOut.length > 0 && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              {joinNames(leftOut)} {leftOut.length === 1 ? "isn't finished, so it stays" : "aren't finished, so they stay"} a draft.
+            </p>
+          )}
           {(() => {
-            const closedSelected = selectedDomainIds.filter(id => closedDomainIds.has(id));
+            const closedSelected = lockedAs("inReview");
             if (closedSelected.length === 0) return null;
             const openNames = selectedDomainIds
-              .filter(id => !closedDomainIds.has(id))
+              .filter(id => !lockedDomains[id])
               .map(id => domains.find(d => d.id === id)?.name)
               .filter(Boolean);
             const closedNames = closedSelected
@@ -109,16 +122,23 @@ export function ApplyReviewModal({
               </p>
             );
           })()}
+          {returningNames.length > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">{returnsLine(returningNames)}</p>
+          )}
+          {unsentNames.length > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {joinNames(unsentNames)} closed before you submitted {unsentNames.length === 1 ? "it, so it" : "them, so they"} won't be reviewed.
+            </p>
+          )}
         </div>
 
         {(() => {
           const { before: beforeQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
           return beforeQuestions.length > 0 ? (
-            <div className="rounded-os-card bg-os-card px-5 py-4">
-              <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider mb-4">
-                General Questions
-              </h4>
-              {/* Apply page only has S3 keys, not presigned URLs — show filenames only */}
+            <div className="rounded-os-card bg-card px-5 py-4 border border-border">
+              <h3 className="text-sm font-semibold text-foreground mb-4">
+                General
+              </h3>
               <QuestionList questions={beforeQuestions} answers={answers} presigned={false} />
             </div>
           ) : null;
@@ -135,10 +155,11 @@ export function ApplyReviewModal({
           const pickedName = domain.challenges.find(c => c.challengeVersionId === pickedCvId)?.challengeName;
           const color = getDomainColor(domainIndex);
           return (
-            <div key={domainId} className={`rounded-os-card ${color.cardBg} px-5 py-4`}>
-              <h4 className={`font-heading text-xs font-bold uppercase tracking-wider mb-1 ${color.text}`}>
+            <div key={domainId} className="rounded-os-card border border-border px-5 py-4">
+              <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-foreground">
+                <span aria-hidden className={`size-2 shrink-0 rounded-full ${color.bg}`} />
                 {domain.name}
-              </h4>
+              </h3>
               {pickedName && domain.challenges.length > 1 && (
                 <p className="text-xs text-muted-foreground mb-3">Challenge: {pickedName}</p>
               )}
@@ -151,8 +172,8 @@ export function ApplyReviewModal({
               )}
               {continuedQuestions.length > 0 && (
                 <div className={pickedQuestions.length > 0 ? "mt-5 border-t border-border pt-4" : undefined}>
-                  <p className="text-xs font-bold text-foreground uppercase tracking-wider mb-3">
-                    Continued Interest
+                  <p className="text-xs font-semibold text-foreground mb-3">
+                    Continued interest
                   </p>
                   <QuestionList
                     questions={continuedQuestions}
@@ -168,34 +189,21 @@ export function ApplyReviewModal({
         {(() => {
           const { after: afterQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
           return afterQuestions.length > 0 ? (
-            <div className="rounded-os-card bg-os-card px-5 py-4">
-              <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider mb-4">
-                Anything Else
-              </h4>
+            <div className="rounded-os-card bg-card px-5 py-4 border border-border">
+              <h3 className="text-sm font-semibold text-foreground mb-4">
+                Anything else
+              </h3>
               <QuestionList questions={afterQuestions} answers={answers} presigned={false} />
             </div>
           ) : null;
         })()}
       </div>
 
-      <div className="flex gap-3 justify-end pt-5 mt-5 border-t border-border">
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={submitting}
-          className={buttonClasses("secondary")}
-        >
-          Go Back and Edit
-        </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          disabled={submitting}
-          className={buttonClasses("primary")}
-        >
-          {submitting ? "Submitting..." : "Confirm Submission"}
-        </button>
-      </div>
+      <ModalFooter keepsWork cancelLabel="Go back and edit" onCancel={onClose} cancelDisabled={submitting}>
+        <Button type="button" onClick={onConfirm} pending={submitting}>
+          Confirm submission
+        </Button>
+      </ModalFooter>
     </Modal>
   );
 }

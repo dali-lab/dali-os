@@ -4,18 +4,19 @@ summary: Decide which partner projects continue next term, see how many team spo
 audience: [core, admin]
 paths: [/core/partners/renewals, /core/partners/planning, /core/partners/reports, /core/partners/referrals, /core/partners/referrals/:id]
 keywords: [renewal, maintenance, maintaining, hosting, return, returning project, reopen, continue, not continuing, planning, capacity, headcount, spots, reports, funnel, fees, referral, bounty, PI, principal investigator]
+questions: ["How do I decide which partner projects continue next term?","How do I see how many team spots partners are asking for?","Where do I read the pipeline reports?"]
 ---
 
 These pages sit next to the partner board in Core. Open [Partners](/core/partners) and use the tabs across the top: **Applications**, **Renewals**, **Planning**, **Directory**, **Referrals** and **Reports**. Only Core can see them.
 
 ## Renewals
 
-[Renewals](/core/partners/renewals) is a board of existing projects with a partner, for deciding who continues in the next term. Pick a term at the top. The board shows the decision for the term after it. If there is no later term yet, it says renewals cannot be decided.
+[Renewals](/core/partners/renewals) is a board of existing projects with a partner, for deciding who continues in the next term. Pick a term at the top. The board shows the decision for the term after it. **Filter** narrows it to one PI, or to projects with none. If there is no later term yet, it says renewals cannot be decided.
 
 Cards sit in four columns: **Undecided**, **Continuing**, **Maintaining** and **Not continuing**.
 
 - **Maintaining** is for projects that don't continue as term work but go onto DALI's recurring maintenance plan. Click **Maintain** on a card, or drag it there, then pick the plan: **Hosting**, **Mild** or **Medium**. The fee fills in from that plan's price and you can change it. The plan starts the next term and lasts until you move the card to another column, so these projects stay in Maintaining whichever term you pick. Moving a card out of Maintaining ends its plan.
-- Set each plan's price per term in **Partner settings** (the gear on the Applications board), under **Maintenance prices**.
+- Set each plan's price per term in [Partners settings](/core/partners/settings), the gear at the right end of the tab row, under **Maintenance prices**.
 - Maintained projects don't count toward spots on Planning. Their tier also shows on the project page and on the partner's page in the Directory.
 
 - Click **Continue** or **Not continuing** on a card to record the decision.
@@ -33,7 +34,7 @@ A principal investigator (PI) is the Core member responsible for a partner proje
 
 ## Planning
 
-[Planning](/core/partners/planning) shows how many team spots partner work will need in a term. Use the term picker to change term. It opens grouped by **Project**, with each project and application on its own. Group by **Domain** to see the spots wanted in each domain next to the number of members who said they intend to work, and the gap between them. The domain view needs an intent to work form bound to the term, and it says so when one isn't set up. It reads each member's latest answer to that form, the same answers the Intent to Work page shows, and counts someone in every role they hold. The **Total** counts once per role, with the number of distinct people next to it. By default only decided work counts: continuing renewals and accepted applications. **Include potential** also counts undecided renewals and applications still in New, Interview or Deciding. **Include backlog** adds backlog applications that target the term. Projects on a maintenance plan are listed under **Maintaining** at the bottom of the Project view and are not counted.
+[Planning](/core/partners/planning) shows how many team spots partner work will need in a term. Use the term picker to change term. It opens grouped by **Project**, with each project and application on its own. Group by **Domain** to see the spots wanted in each domain next to the number of members who said they intend to work, and the gap between them. The domain view needs an intent to work form bound to the term, and it says so when one isn't set up. It reads each member's latest answer to that form, the same answers the Intent to Work page shows, and counts someone in every role they hold. The **Total** counts once per role, with the number of distinct people next to it. By default only decided work counts: continuing renewals and accepted applications. Choose **Filter**, then **Also include**, to count more: **Potential** adds undecided renewals and applications still in New, Interview or Deciding, and **Backlog** adds backlog applications that target the term. Projects on a maintenance plan are listed under **Maintaining** at the bottom of the Project view and are not counted.
 
 Click a project to open it without leaving the page. You can edit its description, and for each upcoming term set the PI and the spots it needs in each domain. Add a domain with **+ Domain**, use the minus and plus buttons to change how many spots, then click **Save** for that term. Mentor and other higher-level spots a project already has stay as they are; new spots are added as learner spots, and spots you remove come off the learner spots first.
 
@@ -62,4 +63,4 @@ A project can have one open return at a time.
 
 ## Referrals
 
-[Referrals](/core/partners/referrals) lists the leads members submitted through the Refer a partner page. Search by partner, email or referrer. Open one to see everything the referrer wrote, add **Core notes**, and click **Mark as reached out** so the team can see what is still untouched. Nothing links a referral to an application automatically. See [Refer a partner](/help/articles/refer-a-partner) for what members see.
+[Referrals](/core/partners/referrals) lists the leads members submitted through the Refer a partner page. Search by partner, email or referrer, or use **Filter** to pick a status. Open one to see everything the referrer wrote, add **Core notes**, and click **Mark as reached out** so the team can see what is still untouched. Nothing links a referral to an application automatically. See [Refer a partner](/help/articles/refer-a-partner) for what members see.

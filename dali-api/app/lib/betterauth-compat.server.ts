@@ -5,6 +5,8 @@
 // from auto-classification of email domains.
 
 import { auth } from "~/lib/betterauth.server";
+import { cachedForRequest } from "~/lib/request-cache";
+import { holdRefreshedSessionCookies } from "~/lib/session-cookie-refresh.server";
 
 import type { AuthType } from "~/lib/auth";
 
@@ -47,6 +49,7 @@ type BetterAuthSessionUser = {
   personalEmail?: string | null;
   firstName?: string | null;
   lastName?: string | null;
+  isService?: boolean | null;
 };
 
 // Map a BetterAuth session user to today's AuthUser shape. During the backfill
@@ -64,11 +67,32 @@ function toAuthUser(user: BetterAuthSessionUser): AuthUser {
   };
 }
 
+// A session issued to an OAuth client carries its grant. It is an MCP credential: only
+// authenticateMcpRequest accepts it, so its scopes are always enforced.
+export function isOAuthGrantSession(session: unknown): boolean {
+  const grantId = (session as { grantId?: unknown } | null | undefined)?.grantId;
+  return typeof grantId === "string" && grantId !== "";
+}
+
+async function getWebSession(headers: Headers) {
+  const session = await auth.api.getSession({ headers });
+  return session && !isOAuthGrantSession(session.session) ? session : null;
+}
+
+function getRequestSession(request: Request) {
+  return cachedForRequest(request, "betterAuthSession", async () => {
+    const { headers, response } = await auth.api.getSession({ headers: request.headers, returnHeaders: true });
+    if (!response || isOAuthGrantSession(response.session)) return null;
+    holdRefreshedSessionCookies(request, headers);
+    return response;
+  });
+}
+
 // Read a BetterAuth session for the incoming request and map it to AuthUser.
 // Returns null when there is no valid session.
 export async function getBetterAuthUser(request: Request): Promise<AuthUser | null> {
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) return null;
+  const session = await getRequestSession(request);
+  if (!session || (session.user as BetterAuthSessionUser).isService) return null;
   return toAuthUser(session.user as BetterAuthSessionUser);
 }
 
@@ -79,8 +103,8 @@ export async function getBetterAuthUser(request: Request): Promise<AuthUser | nu
 export async function resolveBetterAuthAuth(
   request: Request,
 ): Promise<{ user: AuthUser; sessionId: string; impersonatedBy?: string } | null> {
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) return null;
+  const session = await getRequestSession(request);
+  if (!session || (session.user as BetterAuthSessionUser).isService) return null;
   // The BetterAuth admin plugin stamps `impersonatedBy` (the acting admin's id)
   // on a "log in as" session; the generated session type doesn't expose it.
   const impersonatedBy = (
@@ -106,19 +130,20 @@ export async function resolveBetterAuthAuth(
 export async function getBetterAuthCollabToken(
   request: Request,
 ): Promise<string | null> {
-  const session = await auth.api.getSession({ headers: request.headers });
+  const session = await getRequestSession(request);
   return session?.session.token ?? null;
 }
 
-// Validate a BetterAuth bearer token presented over the collab WS handshake and
-// return the userId, or null when it is missing/invalid. Mirrors the MCP
-// provider's auth path (app/lib/mcp-auth.ts): the bearer() plugin converts the
-// Authorization header into the session cookie getSession reads.
+// Validate a BetterAuth bearer token presented over the collab WS handshake.
+// The bearer() plugin converts the Authorization header into the session
+// cookie getSession reads.
 export async function verifyBetterAuthBearerToken(
   token: string,
-): Promise<string | null> {
+): Promise<{ userId: string; impersonated: boolean } | null> {
   if (!token) return null;
   const headers = new Headers({ authorization: `Bearer ${token}` });
-  const session = await auth.api.getSession({ headers });
-  return session?.user.id ?? null;
+  const session = await getWebSession(headers);
+  if (!session) return null;
+  const impersonatedBy = (session.session as { impersonatedBy?: string | null }).impersonatedBy;
+  return { userId: session.user.id, impersonated: Boolean(impersonatedBy) };
 }

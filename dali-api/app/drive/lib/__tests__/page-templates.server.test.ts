@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({ prisma: { page: { findMany: vi.fn() } } }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isLabMember: vi.fn(), isProjectMember: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { isCore, isLabMember, isProjectMember } from "~/lib/roles";
 import { listPageTemplates } from "../page-templates.server";
 
 const findMany = (prisma as unknown as { page: { findMany: ReturnType<typeof vi.fn> } }).page.findMany;
@@ -12,7 +12,7 @@ const findMany = (prisma as unknown as { page: { findMany: ReturnType<typeof vi.
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(isCore).mockResolvedValue(false);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  vi.mocked(isLabMember).mockResolvedValue(true);
   vi.mocked(isProjectMember).mockResolvedValue(false);
   findMany.mockResolvedValue([{ id: "t1", title: "Weekly 1:1", iconEmoji: null }]);
 });
@@ -59,7 +59,7 @@ describe("listPageTemplates — shared scopes", () => {
   });
 
   it("returns nothing in the Lab for a non-member", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     expect(await listPageTemplates("u1", "Lab", null)).toEqual([]);
     expect(findMany).not.toHaveBeenCalled();
   });
@@ -89,5 +89,18 @@ describe("listPageTemplates — shared scopes", () => {
   it("never lists archived or non-FreeForm pages", async () => {
     await listPageTemplates("u1", "Lab", null);
     expect(queriedWhere()).toMatchObject({ archivedAt: null, kind: "FreeForm" });
+  });
+});
+
+describe("listPageTemplates - Core scope", () => {
+  it("lists Core templates for Core", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    await listPageTemplates("core-1", "Core", null);
+    expect(queriedWhere()).toMatchObject({ workspaceType: "Core", workspaceId: null, isTemplate: true });
+  });
+
+  it("returns nothing for a lab member who is not Core", async () => {
+    expect(await listPageTemplates("u1", "Core", null)).toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
   });
 });

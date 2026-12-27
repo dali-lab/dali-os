@@ -1,41 +1,34 @@
-import { useEffect, useState } from "react";
-import { Link, useRevalidator } from "react-router";
-import { CalendarPlus, ChevronDown, ChevronRight, Download, Eye, Folder, X } from "lucide-react";
-import { termCodeLabel } from "~/lib/display";
+import { PageTitle } from "~/components/PageTitle";
+import { useEffect, useRef, useState } from "react";
+import { useOsChrome } from "~/components/os-chrome";
+import { Link, useFetcher, useRevalidator } from "react-router";
+import { CalendarPlus, ChevronDown, ChevronRight, Download, ExternalLink, Eye, Folder } from "lucide-react";
+import { termCodeLabel, formatDateShort } from "~/lib/display";
 import { formatBytes } from "~/lib/upload-client";
-import { categorize } from "~/lib/file-type";
+import { FilePreview } from "~/components/FilePreview";
 import { Avatar } from "~/components/ui/Avatar";
 import { Markdown } from "~/components/Markdown";
-import { Modal } from "~/components/Modal";
-import { PartnerBackLink } from "~/partners/components/PartnerBackLink";
+import { Modal, ModalHeader } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
+import { cn } from "~/lib/cn";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { PartnerPeopleCard } from "~/partners/components/PartnerPeopleCard";
+import { PartnerSurveyForm } from "~/partners/components/PartnerSurveyForm";
 import { RequestMeetingModal } from "~/partners/components/RequestMeetingModal";
 import { PartnerMeetingsSection } from "~/partners/components/PartnerMeetingsSection";
-import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
 import { ProjectIcon } from "~/components/ProjectIcon";
-import { EpicsTimeline } from "~/projects/components/EpicsTimeline";
-import { EpicDetail } from "~/projects/components/EpicSprintManager";
+import { PartnerRoadmap } from "~/projects/progress/timeline/PartnerRoadmap";
+import { PartnerEpicModal } from "~/partners/components/PartnerEpicModal";
 import type {
   PartnerDriveDoc,
   PartnerDriveFile,
   PartnerDriveFolder,
   PartnerProjectViewData,
+  PartnerWrapUp,
 } from "~/partners/lib/partner-project-view.server";
 
 const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-
-// Above this many terms, a long-running project would spell out a wall of term
-// names in the header line. Terms arrive sorted, so collapse to the span and a
-// count instead of listing every one.
-const PARTNER_TERMS_THRESHOLD = 8;
-
-function partnerTermsLabel(terms: string[]): string | null {
-  if (terms.length === 0) return null;
-  if (terms.length <= PARTNER_TERMS_THRESHOLD) {
-    return `Terms: ${terms.map(termCodeLabel).join(", ")}`;
-  }
-  return `Terms: ${termCodeLabel(terms[0])} to ${termCodeLabel(terms[terms.length - 1])} (${terms.length} terms)`;
-}
+  formatDateShort(iso);
 
 // One shared document. Indented when it sits inside a folder, so the tree
 // reads the same way the project hub's Drive does.
@@ -90,7 +83,7 @@ function DriveFileRow({
           : "cursor-not-allowed opacity-60"
       }`}
     >
-      <Eye className="h-4 w-4 flex-shrink-0 text-accent-teal" />
+      <Eye className="size-icon flex-shrink-0 text-os-accent-ink" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium text-foreground">
           {file.title}
@@ -132,11 +125,11 @@ function DriveFolderRow({
         className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm transition hover:bg-muted/20"
       >
         {open ? (
-          <ChevronDown className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
+          <ChevronDown className="size-icon-sm flex-shrink-0 text-muted-foreground" />
         ) : (
-          <ChevronRight className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
+          <ChevronRight className="size-icon-sm flex-shrink-0 text-muted-foreground" />
         )}
-        <Folder className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+        <Folder className="size-icon flex-shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate font-medium text-foreground">
           {folder.title}
         </span>
@@ -199,7 +192,7 @@ function SectionNav({
 }) {
   return (
     <nav className="hidden lg:block lg:w-44 lg:flex-shrink-0 lg:sticky lg:top-20 lg:self-start">
-      <p className="mb-2 px-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <p className="mb-2 px-3 text-xs font-semibold text-muted-foreground">
         On this page
       </p>
       <ul className="flex flex-col gap-0.5">
@@ -214,7 +207,7 @@ function SectionNav({
               }
               className={`w-full rounded-lg px-3 py-1.5 text-left text-sm transition ${
                 active === s.id
-                  ? "bg-os-accent/15 font-medium text-os-accent"
+                  ? "bg-os-accent-ink/15 font-medium text-os-accent-ink"
                   : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
               }`}
             >
@@ -231,36 +224,38 @@ function SectionNav({
 // partner portal (partner.projects.$id.tsx) and the in-app preview any
 // signed-in member can open from the project page
 // (projects.$id.partner-view.tsx) — same content, different chrome around it
-// via `backLink`, and pageHref for shared-document links. `backLink` is
-// optional: the in-app preview instead swaps the project page's "Partner
-// view" header button for an "Internal view" one (see that route's
-// `handle.headerAction`), so it has no back link of its own here.
+// via pageHref for shared-document links.
 export function PartnerProjectHubView({
   data,
-  backLink,
   pageHref,
   requestMeetingScope,
 }: {
   data: PartnerProjectViewData;
-  backLink?: { to: string; label: string };
   pageHref: (pageId: string) => string;
   /** Present only for the real partner portal (not the in-app member
    *  preview) — scopes the "Request a meeting" button + modal to this
    *  project's team. */
   requestMeetingScope?: { projectId: string };
 }) {
+  const chrome = useOsChrome();
   const {
     project,
-    partnerSince,
     currentTermCode,
     team,
     timelineEpics,
     timelineTerms,
-    editableEpics,
+    progress,
+    epicDetails,
     drive,
     meetings,
     pendingMeetingRequests,
     declinedMeetingRequests,
+    contextLine,
+    deploymentUrl,
+    managers,
+    daliContact,
+    wrappedUp,
+    wrapUp,
   } = data;
   const revalidator = useRevalidator();
   const [requestingMeeting, setRequestingMeeting] = useState(false);
@@ -269,7 +264,7 @@ export function PartnerProjectHubView({
   // bar opens its epic, same as the hub — the story's detail lives inside that
   // modal, so there is no second dialog to route to.
   const [openEpicId, setOpenEpicId] = useState<string | null>(null);
-  const openEpic = editableEpics.find((e) => e.id === openEpicId) ?? null;
+  const openEpic = epicDetails.find((e) => e.id === openEpicId) ?? null;
 
   // Shared-file inline preview (mirrors the internal file view): clicking a
   // file opens it in a modal — image/PDF inline, everything else a download.
@@ -281,64 +276,55 @@ export function PartnerProjectHubView({
     drive.files.length === 0;
 
   const hasMeetingsContent =
-    meetings.length > 0 || pendingMeetingRequests.length > 0 || declinedMeetingRequests.length > 0;
+    meetings.upcoming.length > 0 ||
+    meetings.past.length > 0 ||
+    pendingMeetingRequests.length > 0 ||
+    declinedMeetingRequests.length > 0;
+  const showMeetings = hasMeetingsContent || requestMeetingScope != null;
 
   // Section anchors for the side nav — only the ones actually rendered.
   const sections: NavSection[] = [
     { id: "roadmap", label: "Roadmap" },
     { id: "drive", label: "Drive" },
     ...(team.length > 0 ? [{ id: "team", label: "Team" }] : []),
-    ...(hasMeetingsContent ? [{ id: "meetings", label: "Meetings" }] : []),
+    ...(showMeetings ? [{ id: "meetings", label: "Meetings" }] : []),
   ];
   const activeSection = useActiveSection(sections.map((s) => s.id));
 
   return (
     <div className="flex flex-col gap-8">
-      <div>
-        {backLink && (
-          <PartnerBackLink to={backLink.to} label={backLink.label} />
-        )}
-        <div
-          className={`rounded-os-card bg-os-card overflow-hidden ${backLink ? "mt-2" : ""}`}
-        >
-          <ProjectCoverImage
-            name={project.name}
-            imageUrl={project.imageUrl}
-            className="w-full h-40 object-cover"
-            placeholderClassName="w-full h-40"
-          />
-          <div className="min-w-0 p-5">
-            <h1 className="flex items-center gap-2 font-heading text-4xl font-medium text-foreground">
-              <ProjectIcon iconEmoji={project.iconEmoji} size="lg" />
-              <span className="min-w-0 truncate">{project.name}</span>
-            </h1>
-            <p className="text-sm text-os-grey mt-1">
-              {[
-                partnerTermsLabel(project.terms),
-                partnerSince ? `Partner since ${fmtDate(partnerSince)}` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-            {/* Same Markdown renderer as the internal Overview tab, so a
-                description written with formatting reads the same on both
-                surfaces. */}
-            {project.description && (
-              <div className="mt-3">
-                <Markdown>{project.description}</Markdown>
-              </div>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          {contextLine && <p className="text-sm text-muted-foreground">{contextLine}</p>}
+          <PageTitle className="flex items-center gap-2">
+            <ProjectIcon iconEmoji={project.iconEmoji} size="lg" />
+            <span className="min-w-0 truncate">{project.name}</span>
+          </PageTitle>
+          {project.description && (
+            <div className="mt-3">
+              <Markdown>{project.description}</Markdown>
+            </div>
+          )}
+        </div>
+        {(deploymentUrl || requestMeetingScope) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {deploymentUrl && (
+              <a
+                href={deploymentUrl}
+                target="_blank"
+                rel="noreferrer"
+                className={buttonClasses("secondary")}
+              >
+                <ExternalLink className="size-icon" /> Open latest build
+              </a>
             )}
             {requestMeetingScope && (
-              <button
-                type="button"
-                onClick={() => setRequestingMeeting(true)}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-dark-blue px-4 py-2 text-sm font-heading font-semibold text-white transition hover:opacity-90"
-              >
-                <CalendarPlus className="h-4 w-4" /> Request a meeting
-              </button>
+              <Button onClick={() => setRequestingMeeting(true)}>
+                <CalendarPlus className="size-icon" /> Request a meeting
+              </Button>
             )}
           </div>
-        </div>
+        )}
       </div>
 
       <div className="lg:flex lg:items-start lg:gap-8">
@@ -346,30 +332,28 @@ export function PartnerProjectHubView({
           <SectionNav sections={sections} active={activeSection} />
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-8">
+      {wrappedUp && wrapUp && <WrapUpPanels wrapUp={wrapUp} />}
       {/* The roadmap — the project hub's own planning timeline, drawn from the
           same resolver, with the task level hidden. Partners want the shape of
           the work and when it lands, not the card-by-card breakdown. */}
       <section id="roadmap" className="scroll-mt-24">
-        <h2 className="mb-3 font-heading text-[19px] font-semibold text-foreground">
+        <h2 className={cn(chrome.sectionTitle, "mb-3")}>
           Roadmap
         </h2>
         {timelineEpics.length === 0 ? (
-          <div className="rounded-os-card bg-os-card p-5 text-sm text-os-grey">
+          <div className="rounded-os-card bg-card p-5 text-sm text-muted-foreground border border-border">
             Nothing on the roadmap yet. Work will appear here once the team
             plans it.
           </div>
         ) : (
-          // `compact` because this is a read-only roadmap sitting among the
-          // portal's own os cards, not the planning surface: the grid
-          // sizes to its bars rather than holding the planning floor.
-          <EpicsTimeline
-            epics={timelineEpics}
-            terms={timelineTerms}
-            hiddenLevels={["task"]}
-            compact
-            onEpicClick={setOpenEpicId}
-            onStoryClick={(epicId) => setOpenEpicId(epicId)}
-          />
+          progress && (
+            <PartnerRoadmap
+              epics={timelineEpics}
+              terms={timelineTerms}
+              progress={progress}
+              onOpenEpic={setOpenEpicId}
+            />
+          )
         )}
       </section>
 
@@ -377,15 +361,15 @@ export function PartnerProjectHubView({
           project hub's own Drive block reads. Folders hold whatever inside
           them was shared; everything else sits at the root. */}
       <section id="drive" className="scroll-mt-24">
-        <h2 className="mb-3 flex items-center gap-2 font-heading text-[19px] font-semibold text-foreground">
-          <Folder className="h-4 w-4" /> Drive
+        <h2 className={cn(chrome.sectionTitle, "mb-3 flex items-center gap-2")}>
+          <Folder className="size-icon" /> Drive
         </h2>
         {isDriveEmpty ? (
-          <div className="rounded-os-card bg-os-card p-5 text-sm text-os-grey">
+          <div className="rounded-os-card bg-card p-5 text-sm text-muted-foreground border border-border">
             The team hasn't shared any documents or files yet.
           </div>
         ) : (
-          <div className="rounded-os-card bg-os-card divide-y divide-os-container">
+          <div className="rounded-os-card bg-card divide-y divide-border border border-border">
             {drive.folders.map((f) => (
               <DriveFolderRow
                 key={f.id}
@@ -407,10 +391,10 @@ export function PartnerProjectHubView({
       {/* Team */}
       {team.length > 0 && (
         <section id="team" className="scroll-mt-24">
-          <h2 className="font-heading text-[19px] font-semibold text-foreground mb-3">
+          <h2 className={cn(chrome.sectionTitle, "mb-3")}>
             Your DALI team{currentTermCode ? ` · ${termCodeLabel(currentTermCode)}` : ""}
           </h2>
-          <div className="rounded-os-card bg-os-card p-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+          <div className="rounded-os-card bg-card p-5 grid gap-x-6 gap-y-4 sm:grid-cols-2 border border-border">
             {team.map((m) => (
               <div key={m.name} className="flex items-center gap-3 min-w-0">
                 <Avatar photoUrl={m.photoUrl} name={m.name} size="md" />
@@ -428,15 +412,6 @@ export function PartnerProjectHubView({
         </section>
       )}
 
-      {hasMeetingsContent && (
-        <PartnerMeetingsSection
-          meetings={meetings}
-          pendingRequests={pendingMeetingRequests}
-          declinedRequests={declinedMeetingRequests}
-          onRequestAnother={requestMeetingScope ? () => setRequestingMeeting(true) : undefined}
-        />
-      )}
-
       {requestingMeeting && requestMeetingScope && (
         <RequestMeetingModal
           scope={requestMeetingScope}
@@ -452,45 +427,85 @@ export function PartnerProjectHubView({
         />
       )}
 
-      {/* The project hub's epic modal, in its read-only state. `canManage`
-          false is what makes it read-only — every control it gates is an
-          editor — so the write paths below can never fire; they satisfy the
-          props rather than doing anything. No collab token either: the epic
-          description's room isn't shared with partners, so the modal falls
-          back to the plain-text description. */}
-      <Modal
-        open={openEpic != null}
-        onClose={() => setOpenEpicId(null)}
-        labelledBy="epic-detail-title"
-        containerClassName="w-full max-w-[560px] my-auto os-modal-card"
-      >
-        {openEpic && (
-          <EpicDetail
-            projectId={project.id}
-            epic={openEpic}
-            storyOptions={[]}
-            epicOptions={[]}
-            timelineTerms={timelineTerms}
-            canManage={false}
-            busy={false}
-            run={() => {}}
-            api={async () => {}}
-            collabToken={null}
-            userName=""
-            onClose={() => setOpenEpicId(null)}
-            onDeleted={() => setOpenEpicId(null)}
-          />
-        )}
-      </Modal>
+      <PartnerEpicModal epic={openEpic} onClose={() => setOpenEpicId(null)} />
         </div>
+        <aside className="mt-8 flex flex-col gap-6 lg:mt-0 lg:w-80 lg:flex-shrink-0">
+          {managers.length > 0 ? (
+            <PartnerPeopleCard title="Project managers" people={managers} />
+          ) : (
+            <PartnerPeopleCard title="DALI contact" people={daliContact ? [daliContact] : []} />
+          )}
+          {showMeetings && (
+            <PartnerMeetingsSection
+              meetings={meetings}
+              pendingRequests={pendingMeetingRequests}
+              declinedRequests={declinedMeetingRequests}
+              onRequestAnother={requestMeetingScope ? () => setRequestingMeeting(true) : undefined}
+            />
+          )}
+        </aside>
       </div>
     </div>
   );
 }
 
-// Inline preview of a shared file (parity with the internal file view).
-// Images and PDFs render from the short-lived signed URL; anything else falls
-// back to a download prompt. Download stays one click away in the header.
+function WrapUpPanels({ wrapUp }: { wrapUp: PartnerWrapUp }) {
+  const chrome = useOsChrome();
+  const returnFetcher = useFetcher<{ ok?: boolean; error?: string }>();
+  const surveyFetcher = useFetcher<{ ok?: boolean; error?: string }>();
+  const returnBusy = returnFetcher.state !== "idle";
+  const returnError = returnFetcher.data && "error" in returnFetcher.data ? returnFetcher.data.error : null;
+  const requested = returnFetcher.data?.ok === true;
+  const open = wrapUp.returnOpen || requested;
+  const surveyError = surveyFetcher.data && "error" in surveyFetcher.data ? surveyFetcher.data.error : null;
+  const surveyDone = surveyFetcher.data?.ok === true;
+  const lastSurvey = useRef(wrapUp.survey);
+  if (wrapUp.survey) lastSurvey.current = wrapUp.survey;
+  const survey = wrapUp.survey ?? (surveyDone ? lastSurvey.current : null);
+
+  return (
+    <>
+      <section className="rounded-os-card bg-card p-5 border border-border">
+        <h2 className={cn(chrome.sectionTitle, "mb-2")}>Continue next term</h2>
+        {open ? (
+          <p className="text-sm text-foreground">A request for another term is already open.</p>
+        ) : wrapUp.returnTerm ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-foreground">
+              A request for {termCodeLabel(wrapUp.returnTerm.code)} carries over this project's goals and team size.
+            </p>
+            <Button
+              disabled={returnBusy}
+              onClick={() => returnFetcher.submit({ intent: "request-return" }, { method: "post" })}
+            >
+              Request another term
+            </Button>
+          </div>
+        ) : null}
+        {returnError && <p className="mt-2 text-xs text-destructive">{returnError}</p>}
+      </section>
+
+      {survey && (
+        <section className="rounded-os-card bg-card p-5 border border-border">
+          <h2 className={cn(chrome.sectionTitle, "mb-3")}>Project survey</h2>
+          <PartnerSurveyForm
+            surveyForm={survey}
+            done={surveyDone}
+            submitting={surveyFetcher.state !== "idle"}
+            serverError={surveyError}
+            onSubmit={(submission) =>
+              surveyFetcher.submit(submission, {
+                method: "post",
+                action: `/partner/survey/${wrapUp.projectPartnerId}`,
+              })
+            }
+          />
+        </section>
+      )}
+    </>
+  );
+}
+
 function SharedFilePreviewModal({
   file,
   onClose,
@@ -498,79 +513,38 @@ function SharedFilePreviewModal({
   file: PartnerDriveFile;
   onClose: () => void;
 }) {
-  const url = file.downloadUrl ?? undefined;
-  const saveUrl = file.saveUrl ?? undefined;
-  const cat = categorize({
-    fileName: file.fileName ?? file.title ?? "",
-    contentType: file.contentType,
-  });
-  const isImage = cat === "image";
-  const isFrame = cat === "pdf" || cat === "text";
+  const saveUrl = file.saveUrl;
 
   return (
     <Modal
       open
       onClose={onClose}
       labelledBy="shared-file-preview-title"
-      containerClassName="os-modal-card max-w-3xl w-full my-auto max-h-[85vh] flex flex-col"
+      containerClassName={cn(modalCardClass("wide"), "flex flex-col")}
     >
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <h2
-          id="shared-file-preview-title"
-          className="text-lg font-semibold text-foreground min-w-0 truncate"
-        >
-          {file.title}
-        </h2>
-        <div className="flex items-center gap-3 flex-shrink-0">
-          {saveUrl && (
-            <a
-              href={saveUrl}
-              className="inline-flex items-center gap-1 text-sm font-medium text-os-accent hover:underline"
-            >
-              <Download className="w-4 h-4" />
+      <ModalHeader
+        titleId="shared-file-preview-title"
+        title={file.title}
+        onClose={onClose}
+        actions={
+          saveUrl && (
+            <a href={saveUrl} className={buttonClasses("secondary", "sm")}>
+              <Download className="size-icon-sm" aria-hidden />
               Download
             </a>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="text-muted-foreground/70 hover:text-foreground rounded p-1 hover:bg-muted"
-          >
-            <X className="w-5 h-5" aria-hidden />
-          </button>
-        </div>
-      </div>
+          )
+        }
+      />
 
       <div className="min-h-0 overflow-auto">
-        {isImage ? (
-          <img
-            src={url}
-            alt={file.title}
-            className="max-w-full max-h-[70vh] mx-auto rounded-lg border border-border object-contain bg-muted/20"
+        {file.downloadUrl && (
+          <FilePreview
+            previewUrl={file.downloadUrl}
+            downloadUrl={saveUrl ?? file.downloadUrl}
+            contentType={file.contentType}
+            fileName={file.fileName ?? file.title}
+            canFullscreen={false}
           />
-        ) : isFrame ? (
-          <iframe
-            src={url}
-            title={file.title}
-            className="w-full h-[70vh] rounded-lg border border-border bg-white"
-          />
-        ) : (
-          <div className="rounded-lg border border-border bg-muted/20 px-4 py-10 text-center text-sm text-muted-foreground">
-            <p>
-              No inline preview for this file type
-              {file.contentType ? ` (${file.contentType})` : ""}.
-            </p>
-            {saveUrl && (
-              <a
-                href={saveUrl}
-                className="mt-3 inline-flex items-center gap-1 text-os-accent hover:underline"
-              >
-                <Download className="w-3.5 h-3.5" />
-                Download to view
-              </a>
-            )}
-          </div>
         )}
       </div>
     </Modal>

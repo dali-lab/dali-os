@@ -66,3 +66,5 @@ export const CADENCE_SHORT: Record<string, string> = {
   PerTerm: "Per term",
   PerCycle: "Per cycle",
 };
+
+export const REMIND_THROTTLE_MS = 24 * 60 * 60 * 1000;

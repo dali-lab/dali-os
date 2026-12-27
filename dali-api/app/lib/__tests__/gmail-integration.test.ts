@@ -1,21 +1,28 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { afterAll, describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import { randomBytes } from "node:crypto";
 
 vi.mock("~/lib/db.server");
 
 import { prisma } from "~/lib/db.server";
+import { decrypt, encrypt, isEncrypted } from "~/calendar/lib/calendar-crypto.server";
 import {
+  encryptStoredSenderTokens,
+  getMailboxReader,
   getSender,
   getSenderRefreshToken,
   getApplicationsGmailRefreshToken,
   isSenderConnected,
   noteSenderHealth,
   getHiringCalendarSender,
+  getCalendarSender,
 } from "~/lib/gmail-integration.server";
 
 const mockPrisma = prisma as unknown as {
   gmailIntegration: {
     findFirst: ReturnType<typeof vi.fn>;
+    findMany: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
+    updateMany: ReturnType<typeof vi.fn>;
   };
 };
 
@@ -176,5 +183,68 @@ describe("getHiringCalendarSender", () => {
     mockPrisma.gmailIntegration.findFirst.mockResolvedValue(null);
 
     expect(await getHiringCalendarSender("applications@example.edu")).toBeNull();
+  });
+});
+
+describe("getCalendarSender", () => {
+  it("returns the purpose's own sender only when Calendar was granted, with no fallback", async () => {
+    mockPrisma.gmailIntegration.findFirst.mockResolvedValue({ id: "e1", oauthTokens: "edu-token", sendAsEmail: "edu@example.edu" });
+    expect(await getCalendarSender("Education")).toEqual({ id: "e1", refreshToken: "edu-token", sendAsEmail: "edu@example.edu" });
+    expect(mockPrisma.gmailIntegration.findFirst).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.gmailIntegration.findFirst.mock.calls[0][0].where).toEqual({
+      purpose: "Education",
+      enabled: true,
+      scopes: { has: "https://www.googleapis.com/auth/calendar" },
+    });
+  });
+
+  it("returns null when the purpose has no calendar-capable sender", async () => {
+    mockPrisma.gmailIntegration.findFirst.mockResolvedValue(null);
+    expect(await getCalendarSender("Education")).toBeNull();
+    expect(mockPrisma.gmailIntegration.findFirst).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("sender token encryption", () => {
+  beforeAll(() => {
+    vi.stubEnv("CALENDAR_TOKEN_KEY", randomBytes(32).toString("base64"));
+  });
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("decrypts the stored token on every read path", async () => {
+    mockPrisma.gmailIntegration.findFirst.mockImplementation(async () => ({
+      id: "g1",
+      oauthTokens: encrypt("1//refresh"),
+      sendAsEmail: "a@dali.dartmouth.edu",
+    }));
+    expect((await getSender("General"))?.refreshToken).toBe("1//refresh");
+    expect((await getMailboxReader("a@dali.dartmouth.edu"))?.refreshToken).toBe("1//refresh");
+    expect((await getHiringCalendarSender("a@dali.dartmouth.edu"))?.refreshToken).toBe("1//refresh");
+    expect((await getCalendarSender("Education"))?.refreshToken).toBe("1//refresh");
+  });
+
+  it("encrypts bare tokens, including a disabled sender's, and leaves encrypted rows alone", async () => {
+    mockPrisma.gmailIntegration.findMany.mockResolvedValue([
+      { id: "old", oauthTokens: "1//refresh" },
+      { id: "new", oauthTokens: encrypt("1//other") },
+    ]);
+    mockPrisma.gmailIntegration.updateMany.mockResolvedValue({ count: 1 });
+
+    expect(await encryptStoredSenderTokens()).toBe(1);
+
+    expect(mockPrisma.gmailIntegration.findMany.mock.calls[0][0].where).toBeUndefined();
+    expect(mockPrisma.gmailIntegration.updateMany).toHaveBeenCalledTimes(1);
+    const { where, data } = mockPrisma.gmailIntegration.updateMany.mock.calls[0][0];
+    expect(where).toEqual({ id: "old", oauthTokens: "1//refresh" });
+    expect(isEncrypted(data.oauthTokens)).toBe(true);
+    expect(decrypt(data.oauthTokens)).toBe("1//refresh");
+  });
+
+  it("doesn't count a row that was reconnected while the job ran", async () => {
+    mockPrisma.gmailIntegration.findMany.mockResolvedValue([{ id: "old", oauthTokens: "1//refresh" }]);
+    mockPrisma.gmailIntegration.updateMany.mockResolvedValue({ count: 0 });
+    expect(await encryptStoredSenderTokens()).toBe(0);
   });
 });

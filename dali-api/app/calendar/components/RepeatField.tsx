@@ -1,6 +1,10 @@
 import { DateField } from "~/components/ui/DateField";
 import { Select, InfoTip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
+import { browserZone, zonedDayEndUtc } from "~/lib/timezone";
+import { TextInput } from "~/components/ui/TextInput";
+import { formatDay, termEndHint, termForStart, termYmd, type TermLite } from "~/calendar/lib/series-end";
+import { useEffect, useMemo } from "react";
 
 // The calendar's one recurrence control — used by Create Meeting and by both
 // manual-block popovers. It edits a small structured spec rather than an RRULE
@@ -29,6 +33,7 @@ export type MonthlyMode = "onDay" | "onWeekday";
 export type RepeatEnd =
   | { type: "never" }
   | { type: "on"; date: string } // "YYYY-MM-DD", the last day it may occur
+  | { type: "term"; code: string; date: string } // the term's last day, stored as a plain UNTIL
   | { type: "after"; count: number };
 
 export type RepeatSpec = {
@@ -62,11 +67,24 @@ const FREQ_OPTIONS: { value: RepeatFreq; label: string }[] = [
   { value: "yearly", label: "Yearly" },
 ];
 
-const END_SEGMENTS: { value: RepeatEnd["type"]; label: string }[] = [
-  { value: "never", label: "Never" },
-  { value: "on", label: "On date" },
-  { value: "after", label: "After" },
-];
+const TERM_DEFAULT_FREQS: RepeatFreq[] = ["daily", "weekly", "monthly"];
+
+export function endAfterFreqChange(
+  value: RepeatSpec,
+  freq: RepeatFreq,
+  terms: TermLite[] | undefined,
+  anchorDate: string | undefined,
+): RepeatEnd {
+  const fromNone = value.freq === "none" && value.end.type === "never";
+  if (fromNone && TERM_DEFAULT_FREQS.includes(freq)) return termEnd(terms, anchorDate) ?? value.end;
+  if (value.end.type === "term" && !TERM_DEFAULT_FREQS.includes(freq)) return { type: "never" };
+  return value.end;
+}
+
+function termEnd(terms: TermLite[] | undefined, anchorDate: string | undefined): RepeatEnd | null {
+  const term = anchorDate ? termForStart(terms ?? [], anchorDate) : null;
+  return term ? { type: "term", code: term.code, date: termYmd(term.endDate) } : null;
+}
 
 const UNIT_LABEL: Record<Exclude<RepeatFreq, "none">, [string, string]> = {
   daily: ["day", "days"],
@@ -93,8 +111,6 @@ const DAY_NAMES = [
 // The label rail. `leading-8` centres each label against the 32px control in
 // its row without needing per-row alignment.
 const RAIL_LABEL = "text-xs font-medium text-muted-foreground leading-8";
-const PANEL_INPUT =
-  "h-8 w-14 rounded-md border border-border bg-background px-2 text-sm text-foreground tabular-nums focus:outline-none focus:ring-2 focus:ring-os-accent/40";
 const HINT = "text-xs text-muted-foreground";
 
 const clampInt = (n: number, lo: number, hi: number) =>
@@ -120,10 +136,11 @@ export function weekdayOrdinalOf(localValue: string | undefined): number | null 
   return ord >= 5 ? -1 : ord;
 }
 
-// UNTIL is an instant, so an end DATE means "through the end of that local day".
-function untilStamp(date: string): string | null {
-  const end = new Date(`${date}T23:59:59`);
-  if (isNaN(end.getTime())) return null;
+// UNTIL is an instant, so an end DATE means "through the end of that day" in `timezone`.
+function untilStamp(date: string, timezone: string): string | null {
+  const [y, m, d] = date.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const end = zonedDayEndUtc(y, m, d, timezone);
   return `${end.toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`;
 }
 
@@ -131,8 +148,13 @@ function untilStamp(date: string): string | null {
  * Build the RRULE for a spec, or null when it doesn't repeat. `anchorLocal`
  * (the series start, "YYYY-MM-DD…") is only needed for monthly-by-weekday,
  * where the weekday and its ordinal come from the start date.
+ * `timezone` is the zone the form's times are read in.
  */
-export function repeatSpecToRRule(spec: RepeatSpec, anchorLocal?: string): string | null {
+export function repeatSpecToRRule(
+  spec: RepeatSpec,
+  anchorLocal?: string,
+  timezone: string = browserZone(),
+): string | null {
   if (spec.freq === "none") return null;
   const parts = [`FREQ=${spec.freq.toUpperCase()}`];
   const interval = clampInt(spec.interval, 1, 52);
@@ -149,8 +171,8 @@ export function repeatSpecToRRule(spec: RepeatSpec, anchorLocal?: string): strin
   }
   if (spec.end.type === "after") {
     parts.push(`COUNT=${clampInt(spec.end.count, 1, MAX_REPEAT_COUNT)}`);
-  } else if (spec.end.type === "on") {
-    const until = untilStamp(spec.end.date);
+  } else if (spec.end.type === "on" || spec.end.type === "term") {
+    const until = untilStamp(spec.end.date, timezone);
     if (until) parts.push(`UNTIL=${until}`);
   }
   return parts.join(";");
@@ -160,6 +182,7 @@ export function RepeatField({
   value,
   onChange,
   anchorLocal,
+  terms,
   labelClassName,
   fieldClassName,
 }: {
@@ -170,8 +193,11 @@ export function RepeatField({
    * the weekday when Weekly is chosen and to floor the "On date" picker.
    */
   anchorLocal?: string;
+  /** Lets Ends default to the term the series starts in. Omit for no term option. */
+  terms?: TermLite[];
   labelClassName: string;
-  fieldClassName: string;
+  /** Replaces the field box, for a repeat that reads as plain text. */
+  fieldClassName?: string;
 }) {
   const [singular, plural] = value.freq === "none" ? ["", ""] : UNIT_LABEL[value.freq];
   const anchorDay = weekdayOf(anchorLocal);
@@ -190,6 +216,39 @@ export function RepeatField({
     },
   ];
 
+  const startTerm = anchorDate ? termForStart(terms ?? [], anchorDate) : null;
+  const startTermCode = startTerm?.code;
+  const startTermEnd = startTerm ? termYmd(startTerm.endDate) : null;
+
+  useEffect(() => {
+    if (value.end.type !== "term") return;
+    if (!startTerm) return onChange({ ...value, end: { type: "never" } });
+    if (value.end.code !== startTerm.code || value.end.date !== startTermEnd) {
+      onChange({ ...value, end: { type: "term", code: startTerm.code, date: startTermEnd! } });
+    }
+  }, [startTermCode, startTermEnd, value.end.type]);
+
+  const hint = useMemo(() => {
+    if (value.end.type !== "term" || !anchorLocal || !startTerm) return null;
+    const rule = repeatSpecToRRule({ ...value, end: { type: "never" } }, anchorLocal);
+    return rule ? termEndHint({ rule, anchorLocal, term: startTerm })?.text ?? null : null;
+  }, [value.end.type, value.freq, value.interval, value.byDay, value.monthlyMode, anchorLocal, startTermCode]);
+
+  const endOptions = [
+    ...(startTerm
+      ? [
+          {
+            value: "term",
+            label: `End of term · ${startTerm.code}`,
+            description: `Last day ${formatDay(termYmd(startTerm.endDate), false)}`,
+          },
+        ]
+      : []),
+    { value: "on", label: "On a date" },
+    { value: "after", label: "After a number of meetings" },
+    { value: "never", label: "Never", description: "Keeps going through breaks", separatorBefore: true },
+  ];
+
   function pickFreq(freq: RepeatFreq) {
     // Weekly with no days chosen would silently fall back to the start's
     // weekday, so seed it visibly instead.
@@ -197,7 +256,8 @@ export function RepeatField({
       freq === "weekly" && value.byDay.length === 0 && anchorDay !== null
         ? [anchorDay]
         : value.byDay;
-    onChange({ ...value, freq, byDay });
+    const end = endAfterFreqChange(value, freq, terms, anchorDate);
+    onChange({ ...value, freq, byDay, end });
   }
 
   function toggleDay(day: number) {
@@ -211,6 +271,7 @@ export function RepeatField({
 
   function pickEnd(type: RepeatEnd["type"]) {
     if (type === "never") return onChange({ ...value, end: { type: "never" } });
+    if (type === "term") return onChange({ ...value, end: termEnd(terms, anchorDate) ?? { type: "never" } });
     if (type === "after") return onChange({ ...value, end: { type: "after", count: 5 } });
     onChange({ ...value, end: { type: "on", date: value.end.type === "on" ? value.end.date : "" } });
   }
@@ -226,19 +287,18 @@ export function RepeatField({
         onChange={(v) => pickFreq(v as RepeatFreq)}
         options={FREQ_OPTIONS}
         ariaLabel="Repeats"
-        buttonClassName={cn(
-          fieldClassName,
-          "inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40",
-        )}
+        bare={!!fieldClassName}
+        buttonClassName={fieldClassName ?? "w-full"}
       />
 
       {value.freq !== "none" && (
-        <div className="mt-2 rounded-md border border-border bg-muted/40 p-3">
+        <div className="mt-2 rounded-lg border border-border bg-os-well p-3">
           <div className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2 gap-y-2">
             <span className={RAIL_LABEL}>Every</span>
             <div className="flex items-center gap-2">
-              <input
+              <TextInput
                 type="number"
+                size="sm"
                 min={1}
                 max={52}
                 value={value.interval}
@@ -246,7 +306,7 @@ export function RepeatField({
                 onChange={(e) =>
                   onChange({ ...value, interval: clampInt(e.target.valueAsNumber, 1, 52) })
                 }
-                className={PANEL_INPUT}
+                className="w-14"
               />
               <span className={cn(HINT, "leading-8")}>
                 {value.interval === 1 ? singular : plural}
@@ -270,10 +330,10 @@ export function RepeatField({
                           aria-label={DAY_NAMES[day]}
                           onClick={() => toggleDay(day)}
                           className={cn(
-                            "flex aspect-square min-w-0 items-center justify-center rounded-full text-[11px] font-semibold transition-colors",
+                            "flex aspect-square min-w-0 items-center justify-center rounded-full text-xs font-semibold transition-colors",
                             on
-                              ? "bg-os-accent text-os-bg"
-                              : "border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                              ? "bg-os-accent text-os-on-accent"
+                              : "border border-border bg-os-field text-muted-foreground hover:bg-muted hover:text-foreground",
                           )}
                         >
                           {chip}
@@ -296,7 +356,7 @@ export function RepeatField({
                   onChange={(v) => onChange({ ...value, monthlyMode: v as MonthlyMode })}
                   options={monthlyOptions}
                   ariaLabel="Which day each month it repeats"
-                  buttonClassName="inline-flex h-8 w-full items-center justify-between gap-1 rounded-md border border-border bg-background px-2 text-sm text-foreground transition-colors hover:bg-muted/40"
+                  buttonClassName="w-full"
                 />
               </>
             )}
@@ -306,11 +366,12 @@ export function RepeatField({
               <Select
                 value={value.end.type}
                 onChange={(v) => pickEnd(v as RepeatEnd["type"])}
-                options={END_SEGMENTS.map((s) => ({ value: s.value, label: s.label }))}
+                options={endOptions}
                 ariaLabel="When the repeat ends"
-                buttonClassName="inline-flex h-8 w-full items-center justify-between gap-1 rounded-md border border-border bg-background px-2 text-sm text-foreground transition-colors hover:bg-muted/40"
+                buttonClassName="w-full"
               />
 
+              {hint && <p className={HINT}>{hint}</p>}
               {value.end.type === "on" && (
                 <DateField
                   mode="date"
@@ -323,8 +384,9 @@ export function RepeatField({
               )}
               {value.end.type === "after" && (
                 <div className="flex items-center gap-2">
-                  <input
+                  <TextInput
                     type="number"
+                    size="sm"
                     min={1}
                     max={MAX_REPEAT_COUNT}
                     value={value.end.count}
@@ -338,7 +400,7 @@ export function RepeatField({
                         },
                       })
                     }
-                    className={PANEL_INPUT}
+                    className="w-14"
                   />
                   <span className={cn(HINT, "leading-8")}>
                     times · max {MAX_REPEAT_COUNT}

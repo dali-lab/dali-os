@@ -86,9 +86,9 @@ export const MANAGE_JOURNEY_ACCESS: McpTool = {
     });
     const viewer = await journeyViewer(ctx);
     const userId = await resolveUserId(args);
-    if (args.action === "add") unwrap(await addCollaborator(viewer, args.journeyId, userId, args.role!));
-    else if (args.action === "set_role") unwrap(await setCollaboratorRole(viewer, args.journeyId, userId, args.role!));
-    else unwrap(await removeCollaborator(viewer, args.journeyId, userId));
+    if (args.action === "add") unwrap(await addCollaborator(viewer, args.journeyId, userId, args.role!, ctx.request));
+    else if (args.action === "set_role") unwrap(await setCollaboratorRole(viewer, args.journeyId, userId, args.role!, ctx.request));
+    else unwrap(await removeCollaborator(viewer, args.journeyId, userId, ctx.request));
     return { ok: true, ...(await accessView(ctx, args.journeyId)) };
   },
 };

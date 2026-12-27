@@ -1,8 +1,10 @@
 ---
 title: Signing documents
 summary: Sign the agreements DALI asks you for, find your signed copy, and download it as a PDF.
+audience: [alumni]
 paths: [/sign, /sign/:bindingId, /sign/:bindingId/pdf]
 keywords: [sign, signature, agreement, documents to sign, term agreement, countersign, mentee, receipt, signed copy, pdf]
+questions: ["Where do I find the documents I need to sign?","How do I download my signed copy?","What happens after I sign?"]
 ---
 
 DALI asks members to sign agreements such as the member agreement each term or the mentor agreement. This article covers signing as a member. Core people who create and track agreements should read [Agreements](/help/articles/agreements).
@@ -15,7 +17,7 @@ Full-time staff and alumni are not asked to sign.
 
 ## Find what you owe
 
-Open [Documents to sign](/sign). Each row is one agreement you still need to sign. The button on the right says **Review & sign**, or **Countersign** if you are signing as a mentee after your mentor.
+Open [Documents to sign](/sign). Each row is one agreement you still need to sign. The button on the right says **Review and sign**, or **Countersign** if you are signing as a mentee after your mentor.
 
 If nothing is waiting, the page says you're all caught up.
 
@@ -32,7 +34,7 @@ Terms like the term name, your name and today's date are filled into the text fo
 
 You see a confirmation page with the signed copy. Click **Continue** to go back to where you were, or **Download PDF** to save the copy.
 
-A receipt email goes out with a link, **View signed copy**, that opens the same page. You can also find old signed documents on your own [profile](/profile): open the **Activity** tab and look under **Agreements signed**, then select one to open its signed copy.
+A receipt email goes out with a link, **View signed copy**, that opens the same page. You can also find old signed documents on your own [profile](/profile): open the **Activity** tab and find the agreement in your **History**, then select it to open its signed copy.
 
 ## Mentor agreements and countersigning
 
@@ -44,6 +46,7 @@ Some mentor agreements also need the mentee to sign.
 
 ## Things to know
 
-- You can't sign the same version twice. If Core publishes a new version, you are asked to sign that one.
+- You can't sign the same version twice. If Core publishes a new version, you are asked to sign that one, and your signed copy of the earlier version is kept.
+- If Core withdraws an agreement, you get a message and don't need to sign it. If you had already signed, your signed copy is kept.
 - You can only open signing pages for agreements that apply to you. A link to one that doesn't apply to you sends you back to the home page, and a link that no longer exists sends you to **Documents to sign**.
 - If you can't sign something you think you should, or a document looks wrong, tell Core. Only Core can change or reissue an agreement.

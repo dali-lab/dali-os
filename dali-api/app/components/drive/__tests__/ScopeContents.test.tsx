@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DndContext } from "@dnd-kit/core";
 import { ScopeContents } from "~/components/drive/ScopeContents";
 import { SearchResults } from "~/components/drive/SearchResults";
 import { searchAll } from "~/components/drive/browser-items";
+import { BesideContext } from "~/components/drive/beside";
+import { SpacesLayoutContext } from "~/components/drive/spaces/spaces-layout";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import type { DriveItem } from "~/drive/lib/drive.server";
 
@@ -19,8 +22,9 @@ const scope: DriveTreeScope = { id: "lab", label: "Lab-wide", iconEmoji: null, i
 const actions = { onRename: vi.fn(), onRequestMove: vi.fn(), onDelete: vi.fn() };
 const handlers = { onClick: vi.fn(), onDoubleClick: vi.fn(), onContext: vi.fn(), onOpen: vi.fn() };
 
-function render(listing: DriveItem[], opts: { atScopeTop: boolean; viewMode?: "list" | "grid" }) {
+function render(listing: DriveItem[], opts: { atScopeTop: boolean; viewMode?: "list" | "grid"; spaces?: boolean }) {
   return renderToStaticMarkup(
+    <SpacesLayoutContext.Provider value={opts.spaces ?? false}>
     <DndContext>
       <ScopeContents
         scope={scope}
@@ -35,7 +39,8 @@ function render(listing: DriveItem[], opts: { atScopeTop: boolean; viewMode?: "l
         actions={actions}
         dragging={false}
       />
-    </DndContext>,
+    </DndContext>
+    </SpacesLayoutContext.Provider>,
   );
 }
 
@@ -102,8 +107,11 @@ describe("ScopeContents folder band", () => {
 describe("ScopeContents empty folder", () => {
   it.each(["list", "grid"] as const)("pictures an empty folder with the drop hint in %s view", (viewMode) => {
     const out = render([], { atScopeTop: false, viewMode });
-    expect(out).toContain("data-empty-state-art");
-    expect(out).toContain("This folder is empty. Drop files here to upload.");
+    expect(out).toContain('data-empty-state-art="folder-upload"');
+    expect(out).toContain("This folder is empty");
+    expect(out).toContain("Files dropped here upload to this folder.");
+    expect(out).toContain('<span class="hidden touch:inline">Files you add here show up in this folder.</span>');
+    expect(out).toContain('<span class="touch:hidden">Files dropped here upload to this folder.</span>');
   });
 
   it("keeps the shared space to plain text", () => {
@@ -166,5 +174,78 @@ describe("SearchResults location column", () => {
     );
     expect(out).toContain('data-item-id="d1"');
     expect(out).not.toContain("<input");
+  });
+});
+
+describe("ScopeContents on touch and narrow screens", () => {
+  const classOf = (out: string, testid: string) => {
+    const m = out.match(new RegExp(`data-testid="${testid}"[^>]*class="([^"]*)"`)) ?? out.match(new RegExp(`class="([^"]*)"[^>]*data-testid="${testid}"`));
+    return m?.[1] ?? "";
+  };
+
+  it.each(["list", "grid"] as const)("lets a swipe on a %s row, tile or folder card scroll the page while drag still starts on a long press", (viewMode) => {
+    const out = render([folder("f1"), doc("d1")], { atScopeTop: true, viewMode });
+    expect(out).not.toContain("dnd-touch-handle");
+    for (const id of ["drive-item-folder-f1", "drive-item-doc-d1"]) expect(classOf(out, id)).toContain("touch-manipulation");
+  });
+
+  it("shows the row actions button on touch with a 40px target", () => {
+    const out = render([doc("d1")], { atScopeTop: false });
+    const cls = classOf(out, "drive-item-actions-d1");
+    expect(cls).toContain("group-hover:opacity-100");
+    expect(cls).toContain("touch:opacity-100");
+    expect(cls).toContain("os-icon-btn");
+    expect(readFileSync("app/app.css", "utf8")).toMatch(/@media \(hover: none\) \{\s*\.os-icon-btn \{\s*min-width: 40px;\s*min-height: 40px;/);
+  });
+
+  it("shows Open to the side on touch tablets and leaves it to the menu on phones", () => {
+    const out = renderToStaticMarkup(
+      <BesideContext.Provider value={{ open: vi.fn(), activeId: null }}>
+        <DndContext>
+          <ScopeContents
+            scope={scope}
+            atScopeTop={false}
+            listing={[doc("d1")]}
+            viewMode="list"
+            sort={{ key: "name", dir: "asc" }}
+            onToggleSort={vi.fn()}
+            selected={new Set()}
+            focusId={null}
+            handlers={handlers}
+            actions={actions}
+            dragging={false}
+          />
+        </DndContext>
+      </BesideContext.Provider>,
+    );
+    const cls = classOf(out, "drive-item-beside-d1");
+    expect(cls).toContain("touch:opacity-100");
+    expect(cls).toContain("max-md:touch:hidden");
+  });
+
+  it("sizes its columns to the listing's own width, so a narrow pane keeps the name column", () => {
+    const out = render([doc("d1")], { atScopeTop: false });
+    expect(classOf(out, "drive-listing").split(" ")).toContain("@container");
+    const header = classOf(out, "drive-list-header");
+    const rowCls = classOf(out, "drive-item-doc-d1");
+    for (const cls of [header, rowCls]) {
+      expect(cls).toContain("grid-cols-[minmax(0,1fr)_2.75rem]");
+      expect(cls).toContain("@lg:grid-cols-[minmax(0,1fr)_9rem_5rem_3.75rem]");
+      expect(cls).not.toMatch(/(^|\s)md:grid-cols/);
+    }
+    expect(classOf(out, "drive-sort-modified")).toContain("hidden @lg:inline-flex");
+    expect(classOf(out, "drive-sort-size")).toContain("hidden @lg:inline-flex");
+    expect(classOf(out, "drive-sort-name")).not.toContain("hidden");
+    expect(out).not.toContain("grid-template-columns");
+  });
+
+  it("waits for a wider listing before showing the spaces layout's Owner and Who can see it columns", () => {
+    const out = render([doc("d1")], { atScopeTop: false, spaces: true });
+    for (const cls of [classOf(out, "drive-list-header"), classOf(out, "drive-item-doc-d1")]) {
+      expect(cls).toContain("@2xl:grid-cols-[minmax(0,1fr)_7rem_7.5rem_9.5rem_7.5rem_3.75rem]");
+      expect(cls).not.toContain("@lg:grid-cols");
+    }
+    expect(classOf(out, "drive-sort-modified")).toContain("hidden @2xl:inline-flex");
+    expect(classOf(out, "drive-item-owner")).toContain("hidden truncate text-muted-foreground @2xl:block");
   });
 });

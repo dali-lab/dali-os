@@ -6,13 +6,13 @@ import { listPageTemplates } from "~/drive/lib/page-templates.server";
 export const LIST_PAGE_TEMPLATES_TOOL = {
   name: "list_page_templates",
   description:
-    "List page templates available in a workspace scope: Lab, Project, or Member (the caller's own private templates). Returns FreeForm pages marked as templates that the caller can access. Use the returned id with manage_page action=duplicate to create a page from a template.",
+    "List page templates available in a workspace scope: Lab, Core (Core members only), Project, or Member (the caller's own private templates). Returns FreeForm pages marked as templates that the caller can access. Use the returned id with manage_page action=duplicate to create a page from a template.",
   inputSchema: {
     type: "object" as const,
     properties: {
       workspaceType: {
         type: "string",
-        enum: ["Lab", "Project", "Member"],
+        enum: ["Lab", "Core", "Project", "Member"],
         description: "Workspace scope to list templates for.",
       },
       workspaceId: {
@@ -33,7 +33,7 @@ export class ListPageTemplatesError extends Error {
   }
 }
 
-type Input = { workspaceType: "Lab" | "Project" | "Member"; workspaceId?: string };
+type Input = { workspaceType: "Lab" | "Core" | "Project" | "Member"; workspaceId?: string };
 
 export async function runListPageTemplates(callerId: string, input: Input) {
   if (input.workspaceType === "Project" && !input.workspaceId) {

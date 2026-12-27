@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.mentorship.pairs";
 import { prisma } from "~/lib/db.server";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import {
@@ -8,11 +8,18 @@ import {
   reassignMentorshipPair,
   upsertMentorshipPair,
 } from "../lib/pairs.server";
-import { canViewMentorship, mentorshipPairWhere } from "../lib/visibility";
+import { canViewMentorship, mentorNoteWhere, mentorshipPairWhere } from "../lib/visibility";
+import { buildGrid, type MentorGridResult } from "../lib/mentor-grid.server";
+import { loadTermForms } from "../lib/term-forms.server";
+import type { TermForms } from "../lib/term-forms";
+
+export type ProjectGridResponse = { grid: MentorGridResult; termForms: TermForms | null };
 
 // GET    /api/mentorship/pairs — list pairs. Every lab mentor (and Core/Admin)
 //        sees all pairs lab-wide.
 //        Filters: projectId, termId, mentorUserId, menteeUserId.
+//        `view=grid` with a projectId and termId returns the weekly notes grid
+//        instead, with check-in forms for Core only.
 // POST   /api/mentorship/pairs — assign a mentee's mentor. Core only.
 //        Body: { menteeUserId, mentorUserId, projectId, termId, domainId }.
 //        One mentor per mentee per (project, term, domain): if the mentee is
@@ -73,6 +80,24 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (menteeUserId) filters.menteeUserId = menteeUserId;
 
   const scope = await mentorshipPairWhere(auth.user.sub);
+
+  if (url.searchParams.get("view") === "grid") {
+    const fail = (error: string, status: number) => withCors(request, Response.json({ error }, { status }));
+    if (!(await isLabMemberSession(auth, request))) return fail("Forbidden", 403);
+    if (!projectId || !termId) return fail("projectId and termId are required", 400);
+    const term = await prisma.term.findUnique({
+      where: { id: termId },
+      select: { id: true, startDate: true, endDate: true },
+    });
+    if (!term) return fail("Term not found", 404);
+    const viewerId = auth.user.sub;
+    const [core, noteScope] = await Promise.all([isCore(viewerId), mentorNoteWhere(viewerId)]);
+    const grid = await buildGrid({ term, viewerId, pairScope: scope, noteScope, filters: { projectId } });
+    const people = new Set(grid.mentors.flatMap((g) => [g.mentor.id, ...g.rows.map((r) => r.menteeId)]));
+    const termForms = core ? await loadTermForms(term, [...people]) : null;
+    return withCors(request, Response.json({ grid, termForms } satisfies ProjectGridResponse));
+  }
+
   const pairs = await prisma.mentorshipPair.findMany({
     where: { AND: [scope, filters] },
     take: 500,

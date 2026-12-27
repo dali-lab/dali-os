@@ -10,11 +10,33 @@ import { validateBids, type BidCycle } from "~/projects/lib/bid-validation";
 const mockPrisma = prisma as unknown as {
   domainEligibility: { findMany: ReturnType<typeof vi.fn> };
   projectDomain: { findMany: ReturnType<typeof vi.fn> };
+  projectRoleRequest: { findMany: ReturnType<typeof vi.fn> };
 };
 
 beforeEach(() => {
   mockPrisma.domainEligibility = { findMany: vi.fn() };
   mockPrisma.projectDomain = { findMany: vi.fn() };
+  mockPrisma.projectRoleRequest = { findMany: vi.fn().mockResolvedValue([]) };
+});
+
+describe("validateBids — planned domains", () => {
+  it("lands a bid in the member's hired domain the project planned spots in for the term, even if undeclared", async () => {
+    mockPrisma.domainEligibility.findMany.mockResolvedValue([
+      { domainId: "arvr", level: "P2" },
+      { domainId: "fullstack", level: "P1" },
+    ]);
+    mockPrisma.projectDomain.findMany.mockResolvedValue([{ projectId: "p1", domainId: "design" }]);
+    mockPrisma.projectRoleRequest.findMany.mockResolvedValue([{ projectId: "p1", domainId: "fullstack" }]);
+    const res = await validateBids("u1", cycle, [{ projectId: "p1" }]);
+    expect(res).toEqual({
+      ok: true,
+      bids: [{ projectId: "p1", domainId: "fullstack", level: "P1", preferenceRank: 1, notes: null }],
+    });
+    expect(mockPrisma.projectRoleRequest.findMany).toHaveBeenCalledWith({
+      where: { projectId: { in: ["p1"] }, termId: "term-26X", slots: { gt: 0 } },
+      select: { projectId: true, domainId: true },
+    });
+  });
 });
 
 const cycle: BidCycle = {

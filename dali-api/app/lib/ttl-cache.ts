@@ -19,6 +19,7 @@ type Entry = { value: unknown; expiresAt: number };
 const SWEEP_AT = 1000;
 const entries = new Map<string, Entry>();
 const inflight = new Map<string, Promise<unknown>>();
+let sweepAt = SWEEP_AT;
 
 let enabledOverride: boolean | null = null;
 
@@ -57,8 +58,9 @@ export function cachedForTtl<T>(
       if (inflight.get(key) === promise) {
         if (shouldCache(value)) {
           const at = Date.now();
-          if (entries.size >= SWEEP_AT) {
+          if (entries.size >= sweepAt) {
             for (const [k, e] of entries) if (e.expiresAt <= at) entries.delete(k);
+            sweepAt = Math.max(SWEEP_AT, entries.size * 2);
           }
           entries.set(key, { value, expiresAt: at + ttlMs });
         }
@@ -80,6 +82,7 @@ export function clearTtlCache(prefix?: string): void {
   if (prefix === undefined) {
     entries.clear();
     inflight.clear();
+    sweepAt = SWEEP_AT;
     return;
   }
   for (const key of entries.keys()) if (key.startsWith(prefix)) entries.delete(key);

@@ -6,7 +6,6 @@
 // as `feature-flags.ts`).
 
 import {
-  Briefcase,
   FolderKanban,
   GraduationCap,
   HardDrive,
@@ -32,6 +31,8 @@ import type { DriveItem } from "~/drive/lib/drive.server";
  * - `process-root`      — the contents of a real root folder (`rootKey`), found
  *                        by process type and id. Visible to whoever can view
  *                        the root; the loader decides, not a role gate.
+ * - `core-workspace`    — the Core workspace (`workspaceType=Core`): its root
+ *                        folder's contents, Hiring included, for Core and Admin.
  * - `virtual-filter`   — a view over existing items, no physical root.
  *                        Partners (deferred): pages where `partnerVisible=true`.
  * - `shared-with-me`   — pages the viewer holds a named share on, flat, that
@@ -44,11 +45,12 @@ export type DriveSpaceBacking =
   | "lab-open"
   | "workspace-multi"
   | "process-root"
+  | "core-workspace"
   | "virtual-filter"
   | "shared-with-me"
   | "favorites";
 
-export type DriveRootKey = "core" | "hiring" | "mentorship";
+export type DriveRootKey = "core" | "mentorship";
 
 // ── Space definition ──────────────────────────────────────────────────────────
 
@@ -77,6 +79,9 @@ export type DriveSpaceDef = {
   /** For `process-root` spaces: which root folder backs the space. */
   rootKey?: DriveRootKey;
 };
+
+/** The id of the "All projects" space: every project the viewer is not on. */
+export const ALL_PROJECTS_SPACE_KEY = "projects-all";
 
 // ── Registry ──────────────────────────────────────────────────────────────────
 
@@ -123,6 +128,12 @@ export const DRIVE_SPACES: DriveSpaceDef[] = [
     // Wave 1 will filter to the viewer's actual project workspaces).
   },
   {
+    key: ALL_PROJECTS_SPACE_KEY,
+    label: "All projects",
+    icon: FolderKanban,
+    backing: "workspace-multi",
+  },
+  {
     key: "education",
     label: "Education",
     icon: GraduationCap,
@@ -134,15 +145,8 @@ export const DRIVE_SPACES: DriveSpaceDef[] = [
     key: "core",
     label: "Core",
     icon: Shield,
-    backing: "process-root",
+    backing: "core-workspace",
     rootKey: "core",
-  },
-  {
-    key: "hiring",
-    label: "Hiring",
-    icon: Briefcase,
-    backing: "process-root",
-    rootKey: "hiring",
   },
   {
     key: "mentorship",
@@ -163,13 +167,23 @@ export function visibleDriveSpaces(r: RoleFlags): DriveSpaceDef[] {
   return DRIVE_SPACES.filter((s) => !s.gate || s.gate(r));
 }
 
-/** Whether a Drive scope id names a process-root space (Core, Hiring, Mentorship). */
+/** Whether a Drive scope id names a space whose top level is a root folder (Core, Mentorship). */
 export function isProcessRootSpace(scopeId: string): boolean {
-  return DRIVE_SPACES.some((s) => s.key === scopeId && s.backing === "process-root");
+  return DRIVE_SPACES.some((s) => s.key === scopeId && (s.backing === "process-root" || s.backing === "core-workspace"));
+}
+
+/** Whether a Drive scope id is the Core workspace. */
+export function isCoreSpace(scopeId: string): boolean {
+  return scopeId === "core";
 }
 
 /** The id of the "Shared with me" space (its registry key doubles as the scope id). */
 export const SHARED_SPACE_KEY = "shared";
+
+/** Projects and All projects: the drives that list one folder per project. */
+export function isProjectsSpace(scopeId: string): boolean {
+  return scopeId === "projects" || scopeId === ALL_PROJECTS_SPACE_KEY;
+}
 
 /** The id of the "Favorites" space. */
 export const FAVORITES_SPACE_KEY = "favorites";
@@ -187,8 +201,8 @@ export function sharedSpaceItems(items: DriveItem[]): DriveItem[] {
 export const DRIVE_SPACE_AREA: Record<string, string> = {
   lab: "projects",
   projects: "projects",
+  "projects-all": "projects",
   mentorship: "projects",
   education: "education",
-  hiring: "hiring",
   core: "core",
 };

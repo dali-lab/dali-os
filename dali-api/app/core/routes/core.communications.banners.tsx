@@ -7,7 +7,7 @@ import { requireCommsViewer } from "~/core/lib/communications.server";
 import { listBanners } from "~/core/lib/banners.server";
 import { BannersList } from "~/core/components/banners/BannersList";
 
-export const handle = coreHandle("communications");
+export const handle = coreHandle("banners");
 
 export const meta: Route.MetaFunction = () => [{ title: "Banners · Core · DALI OS" }];
 
@@ -17,7 +17,7 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  await requireCommsViewer(request, "banners");
+  await requireCommsViewer(request);
   const banners = await listBanners();
   const groupIds = [...new Set(banners.flatMap((b) => b.groupIds))];
   const groups = groupIds.length

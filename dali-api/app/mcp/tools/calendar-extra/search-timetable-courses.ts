@@ -1,9 +1,9 @@
 // MCP `search_timetable_courses` — search the Dartmouth timetable course cache.
-// Reuses the Prisma query from api.timetable.courses.ts loader.
 // Requires `mcp:read` scope.
 
 import { prisma } from "~/lib/db.server";
 import { McpInvalidError } from "../../registry";
+import { COURSE_HIT_SELECT, toCourseHit } from "~/lib/timetable-search.server";
 import { offsetPage, offsetWindow, pageProps, type PageArgs } from "../../pagination";
 
 const PAGE_LIMITS = { defaultLimit: 20, maxLimit: 100 };
@@ -11,7 +11,7 @@ const PAGE_LIMITS = { defaultLimit: 20, maxLimit: 100 };
 export const SEARCH_TIMETABLE_COURSES_DEF = {
   name: "search_timetable_courses",
   description:
-    "Search the Dartmouth timetable course cache for a given term. Returns matching course sections with period, location, and enrollment info, 20 per page by default. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Use the returned CRN, subject, courseNumber, and section when calling manage_class.",
+    "Search the Dartmouth timetable course cache for a given term. Returns matching Dartmouth Undergrad and Grad course sections with full title, description, prerequisites, distributives, instructors, meeting sessions (times and rooms, x-hours included), section dates, and the seat cap (null when unlimited; current enrollment is not available), 20 per page by default. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Use the returned CRN, subject, courseNumber, and section when calling manage_class.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -49,24 +49,9 @@ export async function runSearchTimetableCourses(_userId: string, input: Input) {
     orderBy: [{ subject: "asc" }, { number: "asc" }, { section: "asc" }, { id: "asc" }],
     skip: window.skip,
     take: window.take,
-    select: {
-      crn: true,
-      subject: true,
-      number: true,
-      section: true,
-      title: true,
-      periodCode: true,
-      periodText: true,
-      building: true,
-      room: true,
-      instructor: true,
-      crosslist: true,
-      distributive: true,
-      enrollLimit: true,
-      enrollCurrent: true,
-    },
+    select: COURSE_HIT_SELECT,
   });
 
   const { rows: courses, page } = offsetPage(fetched, window);
-  return { courses, page };
+  return { courses: courses.map(toCourseHit), page };
 }

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { confirmDialog, openDialog } from './helpers';
+import { confirmDialog } from './helpers';
 import {
   createStaffingFixture,
   deleteStaffingFixture,
@@ -37,8 +37,9 @@ test.describe('Staffing board and finalize', () => {
     await loginAs({ daliEmail: MANAGER });
     await page.goto('/core/staffing', { waitUntil: 'domcontentloaded' });
 
-    await openDialog(page, `View ${f.fullName}'s bid`);
-    const dialog = page.getByRole('dialog');
+    await page.getByRole('group', { name: `View ${f.fullName}'s bid` }).getByText(f.fullName).click();
+    const dialog = page.locator('[data-side-panel=bid]');
+    await expect(dialog).toBeVisible();
     const assign = page.waitForResponse(
       (r) => r.url().includes('/api/staffing/assign') && r.request().method() === 'POST',
     );
@@ -63,12 +64,6 @@ test.describe('Staffing board and finalize', () => {
       (r) => r.url().includes('/api/staffing/finalize') && r.request().method() === 'POST',
     );
     await modal.getByRole('button', { name: 'Finalize (1)' }).click();
-    // Two dialogs are stacked here (the modal and its confirm), so the shared
-    // confirmDialog helper's bare getByRole('dialog') would be ambiguous.
-    await page
-      .getByRole('dialog', { name: `Finalize ${f.projectName}?`, exact: true })
-      .getByRole('button', { name: 'Finalize', exact: true })
-      .click();
     const body = await (await finalize).json();
     expect(body.results.assignments.status).toBe('ok');
     await expect(modal.getByText('Review pairings')).toBeVisible();
@@ -84,7 +79,11 @@ test.describe('Staffing board and finalize', () => {
   test('taking a confirmed member off the project removes them from the roster', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: MANAGER });
     await page.goto('/core/staffing', { waitUntil: 'domcontentloaded' });
-    await openDialog(page, `Remove ${f.fullName} from project`);
+    await expect(async () => {
+      const remove = page.getByRole('menuitem', { name: `Remove from ${f.projectName}` });
+      if (!(await remove.isVisible())) await page.getByRole('button', { name: `Actions for ${f.fullName}` }).click();
+      await remove.click({ timeout: 3000 });
+    }).toPass({ timeout: 60_000 });
     const assign = page.waitForResponse(
       (r) => r.url().includes('/api/staffing/assign') && r.request().method() === 'POST',
     );

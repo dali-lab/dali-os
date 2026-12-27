@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db.server", () => ({ prisma: { outboundMessage: { update: vi.fn(), updateMany: vi.fn() } } }));
+vi.mock("~/lib/db.server", () => ({ prisma: { outboundMessage: { updateManyAndReturn: vi.fn(), updateMany: vi.fn() } } }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isAdmin: vi.fn() }));
@@ -8,7 +8,7 @@ vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
+import { isAdmin, isCore } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
 import { action } from "~/admin/routes/admin.outbound-messages";
 
@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
   vi.mocked(isCore).mockResolvedValue(true);
-  vi.mocked(prisma.outboundMessage.update).mockResolvedValue({ channel: "email", purpose: "applicant" } as never);
+  vi.mocked(prisma.outboundMessage.updateManyAndReturn).mockResolvedValue([{ channel: "email", purpose: "applicant" }] as never);
 });
 
 describe("admin.outbound-messages action", () => {
@@ -40,7 +40,7 @@ describe("admin.outbound-messages action", () => {
       targetId: "om-1",
       metadata: { channel: "email", purpose: "applicant" },
     });
-    expect(vi.mocked(prisma.outboundMessage.update).mock.calls[0][0].select).toEqual({
+    expect(vi.mocked(prisma.outboundMessage.updateManyAndReturn).mock.calls[0][0].select).toEqual({
       channel: true,
       purpose: true,
     });
@@ -53,9 +53,18 @@ describe("admin.outbound-messages action", () => {
     );
   });
 
-  it("logs nothing when the row is not in the right state or the caller is not Core", async () => {
-    vi.mocked(prisma.outboundMessage.update).mockRejectedValue(new Error("not found"));
-    await expect(submit({ intent: "cancel", id: "om-3" })).rejects.toThrow();
+  it.each([
+    ["cancel", "This message already went out or was canceled."],
+    ["retry", "This message was already retried or canceled."],
+  ])("answers 409 and logs nothing when there is nothing left to %s", async (intent, error) => {
+    vi.mocked(prisma.outboundMessage.updateManyAndReturn).mockResolvedValue([]);
+    const res = await submit({ intent, id: "om-3" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error });
+    expect(logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it("logs nothing when the caller is not Core", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
     expect((await submit({ intent: "retry", id: "om-1" })).status).toBe(403);
     expect(logAuditEvent).not.toHaveBeenCalled();
@@ -63,7 +72,7 @@ describe("admin.outbound-messages action", () => {
 
   it("re-queues a Dead row with a fresh attempt budget", async () => {
     await submit({ intent: "retry", id: "om-1" });
-    const call = vi.mocked(prisma.outboundMessage.update).mock.calls[0][0];
+    const call = vi.mocked(prisma.outboundMessage.updateManyAndReturn).mock.calls[0][0];
     expect(call.where).toEqual({ id: "om-1", status: "Dead" });
     expect(call.data).toMatchObject({ status: "Pending", attempts: 0, lastError: null });
     expect(call.data.nextAttemptAt).toBeInstanceOf(Date);
@@ -71,7 +80,7 @@ describe("admin.outbound-messages action", () => {
 
   it("cancels only Pending or Dead rows", async () => {
     await submit({ intent: "cancel", id: "om-4" });
-    const call = vi.mocked(prisma.outboundMessage.update).mock.calls[0][0];
+    const call = vi.mocked(prisma.outboundMessage.updateManyAndReturn).mock.calls[0][0];
     expect(call.where).toEqual({ id: "om-4", status: { in: ["Pending", "Dead"] } });
     expect(call.data).toEqual({ status: "Canceled" });
   });
@@ -79,7 +88,7 @@ describe("admin.outbound-messages action", () => {
   it("rejects a retry or cancel with no id", async () => {
     expect((await submit({ intent: "retry" })).status).toBe(400);
     expect((await submit({ intent: "cancel" })).status).toBe(400);
-    expect(prisma.outboundMessage.update).not.toHaveBeenCalled();
+    expect(prisma.outboundMessage.updateManyAndReturn).not.toHaveBeenCalled();
   });
 
   it("rejects an unknown intent", async () => {
@@ -89,6 +98,7 @@ describe("admin.outbound-messages action", () => {
 
 describe("admin.outbound-messages retry-all", () => {
   it("re-queues every Dead row matching the search and logs one entry with the count", async () => {
+    vi.mocked(isAdmin).mockResolvedValue(true);
     vi.mocked(prisma.outboundMessage.updateMany).mockResolvedValue({ count: 3 } as never);
     const res = await submit({ intent: "retry-all", q: "  digest " });
     expect(await res.json()).toEqual({ ok: true, count: 3 });

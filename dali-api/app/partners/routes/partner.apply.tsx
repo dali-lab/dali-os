@@ -1,41 +1,42 @@
-import { useMemo, useState } from "react";
-import { Form, redirect, useLoaderData, useNavigation } from "react-router";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { buttonClasses } from "~/components/ui/Button";
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
+import { redirect, useLoaderData, useNavigation, useSubmit, Link } from "react-router";
 import type { Route } from "./+types/partner.apply";
-import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { withEvents } from "~/lib/events/emit.server";
+import { insertPartnerApplication } from "~/partners/lib/partner-application-create.server";
+import { createFormSubmission } from "~/forms/lib/form-submission.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { loadApplicationForm } from "~/partners/lib/application-form.server";
 import { validateAnswers } from "~/forms/lib/public-form";
 import { notifyFormSubmission } from "~/forms/lib/submission-notify.server";
 import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
 import { notifyPartners } from "~/partners/lib/partner-notify.server";
-import { FormFieldList } from "~/forms/components/FormField";
-import {
-  useFormPager,
-  FormPagerNav,
-  FormPageHeading,
-} from "~/forms/components/FormPager";
-import { visiblePages, visibleQuestions } from "~/forms/lib/form-logic";
-import { FormQuestionField } from "~/components/form-builder/QuestionField";
+import { FormFillBody } from "~/forms/components/FormFillBody";
 import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
-import { findMissingRequired } from "~/forms/lib/form-answers";
 import type { Question } from "~/types";
 import { sendApplicationReceivedEmail } from "~/partners/lib/partner-emails.server";
-import { buttonClasses } from "~/components/ui/Button";
+import { STALE_FORM_ERROR } from "~/forms/lib/form-errors";
+
+export const handle = {
+  breadcrumbTrail: [LISTS.partnerHome, { label: "Apply" }],
+};
 
 export const meta: Route.MetaFunction = () => [
   { title: "Apply · DALI OS" },
 ];
 
 export async function loader({ request }: Route.LoaderArgs) {
-  await requirePartnerAccount(request);
-  const applicationForm = await loadApplicationForm();
+  const { auth } = await requirePartnerAccount(request);
+  const applicationForm = await loadApplicationForm(auth.user.sub);
   return {
     applicationForm: applicationForm
       ? {
           questions: applicationForm.questions,
           description: applicationForm.description,
+          prefill: applicationForm.prefill,
           versionUpdatedAt: applicationForm.versionUpdatedAt,
         }
       : null,
@@ -77,7 +78,7 @@ export async function action({ request }: Route.ActionArgs) {
     loadedFingerprint &&
     loadedFingerprint !== applicationForm.versionUpdatedAt
   ) {
-    return { error: "This form was just updated. Reload and re-submit." };
+    return { error: STALE_FORM_ERROR };
   }
 
   let formAnswers: Record<string, unknown> = {};
@@ -102,8 +103,8 @@ export async function action({ request }: Route.ActionArgs) {
 
   const title = deriveApplicationTitle(applicationForm.questions, formAnswers);
 
-  const application = await prisma.$transaction(async (tx) => {
-    const submission = await tx.formSubmission.create({
+  const application = await withEvents(async (tx) => {
+    const submission = await createFormSubmission(tx, {
       data: {
         formId: applicationForm.formId,
         formVersionId: applicationForm.versionId,
@@ -111,9 +112,10 @@ export async function action({ request }: Route.ActionArgs) {
         answers: formAnswers as object,
       },
       select: { id: true },
-    });
-    const app = await tx.partnerApplication.create({
-      data: {
+    }, request);
+    const app = await insertPartnerApplication(
+      tx,
+      {
         applicantContactId: ctx.contact.id,
         partnerOrgId: null,
         stage: "New",
@@ -121,8 +123,8 @@ export async function action({ request }: Route.ActionArgs) {
         title,
         formSubmissionId: submission.id,
       },
-      select: { id: true },
-    });
+      { actorUserId: auth.user.sub, request },
+    );
     // actorUserId null = partner-originated (the applicant, not a Core member).
     await logPartnerActivity(tx, {
       applicationId: app.id,
@@ -133,13 +135,6 @@ export async function action({ request }: Route.ActionArgs) {
     return app;
   });
 
-  await logAuditEvent({
-    action: "partner.application.submitted",
-    userId: auth.user.sub,
-    targetId: application.id,
-    metadata: { contactId: ctx.contact.id },
-    request,
-  });
   await notifyFormSubmission({
     formId: applicationForm.formId,
     submitterUserId: auth.user.sub,
@@ -177,65 +172,59 @@ export async function action({ request }: Route.ActionArgs) {
 export default function PartnerApply({ actionData }: Route.ComponentProps) {
   const { applicationForm } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
-  const submitting = navigation.state === "submitting";
-  const [formAnswers, setFormAnswers] = useState<Record<string, string>>({});
-  const [clientError, setClientError] = useState<string | null>(null);
+  const submit = useSubmit();
 
-  const pages = useMemo(
-    () => visiblePages(applicationForm?.questions ?? [], formAnswers),
-    [applicationForm, formAnswers],
+  const heading = (
+    <PageTitle className="mb-2">
+      Apply to partner with DALI
+    </PageTitle>
   );
-  const pager = useFormPager(pages);
-
-  const error =
-    clientError ??
-    (actionData && "error" in actionData ? actionData.error : null);
-
-  function checkRequired(e: React.FormEvent<HTMLFormElement>) {
-    const missing = applicationForm
-      ? findMissingRequired(visibleQuestions(applicationForm.questions, formAnswers), (q) => formAnswers[q.key])
-      : [];
-    if (missing.length > 0) {
-      e.preventDefault();
-      setClientError(`"${missing[0].data.label}" is required.`);
-    } else {
-      setClientError(null);
-    }
-  }
 
   if (!applicationForm) {
     return (
-      <div className="max-w-2xl mx-auto">
-        <h1 className="font-heading text-4xl font-medium text-foreground mb-2">
-          Apply to partner with DALI
-        </h1>
-        <p className="text-os-grey">
-          Applications aren't open right now.
-        </p>
+      <div className="max-w-reading">
+        {heading}
+        <EmptyState
+          art="door"
+          title="Applications aren't open"
+          className="py-16"
+          actions={
+            <Link to="/partner" className={buttonClasses("secondary")}>
+              Go to Home
+            </Link>
+          }
+        >
+          The application shows up here when DALI is taking on new projects.
+        </EmptyState>
       </div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <h1 className="font-heading text-4xl font-medium text-foreground mb-2">
-        Apply to partner with DALI
-      </h1>
-      <p className="text-os-grey mb-8">
+    <div className="max-w-reading">
+      {heading}
+      <p className="text-muted-foreground mb-8">
         Submit this application first. Once the lab accepts it, you can draft a
         statement of work together with the DALI team.
       </p>
-
-      {error && (
-        <p className="mb-4 text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-3">
-          {error}
-        </p>
-      )}
-
-      <Form method="post" onSubmit={checkRequired} className="flex flex-col gap-6">
-        <section className="flex flex-col gap-5">
-          {pager.index === 0 && !isEmptyBlocks(applicationForm.description) && (
-            <div className="text-sm text-os-grey">
+      <FormFillBody
+        questions={applicationForm.questions}
+        initialAnswers={applicationForm.prefill}
+        submitting={navigation.state === "submitting"}
+        submitLabel="Submit application"
+        serverError={actionData && "error" in actionData ? actionData.error : null}
+        onSubmit={(answers) =>
+          submit(
+            {
+              formAnswers: JSON.stringify(answers),
+              formVersionUpdatedAt: applicationForm.versionUpdatedAt,
+            },
+            { method: "post" },
+          )
+        }
+        header={
+          isEmptyBlocks(applicationForm.description) ? null : (
+            <div className="text-sm text-muted-foreground">
               <DocEditor
                 features="notes"
                 density="compact"
@@ -243,50 +232,9 @@ export default function PartnerApply({ actionData }: Route.ComponentProps) {
                 initialContent={applicationForm.description}
               />
             </div>
-          )}
-          <FormPageHeading page={pager.page} />
-          <FormFieldList
-            questions={pager.page.questions}
-            values={formAnswers}
-            onChange={(k, v) => setFormAnswers((a) => ({ ...a, [k]: v }))}
-            renderField={(q) => (
-              <FormQuestionField
-                question={q}
-                value={formAnswers[q.key] ?? ""}
-                onChange={(v) =>
-                  setFormAnswers((a) => ({ ...a, [q.key]: v }))
-                }
-              />
-            )}
-          />
-          <input
-            type="hidden"
-            name="formAnswers"
-            value={JSON.stringify(formAnswers)}
-          />
-          <input
-            type="hidden"
-            name="formVersionUpdatedAt"
-            value={applicationForm.versionUpdatedAt}
-          />
-        </section>
-
-        <FormPagerNav
-          pager={pager}
-          getValue={(q) => formAnswers[q.key]}
-          onInvalid={(q) => setClientError(`"${q.data.label}" is required.`)}
-          onAdvance={() => setClientError(null)}
-          submitSlot={
-            <button
-              type="submit"
-              disabled={submitting}
-              className={buttonClasses("primary")}
-            >
-              {submitting ? "Submitting…" : "Submit application"}
-            </button>
-          }
-        />
-      </Form>
+          )
+        }
+      />
     </div>
   );
 }

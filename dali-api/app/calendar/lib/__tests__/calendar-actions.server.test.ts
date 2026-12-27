@@ -34,13 +34,16 @@ describe("calendar action handler map", () => {
       "class-update",
       "class-remove",
       "class-refresh",
+      "class-xhour",
       "event-create",
       "event-update",
       "event-delete",
       "event-move",
       "event-rsvp",
+      "event-add-meet",
       "cal-create",
       "cal-rename",
+      "cal-recolor",
       "cal-delete",
     ]) {
       expect(CALENDAR_ACTION_HANDLERS[intent], intent).toBeTypeOf("function");
@@ -53,7 +56,7 @@ describe("calendar action handler map", () => {
       (k) => !schemaIntents.has(k) && !/^(class|event|cal)-/.test(k),
     );
     expect(extra).toEqual([]);
-    expect(Object.keys(CALENDAR_ACTION_HANDLERS)).toHaveLength(schemaIntents.size + 12);
+    expect(Object.keys(CALENDAR_ACTION_HANDLERS)).toHaveLength(schemaIntents.size + 17);
   });
 });
 

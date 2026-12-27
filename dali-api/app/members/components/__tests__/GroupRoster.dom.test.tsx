@@ -4,6 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
+import { ToastProvider } from "~/components/ui/toast";
 import { GroupRoster, type MemberCardData } from "../GroupRoster";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -29,8 +30,8 @@ afterEach(() => {
   container.remove();
 });
 
-async function mount(Component: () => ReturnType<typeof createElement>) {
-  const Stub = createRoutesStub([{ path: "/", Component }]);
+async function mount(Component: () => ReturnType<typeof createElement>, action?: () => unknown) {
+  const Stub = createRoutesStub([{ path: "/", Component: () => createElement(ToastProvider, null, createElement(Component)), action }]);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -112,5 +113,24 @@ describe("GroupRoster", () => {
     expect(cards()).toHaveLength(100);
     await act(async () => swap("g2"));
     expect(cards()).toHaveLength(50);
+  });
+
+  it("offers no Remove on a group's only member, which the server refuses", async () => {
+    const members = many(1);
+    await mount(roster({ ids: ["u0"], members, removable: true }));
+    expect(cards()).toHaveLength(1);
+    expect(container.querySelectorAll('button[aria-label^="Remove"]')).toHaveLength(0);
+  });
+
+  it("says why a removal was refused", async () => {
+    const members = many(2);
+    await mount(roster({ ids: ["u0", "u1"], members, removable: true }), () => ({ error: "Group not found" }));
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Remove Ada0 Tester from group"]')!.click());
+    const confirm = [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] button, [role=alertdialog] button")].find((b) => b.textContent === "Remove")!;
+    await act(async () => {
+      confirm.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(document.querySelector("[data-toasts]")?.textContent).toContain("Group not found");
   });
 });

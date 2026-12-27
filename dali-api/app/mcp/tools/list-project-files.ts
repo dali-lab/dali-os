@@ -1,15 +1,14 @@
-// MCP `list_project_files` — files uploaded to a project. Read access for any
-// authenticated member.
-
 import { prisma } from "~/lib/db.server";
-import { offsetPage, offsetWindow, pageProps, type PageArgs } from "../pagination";
+import { filterViewableFiles } from "~/lib/fileAccess.server";
+import { canEditProject } from "./access";
+import { pageArray, pageProps, type PageArgs } from "../pagination";
 
 const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
 
 export const LIST_PROJECT_FILES_TOOL = {
   name: "list_project_files",
   description:
-    "List files uploaded to a project (current version metadata). Excludes archived files unless includeArchived is true. Most recently updated first. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
+    "List the files you can open in a project (current version metadata). Excludes archived files unless includeArchived is true, which needs edit access to the project. Most recently updated first. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -32,30 +31,34 @@ export class ListProjectFilesError extends Error {
   }
 }
 
-export async function runListProjectFiles(_callerId: string, input: Input) {
+export async function runListProjectFiles(callerId: string, input: Input) {
   const project = await prisma.project.findUnique({
     where: { id: input.projectId },
     select: { id: true },
   });
   if (!project) throw new ListProjectFilesError("Project not found", 404);
+  if (input.includeArchived && !(await canEditProject(callerId, project.id))) {
+    throw new ListProjectFilesError("Forbidden", 403);
+  }
 
-  const window = offsetWindow(input, PAGE_LIMITS);
-  const where = {
-    projectId: input.projectId,
-    ...(input.includeArchived ? {} : { archivedAt: null }),
-  };
-  const [fetched, total] = await Promise.all([
-    prisma.projectFile.findMany({
-    where,
+  const fetched = await prisma.projectFile.findMany({
+    where: {
+      projectId: input.projectId,
+      ...(input.includeArchived ? {} : { archivedAt: null }),
+    },
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
-    skip: window.skip,
-    take: window.take,
     select: {
       id: true,
       title: true,
       archivedAt: true,
       createdAt: true,
       updatedAt: true,
+      projectId: true,
+      workspaceType: true,
+      workspaceId: true,
+      folderPageId: true,
+      linkAccess: true,
+      linkPermission: true,
       currentVersion: {
         select: {
           id: true,
@@ -66,10 +69,9 @@ export async function runListProjectFiles(_callerId: string, input: Input) {
         },
       },
     },
-    }),
-    prisma.projectFile.count({ where }),
-  ]);
-  const { rows: files, page } = offsetPage(fetched, window, total);
+  });
+  const visible = await filterViewableFiles(callerId, fetched);
+  const { rows: files, page } = pageArray(visible, input, PAGE_LIMITS);
 
   return {
     page,

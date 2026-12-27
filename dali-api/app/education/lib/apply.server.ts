@@ -1,11 +1,13 @@
+import { STALE_FORM_ERROR } from "~/forms/lib/form-errors";
 import { prisma } from "~/lib/db.server";
+import { createFormSubmission } from "~/forms/lib/form-submission.server";
 import type { Prisma, EduApplicationStatus } from "~/generated/prisma/client";
 import { validateAnswers } from "~/forms/lib/public-form";
 import { notifyFormSubmission } from "~/forms/lib/submission-notify.server";
 import { loadOfferingApplicationForm } from "./application-form.server";
 import { registrationOpen } from "./offerings.server";
-import { notifyApplicationStatus } from "./notifications.server";
-import { logAuditEvent } from "~/lib/audit";
+import { notifyApplicationReceived, notifyApplicationStatus } from "./notifications.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 
 export type SubmitApplicationResult =
   | { ok: true; status: EduApplicationStatus }
@@ -58,7 +60,8 @@ export async function submitApplication(args: {
   // applicant loaded the form. Optional (MCP/programmatic callers omit it);
   // when present, a mismatch means the version was edited underneath them.
   versionUpdatedAt?: string;
-}): Promise<SubmitApplicationResult> {
+  request?: Request;
+}, tx?: EventTx): Promise<SubmitApplicationResult> {
   const offering = await prisma.educationOffering.findUnique({
     where: { id: args.offeringId },
     select: {
@@ -83,7 +86,7 @@ export async function submitApplication(args: {
   // keyed to questions that may no longer exist.
   if (args.versionUpdatedAt && args.versionUpdatedAt !== form.versionUpdatedAt) {
     return {
-      error: "This form was just updated — reload to continue.",
+      error: STALE_FORM_ERROR,
       status: 409,
     };
   }
@@ -109,19 +112,19 @@ export async function submitApplication(args: {
     return { error: "You've already applied to this offering.", status: 409 };
   }
 
-  const outcome = await prisma.$transaction(async (tx) => {
-    await lockOffering(tx, args.offeringId);
+  const outcome = await withEventsTx(tx, async (db) => {
+    await lockOffering(db, args.offeringId);
 
     // Review-required → Submitted. RSVP → seat if available, else waitlist.
     let status: EduApplicationStatus;
     let waitlistRank: number | null = null;
     if (offering.requiresReview) {
       status = "Submitted";
-    } else if ((await approvedCount(tx, args.offeringId)) < offering.capacity) {
+    } else if ((await approvedCount(db, args.offeringId)) < offering.capacity) {
       status = "Approved";
     } else {
       status = "Waitlisted";
-      waitlistRank = await nextWaitlistRank(tx, args.offeringId);
+      waitlistRank = await nextWaitlistRank(db, args.offeringId);
     }
 
     if (existing) {
@@ -129,7 +132,7 @@ export async function submitApplication(args: {
       // the existing FormSubmission when there is one, else create it.
       let formSubmissionId = existing.formSubmissionId;
       if (formSubmissionId) {
-        await tx.formSubmission.update({
+        await db.formSubmission.update({
           where: { id: formSubmissionId },
           data: {
             formVersionId: form.versionId,
@@ -137,7 +140,7 @@ export async function submitApplication(args: {
           },
         });
       } else {
-        const submission = await tx.formSubmission.create({
+        const submission = await createFormSubmission(db, {
           data: {
             formId: form.formId,
             formVersionId: form.versionId,
@@ -147,13 +150,13 @@ export async function submitApplication(args: {
             slot: "application",
           },
           select: { id: true },
-        });
+        }, args.request);
         formSubmissionId = submission.id;
       }
       // A still-Submitted application keeps its status; a Withdrawn one
       // re-enters through the decision branch computed above.
       const nextStatus = existing.status === "Submitted" ? "Submitted" : status;
-      await tx.educationApplication.update({
+      await db.educationApplication.update({
         where: { id: existing.id },
         data: {
           status: nextStatus,
@@ -162,10 +165,17 @@ export async function submitApplication(args: {
           submittedAt: new Date(),
         },
       });
+      await emit(db, {
+        type: "education.application.submitted",
+        entityId: existing.id,
+        actor: memberActor(args.userId),
+        data: { offeringId: args.offeringId, status: nextStatus },
+        request: args.request,
+      });
       return { status: nextStatus, applicationId: existing.id };
     }
 
-    const submission = await tx.formSubmission.create({
+    const submission = await createFormSubmission(db, {
       data: {
         formId: form.formId,
         formVersionId: form.versionId,
@@ -175,8 +185,8 @@ export async function submitApplication(args: {
         slot: "application",
       },
       select: { id: true },
-    });
-    const created = await tx.educationApplication.create({
+    }, args.request);
+    const created = await db.educationApplication.create({
       data: {
         applicantUserId: args.userId,
         offeringId: args.offeringId,
@@ -186,23 +196,24 @@ export async function submitApplication(args: {
       },
       select: { id: true },
     });
+    await emit(db, {
+      type: "education.application.submitted",
+      entityId: created.id,
+      actor: memberActor(args.userId),
+      data: { offeringId: args.offeringId, status },
+      request: args.request,
+    });
     return { status, applicationId: created.id };
   });
 
-  await logAuditEvent({
-    action: "education.application.submit",
-    userId: args.userId,
-    targetId: args.offeringId,
-    metadata: { status: outcome.status },
-  });
   await notifyFormSubmission({
     formId: form.formId,
     submitterUserId: args.userId,
   });
-  // RSVP-style submits decide immediately — tell the applicant which way it
-  // went. Review-required submits stay silent until an instructor decides.
   if (outcome.status === "Approved" || outcome.status === "Waitlisted") {
     await notifyApplicationStatus(outcome.applicationId);
+  } else if (existing?.status !== "Submitted") {
+    await notifyApplicationReceived(outcome.applicationId);
   }
   return { ok: true, status: outcome.status };
 }

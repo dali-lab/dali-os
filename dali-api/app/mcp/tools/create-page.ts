@@ -1,27 +1,25 @@
-// MCP `create_page` — creates a Page in a project workspace: a FreeForm
-// document (optionally seeded with Markdown content via the collab write
-// pipeline) or a Folder container. Mirrors api.projects.$id.documents — same
-// nesting rules (documents nest only inside Folders up to MAX_PAGE_DEPTH;
-// folders never nest) and same gate (Core, or staffed on the project).
-
 import { prisma } from "~/lib/db.server";
+import { createPage } from "~/drive/lib/page-create.server";
+import { memberActor } from "~/lib/events/emit.server";
 import { canEditProject } from "./access";
 import { parseMarkdown } from "../doc-markdown.server";
 import { replaceCollabDocContent } from "~/collab/write";
 import { pageDocName } from "~/collab/roomName";
 import { pageDepth, MAX_PAGE_DEPTH } from "~/lib/pages.server";
 import { duplicatePage } from "~/drive/lib/page-copy.server";
+import { lockedOutByLimitedFolder } from "~/drive/lib/item-access.server";
+import { runCreateLabDocument } from "./docs/lab-documents";
 
 const MAX_MARKDOWN_LENGTH = 300_000;
 
 export const CREATE_PAGE_TOOL = {
   name: "create_page",
   description:
-    "Create a page in a project's workspace: a FreeForm document (optionally with Markdown content) or a Folder. Documents can nest under a top-level Folder; folders can't nest. Requires Core or being staffed on the project.",
+    "Create a page: a FreeForm document (optionally with Markdown content) or a Folder. With projectId the page goes in that project's workspace (needs Core or being staffed on the project); without it the page goes in the lab (any lab member at the top level, edit access to the folder inside one). Documents and folders nest inside any folder, up to 6 levels deep, as in the Drive.",
   inputSchema: {
     type: "object" as const,
     properties: {
-      projectId: { type: "string", minLength: 1 },
+      projectId: { type: "string", minLength: 1, description: "The project to create the page in. Omit to create a lab page." },
       title: { type: "string", minLength: 1, maxLength: 200 },
       kind: {
         type: "string",
@@ -30,29 +28,29 @@ export const CREATE_PAGE_TOOL = {
       },
       parentPageId: {
         type: "string",
-        description: "Optional. Nest under this top-level Folder page (FreeForm only).",
+        description: "Nest inside this folder in the same workspace (any depth up to 6 levels).",
       },
       content: {
         type: "string",
         maxLength: MAX_MARKDOWN_LENGTH,
         description:
-          "Optional initial body as Markdown (FreeForm only), same dialect as set_page_content: mention a member as [@handle](/members/<userId>), not @Name. Unknown ids are written as plain text and listed in warnings.",
+          "Initial body as Markdown (project documents only), same dialect as edit_content: mention a member as [@handle](/members/<userId>), not @Name. Unknown ids are written as plain text and listed in warnings.",
       },
       fromTemplatePageId: {
         type: "string",
         description:
-          "Optional. Create the document by duplicating this template page's content (a Lab page marked as a template). Mutually exclusive with 'content'; FreeForm only.",
+          "Create the document by duplicating this template page's content (a Lab page marked as a template). Mutually exclusive with 'content'; documents only.",
       },
-      iconEmoji: { type: "string", maxLength: 8 },
+      iconEmoji: { type: "string", maxLength: 8, description: "Project pages only." },
     },
-    required: ["projectId", "title"],
+    required: ["title"],
     additionalProperties: false,
   },
   requiredScope: "mcp:write" as const,
 };
 
 type Input = {
-  projectId: string;
+  projectId?: string;
   title: string;
   kind?: "FreeForm" | "Folder";
   parentPageId?: string;
@@ -69,7 +67,14 @@ export class CreatePageError extends Error {
 }
 
 export async function runCreatePage(callerId: string, input: Input) {
-  if (!(await canEditProject(callerId, input.projectId))) {
+  if (!input.projectId) {
+    if (input.content !== undefined) {
+      throw new CreatePageError("Lab pages can't be created with content. Create the page, then fill it with edit_content", 400);
+    }
+    return runCreateLabDocument(callerId, input);
+  }
+  const projectId = input.projectId;
+  if (!(await canEditProject(callerId, projectId))) {
     throw new CreatePageError("Forbidden", 403);
   }
 
@@ -77,9 +82,6 @@ export async function runCreatePage(callerId: string, input: Input) {
   if (!title) throw new CreatePageError("Title is required", 400);
 
   const kind = input.kind ?? "FreeForm";
-  if (kind === "Folder" && input.parentPageId) {
-    throw new CreatePageError("Folders can't be nested inside another folder", 400);
-  }
   if (kind === "Folder" && input.content !== undefined) {
     throw new CreatePageError("Folders have no body — omit content", 400);
   }
@@ -93,7 +95,7 @@ export async function runCreatePage(callerId: string, input: Input) {
   }
 
   const project = await prisma.project.findUnique({
-    where: { id: input.projectId },
+    where: { id: projectId },
     select: { id: true },
   });
   if (!project) throw new CreatePageError("Project not found", 404);
@@ -114,7 +116,7 @@ export async function runCreatePage(callerId: string, input: Input) {
     if (!parent || parent.archivedAt !== null) {
       throw new CreatePageError("Parent page not found", 404);
     }
-    if (parent.workspaceType !== "Project" || parent.workspaceId !== input.projectId) {
+    if (parent.workspaceType !== "Project" || parent.workspaceId !== projectId) {
       throw new CreatePageError(
         "Parent page is not in this project's workspace",
         400,
@@ -123,6 +125,7 @@ export async function runCreatePage(callerId: string, input: Input) {
     if (parent.kind !== "Folder") {
       throw new CreatePageError("Documents can only nest inside a folder", 400);
     }
+    if (await lockedOutByLimitedFolder(callerId, parent.id)) throw new CreatePageError("Forbidden", 403);
     const depth = await pageDepth(parent.id);
     if (depth < 0 || depth >= MAX_PAGE_DEPTH) {
       throw new CreatePageError("Folder is too deeply nested", 400);
@@ -145,7 +148,7 @@ export async function runCreatePage(callerId: string, input: Input) {
       createdById: callerId,
       titleOverride: title,
       workspaceTypeOverride: "Project",
-      workspaceIdOverride: input.projectId,
+      workspaceIdOverride: projectId,
       parentPageIdOverride: parentPageId,
     });
     return { id: result.id, kind: "FreeForm" as const, parentPageId };
@@ -160,7 +163,7 @@ export async function runCreatePage(callerId: string, input: Input) {
   const last = await prisma.page.findFirst({
     where: {
       workspaceType: "Project",
-      workspaceId: input.projectId,
+      workspaceId: projectId,
       parentPageId,
     },
     orderBy: { position: "desc" },
@@ -168,10 +171,10 @@ export async function runCreatePage(callerId: string, input: Input) {
   });
   const position = last ? last.position + 1 : 0;
 
-  const page = await prisma.page.create({
+  const page = await createPage({
     data: {
       workspaceType: "Project",
-      workspaceId: input.projectId,
+      workspaceId: projectId,
       parentPageId,
       title,
       kind,
@@ -180,7 +183,7 @@ export async function runCreatePage(callerId: string, input: Input) {
       createdById: callerId,
       lastEditedById: blocks ? callerId : null,
     },
-    select: { id: true },
+    actor: memberActor(callerId),
   });
 
   if (blocks) {

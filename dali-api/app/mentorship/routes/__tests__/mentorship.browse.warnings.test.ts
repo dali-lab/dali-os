@@ -7,7 +7,7 @@ const db = vi.hoisted(() => ({
   term: { findMany: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn() }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn() }));
@@ -20,7 +20,7 @@ vi.mock("../../lib/term-forms.server", () => ({ loadTermForms: vi.fn(), setTermF
 vi.mock("~/projects/lib/form-slots", () => ({ listSelectableForms: vi.fn() }));
 vi.mock("../../lib/warnings.server", () => ({ warningsEnabledFor: vi.fn(), openWarningMemberIds: vi.fn() }));
 
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore, currentTerm } from "~/lib/roles";
 import { canViewMentorship, mentorshipPairWhere, mentorNoteWhere } from "../../lib/visibility";
 import { listSelectableForms } from "~/projects/lib/form-slots";
@@ -32,7 +32,7 @@ const run = () => loader({ request: new Request("http://localhost/mentorship/bro
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "core1" } } as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(canViewMentorship).mockResolvedValue(true);
   vi.mocked(mentorshipPairWhere).mockResolvedValue({} as never);
   vi.mocked(mentorNoteWhere).mockResolvedValue({} as never);

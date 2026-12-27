@@ -2,8 +2,13 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createHash } from "node:crypto";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import {
   ingestTimesheet,
   ingestNotes,
@@ -281,5 +286,55 @@ describe("deletePayPeriod", () => {
     expect(mockPrisma.payPeriod.delete).toHaveBeenCalledWith({
       where: { id: "pp-1" },
     });
+  });
+});
+
+describe("payroll.period.imported", () => {
+  const actor = { kind: "member", userId: "user-admin-1" };
+
+  it("emits one event per imported timesheet period with the counts and the file for audit", async () => {
+    mockPrisma.timesheetEntry.deleteMany.mockResolvedValue({ count: 3 });
+    mockPrisma.timesheetEntry.createMany.mockResolvedValue({ count: 2 });
+    const request = new Request("http://x");
+
+    await ingestTimesheet([tsRow(), tsRow({ jobId: "4889" }), tsRow({ jobId: "4890" })], { ...META, request });
+
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "payroll.period.imported",
+      entityId: "pp-1",
+      actor,
+      data: { kind: "Timesheet", rowsCreated: 2, rowsSkippedDuplicates: 1, rowsDeletedPrior: 3 },
+      auditMetadata: { fileName: "timesheet.csv" },
+      request,
+    });
+  });
+
+  it("emits once per period when a file spans several", async () => {
+    mockPrisma.payPeriod.upsert
+      .mockResolvedValueOnce({ id: "pp-1", name: PERIOD })
+      .mockResolvedValueOnce({ id: "pp-2", name: "09/28/2025 - 10/11/2025" });
+    await ingestTimesheet([tsRow(), tsRow({ payPeriodName: "09/28/2025 - 10/11/2025" })], META);
+    expect(vi.mocked(emit).mock.calls.map((c) => c[1].entityId)).toEqual(["pp-1", "pp-2"]);
+  });
+
+  it("emits a Notes import for a period that exists", async () => {
+    mockPrisma.payPeriod.findUnique.mockResolvedValue({ id: "pp-1", name: PERIOD });
+    mockPrisma.timesheetNote.createMany.mockResolvedValue({ count: 1 });
+    await ingestNotes([noteRow()], { ...META, fileName: "notes.csv" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, expect.objectContaining({
+      type: "payroll.period.imported",
+      entityId: "pp-1",
+      data: { kind: "Notes", rowsCreated: 1, rowsSkippedDuplicates: 0, rowsDeletedPrior: 0 },
+      auditMetadata: { fileName: "notes.csv" },
+    }));
+  });
+
+  it("emits nothing for an invalid period, an unknown notes period, or a failed write", async () => {
+    await ingestTimesheet([tsRow({ payPeriodName: "not a period" })], META);
+    mockPrisma.payPeriod.findUnique.mockResolvedValue(null);
+    await ingestNotes([noteRow()], META);
+    mockPrisma.timesheetEntry.createMany.mockRejectedValue(new Error("db"));
+    await expect(ingestTimesheet([tsRow()], META)).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
   });
 });

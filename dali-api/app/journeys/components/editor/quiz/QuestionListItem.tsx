@@ -24,7 +24,7 @@ export function QuestionListItem({
   const prompt = question.prompt.trim();
 
   return (
-    <li className={cn("group flex items-center rounded-os-item pr-1.5", active ? "bg-os-card" : "hover:bg-os-hover")}>
+    <li className={cn("group flex items-center rounded-os-item pr-1.5", active ? "bg-card" : "hover:bg-os-hover")}>
       <button
         type="button"
         onClick={onSelect}
@@ -33,7 +33,7 @@ export function QuestionListItem({
       >
         <span className="w-5 shrink-0 tabular-nums text-os-muted">{index + 1}</span>
         <Icon
-          className="h-3.5 w-3.5 shrink-0 text-os-muted"
+         className="size-icon-sm shrink-0 text-os-muted"
           aria-label={question.type === "multiple-choice" ? "Multiple choice" : "Short answer"}
         />
         <span className={cn("truncate", prompt ? (active ? "text-foreground" : "text-foreground/85") : "text-os-muted")}>

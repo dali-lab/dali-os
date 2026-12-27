@@ -695,3 +695,42 @@ describe("image markdown export", () => {
     );
   });
 });
+
+describe("unsafe links in saved HTML", () => {
+  const block = (type: string, props: Record<string, unknown>): DocBlock =>
+    ({ id: crypto.randomUUID(), type, props: { ...BASE, ...props }, children: [] }) as unknown as DocBlock;
+  const kinds: [string, DocBlock["type"], Record<string, unknown>][] = [
+    ["file", "file" as DocBlock["type"], { name: "Syllabus.pdf" }],
+    ["embed", "embed" as DocBlock["type"], { title: "Syllabus" }],
+    ["video without a preview", "video" as DocBlock["type"], { name: "Demo", showPreview: false }],
+    ["video", "video" as DocBlock["type"], {}],
+    ["image", "image" as DocBlock["type"], {}],
+  ];
+  const dialects = { blocksToHtml, blocksToFullHtml };
+
+  it.each(kinds)("drops a script address from a %s block", async (_name, type, props) => {
+    for (const render of Object.values(dialects)) {
+      for (const url of ["javascript:alert(1)", " JaVa\tScRiPt:alert(1)", "vbscript:x"]) {
+        expect(await render([block(type, { ...props, url })])).not.toMatch(/ (?:href|src|data-url)="\s*(?:j|vb)/i);
+      }
+    }
+  });
+
+  it.each(kinds.slice(0, 3))("drops a data: page from a %s link", async (_name, type, props) => {
+    expect(await blocksToHtml([block(type, { ...props, url: "data:text/html,<script>alert(1)</script>" })])).not.toMatch(/ href="/);
+  });
+
+  it.each(kinds.slice(0, 3))("keeps web and in-app addresses on a %s link", async (_name, type, props) => {
+    expect(await blocksToHtml([block(type, { ...props, url: "https://example.com/a?x=1&y=2" })])).toContain('href="https://example.com/a?x=1&amp;y=2"');
+    expect(await blocksToHtml([block(type, { ...props, url: "/api/upload/raw?key=a" })])).toContain('href="/api/upload/raw?key=a"');
+  });
+
+  it("keeps a pasted data: image", async () => {
+    expect(await blocksToHtml([block("image", { url: "data:image/png;base64,AAAA" })])).toContain('src="data:image/png;base64,AAAA"');
+  });
+
+  it("leaves HTML written as text in the document alone", async () => {
+    const html = await blocksToHtml([para([{ type: "text", text: 'Never write <a href="javascript:x">', styles: {} }])]);
+    expect(html).toContain('href="javascript:x"&gt;');
+  });
+});

@@ -4,14 +4,16 @@ import { listAllGroups } from "~/lib/groups.server";
 import { orderGroupsForPicker } from "~/lib/group-kind";
 import { fullName } from "~/lib/display";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
 import { coreHandle } from "~/core/coreNav";
 import { requireCommsViewer } from "~/core/lib/communications.server";
 import { BannerInputSchema, validateForPublish } from "~/core/lib/banners";
 import { createBanner, deleteBanner, getBanner, untilFormError, updateBanner } from "~/core/lib/banners.server";
 import { BannerEditor } from "~/core/components/banners/BannerEditor";
 
-export const handle = coreHandle("communications");
+export const handle = coreHandle(
+  "banners",
+  (data) => (data as { banner?: { name?: string } | null } | undefined)?.banner?.name || "New banner",
+);
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${data?.banner?.name ?? "New banner"} · Banners · Core · DALI OS` },
@@ -20,7 +22,7 @@ export const meta: Route.MetaFunction = ({ data }) => [
 const LIST = "/core/communications/banners";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const viewer = await requireCommsViewer(request, "banners");
+  const viewer = await requireCommsViewer(request);
   const isNew = params.bannerId === "new";
   const banner = isNew ? null : await getBanner(params.bannerId);
   if (!isNew && !banner) throw new Response("Not found", { status: 404 });
@@ -52,13 +54,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
-  const viewer = await requireCommsViewer(request, "banners");
+  const viewer = await requireCommsViewer(request);
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
 
   if (intent === "delete") {
-    await deleteBanner(params.bannerId);
-    await logAuditEvent({ action: "banner.delete", userId: viewer.userId, targetId: params.bannerId, request });
+    await deleteBanner(params.bannerId, viewer.userId, request);
     return redirect(LIST);
   }
 
@@ -80,17 +81,10 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   let id = params.bannerId;
   if (id === "new") {
-    id = await createBanner(input, viewer.userId);
-  } else if (!(await updateBanner(id, input))) {
+    id = await createBanner(input, viewer.userId, request);
+  } else if (!(await updateBanner(id, input, viewer.userId, request))) {
     throw new Response("Not found", { status: 404 });
   }
-  await logAuditEvent({
-    action: "banner.save",
-    userId: viewer.userId,
-    targetId: id,
-    metadata: { name: input.name, published: input.published, startsAt: input.startsAt, endsAt: input.endsAt },
-    request,
-  });
   return redirect(LIST);
 }
 

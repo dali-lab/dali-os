@@ -6,7 +6,7 @@ const prisma = vi.hoisted(() => ({
   partnerCrmSettings: { findUnique: vi.fn().mockResolvedValue(null) },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
@@ -28,7 +28,7 @@ vi.mock("../../lib/partner-reports.server", () => ({
   loadRevenueSection: vi.fn(),
 }));
 
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { currentTerm, isCore } from "~/lib/roles";
 import { listActiveCoreMembers } from "~/lib/core-members.server";
 import { loadRenewalCards } from "../../lib/partner-renewals.server";
@@ -48,7 +48,7 @@ const call = <T>(loader: (args: never) => Promise<T>, search: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(isNonMember).mockResolvedValue(false as never);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true as never);
   vi.mocked(isCore).mockResolvedValue(true);
   vi.mocked(currentTerm).mockResolvedValue({ id: "t-26x", code: "26X" } as never);
   prisma.term.findMany.mockResolvedValue(TERMS);

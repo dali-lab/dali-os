@@ -13,7 +13,11 @@ import pg from 'pg';
 
 const DATABASE_URL = process.env.DATABASE_URL || 'postgresql://dali:dali@localhost:5432/dali';
 const STAMP = `E2E-comms-${Date.now()}`;
-const FLAG = 'banners';
+const FLAG = 'pixel-lab-members';
+
+const sidebarTab = (page: Page, name: string) =>
+  page.getByRole('complementary').first().getByRole('button', { name, exact: true });
+const pixelLabTab = (page: Page) => sidebarTab(page, 'Pixel lab');
 
 test.describe.serial('Core announcements', () => {
   test.setTimeout(90_000);
@@ -54,7 +58,7 @@ test.describe.serial('Core announcements', () => {
     const sent = core.page.waitForResponse(
       (r) => r.url().includes('/api/notifications/send') && r.request().method() === 'POST',
     );
-    await core.page.getByRole('dialog').filter({ hasText: 'Send to 1 person?' }).getByRole('button', { name: 'Send now' }).click();
+    await core.page.getByRole('dialog').filter({ hasText: 'Send to 1 person?' }).getByRole('button', { name: 'Send', exact: true }).click();
     expect((await sent).ok()).toBe(true);
     await expect(core.page.getByText('Sent to 1 people')).toBeVisible();
 
@@ -72,10 +76,8 @@ test.describe.serial('Core announcements', () => {
     const adminTab = bell.getByRole('tab', { name: /^General/ });
     if (await adminTab.count()) await adminTab.click();
     const card = bell
-      .locator('div')
-      .filter({ hasText: title })
-      .filter({ has: member.page.getByRole('button', { name: 'Confirm' }) })
-      .last();
+      .getByRole('article')
+      .filter({ hasText: title });
     await expect(card).toBeVisible();
     const read = member.page.waitForResponse(
       (r) => r.url().includes(`/api/notifications/${rows[0].id}/read`) && r.request().method() === 'POST',
@@ -136,7 +138,7 @@ test.describe.serial('Feature flags', () => {
     }
   });
 
-  test('an admin turns Banners on for one person and the tab appears only for them', async () => {
+  test('an admin opens the pixel lab to one person and the Pixel lab tab appears only for them', async () => {
     const page = admin.page;
     await page.goto('/admin/platform/flags');
     await page.getByRole('searchbox', { name: 'Search flags' }).fill(FLAG);
@@ -165,17 +167,17 @@ test.describe.serial('Feature flags', () => {
 
     // Flag rows are cached for ~15s server side.
     await expect(async () => {
-      await core.page.goto('/core/communications');
-      await expect(core.page.getByRole('link', { name: 'Banners' })).toBeVisible({ timeout: 2000 });
+      await core.page.goto('/community/gallery');
+      await expect(pixelLabTab(core.page)).toBeVisible({ timeout: 2000 });
     }).toPass({ timeout: 60_000 });
 
-    // Targeted at one person: another Core member (the admin) still has no tab.
-    await page.goto('/core/communications');
-    await expect(page.getByRole('heading', { name: 'Communications' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Banners' })).toHaveCount(0);
+    // Targeted at one person: the admin still has no tab.
+    await page.goto('/community/gallery');
+    await expect(sidebarTab(page, 'Gallery')).toBeVisible();
+    await expect(pixelLabTab(page)).toHaveCount(0);
   });
 
-  test('turning the flag off removes the tab again', async () => {
+  test('turning the flag off removes the Pixel lab tab again', async () => {
     const page = admin.page;
     await page.goto('/admin/platform/flags');
     await page.getByRole('searchbox', { name: 'Search flags' }).fill(FLAG);
@@ -189,9 +191,9 @@ test.describe.serial('Feature flags', () => {
     expect((await getFlagRow(FLAG))?.enabled).toBe(false);
 
     await expect(async () => {
-      await core.page.goto('/core/communications');
-      await expect(core.page.getByRole('heading', { name: 'Communications' })).toBeVisible({ timeout: 2000 });
-      await expect(core.page.getByRole('link', { name: 'Banners' })).toHaveCount(0, { timeout: 2000 });
+      await core.page.goto('/community/gallery');
+      await expect(sidebarTab(core.page, 'Gallery')).toBeVisible({ timeout: 2000 });
+      await expect(pixelLabTab(core.page)).toHaveCount(0, { timeout: 2000 });
     }).toPass({ timeout: 60_000 });
   });
 

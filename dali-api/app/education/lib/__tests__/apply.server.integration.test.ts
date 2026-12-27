@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/education/lib/notifications.server", () => ({ notifyApplicationStatus: vi.fn() }));
+vi.mock("~/education/lib/notifications.server", () => ({
+  notifyApplicationStatus: vi.fn(),
+  notifyApplicationReceived: vi.fn(),
+}));
 vi.mock("~/forms/lib/submission-notify.server", () => ({ notifyFormSubmission: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";

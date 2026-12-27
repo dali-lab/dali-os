@@ -1,12 +1,12 @@
 import type { Route } from "./+types/api.domains";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
-import { ensureDomainGroup } from "~/lib/groups.server";
+import { DOMAIN_LEAD_USER_SELECT } from "~/admin/lib/domain-lead-shape";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { isCore, isDomainLead, isAdmin } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
-import { logAuditEvent } from "~/lib/audit";
+import { createDomain } from "~/admin/lib/domains.server";
 
 const CreateDomainSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -31,7 +31,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     orderBy: { displayName: "asc" },
     include: {
       domainLeadAssignments: {
-        include: { user: true },
+        include: { user: { select: DOMAIN_LEAD_USER_SELECT } },
       },
       _count: {
         select: {
@@ -64,19 +64,6 @@ export async function action({ request }: Route.ActionArgs) {
   if (body instanceof Response) return withCors(request, body);
   const { name } = body;
 
-  // Phase 2: code + displayName required. Derive code from name (admin can
-  // rename later via Admin Console > Domains).
-  const code = name.replace(/[^A-Za-z0-9]/g, "") || "Domain";
-  const domain = await prisma.domain.create({
-    data: { name, code, displayName: name },
-  });
-  await ensureDomainGroup(domain.id, domain.displayName);
-  await logAuditEvent({
-    action: "domain.create",
-    userId: auth.user.sub,
-    targetId: domain.id,
-    metadata: { name: domain.name, code: domain.code },
-    request,
-  });
+  const domain = await createDomain({ name, actorId: auth.user.sub, request });
   return withCors(request, Response.json(domain, { status: 201 }));
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: unknown, res: unknown) => res,
   handlePreflight: () => null,
@@ -13,7 +13,7 @@ vi.mock("~/lib/note-path.server", () => ({
 vi.mock("~/mentorship/lib/pair-notebook.server", () => ({ ensurePairNotebook: vi.fn() }));
 vi.mock("~/mentorship/lib/pair-suggestion.server", () => ({ findMentorPair: vi.fn() }));
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { notebookLocationParts } from "~/lib/note-path.server";
 import { ensurePairNotebook } from "~/mentorship/lib/pair-notebook.server";
@@ -34,7 +34,7 @@ const page = { id: "pair-nb", title: "Mia Chen with Me (F26)", workspaceType: "L
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
   vi.mocked(findMentorPair).mockResolvedValue(pair);
   vi.mocked(ensurePairNotebook).mockResolvedValue({ id: "pair-nb" });
   vi.mocked(prisma.page.findUniqueOrThrow).mockResolvedValue(page as never);
@@ -68,7 +68,7 @@ describe("POST /api/notebooks/mentorship-pair", () => {
   });
 
   it("returns the session gate's response when not a member", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: new Response("no", { status: 403 }) } as never);
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: new Response("no", { status: 403 }) } as never);
 
     expect((await post({ menteeId: "mia" })).status).toBe(403);
     expect(ensurePairNotebook).not.toHaveBeenCalled();

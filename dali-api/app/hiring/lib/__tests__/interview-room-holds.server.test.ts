@@ -16,6 +16,7 @@ vi.mock("~/rooms/lib/rooms.server", () => ({
   releaseCycleRoomBookings: vi.fn(),
 }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
+vi.mock("~/calendar/lib/meeting-events.server", () => ({ patchScheduledMeeting: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import {
@@ -27,6 +28,7 @@ import {
   type RoomScheduleItem,
 } from "~/rooms/lib/rooms.server";
 import { notify } from "~/lib/notify.server";
+import { patchScheduledMeeting } from "~/calendar/lib/meeting-events.server";
 import { zonedDayStartUtc, zonedWallTimeUtc } from "~/lib/timezone";
 import { applyRoomHolds, holdOccurrencesFor } from "~/hiring/lib/interview-room-holds.server";
 
@@ -201,10 +203,13 @@ describe("applyRoomHolds", () => {
       { scope: "this", occurrenceStart: bookingItem.occurrenceStart },
       prisma,
     );
-    expect(mockDb.scheduledMeeting.update).toHaveBeenCalledWith({
-      where: { id: "m1" },
-      data: { rooms: { disconnect: { id: "room-1" } } },
-    });
+    expect(patchScheduledMeeting).toHaveBeenCalledWith(
+      "m1",
+      { rooms: { disconnect: { id: "room-1" } } },
+      "rooms",
+      "actor-1",
+      prisma,
+    );
     expect(mockRooms.createRoomBooking).toHaveBeenCalledTimes(1);
     expect(mockRooms.createRoomBooking).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -1,8 +1,8 @@
 import type { Route } from "./+types/api.delibs.$id.moves";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
-import { requireCoreOrDomainLead, forbidden } from "~/lib/auth";
-import { hasCycleAccess } from "~/lib/roles";
+import { requireCoreOrDomainLead } from "~/lib/auth";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { logAuditEvent } from "~/lib/audit";
 import { publishDelibsChange } from "~/hiring/lib/delibs-events.server";
 import { findRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
@@ -28,14 +28,18 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const sessionForAuth = await prisma.delibsSession.findUnique({
     where: { id: params.id },
-    select: { applicationCycleId: true },
+    select: { applicationCycleId: true, domainId: true },
   });
   if (!sessionForAuth) {
     return Response.json({ error: "Not found" }, { status: 404 });
   }
-  if (!(await hasCycleAccess(auth.user.sub, sessionForAuth.applicationCycleId))) {
-    return forbidden(request);
-  }
+  const denied = await requireCycleAccess(
+    request,
+    auth.user.sub,
+    sessionForAuth.applicationCycleId,
+    sessionForAuth.domainId,
+  );
+  if (denied) return denied;
 
   const confidentialityGate = await requireApiSignedOrForbidden(
     auth.user.sub,
@@ -57,6 +61,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   try {
     const updated = await prisma.$transaction(
       async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "DelibsSession" WHERE "id" = ${params.id} FOR UPDATE`;
         const session = await tx.delibsSession.findUnique({
           where: { id: params.id },
           include: { applicationCycle: { select: { timeline: true } } },
@@ -83,7 +88,6 @@ export async function action({ request, params }: Route.ActionArgs) {
         });
         return result;
       },
-      { isolationLevel: "Serializable" },
     );
 
     await logAuditEvent({

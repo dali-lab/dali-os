@@ -1,3 +1,9 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { Notice } from "~/components/ui/Notice";
+import { Table } from "~/components/ui/Table";
+import { ChartNoAxesColumnIncreasing, Layers } from "lucide-react";
+import { FilterBar, listFilter } from "~/components/FilterBar";
+import { StatusCounts } from "~/components/StatusCounts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
@@ -11,8 +17,8 @@ import {
 } from "react-router";
 import type { Route } from "./+types/admin.payroll-export";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { Pill, adminTable } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { Pill } from "~/admin/components/console-ui";
+import { PayrollEmpty } from "~/admin/components/AdminEmptyStates";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -20,15 +26,14 @@ import { isAdmin, currentTermMemberWhere } from "~/lib/roles";
 import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { fullName } from "~/lib/display";
 import { logAuditEvent } from "~/lib/audit";
-import { AlertTriangle, Download, Plus, Trash2 } from "lucide-react";
+import { Download, Plus, Trash2 } from "lucide-react";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { useDialog } from "~/components/ui/dialog";
-import { Segmented } from "~/components/ui/Segmented";
 import { Popover, Tooltip, InfoTip } from "~/components/ui/floating";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { ALL_LEVELS, isLevel } from "~/lib/level";
 import {
   buildPayrollRows,
@@ -40,6 +45,8 @@ import {
   type PayrollRow,
   type RoleCandidate,
 } from "~/admin/lib/payroll-export";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 type AddableMember = { id: string; name: string; netId: string | null };
 
@@ -51,7 +58,7 @@ function parseCsvParam(raw: string | null): string[] {
 export const handle = adminHandle("hire-setup");
 
 export const meta: Route.MetaFunction = () => [
-  { title: "Hire setup · Payroll · Admin · DALI OS" },
+  { title: "Hire setup · Admin · DALI OS" },
 ];
 
 export async function action({ request }: Route.ActionArgs) {
@@ -233,11 +240,15 @@ function toggleIn(set: Set<string>, id: string): Set<string> {
 
 export default function PayrollExport() {
   const data = useLoaderData<typeof loader>();
+  return <HireSetup key={data.selectedTermId} data={data} />;
+}
+
+function HireSetup({ data }: { data: ReturnType<typeof useLoaderData<typeof loader>> }) {
   const [searchParams] = useSearchParams();
   const submit = useSubmit();
   const fetcher = useFetcher();
   const dialog = useDialog();
-  const { panel, actionBtn, actionBtnPrimary, iconBtn, bodyText } = useOsChrome();
+  const { panel, bodyText } = useOsChrome();
   const [view, setView] = useSearchParamChoice<RoleView>("role", ROLE_VIEWS, "all");
 
   // Every candidate starts checked: admins uncheck people who didn't work the
@@ -280,10 +291,10 @@ export default function PayrollExport() {
 
   if (!data.selectedTermId) {
     return (
-      <div className="flex flex-col gap-8">
-        <AdminSectionHeader section="payroll" />
+      <div className="flex flex-col gap-6">
+        <AdminSectionHeader section="hire-setup" />
         <div className={panel}>
-          <EmptyState title="No terms found">Seed terms before generating a payroll export.</EmptyState>
+          <PayrollEmpty title="No terms found">Seed terms before generating a payroll export.</PayrollEmpty>
         </div>
       </div>
     );
@@ -298,7 +309,7 @@ export default function PayrollExport() {
     termDomains,
     selectedDomainIds,
     selectedLevels,
-  } = data;
+ } = data;
   const selectedTermCode = "selectedTermCode" in data ? data.selectedTermCode : "";
 
   const selection: Record<Exclude<Role, "Project">, { set: Set<string>; setter: (s: Set<string>) => void; total: number }> = {
@@ -356,20 +367,16 @@ export default function PayrollExport() {
   if (technigalaSelected.size > 0) csvParams.set("technigala", [...technigalaSelected].join(","));
   const csvHref = `/admin/payroll-export.csv?${csvParams.toString()}`;
 
-  function toggleFilterValue(key: "domain" | "level", value: string) {
+  function setCsvParam(key: "domain" | "level", values: string[]) {
     const params = new URLSearchParams(searchParams);
-    const current = new Set(parseCsvParam(params.get(key)));
-    if (current.has(value)) current.delete(value);
-    else current.add(value);
-    if (current.size > 0) params.set(key, [...current].join(","));
+    if (values.length > 0) params.set(key, values.join(","));
     else params.delete(key);
     submit(params, { method: "get" });
   }
 
-  function clearFilters() {
+  function clearParams(...keys: string[]) {
     const params = new URLSearchParams(searchParams);
-    params.delete("domain");
-    params.delete("level");
+    for (const key of keys) params.delete(key);
     submit(params, { method: "get" });
   }
 
@@ -395,40 +402,89 @@ export default function PayrollExport() {
   const optInIds = (role: Exclude<Role, "Project">) =>
     rows.filter((r) => r.role === role).map((r) => r.userId!);
 
-  const emptyLabel: Record<RoleView, string> = {
-    all: "No hires for this term.",
-    Project: filterActive
-      ? "No project assignments match this filter."
-      : "No project assignments for this term.",
-    Core: "No Core assignments for this term.",
-    Instructor: "No Instructor assignments for this term.",
-    Technigala: "No Technigala hires for this term. Add lab members with Technigala hire.",
+  const emptyLabel: Record<RoleView, { title: string; body?: string }> = {
+    all: { title: "No hires for this term" },
+    Project: { title: "No project assignments for this term" },
+    Core: { title: "No Core assignments for this term" },
+    Instructor: { title: "No Instructor assignments for this term" },
+    Technigala: {
+      title: "No Technigala hires for this term",
+      body: "Add lab members with New Technigala hire.",
+    },
   };
+  const emptyState = emptyLabel[view];
 
   return (
-    <div className="flex flex-col gap-8">
-      <AdminSectionHeader
-        section="payroll"
-        actions={
-          <>
-            <TermFilter
+    <div className="flex flex-col gap-6">
+      <AdminSectionHeader section="hire-setup" />
+      <div className="flex flex-col gap-4">
+        <FilterBar
+          lead={
+            <TermPicker
               terms={terms}
               selected={selectedTermId}
               includeAll={false}
               replace
               clearOnChange={["domain", "level"]}
-              buttonClassName={cn(actionBtn(), "justify-between")}
             />
-            <TechnigalaPicker options={addOptions} onPick={addTechnigala} />
-            <a href={csvHref} download data-discover="false" className={actionBtnPrimary}>
-              <Download className="h-4 w-4" /> Export CSV
-            </a>
-          </>
-        }
-      />
-
-      <div className="flex flex-col gap-1">
-        <p className="font-heading text-2xl font-semibold text-foreground">{selectedTermCode}</p>
+          }
+          columns={[
+            ...(termDomains.length > 0
+              ? [
+                  listFilter({
+                    key: "domain",
+                    label: "Domain",
+                    icon: Layers,
+                    values: selectedDomainIds,
+                    options: termDomains.map((d) => ({ value: d.id, label: d.displayName })),
+                    onChange: (next) => setCsvParam("domain", next),
+                  }),
+                ]
+              : []),
+            listFilter({
+              key: "level",
+              label: "Level",
+              icon: ChartNoAxesColumnIncreasing,
+              values: selectedLevels,
+              options: ALL_LEVELS.map((l) => ({ value: l, label: l })),
+              onChange: (next) => setCsvParam("level", next),
+            }),
+          ]}
+          onClearAll={() => clearParams("role", "domain", "level")}
+          end={
+            <>
+              {optIn &&
+            optIn.total > 0 && (
+              <span className="flex items-center gap-3 text-sm text-muted-foreground">
+                <span className="tabular-nums">
+                  {optIn.set.size} of {optIn.total} included
+                </span>
+                <Button
+                  variant="secondary"
+                  onClick={() => optIn.setter(optInAll ? new Set() : new Set(optInIds(view as Exclude<Role, "Project">)))}
+                >
+                  {optInAll ? "Uncheck all" : "Check all"}
+                </Button>
+              </span>
+            )}
+              <a href={csvHref} download data-discover="false" className={buttonClasses("secondary")}>
+                <Download className="size-icon" aria-hidden /> Export CSV
+              </a>
+              <TechnigalaPicker options={addOptions} onPick={addTechnigala} />
+            </>
+          }
+        />
+        <StatusCounts<Role>
+          label="Role"
+          counts={[
+            { value: "Project", label: "Projects", count: projectRows.length },
+            { value: "Core", label: "Core", count: coreCandidates.length },
+            { value: "Instructor", label: "Instructors", count: instructorCandidates.length },
+            { value: "Technigala", label: "Technigala", count: technigalaHires.length },
+          ]}
+          value={view === "all" ? null : view}
+          onChange={(next) => setView(next ?? "all")}
+        />
         <p className={cn(bodyText, "flex flex-wrap items-center gap-1.5")}>
           <span>
             <span className="tabular-nums text-foreground">{totalRows}</span>{" "}
@@ -440,11 +496,8 @@ export default function PayrollExport() {
       </div>
 
       {flagged.length > 0 && (
-        <div
-          role="alert"
-          className="flex items-start gap-3 rounded-os-item bg-os-amber/10 px-4 py-3 text-sm text-os-amber"
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        <Notice tone="warning" role="alert">
+          
           <p>
             {flagged.length} {flagged.length === 1 ? "row" : "rows"} with missing data. Export still works, but
             check {flagged.length === 1 ? "it" : "them"} first:{" "}
@@ -454,111 +507,40 @@ export default function PayrollExport() {
               .join(", ")}
             {flagged.length > 6 ? `, and ${flagged.length - 6} more` : ""}.
           </p>
-        </div>
+        </Notice>
       )}
 
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Segmented<RoleView>
-            ariaLabel="Filter by role"
-            value={view}
-            onChange={setView}
-            size="md"
-            options={[
-              { value: "all", label: "All", count: rows.length },
-              { value: "Project", label: "Projects", count: projectRows.length },
-              { value: "Core", label: "Core", count: coreCandidates.length },
-              { value: "Instructor", label: "Instructors", count: instructorCandidates.length },
-              { value: "Technigala", label: "Technigala", count: technigalaHires.length },
-            ]}
-          />
-          {optIn && optIn.total > 0 && (
-            <div className="flex items-center gap-3 text-sm text-os-grey">
-              <span className="tabular-nums">
-                {optIn.set.size} of {optIn.total} included
-              </span>
-              <button
-                type="button"
-                className={actionBtn()}
-                onClick={() =>
-                  optIn.setter(optInAll ? new Set() : new Set(optInIds(view as Exclude<Role, "Project">)))
-                }
-              >
-                {optInAll ? "Clear all" : "Select all"}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {(view === "all" || view === "Project") && (
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-xs font-semibold text-os-muted">Domain</span>
-                {termDomains.length === 0 ? (
-                  <span className="text-xs text-os-muted">None this term</span>
-                ) : (
-                  termDomains.map((d) => (
-                    <FilterPill
-                      key={d.id}
-                      label={d.displayName}
-                      active={selectedDomainIds.includes(d.id)}
-                      onClick={() => toggleFilterValue("domain", d.id)}
-                    />
-                  ))
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-xs font-semibold text-os-muted">Level</span>
-                {ALL_LEVELS.map((l) => (
-                  <FilterPill
-                    key={l}
-                    label={l}
-                    active={selectedLevels.includes(l)}
-                    onClick={() => toggleFilterValue("level", l)}
-                  />
-                ))}
-              </div>
-              {filterActive && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="text-sm text-os-accent transition-colors hover:text-os-accent-hover"
-                >
-                  Clear filter
-                </button>
-              )}
-            </div>
-            {filterActive && (
-              <p className="text-xs text-os-grey">
-                Project assignments narrowed to <strong className="text-foreground">{filterSummary}</strong>.
-                Core, Instructor and Technigala selections are unaffected, so check them to include those people
-                too (for example PMs plus Core).
-              </p>
-            )}
-          </div>
+        {filterActive && (
+          <p className="text-xs text-muted-foreground">
+            Project assignments narrowed to <strong className="text-foreground">{filterSummary}</strong>. Core,
+            Instructor and Technigala selections are unaffected, so check them to include those people too (for example
+            PMs plus Core).
+          </p>
         )}
 
-        <div className={adminTable.wrap}>
-          {visible.length === 0 ? (
-            <EmptyState>{emptyLabel[view]}</EmptyState>
+        <div className="overflow-hidden rounded-os-card border border-border bg-card">
+          {visible.length === 0 && view === "Project" && filterActive ? (
+            <NoResults title="No project assignments match" onClear={() => clearParams("domain", "level")} />
+          ) : visible.length === 0 ? (
+            <PayrollEmpty title={emptyState.title}>{emptyState.body}</PayrollEmpty>
           ) : (
-            <table className="w-full min-w-[960px] [&_td]:px-3 [&_th]:px-3">
+            <Table dense card={false} minWidth={960}>
               <thead>
                 <tr>
-                  <th className={cn(adminTable.th, "w-10")}>
+                  <th className="w-10">
                     <span className="sr-only">Include</span>
                   </th>
-                  <th className={adminTable.th}>Name</th>
-                  <th className={adminTable.th}>Role</th>
-                  <th className={adminTable.th}>Domain, level or title</th>
-                  <th className={adminTable.th}>Job ID</th>
-                  <th className={cn(adminTable.th, "text-right")}>Wage</th>
-                  <th className={adminTable.th}>Hire dates</th>
-                  <th className={adminTable.th}>Chart string</th>
-                  <th className={adminTable.th}>Status</th>
+                  <th>Name</th>
+                  <th>Role</th>
+                  <th>Domain, level or title</th>
+                  <th>Job ID</th>
+                  <th className="text-right">Wage</th>
+                  <th>Hire dates</th>
+                  <th>Chart string</th>
+                  <th>Status</th>
                   {showActions && (
-                    <th className={cn(adminTable.th, "w-12")}>
+                    <th className="w-12">
                       <span className="sr-only">Actions</span>
                     </th>
                   )}
@@ -568,8 +550,8 @@ export default function PayrollExport() {
                 {visible.map((r) => {
                   const included = isIncluded(r);
                   return (
-                    <tr key={r.key} className={cn(adminTable.row, !included && "opacity-50")}>
-                      <td className={adminTable.td}>
+                    <tr key={r.key} className={cn(!included && "opacity-50")}>
+                      <td>
                         {r.role === "Project" ? (
                           <Tooltip content="Project assignments are always included">
                             <span className="inline-flex">
@@ -588,17 +570,17 @@ export default function PayrollExport() {
                           />
                         )}
                       </td>
-                      <td className={adminTable.td}>
+                      <td>
                         <p className="whitespace-nowrap font-semibold text-foreground">{r.name || "—"}</p>
                         <p className="font-mono text-xs text-os-muted">{r.netId || "—"}</p>
                       </td>
-                      <td className={cn(adminTable.td, "text-os-grey")}>{ROLE_LABEL[r.role]}</td>
-                      <td className={cn(adminTable.td, "max-w-[14rem] text-os-grey")}>{r.detail || "—"}</td>
-                      <td className={cn(adminTable.td, "font-mono text-xs text-foreground")}>{r.jobId || "—"}</td>
-                      <td className={cn(adminTable.td, "text-right tabular-nums text-foreground")}>
+                      <td className="text-muted-foreground">{ROLE_LABEL[r.role]}</td>
+                      <td className="max-w-[14rem] text-muted-foreground">{r.detail || "—"}</td>
+                      <td className="font-mono text-foreground">{r.jobId || "—"}</td>
+                      <td className="text-right text-foreground">
                         {r.wage ? `$${r.wage}` : "—"}
                       </td>
-                      <td className={cn(adminTable.td, "whitespace-nowrap tabular-nums text-os-grey")}>
+                      <td className="whitespace-nowrap tabular-nums text-muted-foreground">
                         {r.hireStart ? (
                           <>
                             <span className="block">{r.hireStart}</span>
@@ -608,7 +590,7 @@ export default function PayrollExport() {
                           "—"
                         )}
                       </td>
-                      <td className={adminTable.td}>
+                      <td>
                         {r.chartString ? (
                           <>
                             <p className="whitespace-nowrap font-mono text-xs text-foreground">{r.chartString}</p>
@@ -618,16 +600,16 @@ export default function PayrollExport() {
                           <span className="text-os-muted">—</span>
                         )}
                       </td>
-                      <td className={cn(adminTable.td, "min-w-[10rem]")}>
+                      <td className="min-w-[10rem]">
                         {!included ? (
                           <Pill tone="idle">Skipped</Pill>
                         ) : r.warnings.length > 0 ? (
                           <div className="flex flex-col items-start gap-1">
                             {r.warnings.map((w) => (
                               <Tooltip key={w} content={w}>
-                                <span className="inline-flex max-w-[11rem]">
-                                  <Pill tone="warn" className="whitespace-normal! py-1 leading-snug">
-                                    {w}
+                                <span className="inline-grid max-w-[11rem]">
+                                  <Pill tone="warn">
+                                    <span className="truncate">{w}</span>
                                   </Pill>
                                 </span>
                               </Tooltip>
@@ -638,18 +620,15 @@ export default function PayrollExport() {
                         )}
                       </td>
                       {showActions && (
-                      <td className={cn(adminTable.td, "text-right")}>
+                      <td className="text-right">
                         {r.role === "Technigala" && (
-                          <Tooltip content="Remove from Technigala">
-                            <button
-                              type="button"
-                              onClick={() => void removeTechnigala(r.userId!, r.name)}
-                              className={cn(iconBtn, "hover:text-destructive")}
-                              aria-label={`Remove ${r.name} from Technigala`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </Tooltip>
+                          <IconButton
+                            label={`Remove ${r.name} from Technigala`}
+                            tooltip="Remove from Technigala"
+                            icon={Trash2}
+                            tone="destructive"
+                            onClick={() => void removeTechnigala(r.userId!, r.name)}
+                          />
                         )}
                       </td>
                       )}
@@ -657,37 +636,11 @@ export default function PayrollExport() {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           )}
         </div>
       </div>
     </div>
-  );
-}
-
-function FilterPill({
-  label,
-  active,
-  onClick,
-}: {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-        active
-          ? "border-os-accent/30 bg-os-accent/15 text-os-accent"
-          : "border-os-container text-os-grey hover:border-os-container-hi hover:text-foreground",
-      )}
-    >
-      {label}
-    </button>
   );
 }
 
@@ -706,8 +659,8 @@ function TechnigalaPicker({
       align="right"
       ariaLabel="Add a Technigala hire"
       trigger={
-        <button type="button" className="os-add-btn py-2" aria-label="Add a Technigala hire">
-          <Plus className="h-4 w-4" strokeWidth={3} aria-hidden /> Technigala hire
+        <button type="button" className={buttonClasses("primary")}>
+          <Plus className="size-icon" aria-hidden /> New Technigala hire
         </button>
       }
     >
@@ -717,7 +670,7 @@ function TechnigalaPicker({
             size="sm"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Find a lab member"
+            placeholder="Search lab members"
             aria-label="Find a lab member"
             autoFocus
           />
@@ -736,7 +689,7 @@ function TechnigalaPicker({
                       setQuery("");
                       close();
                     }}
-                    className="flex w-full rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-os-container"
+                    className="flex w-full rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted"
                   >
                     {o.label}
                   </button>

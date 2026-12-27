@@ -53,7 +53,7 @@ describe("StudioChecklist", () => {
 
   it("marks mentor items as waiting until reviewed", () => {
     render([result(crit("m", "mentor"), "pending")]);
-    expect(container.querySelector('[aria-label="Waiting for review"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="In review"]')).not.toBeNull();
   });
 
   it("lets the learner tick self-checks", () => {
@@ -74,5 +74,10 @@ describe("StudioChecklist", () => {
   it("names untitled criteria", () => {
     render([result(crit("a", "auto", ""), "fail")]);
     expect(container.textContent).toContain("Untitled criterion");
+  });
+
+  it("says when there is nothing to check", () => {
+    render([]);
+    expect(container.textContent).toBe("Nothing to check yet.");
   });
 });

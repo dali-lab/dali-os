@@ -1,24 +1,26 @@
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { useMemo, useState } from "react";
+import { PartnerDirectoryEmpty } from "~/partners/components/PartnerEmptyStates";
 import {
-  Form,
   Link,
   redirect,
-  useActionData,
   useLoaderData,
-  useSearchParams,
 } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useRememberedSearch } from "~/hooks/useRememberedSearch";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import type { Route } from "./+types/core.partners.directory";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
+import { createPartnerOrg } from "../lib/partner-org-records.server";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { createPartnerContact } from "~/partners/lib/partner-contact-records.server";
 import { classifyPartnerEmail, normalizeEmail } from "../lib/magic-link.server";
-import { Building2, CircleDot, Download, ListFilter, Plus, Shapes, Tag, User } from "lucide-react";
+import { Building2, CircleDot, Download, Plus, Shapes, Tag, User } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import {
@@ -26,21 +28,11 @@ import {
   useColumnFilters,
   type FilterColumn,
 } from "~/projects/components/ColumnFilters";
-import { Modal, ModalHeader, ModalFooter } from "~/components/Modal";
+import { FormDialog } from "~/components/ui/FormDialog";
+import { FormField } from "~/components/ui/FormField";
 import { PageRowControls } from "~/components/os-page";
 import { DirectoryTable } from "../components/PartnerDirectoryTables";
-import {
-  DIRECTORY_KIND_OPTIONS,
-  directoryExportHref,
-  directoryRowCells,
-  filterDirectoryRows,
-  directorySortFromParams,
-  writeDirectorySortParams,
-  nextDirectorySort,
-  sortDirectoryRows,
-  type DirectorySortKey,
-  type PartnerDirectoryRow,
-} from "../lib/partner-directory";
+import { DIRECTORY_KIND_OPTIONS, directoryExportHref, directoryRowCells, filterDirectoryRows, directorySortFromParams, writeDirectorySortParams, nextDirectorySort, sortDirectoryRows, type DirectorySortKey } from "../lib/partner-directory";
 import { listPartnerDirectoryRows } from "../lib/partner-directory.server";
 import {
   PARTNER_ORG_TYPES,
@@ -49,9 +41,9 @@ import {
   PARTNER_RELATIONSHIP_STATUS_LABELS,
 } from "../lib/partner-org";
 
-export const handle = { hideBreadcrumbs: true, areaSubnav: true };
+export const handle = { ...partnerTabHandle("/core/partners/directory"), areaSubnav: true };
 
-export const meta: Route.MetaFunction = () => [{ title: "Partners · DALI OS" }];
+export const meta: Route.MetaFunction = () => [{ title: "Partner directory · DALI OS" }];
 
 // Search and filters run in the browser; the loader reads no params.
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
@@ -61,7 +53,7 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   if (!(await isCore(auth.user.sub))) return redirect("/");
 
   return { rows: await listPartnerDirectoryRows() };
@@ -93,17 +85,10 @@ export async function action({ request }: Route.ActionArgs) {
     });
     if (existing) return redirect(`/core/partners/contacts/${existing.id}`);
 
-    const contact = await prisma.partnerContact.create({
-      data: { name, email, title, affiliation },
-      select: { id: true },
-    });
-    await logAuditEvent({
-      action: "partner.member.update",
-      userId: auth.user.sub,
-      targetId: contact.id,
-      metadata: { created: true, via: "directory" },
-      request,
-    });
+    const contact = await createPartnerContact(
+      { name, email, title, affiliation },
+      { actorUserId: auth.user.sub, request, via: "directory" },
+    );
     return redirect(`/core/partners/contacts/${contact.id}`);
   }
 
@@ -128,68 +113,31 @@ export async function action({ request }: Route.ActionArgs) {
           "That address belongs to a DALI member or Dartmouth account. Partners use a separate work email.",
       };
     }
-    const org = await prisma.$transaction(async (tx) => {
-      const created = await tx.partnerOrg.create({
-        data: { name, isIndividual: true },
-        select: { id: true },
-      });
-      // Reuse an existing contact with this email (they may have applied
-      // before); a fresh org means the membership can't collide.
-      const contact = await tx.partnerContact.upsert({
-        where: { email },
-        create: { email, name },
-        update: { name },
-        select: { id: true },
-      });
-      const membership = await tx.partnerMembership.create({
-        data: { contactId: contact.id, orgId: created.id },
-        select: { id: true },
-      });
-      await tx.partnerOrg.update({
-        where: { id: created.id },
-        data: { primaryContactId: membership.id },
-      });
-      return created;
-    });
-    await logAuditEvent({
-      action: "partner.org.create",
-      userId: auth.user.sub,
-      targetId: org.id,
-      metadata: { via: "core", individual: true },
-      request,
-    });
+    const org = await createPartnerOrg(
+      { name, isIndividual: true, contact: { email, name }, via: "core" },
+      { actorUserId: auth.user.sub, request },
+    );
     return redirect(`/core/partners/orgs/${org.id}`);
   }
 
   const website = (form.get("website") as string | null)?.trim() || null;
-  const org = await prisma.partnerOrg.create({
-    data: { name, website, isIndividual: false },
-    select: { id: true },
-  });
-  await logAuditEvent({
-    action: "partner.org.create",
-    userId: auth.user.sub,
-    targetId: org.id,
-    metadata: { via: "core" },
-    request,
-  });
+  const org = await createPartnerOrg(
+    { name, website, isIndividual: false, via: "core" },
+    { actorUserId: auth.user.sub, request },
+  );
   return redirect(`/core/partners/orgs/${org.id}`);
 }
 
-function NewOrgModal({
-  open,
+function NewOrgDialog({
   individual,
   onClose,
   orgs,
 }: {
-  open: boolean;
   /** true = "New individual partner", false = "New organization". */
   individual: boolean;
   onClose: () => void;
   orgs: { id: string; name: string }[];
 }) {
-  const actionData = useActionData<typeof action>();
-  const titleId = useId();
   const [name, setName] = useState("");
   const duplicate = useMemo(() => {
     const q = name.trim().toLowerCase();
@@ -198,120 +146,55 @@ function NewOrgModal({
   }, [name, orgs]);
 
   return (
-    <Modal open={open} onClose={onClose} labelledBy={titleId}>
-      <ModalHeader
-        titleId={titleId}
-        title={individual ? "New individual partner" : "New organization"}
-        onClose={onClose}
+    <FormDialog
+      title={individual ? "New individual partner" : "New organization"}
+      intent="org-create"
+      submitLabel="Create"
+      onClose={onClose}
+    >
+      {individual && <input type="hidden" name="isIndividual" value="on" />}
+      <FormField
+        label="Name"
+        name="name"
+        autoFocus
+        required
+        value={name}
+        onChange={setName}
+        placeholder={individual ? "Full name" : "Organization name"}
       />
-      <Form
-        method="post"
-        onSubmit={() => {
-          setName("");
-          onClose();
-        }}
-        className="os-form flex flex-col gap-3"
-      >
-        <input type="hidden" name="intent" value="org-create" />
-        {individual && <input type="hidden" name="isIndividual" value="on" />}
-        {actionData && "error" in actionData && (
-          <p className="rounded-os-item bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {actionData.error}
-          </p>
-        )}
-        <label className="flex flex-col gap-1.5">
-          <span>
-            Name<span className="text-destructive"> *</span>
-          </span>
-          <input
-            name="name"
-            type="text"
-            autoFocus
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={individual ? "Full name" : "Organization name"}
-          />
-        </label>
-        {duplicate && (
-          <p className="text-xs text-os-grey">
-            An organization named “{duplicate.name}” already exists.{" "}
-            <Link
-              to={`/core/partners/orgs/${duplicate.id}`}
-              className="text-os-accent hover:underline"
-            >
-              view it
-            </Link>
-            .
-          </p>
-        )}
-        {individual ? (
-          <label className="flex flex-col gap-1.5">
-            <span>
-              Email<span className="text-destructive"> *</span>
-            </span>
-            <input name="email" type="email" required placeholder="name@example.com" />
-          </label>
-        ) : (
-          <label className="flex flex-col gap-1.5">
-            <span>Website</span>
-            <input name="website" type="url" placeholder="https://" />
-          </label>
-        )}
-        <ModalFooter onCancel={onClose}>
-          <button type="submit" className="os-btn-primary">
-            Create
-          </button>
-        </ModalFooter>
-      </Form>
-    </Modal>
+      {duplicate && (
+        <p className="text-xs text-muted-foreground">
+          An organization named “{duplicate.name}” already exists.{" "}
+          <Link to={`/core/partners/orgs/${duplicate.id}`} className="text-os-accent-ink hover:underline">
+            view it
+          </Link>
+          .
+        </p>
+      )}
+      {individual ? (
+        <FormField label="Email" name="email" type="email" required placeholder="name@example.com" />
+      ) : (
+        <FormField label="Website" optional name="website" type="url" placeholder="https://" />
+      )}
+    </FormDialog>
   );
 }
 
-function NewContactModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const actionData = useActionData<typeof action>();
-  const titleId = useId();
-
+function NewContactDialog({ onClose }: { onClose: () => void }) {
   return (
-    <Modal open={open} onClose={onClose} labelledBy={titleId}>
-      <ModalHeader titleId={titleId} title="New contact" onClose={onClose} />
-      <Form method="post" onSubmit={onClose} className="os-form flex flex-col gap-3">
-        <input type="hidden" name="intent" value="contact-create" />
-        {actionData && "error" in actionData && (
-          <p className="rounded-os-item bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {actionData.error}
-          </p>
-        )}
-        <label className="flex flex-col gap-1.5">
-          <span>
-            Name<span className="text-destructive"> *</span>
-          </span>
-          <input name="name" type="text" autoFocus required />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span>
-            Email<span className="text-destructive"> *</span>
-          </span>
-          <input name="email" type="email" required placeholder="name@example.com" />
-        </label>
-        <p className="text-xs text-os-grey">
-          An existing contact with this email opens instead of creating a duplicate.
-        </p>
-        <label className="flex flex-col gap-1.5">
-          <span>Title</span>
-          <input name="title" type="text" />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span>Affiliation</span>
-          <input name="affiliation" type="text" />
-        </label>
-        <ModalFooter onCancel={onClose}>
-          <button type="submit" className="os-btn-primary">
-            Create
-          </button>
-        </ModalFooter>
-      </Form>
-    </Modal>
+    <FormDialog title="New contact" intent="contact-create" submitLabel="Create" onClose={onClose}>
+      <FormField label="Name" name="name" autoFocus required />
+      <FormField
+        label="Email"
+        name="email"
+        type="email"
+        required
+        placeholder="name@example.com"
+        hint="An existing contact with this email opens instead of creating a duplicate."
+      />
+      <FormField label="Title" optional name="title" />
+      <FormField label="Affiliation" optional name="affiliation" />
+    </FormDialog>
   );
 }
 
@@ -337,6 +220,13 @@ const FILTER_COLUMNS: FilterColumn[] = [
 
 type CreateKind = "org" | "individual" | "contact";
 
+function downloadFrom(href: string) {
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = "";
+  link.click();
+}
+
 export default function PartnersDirectory() {
   const { rows } = useLoaderData<typeof loader>();
   const os = useOsChrome();
@@ -346,7 +236,7 @@ export default function PartnersDirectory() {
   const filterRows = useMemo(() => rows.map((r) => ({ cells: directoryRowCells(r) })), [rows]);
   // Opening the directory bare reopens its last search, filters and sort.
   useRememberedSearch("dali:partners:directory:view", { transient: ["settings"] });
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const sort = directorySortFromParams(searchParams);
 
   const filtered = useMemo(
@@ -368,39 +258,26 @@ export default function PartnersDirectory() {
 
   return (
     <div className="flex flex-col gap-4">
-      <NewOrgModal
-        open={creating === "org" || creating === "individual"}
-        individual={creating === "individual"}
-        onClose={() => setCreating(null)}
-        orgs={orgs}
-      />
-      <NewContactModal open={creating === "contact"} onClose={() => setCreating(null)} />
+      {(creating === "org" || creating === "individual") && (
+        <NewOrgDialog individual={creating === "individual"} onClose={() => setCreating(null)} orgs={orgs} />
+      )}
+      {creating === "contact" && <NewContactDialog onClose={() => setCreating(null)} />}
 
-      <PageRowControls
-        controls={[
-          { kind: "search", key: "search", label: "Search the directory", value: query, onChange: setQuery },
+      <PageBarMenuItems
+        items={[
           {
-            kind: "custom",
-            key: "filters",
-            label: "Filters",
-            icon: ListFilter,
-            render: () => (
-              <ColumnFilters
-                columns={FILTER_COLUMNS}
-                rows={filterRows}
-                filters={columnFilters.filters}
-                onChange={columnFilters.setFilters}
-                shownCount={filtered.length}
-                noun={["record", "records"]}
-              />
-            ),
-          },
-          {
+            group: "contents",
             key: "export",
             label: "Export CSV",
             icon: Download,
-            onClick: () => window.location.assign(directoryExportHref(query, columnFilters.active)),
+            keywords: ["download", "spreadsheet"],
+            onSelect: () => downloadFrom(directoryExportHref(query, columnFilters.active)),
           },
+        ]}
+      />
+
+      <PageRowControls
+        controls={[
           {
             kind: "menu",
             key: "new",
@@ -416,11 +293,25 @@ export default function PartnersDirectory() {
         ]}
       />
 
-      <div className={cn(os.panel, "overflow-hidden pt-2")}>
+      <ColumnFilters
+        search={{ value: query, onChange: setQuery, placeholder: "Search the directory" }}
+        columns={FILTER_COLUMNS}
+        rows={filterRows}
+        filters={columnFilters.filters}
+        onChange={columnFilters.setFilters}
+        shownCount={filtered.length}
+        noun={["record", "records"]}
+      />
+
+      <div className={cn(os.panel, "overflow-hidden")}>
         {filtered.length === 0 ? (
-          <EmptyPanel>
-            {hasNarrowing ? "No records match this search." : "No partners yet."}
-          </EmptyPanel>
+          <PartnerDirectoryEmpty
+            filtered={hasNarrowing}
+            onClear={() => {
+              setQuery("");
+              columnFilters.setFilters([]);
+            }}
+          />
         ) : (
           <DirectoryTable
             rows={filtered}
@@ -432,8 +323,4 @@ export default function PartnersDirectory() {
       </div>
     </div>
   );
-}
-
-function EmptyPanel({ children }: { children: ReactNode }) {
-  return <div className="px-4 py-10 text-center text-sm text-muted-foreground">{children}</div>;
 }

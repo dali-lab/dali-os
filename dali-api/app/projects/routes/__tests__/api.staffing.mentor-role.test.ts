@@ -14,18 +14,16 @@ vi.mock("~/lib/auth", () => ({
   forbidden: vi.fn(() => Response.json({ error: "Forbidden" }, { status: 403 })),
 }));
 vi.mock("~/lib/roles", () => ({ canManageStaffing: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("../../lib/staffing-roster.server", () => ({ setStaffingMentorRole: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
 }));
-vi.mock("../../lib/staffing-events.server", () => ({ publishCycleChange: vi.fn() }));
 
 import { loader, action } from "../api.staffing.mentor-role";
 import { requireAuth } from "~/lib/auth";
 import { canManageStaffing } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
-import { publishCycleChange } from "../../lib/staffing-events.server";
+import { setStaffingMentorRole } from "../../lib/staffing-roster.server";
 
 const ACTOR = "lead-1";
 const get = (qs: string) => loader({ request: new Request(`http://localhost/api/staffing/mentor-role?${qs}`) } as any);
@@ -53,7 +51,7 @@ describe("auth", () => {
     vi.mocked(canManageStaffing).mockResolvedValue(false);
     expect((await get("cycleId=c1")).status).toBe(403);
     expect((await post({ cycleId: "c1", userId: "u", isMentor: true })).status).toBe(403);
-    expect(prismaMock.staffingMentorRole.upsert).not.toHaveBeenCalled();
+    expect(setStaffingMentorRole).not.toHaveBeenCalled();
   });
 });
 
@@ -62,13 +60,33 @@ describe("GET", () => {
     expect((await get("projectId=p1")).status).toBe(400);
   });
 
-  it("returns cycle-wide overrides and an empty promote list without projectId", async () => {
+  it("returns cycle-wide overrides and, without projectId, the promote list across every project", async () => {
     prismaMock.staffingMentorRole.findMany.mockResolvedValue([
       { userId: "u-ada", isMentor: true },
       { userId: "u-grace", isMentor: false },
+      { userId: "u-alan", isMentor: true },
+    ]);
+    const a = (userId: string, projectId: string, level: string, firstName: string) => ({
+      userId,
+      projectId,
+      level,
+      user: { firstName, lastName: "X" },
+    });
+    prismaMock.staffingAssignment.findMany.mockResolvedValue([
+      a("u-ada", "p1", "P1", "Ada"),
+      a("u-ada", "p1", "P2", "Ada"),
+      a("u-grace", "p1", "P1", "Grace"),
+      a("u-alan", "p2", "P2", "Alan"),
+      a("u-alan", "p3", "P3", "Alan"),
     ]);
     const json = await (await get("cycleId=c1")).json();
-    expect(json).toEqual({ overrides: { "u-ada": true, "u-grace": false }, nonP3Mentors: [] });
+    expect(json).toEqual({
+      overrides: { "u-ada": true, "u-grace": false, "u-alan": true },
+      nonP3Mentors: [
+        { userId: "u-ada", firstName: "Ada", lastName: "X", projectId: "p1" },
+        { userId: "u-alan", firstName: "Alan", lastName: "X", projectId: "p2" },
+      ],
+    });
   });
 
   it("lists override mentors on this project who are not P3 there, ignoring other projects, non-mentors and P3s", async () => {
@@ -91,7 +109,7 @@ describe("GET", () => {
       a("u-grace", "p1", "P1", "Grace", "Hopper"),
     ]);
     const json = await (await get("cycleId=c1&projectId=p1")).json();
-    expect(json.nonP3Mentors).toEqual([{ userId: "u-ada", firstName: "Ada", lastName: "Lovelace" }]);
+    expect(json.nonP3Mentors).toEqual([{ userId: "u-ada", firstName: "Ada", lastName: "Lovelace", projectId: "p1" }]);
     expect(prismaMock.staffingAssignment.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { staffingCycleId: "c1", status: { not: "Declined" } } }),
     );
@@ -120,25 +138,18 @@ describe("POST", () => {
     prismaMock.staffingCycle.findUnique.mockResolvedValue({ id: "c1" });
     prismaMock.user.findUnique.mockResolvedValue(null);
     expect((await post(valid)).status).toBe(404);
-    expect(prismaMock.staffingMentorRole.upsert).not.toHaveBeenCalled();
+    expect(setStaffingMentorRole).not.toHaveBeenCalled();
   });
 
-  it("upserts the override (keeping false, not dropping it), audits and publishes", async () => {
+  it("sets the override through the roster owner, keeping false", async () => {
     const res = await post(valid);
     expect(await res.json()).toEqual({ ok: true });
-    expect(prismaMock.staffingMentorRole.upsert).toHaveBeenCalledWith({
-      where: { staffingCycleId_userId: { staffingCycleId: "c1", userId: "u-ada" } },
-      update: { isMentor: false },
-      create: { staffingCycleId: "c1", userId: "u-ada", isMentor: false, createdById: ACTOR },
+    expect(setStaffingMentorRole).toHaveBeenCalledWith({
+      cycleId: "c1",
+      userId: "u-ada",
+      isMentor: false,
+      actorId: ACTOR,
+      request: expect.any(Request),
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "staffing.mentorRole.set",
-        userId: ACTOR,
-        targetId: "u-ada",
-        metadata: { cycleId: "c1", isMentor: false },
-      }),
-    );
-    expect(publishCycleChange).toHaveBeenCalledWith("c1");
   });
 });

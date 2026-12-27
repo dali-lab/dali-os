@@ -88,7 +88,7 @@ describe("FormPreviewModal", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(strip()?.dataset.phase).toBe("settled");
     expect(tileCount()).toBe(1);
-    expect(text()).toContain("Thanks for submitting!");
+    expect(text()).toContain("Submitted");
   });
 
   it("enforces required questions the way respondents will see it", async () => {

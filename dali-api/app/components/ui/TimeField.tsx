@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Clock } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { fieldTriggerClass } from "~/components/ui/field-styles";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { Z } from "~/components/ui/z";
 
@@ -82,6 +83,7 @@ export function TimeField({
   const [focused, setFocused] = useState(false);
   const [text, setText] = useState(() => formatTime12(value));
   const [activeIdx, setActiveIdx] = useState(-1);
+  const [typed, setTyped] = useState(false);
 
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -107,11 +109,18 @@ export function TimeField({
   // something to pick (a free time still commits on Enter/blur).
   const filtered = useMemo(() => {
     const q = norm(text);
-    if (!q) return options;
+    if (!q || !typed) return options;
     const f = options.filter((o) => norm(o.label).startsWith(q));
     return f.length ? f : options;
-  }, [options, text]);
+  }, [options, text, typed]);
   optRefs.current = [];
+  const from = typed ? -1 : value === "" ? -1 : filtered.reduce((last, o, i) => (o.v <= value ? i : last), -1);
+  const moveBy = (by: 1 | -1) => {
+    const at = activeIdx >= 0 ? activeIdx : from;
+    const next = Math.min(Math.max(at + by, 0), filtered.length - 1);
+    setActiveIdx(next);
+    optRefs.current[next]?.scrollIntoView({ block: "nearest" });
+  };
 
   const reposition = () => {
     const el = wrapRef.current;
@@ -132,6 +141,7 @@ export function TimeField({
 
   useLayoutEffect(() => {
     if (!open) {
+      setTyped(false);
       setPos(null);
       return;
     }
@@ -180,7 +190,7 @@ export function TimeField({
     }
     if (scrolledFor.current === value) return;
     scrolledFor.current = value;
-    const idx = activeIdx >= 0 ? activeIdx : filtered.findIndex((o) => o.v === value);
+    const idx = activeIdx >= 0 ? activeIdx : from >= 0 ? from : filtered.findIndex((o) => o.v === value);
     if (idx >= 0) optRefs.current[idx]?.scrollIntoView({ block: "center" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, pos, value]);
@@ -209,7 +219,8 @@ export function TimeField({
       <div
         data-time-field
         className={cn(
-          "flex w-full items-center rounded-md border border-border bg-background focus-within:border-os-accent",
+          fieldTriggerClass(),
+          "flex w-full items-center",
           disabled && "opacity-60",
         )}
       >
@@ -224,9 +235,9 @@ export function TimeField({
           placeholder={placeholder}
           onFocus={(e) => {
             setFocused(true);
-            setOpen(true);
             e.currentTarget.select();
           }}
+          onClick={() => setOpen(true)}
           onBlur={() => {
             setFocused(false);
             commitText();
@@ -235,6 +246,7 @@ export function TimeField({
           }}
           onChange={(e) => {
             setText(e.target.value);
+            setTyped(true);
             setOpen(true);
             setActiveIdx(-1);
           }}
@@ -242,10 +254,10 @@ export function TimeField({
             if (e.key === "ArrowDown") {
               e.preventDefault();
               if (!open) setOpen(true);
-              setActiveIdx((i) => Math.min(i + 1, filtered.length - 1));
+              moveBy(1);
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
-              setActiveIdx((i) => Math.max(i - 1, 0));
+              moveBy(-1);
             } else if (e.key === "Enter") {
               e.preventDefault();
               if (open && activeIdx >= 0 && filtered[activeIdx]) choose(filtered[activeIdx]!.v);
@@ -257,7 +269,7 @@ export function TimeField({
             // Escape is handled by a native document listener (see effect) so it
             // can stopPropagation before a parent popover's window listener sees it.
           }}
-          className="w-full min-w-0 bg-transparent px-2.5 py-1.5 text-sm text-foreground focus:outline-none"
+          className="w-full min-w-0 bg-transparent text-foreground focus:outline-none"
         />
         <button
           type="button"
@@ -269,9 +281,9 @@ export function TimeField({
             setOpen((o) => !o);
             inputRef.current?.focus();
           }}
-          className="pr-2 text-muted-foreground"
+          className="text-muted-foreground"
         >
-          <Clock className="h-4 w-4" />
+          <Clock className="size-icon" />
         </button>
       </div>
 
@@ -307,7 +319,7 @@ export function TimeField({
                   className={cn(
                     "block w-full px-3 py-1.5 text-left text-sm",
                     active ? "bg-muted" : "",
-                    selected ? "font-semibold text-os-accent" : "text-foreground",
+                    selected ? "font-semibold text-os-accent-ink" : "text-foreground",
                   )}
                 >
                   {o.label}

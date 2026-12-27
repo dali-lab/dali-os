@@ -1,7 +1,7 @@
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/whiteboard.$pageId";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, redirectPartnerToPortal, isNonMember } from "~/lib/auth";
+import { requireAuth, redirectPartnerToPortal, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { getPresenceUser } from "~/lib/presence-user.server";
@@ -21,7 +21,7 @@ function WhiteboardCrumbIcon({ iconEmoji }: { iconEmoji?: string | null }) {
       {iconEmoji ? (
         <span className="text-sm">{iconEmoji}</span>
       ) : (
-        <Shapes className="h-3.5 w-3.5 text-muted-foreground" />
+        <Shapes className="size-icon-sm text-muted-foreground" />
       )}
     </span>
   );
@@ -48,7 +48,7 @@ export const handle = {
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   const partnerRedirect = await redirectPartnerToPortal(auth);
   if (partnerRedirect) return partnerRedirect;
 
@@ -125,6 +125,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     photoUrl: presenceUser?.photoUrl ?? null,
     canManageAccess,
     workspaceType: page.workspaceType,
+    workspaceId: page.workspaceId,
     meeting: wb
       ? {
           id: wb.id,
@@ -145,6 +146,7 @@ export default function WhiteboardPage() {
   const data = useLoaderData<typeof loader>();
   return (
     <WhiteboardEditor
+      key={data.pageId}
       pageId={data.pageId}
       title={data.title}
       iconEmoji={data.iconEmoji}
@@ -155,6 +157,7 @@ export default function WhiteboardPage() {
       photoUrl={data.photoUrl}
       canManageAccess={data.canManageAccess}
       workspaceType={data.workspaceType}
+      workspaceId={data.workspaceId}
       meeting={data.meeting}
     />
   );

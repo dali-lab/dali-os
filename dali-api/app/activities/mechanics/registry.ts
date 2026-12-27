@@ -29,6 +29,10 @@ export type SurfaceProps = {
    * Stable across renders, so a Surface may list it in effect deps.
    */
   onChanged?: () => void;
+  /** A code to start the entry field with, e.g. one the member just found on a page. */
+  initialCode?: string;
+  /** Codes this member has earned but not entered, by code id. */
+  unlocks?: Record<string, string>;
 };
 
 export type AdminEditorProps = {

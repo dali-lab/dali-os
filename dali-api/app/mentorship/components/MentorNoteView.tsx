@@ -1,7 +1,12 @@
-import { useState } from "react";
+import { formatDateShort } from "~/lib/display";
+import { SaveStatus } from "~/components/ui/SaveStatus";
+import { PageBarPortal } from "~/components/shell/page-bar-slot";
+import { PageTitle } from "~/components/PageTitle";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Flag } from "lucide-react";
-import { Tooltip, InfoTip } from "~/components/ui/floating";
+import { InfoTip } from "~/components/ui/floating";
+import { ToggleChip } from "~/components/ui/ToggleChip";
 import { DocEditor } from "~/components/doc";
 import { pageDocName } from "~/collab/roomName";
 import { useOsChrome } from "~/components/os-chrome";
@@ -34,13 +39,7 @@ function fullName(u: { firstName: string; lastName: string }) {
 }
 
 function fmt(d: string) {
-  return new Date(d).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    // weekOf is a Monday at UTC midnight; local time would show Sunday in the US.
-    timeZone: "UTC",
-  });
+  return formatDateShort(d, "UTC");
 }
 
 const EDITOR_CLASS = "min-h-[24rem]";
@@ -63,27 +62,39 @@ function VibeIcon({ vibe }: { vibe: Vibe }) {
 export function MentorNoteView({
   data,
   variant = "page",
-  titleId,
+  titleId = "mentor-note-title",
+  onRated,
 }: {
   data: MentorNoteData;
   variant?: "page" | "overlay";
   titleId?: string;
+  onRated?: () => void;
 }) {
-  const { pageTitle, bodyText, panel } = useOsChrome();
+  const { bodyText, panel } = useOsChrome();
   const overlay = variant === "overlay";
   const [vibe, setVibe] = useState<Vibe | null>(data.vibe);
   const [warnOpen, setWarnOpen] = useState(false);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(
     "idle",
   );
+  const saving = useRef(false);
+
+  useEffect(() => {
+    if (!saving.current) setVibe(data.vibe);
+  }, [data.vibe]);
 
   // The vibe is a discrete choice, so persist it immediately (no debounce). It's
   // required (a note without one reads as "not filled in" on the grid), so
   // picking is one-way — clicking the active vibe again doesn't clear it.
   async function pickVibe(next: Vibe) {
-    if (!data.canEdit || vibe === next) return;
+    if (!data.canEdit || (vibe === next && status !== "error")) return;
     setVibe(next);
+    await saveVibe(next);
+  }
+
+  async function saveVibe(next: Vibe) {
     setStatus("saving");
+    saving.current = true;
     try {
       const res = await fetch(`/api/mentorship/notes/${data.id}`, {
         method: "PATCH",
@@ -92,8 +103,11 @@ export function MentorNoteView({
       });
       if (!res.ok) throw new Error(`save failed: ${res.status}`);
       setStatus("saved");
+      onRated?.();
     } catch {
       setStatus("error");
+    } finally {
+      saving.current = false;
     }
   }
 
@@ -183,6 +197,8 @@ export function MentorNoteView({
   }
   const rowPad = "px-3 sm:px-[54px]";
 
+  const retry = () => vibe && void saveVibe(vibe);
+
   const body = (
     <>
       <div className={cn("flex items-center gap-2 flex-wrap", rowPad)}>
@@ -198,59 +214,33 @@ export function MentorNoteView({
           {VIBES.map((v) => {
             const Icon = VIBE_ICON[v];
             const active = vibe === v;
-            const vibeButton = (
-              <button
+            return (
+              <ToggleChip
                 key={v}
-                type="button"
-                onClick={() => pickVibe(v)}
-                disabled={!data.canEdit}
-                aria-pressed={active}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full border transition",
-                  "px-3.5 py-1.5 text-sm font-medium",
-                  active
-                    ? VIBE_META[v].pill
-                    : "border-os-container text-os-grey hover:border-os-container-hi hover:text-foreground",
-                  data.canEdit ? "" : "cursor-default opacity-70",
-                )}
+                on={active}
+                tone={VIBE_META[v].tone}
+                onToggle={() => void pickVibe(v)}
+                disabledReason={!data.canEdit && "Only the mentor or Core can set the rating."}
               >
-                <Icon className="h-3.5 w-3.5" aria-hidden />
+                <Icon className="size-icon-sm" aria-hidden />
                 {VIBE_META[v].label}
-              </button>
+              </ToggleChip>
             );
-            if (!data.canEdit) {
-              return (
-                <Tooltip
-                  key={v}
-                  content="Read only. Only the mentor or Core can set the vibe."
-                  variant="rich"
-                >
-                  {/* Disabled buttons don't fire hover events; span captures them. */}
-                  <span>{vibeButton}</span>
-                </Tooltip>
-              );
-            }
-            return vibeButton;
           })}
         </div>
-        <span className={cn(bodyText, "ml-auto")}>
-          {!data.canEdit
-            ? "Read only"
-            : status === "saving"
-            ? "Saving…"
-            : status === "saved"
-            ? "Saved"
-            : status === "error"
-            ? "Save failed, try again"
-            : null}
-        </span>
+        {!data.canEdit && <span className={cn(bodyText, "ml-auto")}>Read only</span>}
+        {data.canEdit && !overlay && (
+          <PageBarPortal slot="status">
+            <SaveStatus state={status} onRetry={retry} />
+          </PageBarPortal>
+        )}
       </div>
 
       {data.canWarn && vibe === "Bad" && (
         <div className={cn("flex flex-wrap items-center gap-3", rowPad)}>
           <span className={bodyText}>This week was marked concerning. Is this a participation concern?</span>
-          <Button variant="secondary" size="xs" onClick={() => setWarnOpen(true)}>
-            <Flag className="h-3.5 w-3.5" aria-hidden />
+          <Button variant="secondary" size="sm" onClick={() => setWarnOpen(true)}>
+            <Flag className="size-icon-sm" aria-hidden />
             Submit a warning
           </Button>
         </div>
@@ -268,17 +258,17 @@ export function MentorNoteView({
       {warnModal}
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 id={titleId} className={pageTitle}>
+          <PageTitle id={titleId}>
             Notes on {fullName(data.mentee)}
-          </h1>
+          </PageTitle>
           {data.canWarn && (
             <Button variant="secondary" size="sm" onClick={() => setWarnOpen(true)}>
-              <Flag className="h-3.5 w-3.5" aria-hidden />
+              <Flag className="size-icon-sm" aria-hidden />
               Submit a warning
             </Button>
           )}
         </div>
-        <p className="text-base text-os-grey">
+        <p className="text-base text-muted-foreground">
           {data.weekNumber != null && `Week ${data.weekNumber} · `}
           {fmt(data.weekOfIso)}
           {" · "}

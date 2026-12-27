@@ -21,6 +21,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { USER_SEARCH_MIN_CHARS as MIN_CHARS, useUserSearch } from "~/hooks/useUserSearch";
+import { TextInput } from "~/components/ui/TextInput";
 
 type ApplicantLink = { userId: string; name: string; photoUrl: string | null; source: "Auto" | "Manual" };
 
@@ -46,7 +47,7 @@ export function ApplicantLinkSection({
   const listRef = useRef<Array<HTMLElement | null>>([]);
   const panelClass = usePanelClass();
   const results = useUserSearch(query);
-  const open = focused && results.length > 0;
+  const open = focused && results !== null;
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data) {
@@ -94,7 +95,7 @@ export function ApplicantLinkSection({
 
   async function unlink() {
     const ok = await dialog.confirm({
-      title: "Unlink this applicant?",
+      title: `Unlink ${link?.name ?? "this applicant"}?`,
       description: "You can relink it later, or auto-linking will pick it up again on the next sync.",
       confirmLabel: "Unlink",
       tone: "destructive",
@@ -106,28 +107,28 @@ export function ApplicantLinkSection({
   const listId = "applicant-link-suggestions";
 
   return (
-    <section className="flex items-center gap-2 rounded-os-card bg-os-card px-4 py-3">
+    <section className="flex items-center gap-2 rounded-os-card bg-card px-4 py-3 border border-border">
       {link ? (
         <>
           <Avatar name={link.name} photoUrl={link.photoUrl} userId={link.userId} size="xs" />
           <span className="min-w-0 flex-1 truncate text-sm text-foreground">
             <span className="font-semibold">{link.name}</span>
           </span>
-          <span className="shrink-0 rounded-full bg-os-container px-2 py-0.5 text-[11px] font-medium text-os-muted">
+          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
             {link.source === "Auto" ? "Matched by address" : "Linked by hand"}
           </span>
           <IconButton label="Unlink applicant" icon={Unlink} onClick={unlink} />
         </>
       ) : (
         <>
-          <Link2 className="h-4 w-4 shrink-0 text-os-muted" />
+          <Link2 className="size-icon shrink-0 text-os-muted" />
           <div className="relative min-w-0 flex-1">
-            <input
+            <TextInput
               ref={(node) => {
                 inputRef.current = node;
                 refs.setReference(node);
               }}
-              type="text"
+              variant="bare"
               role="combobox"
               aria-expanded={open}
               aria-controls={open ? listId : undefined}
@@ -135,7 +136,7 @@ export function ApplicantLinkSection({
               aria-label="Link an applicant"
               placeholder="No applicant linked. Search to link one…"
               value={query}
-              className="w-full min-w-0 bg-transparent text-sm text-foreground placeholder:text-os-muted focus:outline-none"
+              className="text-sm"
               {...getReferenceProps({
                 onFocus: () => setFocused(true),
                 onBlur: () => setFocused(false),
@@ -155,6 +156,7 @@ export function ApplicantLinkSection({
                 className={cn(panelClass, "max-w-[20rem] overflow-y-auto")}
                 {...getFloatingProps()}
               >
+                {results.length === 0 && <li className="px-3 py-1.5 text-sm text-muted-foreground">No one matches</li>}
                 {results.map((r, i) => (
                   <li key={r.id} role="none">
                     <button
@@ -167,7 +169,7 @@ export function ApplicantLinkSection({
                       }}
                       className={cn(
                         "flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm transition-colors",
-                        i === activeIndex ? "bg-os-container" : "hover:bg-os-container",
+                        i === activeIndex ? "bg-muted" : "hover:bg-muted",
                       )}
                       {...getItemProps({
                         onMouseDown: (e) => e.preventDefault(),

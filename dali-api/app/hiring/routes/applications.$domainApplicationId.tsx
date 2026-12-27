@@ -1,4 +1,8 @@
+import { LISTS } from "~/lib/page-trails";
+import { formatDateShort } from "~/lib/display";
 import { redirect, useLoaderData, useSearchParams } from "react-router";
+import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
+import { setApplicationHiringNote } from "~/hiring/lib/application-status.server";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
 import type { Route } from "./+types/applications.$domainApplicationId";
@@ -6,7 +10,7 @@ import { prisma } from "~/lib/db.server";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { getUserRoles } from "~/lib/roles";
+import { getUserRoles, isLeadOfDomain } from "~/lib/roles";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { requireApiSignedOrForbidden, requirePageSignedOrRedirect } from "~/hiring/lib/confidentiality";
 import { presignAnswers } from "~/hiring/lib/presign";
@@ -15,41 +19,52 @@ import { readDocAsBlocks } from "~/collab/read";
 import { interviewNotesRoomName } from "~/collab/roomName";
 import { ApplicationViewer } from "~/hiring/components/ApplicationViewer";
 import { loadContinuedInterestView } from "~/hiring/lib/continued-interest.server";
-import { DetailCard } from "~/hiring/components/DetailCard";
+import { PANEL_CARD } from "~/components/ApplicantPanel";
+import { SectionHeading } from "~/components/SectionHeading";
+import { applicationStatusLook } from "~/hiring/lib/application-filters";
+import { pipelineStage } from "~/hiring/lib/pipeline-stage";
 import { ReviewsCard } from "~/hiring/components/ReviewsCard";
 import { ApplicantDetailHeader } from "~/hiring/components/ApplicantDetailHeader";
 import {
   InterviewNotesCard,
   type InterviewNotesData,
 } from "~/hiring/components/InterviewNotesCard";
-import {
-  ApplicationTimeline,
-  FinalizeDraftButton,
-  StageMoveControl,
-} from "~/hiring/components/ApplicationTimeline";
+import { ReplaceCoInterviewer } from "~/hiring/components/ReplaceCoInterviewer";
+import { ApplicationTimeline, DecisionCard } from "~/hiring/components/ApplicationTimeline";
 import { Pill } from "~/components/ui/Pill";
-import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
-import { HiringNote } from "~/hiring/components/HiringNote";
+import { InterviewPrepNote } from "~/hiring/components/InterviewPrepNote";
+import { cn } from "~/lib/cn";
+import { useHiringNote } from "~/hiring/components/HiringNote";
 import { canEditHiringNote, normalizeHiringNote } from "~/hiring/lib/hiring-note";
 import { domainCloseDate } from "~/hiring/lib/domain-windows";
 import { lateByLabel } from "~/hiring/lib/late-submission";
 import {
   buildApplicationTimeline,
   visibleTimeline,
-  type TimelineEntry,
 } from "~/hiring/lib/application-timeline";
+import { applicationState } from "~/hiring/lib/application-pipeline-filter";
 import { findFinalizableDraft } from "~/hiring/lib/decision-pills";
 import { getEducationEngagement } from "~/education/lib/engagement.server";
 import { EducationEngagementPanel } from "~/education/components/EducationEngagementPanel";
 import { getHiringEventEngagement } from "~/hiring/lib/hiring-events.server";
 import { ApplicationEventsPanel } from "~/hiring/components/ApplicationEventsPanel";
+import { reviewPriorHref } from "~/hiring/lib/review-href";
 import { listPriorApplications } from "~/hiring/lib/prior-applications.server";
 import { PriorApplicationsPanel } from "~/hiring/components/PriorApplicationsPanel";
 import { domainApplicationBlindLabel, blindUser } from "~/hiring/lib/anonymization.server";
+import { loadBlindView } from "~/hiring/lib/blind-review.server";
+import { maskProse } from "~/hiring/lib/blind-answers";
 import { getApplicantEmailEngagement } from "~/hiring/lib/email-engagement.server";
 import { ApplicantEmailPanel } from "~/hiring/components/ApplicantEmailPanel";
 import type { Question, RubricCriterion } from "~/types";
 import { findRound, groupByInterviewRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.hiringApplications,
+    { label: (data as { applicantName?: string }).applicantName || "Application" },
+  ],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const name = (data as { applicantName?: string } | undefined)?.applicantName;
@@ -77,6 +92,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     select: {
       id: true,
       domainId: true,
+      submittedAt: true,
+      closureReason: true,
       answers: true,
       continuedFromId: true,
       continuedInterestFormVersionId: true,
@@ -106,7 +123,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             },
           },
           statusUpdates: { select: { newStatus: true, createdAt: true } },
-          user: { select: { id: true, firstName: true, lastName: true } },
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              dartmouthEmail: true,
+              personalEmail: true,
+              daliEmail: true,
+            },
+          },
         },
       },
     },
@@ -147,6 +173,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // title, prior-applications outcomes, email engagement).
   const blindLabel = await domainApplicationBlindLabel({ cycleId, domainApplicationId: da.id });
   const blinded = blindLabel != null;
+  const blind =
+    blinded && !hasLeadAccess && !leadSeesAllDomains
+      ? await loadBlindView({ applicantUserId: da.application.user.id, applicationId: da.application.id })
+      : null;
   if (blindLabel) da.application.user = blindUser(da.application.user, blindLabel);
 
   // After the access + confidentiality gates — this submission lands in the
@@ -159,15 +189,27 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   );
 
   // Presign file answers so the viewer renders download links, not S3 keys.
-  const generalQuestions =
+  const askedGeneral =
     (da.application.applicationFormVersion?.questions as unknown as Question[]) ?? [];
   // Per-domain challenge questions from the bound Drive Form.
-  const challengeQuestions =
+  const askedChallenge =
     (da.challengeFormVersion?.questions as unknown as Question[]) ?? [];
-  const [generalAnswers, domainAnswers] = await Promise.all([
-    presignAnswers(generalQuestions, da.application.answers as Record<string, string>),
-    presignAnswers(challengeQuestions, da.answers as Record<string, string>),
-  ]);
+  const [{ questions: generalQuestions, answers: generalAnswers }, { questions: challengeQuestions, answers: domainAnswers }] =
+    blind
+      ? [
+          blind.answers("general", askedGeneral, da.application.answers),
+          blind.answers({ domainApplicationId: da.id }, askedChallenge, da.answers),
+        ]
+      : [
+          {
+            questions: askedGeneral,
+            answers: await presignAnswers(askedGeneral, da.application.answers as Record<string, string>),
+          },
+          {
+            questions: askedChallenge,
+            answers: await presignAnswers(askedChallenge, da.answers as Record<string, string>),
+          },
+        ];
 
   // Question labels for the viewer (general + this domain's challenge).
   const questionLabels: Record<string, string> = {};
@@ -203,10 +245,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const canMoveStage =
     hasLeadAccess ||
     (leadSeesAllDomains &&
-      (await prisma.domainLeadAssignment.findFirst({
-        where: { userId: auth.user.sub, domainId: effectiveDomainId },
-        select: { id: true },
-      })) != null);
+      (await isLeadOfDomain(auth.user.sub, effectiveDomainId)));
 
   // Submitted reviews, interviews (+ assignments + latest note per assignment),
   // decisions, and delibs sessions for this DA — all in parallel.
@@ -267,6 +306,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         stage: true,
         notes: true,
         waitlistRank: true,
+        interviewRoundId: true,
+        parentDecisionId: true,
         createdAt: true,
         madeBy: { select: { firstName: true, lastName: true } },
       },
@@ -379,6 +420,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         return {
           id: a.id,
           role: a.role,
+          interviewerUserId: a.cycleInterviewer.userId,
           interviewerName:
             [a.cycleInterviewer.user.firstName, a.cycleInterviewer.user.lastName]
               .filter(Boolean)
@@ -413,7 +455,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // to the hiring lead's Decisions list, and every other Finalize button lives
   // on the domain lead dashboard behind an UnderReview gate. So the page that
   // creates the Draft offers the next step itself.
-  const finalizableDraft = canMoveStage ? findFinalizableDraft(decisions) : null;
+  const finalizableDraft = canMoveStage ? findFinalizableDraft(decisionRows) : null;
 
   // For each delibs session, find which column this DA sits in (if any). Some
   // closed sessions may not contain the DA at all — exclude those.
@@ -465,12 +507,23 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   );
 
   const cycleDomain = da.application.applicationCycle.domains.find((d) => d.domainId === effectiveDomainId);
-  const lastSubmittedAt = da.application.statusUpdates
-    .filter((u) => u.newStatus === "Submitted")
-    .reduce<Date | null>((latest, u) => (!latest || u.createdAt > latest ? u.createdAt : latest), null);
   const lateBy = lateByLabel(
-    lastSubmittedAt,
+    applicationState(da.application.statusUpdates) === "Draft" ? null : da.submittedAt,
     cycleDomain ? domainCloseDate(cycleDomain, da.application.applicationCycle) : null,
+  );
+
+  const status = applicationStatusLook(
+    pipelineStage(
+      {
+        closureReason:
+          da.closureReason === "AcceptedElsewhere" && blinded && !canSeePreReleaseDecisions ? null : da.closureReason,
+        submittedAt: da.submittedAt,
+        application: { statusUpdates: da.application.statusUpdates },
+        decisions: [...decisionRows].reverse(),
+        interviews: interviewRows,
+      },
+      "UnderReview",
+    ),
   );
 
   // Selected review = ?review= if valid, else the first.
@@ -489,7 +542,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     answers: generalAnswers,
     generalChallengeVersion: da.application.applicationFormVersion
       ? {
-          questions: da.application.applicationFormVersion.questions,
+          questions: generalQuestions,
           description: ensureBlocks(
             safeParseJsonString(da.application.applicationFormVersion.intro),
           ),
@@ -508,7 +561,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             }
           : null,
         domain: da.domain,
-        continuedInterest: await loadContinuedInterestView(da),
+        continuedInterest: await loadContinuedInterestView(da, blind),
       },
     ],
   };
@@ -526,33 +579,45 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const hiringEventEngagement = await getHiringEventEngagement(da.application.user.id);
 
+  const prose = <T,>(value: T): T => (blind ? maskProse(value, blind.mask) : value);
+
   return {
     applicantName:
       [da.application.user.firstName, da.application.user.lastName]
         .filter(Boolean)
         .join(" ")
         .trim() || "Applicant",
-    educationEngagement,
+    educationEngagement: prose(educationEngagement),
     hiringEventEngagement,
     priorApplications,
     emailEngagement,
+    // blindUser nulls every email field, so this stays null under blinding.
+    applicantEmail:
+      da.application.user.dartmouthEmail ??
+      da.application.user.personalEmail ??
+      da.application.user.daliEmail ??
+      null,
     blinded,
     cycleId,
     cycleName: da.application.applicationCycle.name,
+    domainId: effectiveDomainId,
     domainName,
     application,
     applicationId: da.application.id,
     questionLabels,
+    referenceLabels: prose(await applicationReferenceLabels(application)),
     criterionLabels,
-    reviews,
-    interviews,
+    reviews: prose(reviews),
+    interviews: prose(interviews),
     // Each Interviews round gets its own section, with its own notes.
     interviewRounds: groupByInterviewRound(timeline, interviews).map(({ roundId, label }) => ({ roundId, label })),
     domainApplicationId: da.id,
-    hiringNote: da.application.hiringNote,
+    hiringNote: prose(da.application.hiringNote),
     canEditHiringNote: canEditHiringNote(roles, isCoreCycle),
+    status,
+    submittedAt: da.submittedAt?.toISOString() ?? null,
     lateBy,
-    timeline: statusTimeline,
+    timeline: prose(statusTimeline),
     interviewPrepNote: canSeeDelibs ? da.interviewPrepNote : null,
     canSeePreReleaseDecisions,
     canMoveStage,
@@ -589,17 +654,26 @@ export async function action({ request, params }: Route.ActionArgs) {
   const gate = await requireApiSignedOrForbidden(auth.user.sub, da.application.applicationCycleId);
   if (gate) return gate;
 
-  await prisma.application.update({
-    where: { id: da.application.id },
-    data: { hiringNote: normalizeHiringNote(form.get("note")) },
+  await setApplicationHiringNote({
+    applicationId: da.application.id,
+    cycleId: da.application.applicationCycleId,
+    note: normalizeHiringNote(form.get("note")),
+    actorId: auth.user.sub,
+    request,
   });
   return { ok: true };
 }
 
-export default function ApplicationReadOnlyDetail() {
+export default function ApplicationReadOnlyRoute() {
+  const { domainApplicationId } = useLoaderData<typeof loader>();
+  return <ApplicationReadOnlyDetail key={domainApplicationId} />;
+}
+
+function ApplicationReadOnlyDetail() {
   const data = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const hiringNote = useHiringNote(data.hiringNote, data.canEditHiringNote);
   const selected =
     data.reviews.find((r) => r.id === data.selectedReviewId) ?? null;
 
@@ -609,17 +683,25 @@ export default function ApplicationReadOnlyDetail() {
         name={data.applicantName}
         domainName={data.domainName}
         cycleName={data.cycleName}
-        statusSlot={data.lateBy ? <Pill dot="warning">{data.lateBy}</Pill> : undefined}
+        note={data.submittedAt && `Submitted ${formatDateShort(data.submittedAt)}`}
+        status={
+          <>
+            <Pill dot={data.status.dot}>{data.status.label}</Pill>
+            {data.lateBy && <Pill dot="waiting">{data.lateBy}</Pill>}
+          </>
+        }
+        actions={hiringNote.addButton}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left: application content (read-only annotations from the selected
             review render inline). */}
         <div className="lg:col-span-2 space-y-6">
-          <HiringNote note={data.hiringNote} canEdit={data.canEditHiringNote} />
+          {hiringNote.note}
           <ApplicationViewer
             application={data.application}
             questionLabels={data.questionLabels}
+            referenceLabels={data.referenceLabels}
             initialAnnotations={selected?.annotations ?? []}
             readOnly
           />
@@ -634,7 +716,7 @@ export default function ApplicationReadOnlyDetail() {
             outcomesHidden={data.blinded}
             hrefFor={(entry, domainApplicationId) =>
               data.blinded
-                ? `/hiring/reviewer/application/${data.applicationId}/prior/${entry.id}`
+                ? reviewPriorHref(data.applicationId, entry.id, data.domainId)
                 : `/hiring/applications/${domainApplicationId}`
             }
             defaultOpen={false}
@@ -643,41 +725,37 @@ export default function ApplicationReadOnlyDetail() {
             engagement={data.emailEngagement}
             blinded={data.blinded}
             applicationId={data.applicationId}
+            composeTo={data.applicantEmail}
             defaultOpen={false}
           />
         </div>
 
-        {/* Right: review viewer. */}
-        <div className="space-y-4">
+        <div className="space-y-6">
+          {data.canMoveStage && (
+            <DecisionCard domainApplicationId={data.domainApplicationId} draft={data.finalizableDraft} />
+          )}
           <ReviewsCard
-            reviews={data.reviews}
+            reviews={data.reviews.map((r) => ({ ...r, highlights: r.annotations.length }))}
             criteria={Object.fromEntries(
               Object.entries(data.criterionLabels).map(([key, label]) => [key, { label }]),
             )}
-            selectedId={data.selectedReviewId}
-            onSelect={(reviewId) => {
+            highlightsFrom={data.selectedReviewId}
+            onShowHighlights={(reviewId) => {
               const next = new URLSearchParams(searchParams);
               next.set("review", reviewId);
-              setSearchParams(next);
+              setSearchParams(next, { preventScrollReset: true });
             }}
-            footerSuffix=" Highlighted passages from this review appear inline on the left."
           />
+          <InterviewsSection
+            interviews={data.interviews}
+            rounds={data.interviewRounds}
+            interviewPrepNote={data.interviewPrepNote}
+            cycleId={data.cycleId}
+            domainId={data.domainId}
+          />
+          <ApplicationTimeline entries={data.timeline} />
         </div>
       </div>
-
-
-      <InterviewsSection
-        interviews={data.interviews}
-        rounds={data.interviewRounds}
-        interviewPrepNote={data.interviewPrepNote}
-      />
-      <DecisionsSection
-        timeline={data.timeline}
-        canSeePreReleaseDecisions={data.canSeePreReleaseDecisions}
-        domainApplicationId={data.domainApplicationId}
-        canMoveStage={data.canMoveStage}
-        finalizableDraft={data.finalizableDraft ?? null}
-      />
     </div>
   );
 }
@@ -689,65 +767,49 @@ function InterviewsSection({
   interviews,
   rounds,
   interviewPrepNote,
+  cycleId,
+  domainId,
 }: {
   interviews: InterviewRow[];
   rounds: { roundId: string; label: string }[];
   interviewPrepNote: string | null;
+  cycleId: string;
+  domainId: string;
 }) {
-  // One round reads as before; several get a heading and interviewer line each.
-  const showRounds = rounds.length > 1;
-  const hasPrepNote = interviewPrepNote != null && interviewPrepNote.trim().length > 0;
+  const prepNote = interviewPrepNote?.trim();
   return (
-    <DetailCard
-      title="Interviews"
-      subtitle={
-        interviews.length === 0
-          ? "No interviews yet."
-          : `${interviews.length} ${interviews.length === 1 ? "interview" : "interviews"}`
-      }
-    >
-      {(hasPrepNote || interviews.length > 0) && (
-        <div className="flex flex-col gap-3 px-6 pb-6">
-          {hasPrepNote && (
-            <div className="rounded-os-item bg-os-amber/10 px-4 py-3">
-              <div className="text-[11px] font-bold uppercase tracking-[1px] text-os-amber">Interview prep note</div>
-              <p className="mt-1 text-sm text-foreground whitespace-pre-wrap">{interviewPrepNote}</p>
-              <p className="mt-1 text-xs text-os-grey">Set by leads during Initial delibs.</p>
-            </div>
-          )}
-          {rounds.map((round) => {
-            const inRound = interviews.filter((iv) => iv.interviewRoundId === round.roundId);
-            const interviewers = [
-              ...new Set(inRound.flatMap((iv) => iv.assignments.map((a) => a.interviewerName))),
-            ];
-            return (
-              <section key={round.roundId} className="flex flex-col gap-2">
-                {showRounds && (
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-foreground">{round.label}</h3>
-                    <span className="text-xs text-os-grey">
-                      {interviewers.length > 0 ? interviewers.join(", ") : "No interviewers assigned"}
-                    </span>
-                  </div>
-                )}
-                <ul className="flex flex-col gap-3">
-                  {inRound.map((iv) => (
-                    <li key={iv.id} className="rounded-os-item bg-os-well">
-                      <InterviewNotesCard interview={toInterviewNotesData(iv)} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
-      )}
-    </DetailCard>
+    <>
+      {prepNote && <InterviewPrepNote>{prepNote}</InterviewPrepNote>}
+      {rounds.map((round) => (
+        <section key={round.roundId} className="flex flex-col gap-2">
+          <SectionHeading title={rounds.length > 1 ? round.label : "Interview"} />
+          <ul className={cn(PANEL_CARD, "divide-y divide-border px-5")}>
+            {interviews
+              .filter((iv) => iv.interviewRoundId === round.roundId)
+              .map((iv) => (
+                <li key={iv.id} className="py-4">
+                  <InterviewNotesCard interview={toInterviewNotesData(iv, { cycleId, domainId })} />
+                </li>
+              ))}
+          </ul>
+        </section>
+      ))}
+    </>
   );
 }
 
 // Map the rich loader row into the shared InterviewNotesCard prop shape.
-function toInterviewNotesData(iv: InterviewRow): InterviewNotesData {
+function toInterviewNotesData(
+  iv: InterviewRow,
+  ctx?: { cycleId: string; domainId: string },
+): InterviewNotesData {
+  // The viewer can hand off the other seat(s) on their own scheduled
+  // interview — a no-show co-interviewer — but never their own.
+  const viewerSeat = iv.assignments.find((a) => a.canEditNotes);
+  const replaceable =
+    ctx && viewerSeat && iv.status === "Scheduled"
+      ? iv.assignments.filter((a) => a.id !== viewerSeat.id)
+      : [];
   return {
     id: iv.id,
     startTime: iv.startTime,
@@ -762,6 +824,22 @@ function toInterviewNotesData(iv: InterviewRow): InterviewNotesData {
     openInInterviewerHref: iv.assignments.some((a) => a.canEditNotes)
       ? `/hiring/interviews/${iv.id}`
       : undefined,
+    interviewersAction:
+      ctx && replaceable.length > 0 ? (
+        <ReplaceCoInterviewer
+          interviewId={iv.id}
+          cycleId={ctx.cycleId}
+          interviewRoundId={iv.interviewRoundId}
+          applicantDomainId={ctx.domainId}
+          seats={replaceable.map((a) => ({
+            assignmentId: a.id,
+            role: a.role,
+            interviewerName: a.interviewerName,
+            interviewerUserId: a.interviewerUserId,
+          }))}
+          seatedUserIds={iv.assignments.map((a) => a.interviewerUserId)}
+        />
+      ) : undefined,
     interviewers: iv.assignments.map((a) => ({
       id: a.id,
       name: a.interviewerName,
@@ -771,42 +849,4 @@ function toInterviewNotesData(iv: InterviewRow): InterviewNotesData {
       notesUpdatedAt: a.privateNotes?.updatedAt ?? null,
     })),
   };
-}
-
-
-// Decisions and delibs in one list: every stage change in the order it
-// happened, with the lead's manual move sitting alongside the rest.
-function DecisionsSection({
-  timeline,
-  canSeePreReleaseDecisions,
-  domainApplicationId,
-  canMoveStage,
-  finalizableDraft,
-}: {
-  timeline: TimelineEntry[];
-  canSeePreReleaseDecisions: boolean;
-  domainApplicationId: string;
-  canMoveStage: boolean;
-  finalizableDraft: { id: string; type: string } | null;
-}) {
-  return (
-    <SetupCard
-      title="Decisions"
-      description={
-        canSeePreReleaseDecisions
-          ? "Every stage change, oldest first: delibs, interviews and decisions."
-          : "Released decisions only."
-      }
-      action={
-        canMoveStage ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {finalizableDraft && <FinalizeDraftButton draft={finalizableDraft} />}
-            <StageMoveControl domainApplicationId={domainApplicationId} />
-          </div>
-        ) : undefined
-      }
-    >
-      <ApplicationTimeline entries={timeline} />
-    </SetupCard>
-  );
 }

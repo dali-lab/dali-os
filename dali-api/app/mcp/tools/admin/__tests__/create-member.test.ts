@@ -2,14 +2,17 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/handle.server", () => ({ assignHandleIfMissing: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/admin/lib/eligibility.server", () => ({ addOrUpdateEligibility: vi.fn() }));
 vi.mock("~/lib/dartmouth-people", () => ({ peopleByNetId: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { peopleByNetId } from "~/lib/dartmouth-people";
 import { assignHandleIfMissing } from "~/lib/handle.server";
 import { runCreateMember, CREATE_MEMBER_TOOL } from "~/mcp/tools/admin/create-member";
@@ -49,9 +52,11 @@ const PERSON = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(isCore).mockResolvedValue(true);
+  (mockPrisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   mockPrisma.user.findFirst.mockResolvedValue(null);
   mockPrisma.user.create = vi.fn().mockResolvedValue({ id: "new-1" });
   mockPrisma.user.update.mockResolvedValue({});
+  mockPrisma.application.findMany.mockResolvedValue([]);
   mockPrisma.dALIMember = {
     findUnique: vi.fn().mockResolvedValue(null),
     create: vi.fn().mockResolvedValue({ id: "m1" }),
@@ -90,7 +95,7 @@ describe("create_member", () => {
       daliEmail: "ada@dali.dartmouth.edu",
       netId: "F001",
       githubUsername: "ada",
-      phoneNumber: "555",
+      phoneNumber: "603-555-0100",
       birthday: "2001-02-03",
       dietaryRestrictions: "vegan",
     });
@@ -98,7 +103,7 @@ describe("create_member", () => {
       daliEmail: "ada@dali.dartmouth.edu",
       netId: "f001",
       githubUsername: "ada",
-      phoneNumber: "555",
+      phoneNumber: "603-555-0100",
       birthday: new Date("2001-02-03T00:00:00.000Z"),
       dietaryRestrictions: "vegan",
     });
@@ -167,7 +172,7 @@ describe("create_member", () => {
       runCreateMember(makeCtx(), { ...BASE, email: "ada@example.com" }),
     ).rejects.toMatchObject({ name: "McpForbiddenError", status: 403 });
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   describe("email routing", () => {
@@ -210,8 +215,10 @@ describe("create_member", () => {
       data: {
         firstName: "Ada",
         lastName: "Lovelace",
+        email: "ada@example.com",
         personalEmail: "ada@example.com",
         major: "Math",
+        majors: ["Math"],
         classYear: 2027,
         daliMember: { create: {} },
       },
@@ -234,6 +241,73 @@ describe("create_member", () => {
     expect(out).toEqual({ id: "existing-1", created: false });
   });
 
+  describe("open hiring applications", () => {
+    const released = (type: string) => ({ stage: "Released", type, interviewRoundId: null });
+    const application = (domain: Record<string, unknown> = {}, statusUpdates = ["Submitted"]) => {
+      const updates = statusUpdates.map((newStatus, i) => ({ newStatus, createdAt: new Date(2026, 9, i + 1) }));
+      return {
+        id: "app-1",
+        applicationType: "Standard",
+        statusUpdates: updates,
+        applicationCycle: { id: "c1", name: "Fall 2026 Hiring", statusUpdates: [{ newStatus: "UnderReview" }] },
+        domainApplications: [
+          {
+            id: "da-1",
+            submittedAt: new Date(2026, 9, 1),
+            closureReason: null,
+            decisions: [],
+            interviews: [],
+            application: { statusUpdates: updates },
+            domain: { name: "Data Development" },
+            ...domain,
+          },
+        ],
+      };
+    };
+    const promote = (app: ReturnType<typeof application>) => {
+      mockPrisma.user.findFirst.mockResolvedValue({ id: "existing-1", dartmouthEmail: null, daliMember: null });
+      mockPrisma.application.findMany.mockResolvedValue([app]);
+      return runCreateMember(makeCtx(), { ...BASE, email: "ada@example.com" });
+    };
+
+    it.each([
+      ["undecided", {}],
+      ["invited to interview", { decisions: [released("InvitedToInterview")] }],
+      [
+        "interviewed",
+        {
+          decisions: [released("InvitedToInterview")],
+          interviews: [{ status: "Completed", interviewRoundId: "interviews" }],
+        },
+      ],
+      ["accepted but not released", { decisions: [{ ...released("Accepted"), stage: "Final" }] }],
+    ])("still promotes and warns when an application is %s", async (_label, domain) => {
+      const out = await promote(application(domain));
+      expect(mockPrisma.dALIMember.create).toHaveBeenCalledWith({ data: { userId: "existing-1" } });
+      expect(mockPrisma.application.findMany.mock.calls[0][0].where).toEqual({ userId: "existing-1" });
+      expect(out).toEqual({
+        id: "existing-1",
+        created: false,
+        warnings: [expect.stringMatching(/Data Development application in Fall 2026 Hiring.*\/hiring\/applications\/da-1/)],
+      });
+    });
+
+    it("points a waitlisted applicant at Waitlists", async () => {
+      const out = await promote(application({ decisions: [released("Waitlisted")] }));
+      expect(out).toMatchObject({ warnings: [expect.stringContaining("/hiring/waitlists")] });
+    });
+
+    it.each([
+      ["accepted", application({ decisions: [released("Accepted")] })],
+      ["rejected", application({ decisions: [released("Rejected")] })],
+      ["closed by another acceptance", application({ closureReason: "AcceptedElsewhere" })],
+      ["withdrawn", application({}, ["Submitted", "Withdrawn"])],
+      ["never submitted", application({ submittedAt: null }, ["Draft"])],
+    ])("does not warn when the application is %s", async (_label, app) => {
+      expect(await promote(app)).toEqual({ id: "existing-1", created: false });
+    });
+  });
+
   it.each([
     [{ dartmouthEmail: "ada@gmail.com" }, "The Dartmouth email must be an @dartmouth.edu address."],
     [{ classYear: 1800 }, "Class year must be a 4-digit year."],
@@ -246,24 +320,16 @@ describe("create_member", () => {
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
   });
 
-  it("logs an audit event with the target and outcome", async () => {
-    await runCreateMember(makeCtx("core-u9"), { ...BASE, email: "ada@example.com" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "member.create",
-        userId: "core-u9",
-        targetId: "new-1",
-        metadata: { created: true, email: "ada@example.com", identityFields: ["email"] },
-      }),
-    );
-  });
-
-  it("lists which identity fields were provided in the audit metadata", async () => {
-    await runCreateMember(makeCtx(), { ...BASE, daliEmail: "ada@dali.dartmouth.edu", netId: "f1" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        metadata: expect.objectContaining({ identityFields: ["daliEmail", "netId"] }),
-      }),
-    );
+  it("emits member.created attributed to the caller with the request", async () => {
+    const ctx = makeCtx("core-u9");
+    await runCreateMember(ctx, { ...BASE, email: "ada@example.com" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "member.created",
+      entityId: "new-1",
+      actor: { kind: "member", userId: "core-u9" },
+      data: { source: "created" },
+      auditMetadata: { created: true },
+      request: ctx.request,
+    });
   });
 });

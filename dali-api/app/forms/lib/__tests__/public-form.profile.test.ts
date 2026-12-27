@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/forms/lib/submission-notify.server", () => ({
   notifyFormSubmission: vi.fn().mockResolvedValue(undefined),
   sendFormReceipt: vi.fn().mockResolvedValue(undefined),
@@ -9,6 +13,7 @@ vi.mock("~/members/lib/welcome.server", () => ({ clearOnboardingTask: vi.fn() })
 vi.mock("~/slack/lib/slack-sync.server", () => ({ syncSlackUserId: vi.fn().mockResolvedValue(undefined) }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { submitMemberForm } from "~/forms/lib/public-form";
 import { clearOnboardingTask } from "~/members/lib/welcome.server";
 import { syncSlackUserId } from "~/slack/lib/slack-sync.server";
@@ -47,6 +52,7 @@ beforeEach(() => {
   mockPrisma.formSubmission.create.mockResolvedValue({ id: "sub-1" });
   mockPrisma.formSubmission.findFirst.mockResolvedValue(null);
   mockPrisma.notification.updateMany.mockResolvedValue({ count: 0 });
+  mockPrisma.dALIMember.updateMany.mockResolvedValue({ count: 1 });
   mockPrisma.term.findFirst.mockResolvedValue(null);
   mockPrisma.dALIMember.findUnique.mockResolvedValue({ userId: "user-1" });
   mockPrisma.onboardingProfileFormBinding.findFirst.mockResolvedValue(null);
@@ -70,6 +76,14 @@ describe("submitMemberForm onboarding profile", () => {
       data: { onboardedAt: expect.any(Date) },
     });
     expect(clearOnboardingTask).toHaveBeenCalledWith("user-1");
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenCalledWith(mockPrisma, expect.objectContaining({ type: "form.response_submitted", entityId: "form-1" }));
+    expect(emit).toHaveBeenCalledWith(mockPrisma, {
+      type: "member.onboarded",
+      entityId: "user-1",
+      actor: { kind: "member", userId: "user-1" },
+      data: {},
+    });
   });
 
   it("treats an unbound form as ordinary even with the old name", async () => {
@@ -77,7 +91,33 @@ describe("submitMemberForm onboarding profile", () => {
     expect(mockPrisma.formSubmission.create).toHaveBeenCalled();
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
     expect(mockPrisma.dALIMember.updateMany).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: "member.onboarded" }));
     expect(clearOnboardingTask).not.toHaveBeenCalled();
+  });
+
+  it("returns a 409 naming the field when the personal email is already on another account", async () => {
+    mockPrisma.onboardingProfileFormBinding.findFirst.mockResolvedValue({ id: "b1" });
+    mockPrisma.user.update.mockRejectedValue({ code: "P2002", meta: { target: ["personalEmail"] } });
+    expect(await submit()).toEqual({ error: expect.stringMatching(/personal email is already/), status: 409 });
+    expect(clearOnboardingTask).not.toHaveBeenCalled();
+  });
+
+  it("still throws other write failures", async () => {
+    mockPrisma.onboardingProfileFormBinding.findFirst.mockResolvedValue({ id: "b1" });
+    mockPrisma.user.update.mockRejectedValue(new Error("db down"));
+    await expect(submit()).rejects.toThrow("db down");
+  });
+
+  it("rejects an invalid answer before writing anything", async () => {
+    mockPrisma.onboardingProfileFormBinding.findFirst.mockResolvedValue({ id: "b1" });
+    const res = await submitMemberForm({
+      token: "tok",
+      versionId: "ver-1",
+      userId: "user-1",
+      answers: { "profile.pronouns": "she/her", "profile.githubUsername": "Ada Lovelace" },
+    });
+    expect(res).toEqual({ error: expect.stringMatching(/GitHub username/), status: 400 });
+    expect(mockPrisma.formSubmission.create).not.toHaveBeenCalled();
   });
 
   it("leaves a non-member's profile alone on the bound form", async () => {

@@ -11,6 +11,8 @@ export type HistoryEvent = {
   strong: boolean;
   /** Project events: the assignment, so Core can change its level inline. */
   assignmentId?: string;
+  /** Where the title goes, such as your own signed copy. */
+  href?: string;
 };
 
 export type HistoryTerm = { code: string; sortKey: number; startDate: string; endDate: string };

@@ -13,6 +13,7 @@ import {
 const mockFindMany = prisma.domainApplicationCycle.findMany as unknown as ReturnType<typeof vi.fn>;
 
 const CYCLE_ID = "cycle-1";
+const SENT = { submittedAt: new Date("2026-04-01T00:00:00Z"), closureReason: null };
 const NOW = new Date("2026-06-01T00:00:00Z");
 const CYCLE_CLOSE = { closeDate: new Date("2026-07-01T00:00:00Z") };
 
@@ -67,7 +68,7 @@ describe("frozenSelection", () => {
 
   it("a selected DA in a closed domain is frozen and freezes the general application", () => {
     const { frozenDaIds, generalFrozen } = frozenSelection(new Set(["d1"]), [
-      { id: "da1", domainId: "d1" },
+      { id: "da1", domainId: "d1", ...SENT },
     ]);
     expect(frozenDaIds.has("da1")).toBe(true);
     expect(generalFrozen).toBe(true);
@@ -75,7 +76,7 @@ describe("frozenSelection", () => {
 
   it("a selected DA in an open domain is not frozen", () => {
     const { frozenDaIds, generalFrozen } = frozenSelection(new Set(["d1"]), [
-      { id: "da1", domainId: "d2" },
+      { id: "da1", domainId: "d2", ...SENT },
     ]);
     expect(frozenDaIds.size).toBe(0);
     expect(generalFrozen).toBe(false);
@@ -83,12 +84,26 @@ describe("frozenSelection", () => {
 
   it("one closed selected domain among several open ones still freezes the general application", () => {
     const { frozenDaIds, generalFrozen } = frozenSelection(new Set(["d1"]), [
-      { id: "da1", domainId: "d1" },
-      { id: "da2", domainId: "d2" },
+      { id: "da1", domainId: "d1", ...SENT },
+      { id: "da2", domainId: "d2", ...SENT },
     ]);
     expect(frozenDaIds.has("da1")).toBe(true);
     expect(frozenDaIds.has("da2")).toBe(false);
     expect(generalFrozen).toBe(true);
+  });
+});
+
+describe("frozenSelection: what freezes the general answers", () => {
+  it.each([
+    ["closed and never sent", { submittedAt: null }, "d1", true, false],
+    ["closed, sent, then withdrawn from", { closureReason: "WithdrawnByApplicant" }, "d1", true, false],
+    ["open and withdrawn from", { closureReason: "WithdrawnByApplicant" }, "d2", true, false],
+    ["open and closed by an acceptance", { closureReason: "AcceptedElsewhere" }, "d2", true, false],
+    ["closed and sent", {}, "d1", true, true],
+  ])("a domain that is %s", (_, over, domainId, frozen, general) => {
+    const result = frozenSelection(new Set(["d1"]), [{ id: "da1", domainId, ...SENT, ...over }]);
+    expect(result.frozenDaIds.has("da1")).toBe(frozen);
+    expect(result.generalFrozen).toBe(general);
   });
 });
 
@@ -120,7 +135,7 @@ describe("applicationLock", () => {
     const result = await applicationLock(
       CYCLE_ID,
       CYCLE_CLOSE,
-      [{ id: "da1", domainId: "d1" }],
+      [{ id: "da1", domainId: "d1", ...SENT }],
       NOW,
     );
     expect(result.closedDomainIds.has("d1")).toBe(true);

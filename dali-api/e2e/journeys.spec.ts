@@ -1,5 +1,4 @@
 import { test, expect } from './fixtures';
-import { setFeatureFlag } from './helpers';
 import { resetJourneyProgress } from './education.helpers';
 
 // Seeded demo journey (prisma/seeds/journeys-demo): "PM essentials" in the PM
@@ -16,12 +15,10 @@ const isProgressPost = (r: import('@playwright/test').Response) =>
 test.describe.serial('journey progress', () => {
   test.beforeAll(async () => {
     await resetJourneyProgress(JOURNEY_ID, LEARNER);
-    await setFeatureFlag('onboarding-journeys', true);
   });
 
   test.afterAll(async () => {
     await resetJourneyProgress(JOURNEY_ID, LEARNER);
-    await setFeatureFlag('onboarding-journeys', false);
   });
 
   test('a locked module opens only after its prerequisite is completed, and that persists', async ({
@@ -29,11 +26,8 @@ test.describe.serial('journey progress', () => {
     loginAs,
   }) => {
     await loginAs({ daliEmail: LEARNER });
-    // The flag is cached ~15s server-side.
-    await expect(async () => {
-      await page.goto(`${BASE}/partner-discovery`);
-      await expect(page.getByRole('heading', { name: 'This module is locked' })).toBeVisible({ timeout: 2000 });
-    }).toPass({ timeout: 30_000 });
+    await page.goto(`${BASE}/partner-discovery`);
+    await expect(page.getByRole('heading', { name: 'This module is locked' })).toBeVisible();
 
     await page.goto(`${BASE}/pm-welcome`);
     await expect(page.getByRole('heading', { name: 'Welcome to DALI Product' })).toBeVisible();
@@ -43,12 +37,12 @@ test.describe.serial('journey progress', () => {
     await page.keyboard.press('Escape');
 
     await page.reload();
-    await expect(page.getByText('Completed', { exact: true })).toBeVisible();
+    await expect(page.getByText('Done', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Mark module complete' })).toHaveCount(0);
 
     await page.goto(`${BASE}/partner-discovery`);
     await expect(page.getByRole('heading', { name: 'This module is locked' })).toHaveCount(0);
-    await expect(page.getByText('Ready to start')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mark module complete' })).toBeVisible();
   });
 
   test('passing a quiz step is recorded and survives a reload', async ({ page, loginAs }) => {
@@ -58,7 +52,7 @@ test.describe.serial('journey progress', () => {
     await page.getByRole('button', { name: 'Mark module complete' }).click();
     expect((await saved).ok()).toBe(true);
     await page.keyboard.press('Escape');
-    await expect(page.getByText('Completed', { exact: true })).toBeVisible();
+    await expect(page.getByText('Done', { exact: true })).toBeVisible();
 
     await page.goto(`${BASE}/writing-tickets?view=quiz`);
     await page.getByText('Split it into smaller tickets').click();
@@ -66,7 +60,7 @@ test.describe.serial('journey progress', () => {
     await answers.nth(0).fill('why');
     await answers.nth(1).fill('Warn when weekly hours exceed 20');
     await page.getByRole('button', { name: 'Check answers' }).click();
-    await expect(page.getByText(/Passed · \d of 3 correct/)).toBeVisible();
+    await expect(page.getByText(/Passed, \d of 3 correct/)).toBeVisible();
     // This module also has a lab, so passing the quiz moves on to the lab
     // instead of completing the module; the quiz step itself is recorded.
     const done = page.waitForResponse(isProgressPost);

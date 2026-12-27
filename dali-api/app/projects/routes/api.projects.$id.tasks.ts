@@ -20,6 +20,10 @@ type Body = {
   startsAt?: string | null;
   dueAt?: string | null;
   github?: { repo: string };
+  offeringId?: string | null;
+  sprintStartsOn?: string | null;
+  assigneeIds?: string[];
+  alumId?: string | null;
 };
 
 function isBody(x: unknown): x is Body {
@@ -32,6 +36,12 @@ function isBody(x: unknown): x is Body {
   if (o.storyId != null && typeof o.storyId !== "string") return false;
   if (o.startsAt != null && typeof o.startsAt !== "string") return false;
   if (o.dueAt != null && typeof o.dueAt !== "string") return false;
+  if (o.offeringId != null && typeof o.offeringId !== "string") return false;
+  if (o.sprintStartsOn != null && typeof o.sprintStartsOn !== "string") return false;
+  if (o.alumId != null && typeof o.alumId !== "string") return false;
+  if (o.assigneeIds !== undefined) {
+    if (!Array.isArray(o.assigneeIds) || o.assigneeIds.some((id) => typeof id !== "string" || !id)) return false;
+  }
   if (o.github !== undefined) {
     if (!o.github || typeof o.github !== "object") return false;
     const g = o.github as Record<string, unknown>;
@@ -127,15 +137,16 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Invalid startsAt" }, { status: 400 }));
   }
 
-  const status = body.status ?? "Todo";
-  if (status !== "Backlog" && dueAt == null) {
-    return withCors(
-      request,
-      Response.json({ error: "Give the task a deadline, or create it in Backlog." }, { status: 400 }),
-    );
+  const sprintStartsOn = parseDueAt(body.sprintStartsOn);
+  if (sprintStartsOn === "invalid") {
+    return withCors(request, Response.json({ error: "Invalid sprintStartsOn" }, { status: 400 }));
   }
 
-  let task: { id: string };
+  const assigneeUserIds = [...new Set(body.assigneeIds ?? [])];
+
+  const status = body.status ?? "Todo";
+
+  let task: Awaited<ReturnType<typeof createTask>>;
   try {
     task = await createTask({
       projectId: params.id!,
@@ -148,6 +159,11 @@ export async function action({ request, params }: Route.ActionArgs) {
       epicId: body.epicId,
       storyId: body.storyId,
       mirrorToGithubRepo: body.github?.repo,
+      offeringId: body.offeringId,
+      alumId: body.alumId,
+      sprintStartsOn,
+      assigneeUserIds,
+      request,
     });
   } catch (err) {
     if (err instanceof TaskCreateError) {
@@ -156,5 +172,13 @@ export async function action({ request, params }: Route.ActionArgs) {
     throw err;
   }
 
-  return withCors(request, Response.json({ id: task.id }));
+  return withCors(
+    request,
+    Response.json({
+      id: task.id,
+      dueAt: task.dueAt ? task.dueAt.toISOString() : null,
+      dueAtDefault: task.dueAtDefault,
+      sprintStartsOn: task.sprintStartsOn ? task.sprintStartsOn.toISOString() : null,
+    }),
+  );
 }

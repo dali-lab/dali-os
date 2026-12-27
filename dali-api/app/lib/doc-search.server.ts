@@ -73,29 +73,13 @@ export function normalizeIndexText(text: string): string {
     .slice(0, INDEX_MAX_CHARS);
 }
 
-/**
- * Write (or refresh) a page's row in the content index. `sourceUpdatedAt` is
- * the CollabDocument's updatedAt, which the sweep job compares against to find
- * stale rows without decoding any Y.Doc state.
- *
- * A page whose body is now empty is dropped from the index rather than stored
- * as an empty string, so it stops matching every fuzzy query.
- *
- * Raw SQL because `tsv` is a tsvector: Prisma models it as Unsupported() and
- * omits it from generated writes, so the lexeme vector has to be computed in
- * the same statement that writes the text it mirrors.
- */
+// Raw SQL because Prisma models `tsv` as Unsupported() and omits it from generated writes.
 export async function indexPageBody(
   pageId: string,
   plainText: string,
   sourceUpdatedAt: Date,
 ): Promise<void> {
   const content = normalizeIndexText(plainText);
-  if (!content) {
-    await prisma.pageSearchIndex.deleteMany({ where: { pageId } });
-    return;
-  }
-
   await prisma.$executeRaw`
     INSERT INTO "PageSearchIndex" ("pageId", "content", "tsv", "sourceUpdatedAt", "indexedAt")
     VALUES (
@@ -108,6 +92,16 @@ export async function indexPageBody(
     ON CONFLICT ("pageId") DO UPDATE SET
       "content" = EXCLUDED."content",
       "tsv" = EXCLUDED."tsv",
+      "sourceUpdatedAt" = EXCLUDED."sourceUpdatedAt",
+      "indexedAt" = now()
+  `;
+}
+
+export async function markPageIndexed(pageId: string, sourceUpdatedAt: Date): Promise<void> {
+  await prisma.$executeRaw`
+    INSERT INTO "PageSearchIndex" ("pageId", "content", "tsv", "sourceUpdatedAt", "indexedAt")
+    VALUES (${pageId}, '', to_tsvector('english', ''), ${sourceUpdatedAt}, now())
+    ON CONFLICT ("pageId") DO UPDATE SET
       "sourceUpdatedAt" = EXCLUDED."sourceUpdatedAt",
       "indexedAt" = now()
   `;

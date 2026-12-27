@@ -6,7 +6,7 @@ import type { Route } from "./+types/sign.$bindingId.pdf";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { renderDocumentPdf } from "~/lib/pdf/document-pdf.server";
+import { renderDocumentPdf, safeFilename } from "~/lib/pdf/document-pdf.server";
 import {
   getBindingStateForUser,
   menteeCountersignState,
@@ -68,7 +68,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${binding.document.name.replace(/[^a-z0-9]+/gi, "-")}.pdf"`,
+      "Content-Disposition": `inline; filename="${safeFilename(binding.document.name, "agreement")}.pdf"`,
     },
   });
 }

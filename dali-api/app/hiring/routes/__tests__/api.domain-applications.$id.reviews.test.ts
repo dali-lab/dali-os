@@ -1,15 +1,27 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
 vi.mock("~/lib/roles");
+vi.mock("~/hiring/lib/anonymization.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/hiring/lib/anonymization.server")>()),
+  domainApplicationBlindLabel: vi.fn(),
+}));
 
+import { domainApplicationBlindLabel } from "~/hiring/lib/anonymization.server";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
-import { action } from "~/hiring/routes/api.domain-applications.$id.reviews";
+import { getUserRoles, hasCycleAccess, isCore, isCoreCycle, isLeadOfDomain } from "~/lib/roles";
+import { action, loader } from "~/hiring/routes/api.domain-applications.$id.reviews";
 
 const mockPrisma = prisma as unknown as {
   domainApplication: { findUniqueOrThrow: ReturnType<typeof vi.fn> };
@@ -54,6 +66,7 @@ beforeEach(() => {
   (mockPrisma as any).domainApplicationCycle = {
     findUnique: vi.fn().mockResolvedValue({ rubricVersionId: "drv-1" }),
   };
+  (mockPrisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   (mockPrisma as any).applicationReview = {
     create: vi.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: "rev-1", ...data })),
   };
@@ -118,11 +131,20 @@ describe("POST /api/hiring/domain-applications/:id/reviews", () => {
     expect(mockPrisma.applicationReview.create).toHaveBeenCalledWith({
       data: { domainApplicationId: DA_ID, cycleReviewerId: CYCLE_REVIEWER_ID },
     });
-    expect(mockPrisma.domainLeadAssignment.findFirst).not.toHaveBeenCalled();
+    expect(isLeadOfDomain).not.toHaveBeenCalled();
+    expect(vi.mocked(emitMany).mock.calls[0]![1]).toEqual([
+      {
+        type: "hiring.review.assigned",
+        entityId: "rev-1",
+        actor: { kind: "member", userId: USER_ID },
+        data: { cycleId: CYCLE_ID, domainApplicationId: DA_ID, cycleReviewerId: CYCLE_REVIEWER_ID, source: "manual" },
+        request: expect.any(Request),
+      },
+    ]);
   });
 
   it("allows a domain lead for the matching domain (201)", async () => {
-    mockPrisma.domainLeadAssignment.findFirst.mockResolvedValue({ id: "member-1" });
+    vi.mocked(isLeadOfDomain).mockResolvedValue(true);
 
     const res = await action({
       request: makeRequest(),
@@ -131,11 +153,38 @@ describe("POST /api/hiring/domain-applications/:id/reviews", () => {
     } as any);
 
     expect(res.status).toBe(201);
-    expect(mockPrisma.domainLeadAssignment.findFirst).toHaveBeenCalledWith({
-      where: { userId: USER_ID, domainId: DOMAIN_ID },
-      select: { id: true },
-    });
+    expect(isLeadOfDomain).toHaveBeenCalledWith(USER_ID, DOMAIN_ID);
     expect(mockPrisma.applicationReview.create).toHaveBeenCalled();
+  });
+
+  it("rejects a domain lead on a Lab members cycle, even for their own domain (403)", async () => {
+    vi.mocked(isLeadOfDomain).mockResolvedValue(true);
+    vi.mocked(isCoreCycle).mockResolvedValue(true);
+
+    const res = await action({
+      request: makeRequest(),
+      params: { id: DA_ID },
+      context: {},
+    } as any);
+
+    expect(res.status).toBe(403);
+    expect(mockPrisma.applicationReview.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a Core member who is not the cycle's admin (403)", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const roles = await import("~/lib/roles");
+    vi.mocked(roles.isCycleAdmin).mockResolvedValue(false);
+    vi.mocked(isCoreCycle).mockResolvedValue(true);
+
+    const res = await action({
+      request: makeRequest(),
+      params: { id: DA_ID },
+      context: {},
+    } as any);
+
+    expect(res.status).toBe(403);
+    expect(mockPrisma.applicationReview.create).not.toHaveBeenCalled();
   });
 
   it("rejects a domain lead for a different domain (403)", async () => {
@@ -145,8 +194,7 @@ describe("POST /api/hiring/domain-applications/:id/reviews", () => {
       application: { applicationCycleId: CYCLE_ID },
       domainId: OTHER_DOMAIN_ID,
     });
-    // domainLeadAssignment.findFirst is scoped to OTHER_DOMAIN_ID — no row.
-    mockPrisma.domainLeadAssignment.findFirst.mockResolvedValue(null);
+    vi.mocked(isLeadOfDomain).mockImplementation(async (_userId, domainId) => domainId === DOMAIN_ID);
 
     const res = await action({
       request: makeRequest(),
@@ -155,10 +203,7 @@ describe("POST /api/hiring/domain-applications/:id/reviews", () => {
     } as any);
 
     expect(res.status).toBe(403);
-    expect(mockPrisma.domainLeadAssignment.findFirst).toHaveBeenCalledWith({
-      where: { userId: USER_ID, domainId: OTHER_DOMAIN_ID },
-      select: { id: true },
-    });
+    expect(isLeadOfDomain).toHaveBeenCalledWith(USER_ID, OTHER_DOMAIN_ID);
     expect(mockPrisma.applicationReview.create).not.toHaveBeenCalled();
   });
 
@@ -290,5 +335,59 @@ describe("POST /api/hiring/domain-applications/:id/reviews", () => {
 
     expect(res.status).toBe(201);
     expect(mockPrisma.applicationReview.create).toHaveBeenCalled();
+  });
+});
+
+beforeEach(async () => {
+  const roles = await import("~/lib/roles");
+  vi.mocked(roles.isCycleAdmin).mockImplementation(async (userId) => !!(await roles.isCore(userId)));
+  vi.mocked(roles.isCoreCycle).mockResolvedValue(false);
+  vi.mocked(roles.isLeadOfDomain).mockResolvedValue(false);
+});
+
+const anyPrisma = prisma as unknown as Record<string, any>;
+
+describe("GET /api/hiring/domain-applications/:id/reviews", () => {
+  const read = () =>
+    loader({ request: new Request(`http://localhost/api/hiring/domain-applications/${DA_ID}/reviews`), params: { id: DA_ID }, context: {} } as any) as Promise<Response>;
+
+  beforeEach(() => {
+    anyPrisma.domainApplication.findUnique = vi.fn().mockResolvedValue({ domainId: DOMAIN_ID, application: { applicationCycleId: "c1", userId: "applicant" } });
+    anyPrisma.cycleReviewer = { findFirst: vi.fn().mockResolvedValue({ id: "cr-1" }) };
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(isCoreCycle).mockResolvedValue(false);
+    vi.mocked(getUserRoles).mockResolvedValue({ isAdmin: false, isCore: false, isDomainLead: false } as any);
+    vi.mocked(domainApplicationBlindLabel).mockResolvedValue(null);
+    anyPrisma.applicationReview.findMany = vi.fn().mockResolvedValue([]);
+    anyPrisma.signingBinding = { findFirst: vi.fn().mockResolvedValue({ versionId: "v1" }) };
+    anyPrisma.signingSignature = { findFirst: vi.fn().mockResolvedValue({ versionId: "v1" }) };
+  });
+
+  it("refuses a reviewer of another domain", async () => {
+    anyPrisma.cycleReviewer.findFirst.mockResolvedValue(null);
+    expect((await read()).status).toBe(403);
+    expect(anyPrisma.cycleReviewer.findFirst.mock.calls[0][0].where).toEqual({ userId: USER_ID, applicationCycleId: "c1", domainId: DOMAIN_ID });
+  });
+
+  it("refuses someone outside the cycle", async () => {
+    vi.mocked(hasCycleAccess).mockResolvedValue(false);
+    expect((await read()).status).toBe(403);
+  });
+
+  const where = () => anyPrisma.applicationReview.findMany.mock.calls[0][0].where;
+
+  it("gives the domain's reviewer submitted reviews and their own", async () => {
+    expect((await read()).status).toBe(200);
+    expect(where()).toEqual({
+      domainApplicationId: DA_ID,
+      OR: [{ submittedAt: { not: null } }, { cycleReviewer: { userId: USER_ID } }],
+    });
+  });
+
+  it("gives a lead everything", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isAdmin: false, isCore: false, isDomainLead: true } as any);
+    anyPrisma.cycleReviewer.findFirst.mockResolvedValue(null);
+    expect((await read()).status).toBe(200);
+    expect(where()).toEqual({ domainApplicationId: DA_ID });
   });
 });

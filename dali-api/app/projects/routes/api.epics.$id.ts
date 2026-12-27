@@ -1,32 +1,31 @@
 import type { Route } from "./+types/api.epics.$id";
-import { prisma, type Prisma } from "~/lib/db.server";
-import { requireProjectEditAccess } from "~/lib/auth";
+import { prisma } from "~/lib/db.server";
+import { requireLabMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent } from "~/lib/audit";
-
-// POST   /api/epics/:id  — edit. Body: { title?, status?, startsAt?,
-//                          endsAt?, dependsOn? }
-// DELETE /api/epics/:id  — delete. Tasks pointing at this epic have
-//                          their epicId nulled (both are nullable links) so
-//                          nothing is orphaned or cascade-deleted. User
-//                          stories are deleted with the epic (RESTRICT FK,
-//                          they have no life outside it).
-//
-// Same permission model as project edit (isCore === Admin || Core).
-
-const EPIC_STATUSES = ["Backlog", "Open", "InProgress", "Done", "Cancelled"] as const;
-type EpicStatus = (typeof EPIC_STATUSES)[number];
-function isEpicStatus(x: unknown): x is EpicStatus {
-  return typeof x === "string" && (EPIC_STATUSES as readonly string[]).includes(x);
-}
+import {
+  archiveOwnerFields,
+  deleteEpic,
+  updateEpic,
+  InvalidDependencyTargetError,
+  type EpicFields,
+} from "../lib/epics.server";
+import { normStoryText } from "../lib/stories.server";
+import { OffTeamError, personSummary } from "../lib/project-team.server";
+import { fullName } from "~/lib/display";
+import { USER_NAME_PHOTO_SELECT, USER_NAME_SELECT } from "~/lib/prisma-shapes";
+import { isTaskStatus } from "../lib/task-board";
+import { canReadBoardProject } from "../lib/board-access.server";
 
 type EditBody = {
   title?: string;
   description?: string | null;
-  status?: string;
   startsAt?: string | null;
   endsAt?: string | null;
   dependsOn?: string[];
+  statusOverride?: string | null;
+  ownerId?: string | null;
+  successMetric?: string | null;
+  archived?: boolean;
 };
 
 function isEditBody(x: unknown): x is EditBody {
@@ -35,7 +34,12 @@ function isEditBody(x: unknown): x is EditBody {
   if (o.title !== undefined && typeof o.title !== "string") return false;
   if (o.description !== undefined && o.description !== null && typeof o.description !== "string")
     return false;
-  if (o.status !== undefined && typeof o.status !== "string") return false;
+  if (o.statusOverride !== undefined && o.statusOverride !== null && typeof o.statusOverride !== "string")
+    return false;
+  if (o.ownerId !== undefined && o.ownerId !== null && typeof o.ownerId !== "string") return false;
+  if (o.successMetric !== undefined && o.successMetric !== null && typeof o.successMetric !== "string")
+    return false;
+  if (o.archived !== undefined && typeof o.archived !== "boolean") return false;
   if (o.startsAt !== undefined && o.startsAt !== null && typeof o.startsAt !== "string")
     return false;
   if (o.endsAt !== undefined && o.endsAt !== null && typeof o.endsAt !== "string")
@@ -48,6 +52,53 @@ function isEditBody(x: unknown): x is EditBody {
   return true;
 }
 
+export async function loader({ request, params }: Route.LoaderArgs) {
+  const preflight = handlePreflight(request);
+  if (preflight) return preflight;
+  const gate = await requireLabMemberSession(request);
+  if (!gate.ok) return gate.response;
+  const epic = await prisma.epic.findUnique({
+    where: { id: params.id },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      statusOverride: true,
+      startsAt: true,
+      endsAt: true,
+      projectId: true,
+      ownerId: true,
+      successMetric: true,
+      archivedAt: true,
+      owner: { select: USER_NAME_PHOTO_SELECT },
+      archivedBy: { select: USER_NAME_SELECT },
+      dependencies: { select: { dependsOnEpicId: true } },
+      blocking: { select: { epicId: true } },
+    },
+  });
+  if (!epic || !(await canReadBoardProject(gate.auth.user.sub, epic.projectId, request))) {
+    return withCors(request, Response.json({ error: "Epic not found" }, { status: 404 }));
+  }
+  return withCors(
+    request,
+    Response.json({
+      id: epic.id,
+      title: epic.title,
+      description: epic.description,
+      statusOverride: epic.statusOverride,
+      startsAt: epic.startsAt ? epic.startsAt.toISOString() : null,
+      endsAt: epic.endsAt ? epic.endsAt.toISOString() : null,
+      dependsOn: epic.dependencies.map((d) => d.dependsOnEpicId),
+      blocks: epic.blocking.map((d) => d.epicId),
+      ownerId: epic.ownerId,
+      owner: await personSummary(epic.owner),
+      successMetric: epic.successMetric,
+      archivedAt: epic.archivedAt ? epic.archivedAt.toISOString() : null,
+      archivedBy: epic.archivedBy ? { id: epic.archivedBy.id, name: fullName(epic.archivedBy) } : null,
+    }),
+  );
+}
+
 export async function action({ request, params }: Route.ActionArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
@@ -58,7 +109,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const epicId = params.id!;
   const epic = await prisma.epic.findUnique({
     where: { id: epicId },
-    select: { id: true, title: true, startsAt: true, endsAt: true, projectId: true },
+    select: { id: true, title: true, startsAt: true, endsAt: true, projectId: true, archivedAt: true },
   });
   if (!epic) {
     return withCors(request, Response.json({ error: "Epic not found" }, { status: 404 }));
@@ -67,21 +118,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!gate.ok) return gate.response;
 
   if (request.method === "DELETE") {
-    const [unlinkedTasks, deletedStories] = await prisma.$transaction([
-      prisma.task.updateMany({ where: { epicId }, data: { epicId: null } }),
-      prisma.userStory.deleteMany({ where: { epicId } }),
-      prisma.epic.delete({ where: { id: epicId } }),
-    ]);
-    await logAuditEvent({
-      action: "epic.delete",
-      userId: gate.auth.user.sub,
-      targetId: epicId,
-      metadata: {
-        title: epic.title,
-        projectId: epic.projectId,
-        tasksUnlinked: unlinkedTasks.count,
-        storiesDeleted: deletedStories.count,
-      },
+    await deleteEpic({
+      epicId,
+      projectId: epic.projectId,
+      title: epic.title,
+      actorId: gate.auth.user.sub,
       request,
     });
     return withCors(request, Response.json({ ok: true }));
@@ -97,13 +138,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Invalid body" }, { status: 400 }));
   }
 
-  const data: {
-    title?: string;
-    description?: string | null;
-    status?: EpicStatus;
-    startsAt?: Date | null;
-    endsAt?: Date | null;
-  } = {};
+  const data: EpicFields = archiveOwnerFields(body, epic.archivedAt);
 
   if (body.title !== undefined) {
     const title = body.title.trim();
@@ -113,16 +148,19 @@ export async function action({ request, params }: Route.ActionArgs) {
     data.title = title;
   }
   if (body.description !== undefined) {
-    // Empty string clears the description back to null.
     const desc = body.description?.trim() ?? "";
     data.description = desc === "" ? null : desc;
   }
-  if (body.status !== undefined) {
-    if (!isEpicStatus(body.status)) {
-      return withCors(request, Response.json({ error: "Invalid status" }, { status: 400 }));
+  if (body.statusOverride !== undefined) {
+    if (body.statusOverride === null || body.statusOverride === "") {
+      data.statusOverride = null;
+    } else if (isTaskStatus(body.statusOverride)) {
+      data.statusOverride = body.statusOverride;
+    } else {
+      return withCors(request, Response.json({ error: "Invalid statusOverride" }, { status: 400 }));
     }
-    data.status = body.status;
   }
+  if (body.successMetric !== undefined) data.successMetric = normStoryText(body.successMetric);
   if (body.startsAt !== undefined) {
     if (body.startsAt === null) {
       data.startsAt = null;
@@ -146,9 +184,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   }
 
-  // Validate the resulting range: use the incoming value where provided,
-  // otherwise the stored value. Only enforce when both ends resolve to a
-  // date (either side may legitimately be null).
   const effStart = data.startsAt !== undefined ? data.startsAt : epic.startsAt;
   const effEnd = data.endsAt !== undefined ? data.endsAt : epic.endsAt;
   if (effStart && effEnd && effEnd <= effStart) {
@@ -158,36 +193,23 @@ export async function action({ request, params }: Route.ActionArgs) {
     );
   }
 
-  const ops: Prisma.PrismaPromise<unknown>[] = [
-    prisma.epic.update({ where: { id: epicId }, data }),
-  ];
-
-  // Dependencies are replaced wholesale, mirroring the story route: each id
-  // must be another epic in the same project. (Cycles aren't blocked — the
-  // arrows are advisory, and the unique index dedupes repeats.)
-  if (body.dependsOn !== undefined) {
-    const ids = [...new Set(body.dependsOn)].filter((x) => x && x !== epicId);
-    if (ids.length > 0) {
-      const valid = await prisma.epic.count({
-        where: { id: { in: ids }, projectId: epic.projectId },
-      });
-      if (valid !== ids.length) {
-        return withCors(
-          request,
-          Response.json({ error: "Invalid dependency target" }, { status: 400 }),
-        );
-      }
+  try {
+    await updateEpic({
+      epicId,
+      projectId: epic.projectId,
+      fields: data,
+      dependsOn: body.dependsOn,
+      actorId: gate.auth.user.sub,
+      request,
+    });
+  } catch (err) {
+    if (err instanceof InvalidDependencyTargetError) {
+      return withCors(request, Response.json({ error: "Invalid dependency target" }, { status: 400 }));
     }
-    ops.push(
-      prisma.epicDependency.deleteMany({ where: { epicId } }),
-      ...ids.map((depId) =>
-        prisma.epicDependency.create({
-          data: { epicId, dependsOnEpicId: depId },
-        }),
-      ),
-    );
+    if (err instanceof OffTeamError) {
+      return withCors(request, Response.json({ error: err.message }, { status: 400 }));
+    }
+    throw err;
   }
-
-  await prisma.$transaction(ops);
   return withCors(request, Response.json({ ok: true }));
 }

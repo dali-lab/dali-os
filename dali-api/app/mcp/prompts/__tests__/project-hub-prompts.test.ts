@@ -12,15 +12,29 @@ describe("project hub prompts", () => {
     }
   });
 
-  it("sprint-planning interpolates projectId and sprint length", () => {
-    const msgs = SPRINT_PLANNING_PROMPT.build({
-      projectId: "proj-abc",
-      sprintLengthDays: "7",
-    });
+  it("sprint-planning reads the board's own sprints instead of a fixed length", () => {
+    const msgs = SPRINT_PLANNING_PROMPT.build({ projectId: "proj-abc" });
     const text = msgs[0].content.text;
+    expect(SPRINT_PLANNING_PROMPT.arguments.map((a) => a.name)).toEqual(["projectId"]);
     expect(text).toContain("proj-abc");
-    expect(text).toContain("7-day");
+    expect(text).toContain("list_sprints");
+    expect(text).toContain("sprintStartsOn");
+    expect(text).toContain("carryCount");
+    expect(text).not.toContain("-day window");
     expect(text).toContain("dali://projects/proj-abc/board");
+  });
+
+  it("standup uses completedAt and the current sprint", () => {
+    const text = STANDUP_PROMPT.build({ projectId: "p1" })[0].content.text;
+    expect(text).toContain("completedAt");
+    expect(text).toContain("current: true");
+  });
+
+  it("retro reads per-board sprints and carry counts", () => {
+    const text = RETRO_PROMPT.build({ projectId: "p1" })[0].content.text;
+    expect(text).toContain("sprintStartsOn");
+    expect(text).toContain("carryCount");
+    expect(text).not.toContain("one-week bands");
   });
 
   it("standup interpolates projectId", () => {

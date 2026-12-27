@@ -1,7 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/auth", () => ({
-  requireMemberSession: vi.fn(),
+  requireLabMemberSession: vi.fn(),
   requireProjectEditAccess: vi.fn(),
 }));
 vi.mock("~/lib/db.server");
@@ -13,7 +17,10 @@ vi.mock("~/projects/lib/task-notifications.server", () => ({
   notifyTaskComment: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { requireMemberSession, requireProjectEditAccess } from "~/lib/auth";
+vi.mock("~/projects/lib/board-access.server", () => ({ canReadBoardProject: vi.fn() }));
+
+import { canReadBoardProject } from "~/projects/lib/board-access.server";
+import { requireLabMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { notifyTaskComment } from "~/projects/lib/task-notifications.server";
 import { loader, action } from "~/projects/routes/api.tasks.$id.comments";
@@ -47,7 +54,8 @@ function post(body: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({
+  vi.mocked(canReadBoardProject).mockResolvedValue(true);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({
     ok: true,
     auth: { user: { sub: CALLER } },
   } as any);
@@ -70,7 +78,7 @@ beforeEach(() => {
       author: { id: CALLER, firstName: "Ada", lastName: "Lovelace" },
     }),
   };
-  mockPrisma.$transaction = vi.fn((ops: Promise<unknown>[]) => Promise.all(ops));
+  mockPrisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
 });
 
 describe("GET /api/tasks/:id/comments", () => {
@@ -107,6 +115,14 @@ describe("GET /api/tasks/:id/comments", () => {
     mockPrisma.task.findUnique.mockResolvedValue(null);
     const res = await get();
     expect(res.status).toBe(404);
+  });
+
+  it("hides comments on a board the caller cannot read, without querying them", async () => {
+    vi.mocked(canReadBoardProject).mockResolvedValue(false);
+    const res = await get();
+    expect(res.status).toBe(404);
+    expect(canReadBoardProject).toHaveBeenCalledWith(CALLER, PROJECT_ID, expect.any(Request));
+    expect(mockPrisma.taskComment.findMany).not.toHaveBeenCalled();
   });
 });
 

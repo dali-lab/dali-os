@@ -5,18 +5,21 @@
 // Keeping these in sync is enforced by a `satisfies` check over there.
 
 export const REFERENCE_SOURCE_LABELS = {
-  "projects:open-this-term": "Projects — open this term",
-  "projects:active": "Projects — all active",
+  "projects:open-this-term": "Projects: open this term",
+  "projects:active": "Projects: all active",
   // Projects whose term set includes a specific term chosen by the form
   // author (stored on the question as `data.referenceTermId`). Unlike
   // `open-this-term`, the term is fixed at authoring time rather than
   // resolved to the current term at fill time.
-  "projects:active-in-term": "Projects — active in a chosen term",
+  "projects:active-in-term": "Projects: active in a chosen term",
+  // Member-scoped: projects in the chosen term with planned spots in a domain
+  // the filling member is hired for. For project bids.
+  "projects:need-my-roles-in-term": "Projects that need my roles in a chosen term",
   "projects:my-organization": "Projects of my organization (partners)",
-  "domains:active": "Domains — active",
+  "domains:active": "Domains: active",
   // Member-scoped: only the domains THIS member is eligible in. Resolved per
   // filling member, so it's empty on the public (unauthenticated) fill path.
-  "domains:my-eligibility": "Domains — my eligibility",
+  "domains:my-eligibility": "Domains: my eligibility",
 } as const;
 
 export type ReferenceSourceKey = keyof typeof REFERENCE_SOURCE_LABELS;
@@ -60,12 +63,26 @@ export function isReferenceSourceKey(
 // and the server loader filters by that term.
 const TERM_SCOPED_SOURCES = new Set<ReferenceSourceKey>([
   "projects:active-in-term",
+  "projects:need-my-roles-in-term",
 ]);
 
 export function referenceSourceNeedsTerm(
   key: string | undefined | null,
 ): boolean {
   return isReferenceSourceKey(key) && TERM_SCOPED_SOURCES.has(key);
+}
+
+export function referenceSourceAllowsExclusions(
+  key: string | undefined | null,
+): boolean {
+  return isReferenceSourceKey(key) && key.startsWith("projects:");
+}
+
+export function normalizeExcludedIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return [
+    ...new Set(raw.filter((v): v is string => typeof v === "string" && v.trim() !== "")),
+  ];
 }
 
 // For the editor's source dropdown: [{ key, label }] in declaration order.

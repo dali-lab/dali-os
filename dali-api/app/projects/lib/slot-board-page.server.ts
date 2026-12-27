@@ -1,0 +1,232 @@
+import { redirect } from "react-router";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
+import { redirectToLogin } from "~/lib/login-next";
+import { parseFormDataJson } from "~/lib/safe-json";
+import { canManageStaffing, canViewStaffing, currentTerm } from "~/lib/roles";
+import { prisma } from "~/lib/db.server";
+import { resolveTermFilter } from "~/lib/terms";
+import { ensureStaffingCycle } from "~/projects/lib/staffing-cycle";
+import {
+  getSlotBinding,
+  type Slot,
+} from "~/projects/lib/form-slots";
+import {
+  saveSlotMapping,
+  type SlotRefusal,
+} from "~/projects/lib/slot-settings.server";
+import {
+  parseColumnMapping,
+  validateMapping,
+  boardTableModel,
+} from "~/projects/lib/slot-roles";
+import { buildSubmissionView, type ResolvedRow } from "~/projects/lib/submission-view.server";
+import { deleteBoardResponse, resolveBoardCycles, setBoardColumn } from "~/projects/lib/slot-board.server";
+import type { Question } from "~/types";
+import { conditionalKeys } from "~/forms/lib/form-logic";
+
+type Binding = Awaited<ReturnType<typeof getSlotBinding>>;
+
+export type SlotBoardRowsContext = { cycleIds: string[]; binding: Binding };
+
+export async function loadSlotBoard<Row extends ResolvedRow = ResolvedRow>(
+  request: Request,
+  slot: Slot,
+  opts: {
+    withTermColumns?: boolean;
+    enrichRows?: (rows: ResolvedRow[], ctx: SlotBoardRowsContext) => Promise<Row[]>;
+  } = {},
+) {
+  const auth = await requireAuth(request);
+  if (!auth.ok) return redirectToLogin(request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
+  if (portalRedirect) return portalRedirect;
+  if (!(await canViewStaffing(auth.user.sub))) return redirect("/");
+
+  const cycles = await resolveBoardCycles(request, { create: true });
+  if (!cycles) return { gate: "no-cycle" as const };
+  const { isAll, cycleIds, cycleName, singleCycleId } = cycles;
+
+  const canManage = await canManageStaffing(auth.user.sub);
+  const binding = singleCycleId ? await getSlotBinding(singleCycleId, slot) : null;
+
+  const noFormConnected = !isAll && !binding;
+
+  const view = await buildSubmissionView({
+    cycleIds,
+    slot,
+    formId: binding?.formId ?? null,
+  });
+  const submissions = opts.enrichRows
+    ? await opts.enrichRows(view.rows, { cycleIds, binding })
+    : (view.rows as Row[]);
+
+  let formQuestions: {
+    key: string;
+    label: string;
+    type: string;
+    referenceSource?: string;
+    options?: string[];
+  }[] = [];
+  let mappingWarning: string | null = null;
+  if (binding) {
+    const latest = await prisma.formVersion.findFirst({
+      where: { form: { id: binding.formId } },
+      orderBy: { versionNumber: "desc" },
+      select: { questions: true },
+    });
+    const qs = (latest?.questions as unknown as Question[]) ?? [];
+    const conditional = conditionalKeys(qs);
+    formQuestions = qs.filter((q) => !conditional.has(q.key)).map((q) => ({
+      key: q.key,
+      label: q.data.label,
+      type: q.type,
+      referenceSource: q.data.referenceSource,
+      options: q.data.options,
+    }));
+    const check = validateMapping(slot, qs, binding.mapping);
+    if (!check.ok) mappingWarning = check.reason;
+  }
+
+  const allTerms = opts.withTermColumns
+    ? await prisma.term.findMany({
+        orderBy: { sortKey: "desc" },
+        select: { id: true, code: true },
+      })
+    : [];
+
+  const mappedTermIds = new Set(binding?.mapping?.entries.flatMap((e) => e.termId ?? []) ?? []);
+  const columnModel = boardTableModel(
+    slot,
+    binding?.mapping ?? null,
+    view.tableColumns,
+    formQuestions,
+    allTerms.filter((t, i) => i < 4 || mappedTermIds.has(t.id)),
+  );
+
+  const domainOptions = await prisma.domain.findMany({
+    orderBy: { displayName: "asc" },
+    select: { id: true, displayName: true },
+  });
+
+  return {
+    gate: "ok" as const,
+    cycle: { name: cycleName, id: singleCycleId },
+    domainOptions,
+    isAll,
+    submissions,
+    tableColumns: columnModel.columns,
+    addableColumns: columnModel.addable,
+    roleChoices: columnModel.roleChoices,
+    canManage,
+    binding,
+    noFormConnected,
+    formQuestions,
+    mappingWarning,
+    allTerms,
+  };
+}
+
+export type SlotBoardData<Row extends ResolvedRow = ResolvedRow> = Extract<
+  Awaited<ReturnType<typeof loadSlotBoard<Row>>>,
+  { gate: "ok" }
+>;
+
+export type SlotBoardLoad<Row extends ResolvedRow = ResolvedRow> = Exclude<
+  Awaited<ReturnType<typeof loadSlotBoard<Row>>>,
+  Response
+>;
+
+const SETTINGS_INTENTS = new Set([
+  "set-slot-mapping",
+  "set-slot-column",
+  "delete-response",
+]);
+
+const isSlotBoardIntent = (intent: string) => SETTINGS_INTENTS.has(intent);
+
+async function resolveActionCycle(request: Request) {
+  const { terms: termOptions, termId: filterTermId } = await resolveTermFilter(request);
+  const fallbackTerm = await currentTerm();
+  const selected =
+    termOptions.find((o) => o.id === filterTermId) ??
+    (fallbackTerm ? { id: fallbackTerm.id, code: fallbackTerm.code } : termOptions[0]);
+  if (!selected) return null;
+  return ensureStaffingCycle(selected.id, selected.code);
+}
+
+type IntentCtx = {
+  request: Request;
+  form: FormData;
+  cycleId: string;
+  slot: Slot;
+  userId: string;
+};
+
+const toResponse = (r: { ok: true } | SlotRefusal) =>
+  r.ok
+    ? Response.json(r)
+    : Response.json({ error: r.error }, { status: r.status });
+
+async function runSlotBoardIntent(intent: string, ctx: IntentCtx): Promise<Response | null> {
+  const { request, form, cycleId, slot, userId } = ctx;
+
+  if (intent === "set-slot-mapping") {
+    const mapping = parseColumnMapping(parseFormDataJson(form.get("mapping")));
+    if (!mapping) {
+      if (!(await getSlotBinding(cycleId, slot))) {
+        return Response.json({ error: "Bind a form before mapping its columns." }, { status: 400 });
+      }
+      return Response.json({ error: "Invalid mapping." }, { status: 400 });
+    }
+    return toResponse(await saveSlotMapping(cycleId, slot, mapping, userId));
+  }
+
+  if (intent === "set-slot-column") return setBoardColumn(form, cycleId, slot, userId);
+
+  if (intent === "delete-response") return deleteBoardResponse(form, cycleId, slot, userId, request);
+
+  return null;
+}
+
+export async function slotBoardAction(
+  request: Request,
+  slot: Slot,
+  opts: {
+    managersOnly?: boolean;
+    extraIntent?: (intent: string, ctx: { form: FormData; userId: string }) => Promise<Response | null>;
+  } = {},
+) {
+  const auth = await requireAuth(request);
+  if (!auth.ok) return auth.response;
+  const userId = auth.user.sub;
+
+  const forbidden = async () =>
+    (await canManageStaffing(userId)) ? null : Response.json({ error: "Forbidden" }, { status: 403 });
+
+  if (opts.managersOnly) {
+    const denied = await forbidden();
+    if (denied) return denied;
+  }
+
+  const cycle = await resolveActionCycle(request);
+  if (!cycle) return Response.json({ error: "No active staffing term." }, { status: 400 });
+  const form = await request.formData();
+  const intent = String(form.get("intent"));
+
+  if (isSlotBoardIntent(intent)) {
+    const denied = opts.managersOnly ? null : await forbidden();
+    if (denied) return denied;
+    const ran = await runSlotBoardIntent(intent, {
+      request,
+      form,
+      cycleId: cycle.id,
+      slot,
+      userId,
+    });
+    if (ran) return ran;
+  }
+
+  const extra = await opts.extraIntent?.(intent, { form, userId });
+  if (extra) return extra;
+  return Response.json({ error: "Unknown intent" }, { status: 400 });
+}

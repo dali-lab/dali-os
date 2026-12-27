@@ -2,8 +2,8 @@
 // Requires the `mcp:admin` scope; caller must be an admin.
 
 import { prisma } from "~/lib/db.server";
+import { createGroup, deleteGroup, updateGroup } from "~/members/lib/group-definitions.server";
 import { isAdmin } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
 import {
   AdminForbiddenError as McpForbiddenError,
   AdminNotFoundError as McpNotFoundError,
@@ -78,17 +78,7 @@ export async function runManageGroup(ctx: McpCtx, args: Input) {
       throw new McpInvalidError("staticMemberIds must contain at least one member.");
     }
 
-    const group = await prisma.groupDefinition.create({
-      data: { name, type: "Static", staticMemberIds },
-    });
-
-    await logAuditEvent({
-      action: "group.create",
-      userId: callerId,
-      targetId: group.id,
-      metadata: { name, memberCount: staticMemberIds.length },
-      request,
-    });
+    const group = await createGroup({ name, staticMemberIds, actorId: callerId, request });
 
     return group;
   }
@@ -111,24 +101,7 @@ export async function runManageGroup(ctx: McpCtx, args: Input) {
       throw new McpInvalidError("name must be between 1 and 100 characters.");
     }
 
-    const updated = await prisma.groupDefinition.update({
-      where: { id: groupId },
-      data: {
-        ...(name !== undefined ? { name } : {}),
-        ...(staticMemberIds !== undefined ? { staticMemberIds } : {}),
-      },
-    });
-
-    await logAuditEvent({
-      action: "group.update",
-      userId: callerId,
-      targetId: groupId,
-      metadata: {
-        ...(name !== undefined ? { name } : {}),
-        ...(staticMemberIds !== undefined ? { memberCount: staticMemberIds.length } : {}),
-      },
-      request,
-    });
+    const updated = await updateGroup({ groupId, name, staticMemberIds, actorId: callerId, request });
 
     return updated;
   }
@@ -145,14 +118,7 @@ export async function runManageGroup(ctx: McpCtx, args: Input) {
     throw new McpInvalidError("System-managed groups cannot be deleted.");
   }
 
-  await prisma.groupDefinition.delete({ where: { id: groupId } });
-
-  await logAuditEvent({
-    action: "group.delete",
-    userId: callerId,
-    targetId: groupId,
-    request,
-  });
+  await deleteGroup({ groupId, actorId: callerId, request });
 
   return { ok: true };
 }

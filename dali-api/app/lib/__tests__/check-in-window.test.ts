@@ -32,16 +32,14 @@ describe("isManualCheckInOpen", () => {
 });
 
 describe("isSessionCheckInOpen", () => {
-  const datetime = new Date("2026-10-14T15:00:00Z");
-
-  it("treats a session with no end as three hours long", () => {
-    const edge = new Date(datetime.getTime() + 3 * 3600_000 + CHECK_IN_GRACE_MS);
-    expect(isSessionCheckInOpen({ datetime, endsAt: null, checkInOpenAt: opened }, edge)).toBe(true);
-    expect(isSessionCheckInOpen({ datetime, endsAt: null, checkInOpenAt: opened }, new Date(edge.getTime() + 1))).toBe(false);
+  it("stays open through the grace after the session ends", () => {
+    const edge = new Date(endsAt.getTime() + CHECK_IN_GRACE_MS);
+    expect(isSessionCheckInOpen({ endsAt, checkInOpenAt: opened }, edge)).toBe(true);
+    expect(isSessionCheckInOpen({ endsAt, checkInOpenAt: null }, edge)).toBe(false);
   });
 
   it("uses the real end when there is one", () => {
     const now = new Date(endsAt.getTime() + CHECK_IN_GRACE_MS + 1);
-    expect(isSessionCheckInOpen({ datetime, endsAt, checkInOpenAt: opened }, now)).toBe(false);
+    expect(isSessionCheckInOpen({ endsAt, checkInOpenAt: opened }, now)).toBe(false);
   });
 });

@@ -25,3 +25,7 @@ export async function renderDocumentPdf(
     return renderProseMirrorToPdf(title, body);
   }
 }
+
+export function safeFilename(s: string, fallback = "document"): string {
+  return s.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 60) || fallback;
+}

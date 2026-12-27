@@ -1,6 +1,7 @@
 import { redirect } from "react-router";
 import { requireAuth, type AuthSuccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
+import { createPartnerContact, updatePartnerContact } from "./partner-contact-records.server";
 import { redirectToLogin } from "~/lib/login-next";
 
 // A single org the account belongs to (current membership). A partner can hold
@@ -86,19 +87,19 @@ export async function findOrLinkPartnerContact(
     where: { email: normEmail },
     select: { id: true, name: true, email: true, userId: true },
   });
+  const ctx = { actorUserId: userId };
   if (byEmail && (byEmail.userId === null || byEmail.userId === userId)) {
-    return prisma.partnerContact.update({
-      where: { id: byEmail.id },
-      data: { userId, ...(name ? { name } : {}) },
-      select: { id: true, name: true, email: true, userId: true },
-    });
+    await updatePartnerContact(byEmail.id, { userId, ...(name ? { name } : {}) }, ctx);
+    return {
+      ...byEmail,
+      userId,
+      ...(name ? { name } : {}),
+    };
   }
 
   try {
-    return await prisma.partnerContact.create({
-      data: { userId, email: normEmail, name: name || nameFromEmail(email) },
-      select: { id: true, name: true, email: true, userId: true },
-    });
+    const created = await createPartnerContact({ userId, email: normEmail, name: name || nameFromEmail(email) }, ctx);
+    return { id: created.id, name: created.name, email: normEmail, userId };
   } catch (e) {
     // Lost a provisioning race (parallel loaders): re-read the winner.
     if ((e as { code?: string })?.code === "P2002") {

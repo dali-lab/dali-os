@@ -24,6 +24,19 @@ describe("isSafeLoginNext", () => {
     expect(isSafeLoginNext(null)).toBe(false);
     expect(isSafeLoginNext("")).toBe(false);
   });
+
+  it("rejects paths a browser reads as another host", () => {
+    expect(isSafeLoginNext("/\\evil.com")).toBe(false);
+    expect(isSafeLoginNext("/\t/evil.com")).toBe(false);
+    expect(isSafeLoginNext("/\n/evil.com")).toBe(false);
+    expect(isSafeLoginNext("/\r/evil.com")).toBe(false);
+    expect(isSafeLoginNext("/\u0000/evil.com")).toBe(false);
+  });
+
+  it("keeps a backslash or encoded slash later in the path", () => {
+    expect(isSafeLoginNext("/docs/a\\b")).toBe(true);
+    expect(isSafeLoginNext("/search?q=%2F%2Fx")).toBe(true);
+  });
 });
 
 describe("pickSafeLoginNext", () => {
@@ -109,5 +122,13 @@ describe("login next cookie", () => {
     clearLoginNextCookie(headers);
     const cookie = headers.getSetCookie?.()[0] ?? headers.get("Set-Cookie")!;
     expect(cookie).toContain("Max-Age=0");
+  });
+});
+
+describe("loginLandingUrl", () => {
+  it("routes through /login so the server picks the landing, keeping next", async () => {
+    const { loginLandingUrl } = await import("../login-next");
+    expect(loginLandingUrl(null)).toBe("/login");
+    expect(loginLandingUrl("/projects?x=1")).toBe("/login?next=%2Fprojects%3Fx%3D1");
   });
 });

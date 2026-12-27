@@ -1,12 +1,16 @@
-import { redirect, useLoaderData } from "react-router";
+import { Notice } from "~/components/ui/Notice";
+import { PageTitle } from "~/components/PageTitle";
+import { Link, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.staffing";
 import { coreHandle } from "~/core/coreNav";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { STAFFING_MEMBER_SELECT } from "~/lib/prisma-shapes";
 import { primaryEmail } from "~/lib/display";
 import { canManageStaffing, canViewStaffing } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
+import { listActiveCoreMembers, personName } from "~/lib/core-members.server";
+import type { PiPerson } from "~/projects/components/PiPicker";
 import { cachedDomains, cachedTerms } from "~/lib/reference-cache.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { getCollabToken } from "~/lib/collab-token.server";
@@ -17,8 +21,15 @@ import { ensureStaffingCycle } from "~/projects/lib/staffing-cycle";
 import { getSlotBinding } from "~/projects/lib/form-slots";
 import { buildSubmissionView } from "~/projects/lib/submission-view.server";
 import { StaffingBoard } from "~/projects/components/StaffingBoard";
-import { dedupeLiveAssignments, matchesDomainFilter } from "~/projects/lib/staffing-board";
-import { useOsChrome } from "~/components/os-chrome";
+import { loadStaffingPlans } from "~/projects/lib/staffing-plan.server";
+import {
+  dedupeLiveAssignments,
+  groupWaitlistByUser,
+  matchesDomainFilter,
+  POSSIBLE_HIRE_LEVEL,
+  waitlistMember,
+} from "~/projects/lib/staffing-board";
+import { listBoardWaitlist, nonMemberIds } from "~/projects/lib/staffing-waitlist.server";
 import type {
   Assignment,
   BidField,
@@ -44,7 +55,7 @@ export const meta: Route.MetaFunction = () => [{ title: "Staffing · DALI OS" }]
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
   // Newest-first; the date fields let us resolve "current term" in-memory
   // instead of a second term query. Everything here is discarded unless the
@@ -81,7 +92,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       .find((t) => t.startDate.getTime() > now) ??
     null;
 
-  // The term is addressed by id, matching the shared TermFilter convention
+  // The term is addressed by id, matching the shared TermPicker convention
   // used by every other term-scoped page (?term=<id>). Honouring a bare code
   // here would silently miss id-based links from the rest of the app and fall
   // back to the current term, so a chosen term (e.g. 26S) wouldn't stick.
@@ -119,6 +130,9 @@ export async function loader({ request }: Route.LoaderArgs) {
     bidsBinding,
     bidSubmitterRows,
     boardMemberRows,
+    piRows,
+    coreMembers,
+    mentorPairRows,
   ] = await Promise.all([
     prisma.staffingPreference.findMany({
       where: { staffingCycleId: cycle.id },
@@ -152,13 +166,14 @@ export async function loader({ request }: Route.LoaderArgs) {
       // githubTeamSlug pre-fills the Finalize modal's editable GitHub field.
       select: PROJECT_COLUMN_SELECT,
     }),
-    cachedDomains().then((rows) => rows.map(({ id, displayName }) => ({ id, displayName }))),
-    // Read only to union in projects being staffed this term that have no
-    // ProjectTerm row (see stagedProjectIds) — the board shows what is assigned,
-    // not what was asked for.
+    cachedDomains().then((rows) =>
+      rows.filter((d) => !d.isSystem).map(({ id, displayName }) => ({ id, displayName })),
+    ),
+    // Unions in projects with no ProjectTerm row (see stagedProjectIds) and
+    // feeds each column's Planning card.
     prisma.projectRoleRequest.findMany({
       where: { termId: selectedTerm.id },
-      select: { projectId: true },
+      select: { projectId: true, domainId: true, slots: true },
     }),
     // Manual within-column card order. columnKey is carried so a stale order
     // from a card's previous column is ignored once it moves (see below).
@@ -187,6 +202,24 @@ export async function loader({ request }: Route.LoaderArgs) {
     prisma.staffingBoardMember.findMany({
       where: { staffingCycleId: cycle.id },
       select: { userId: true },
+    }),
+    prisma.projectTerm.findMany({
+      where: { termId: selectedTerm.id, piUserId: { not: null } },
+      select: {
+        projectId: true,
+        pi: { select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true } },
+      },
+    }),
+    canManage ? listActiveCoreMembers(request) : Promise.resolve([]),
+    prisma.mentorshipPair.findMany({
+      where: { termId: selectedTerm.id },
+      select: {
+        projectId: true,
+        mentorUserId: true,
+        menteeUserId: true,
+        mentor: { select: { firstName: true, lastName: true, daliEmail: true } },
+        mentee: { select: { firstName: true, lastName: true, daliEmail: true } },
+      },
     }),
   ]);
 
@@ -222,9 +255,15 @@ export async function loader({ request }: Route.LoaderArgs) {
     ]),
   ).filter((id) => !columnProjectIds.has(id));
 
+  const [waitlist, possibleHireIdSet] = await Promise.all([
+    listBoardWaitlist(selectedTerm.id),
+    nonMemberIds([...new Set(assignmentRows.map((a) => a.userId))]),
+  ]);
+  const possibleHireIds = [...possibleHireIdSet];
+
   const [users, stagedProjects] = await Promise.all([
     prisma.user.findMany({
-      where: { id: { in: [...memberUserIds, ...bidSubmitterIds, ...boardMemberIds] } },
+      where: { id: { in: [...memberUserIds, ...bidSubmitterIds, ...boardMemberIds, ...possibleHireIds] } },
       select: STAFFING_MEMBER_SELECT,
     }),
     stagedProjectIds.length > 0
@@ -244,7 +283,13 @@ export async function loader({ request }: Route.LoaderArgs) {
       row.userId,
       row.detailFields
         .filter((f) => f.source === "question" && f.value.trim() !== "")
-        .map((f) => ({ label: f.label, value: f.value })),
+        .map((f) => ({
+          label: f.label,
+          value: f.value,
+          ...(f.group ? { group: f.group } : {}),
+          ...(f.files ? { files: f.files } : {}),
+          ...(f.kind ? { kind: f.kind } : {}),
+        })),
     );
   }
 
@@ -255,6 +300,12 @@ export async function loader({ request }: Route.LoaderArgs) {
       (a, b) => a.status.localeCompare(b.status) || a.name.localeCompare(b.name),
     );
   }
+  const plans = await loadStaffingPlans({
+    termId: selectedTerm.id,
+    projectIds: projects.map((p) => p.id),
+    roleRequests,
+    domainNames: new Map(domains.map((d) => [d.id, d.displayName])),
+  });
 
   const prefsByUser = new Map<string, Preference[]>();
   for (const p of preferences) {
@@ -296,6 +347,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   });
 
   const usersById = new Map(users.map((u) => [u.id, u]));
+  const waitlistByUser = groupWaitlistByUser(waitlist);
+  const domainNameById = new Map(domains.map((d) => [d.id, d.displayName]));
   const usersFor = (ids: string[]) =>
     ids.flatMap((id) => {
       const u = usersById.get(id);
@@ -309,24 +362,47 @@ export async function loader({ request }: Route.LoaderArgs) {
       ...(await toMemberInput(u, [], false)),
       manuallyAdded: true,
     })),
+    ...usersFor(possibleHireIds).map(async (u) => {
+      const base = await toMemberInput(u, [], false);
+      const entries = waitlistByUser.get(u.id) ?? [];
+      const listed = new Set(entries.map((e) => e.domainId));
+      const staleDomainIds = [
+        ...new Set(assignmentRows.filter((a) => a.userId === u.id && !listed.has(a.domainId)).map((a) => a.domainId)),
+      ];
+      const fromWaitlist = entries.length > 0 ? waitlistMember(entries, staleDomainIds) : null;
+      return {
+        ...base,
+        domainLevels: [
+          ...(fromWaitlist?.domainLevels ?? []),
+          ...staleDomainIds.map((domainId) => ({
+            domainId,
+            domainName: domainNameById.get(domainId) ?? "",
+            level: POSSIBLE_HIRE_LEVEL,
+          })),
+        ],
+        possibleHire: fromWaitlist?.possibleHire ?? { entries: [], staleDomainIds },
+      };
+    }),
   ]);
 
   // Apply the domain filter to the member pool — see matchesDomainFilter for
   // what counts as "in this domain" (hired role, not bids). Ignore an unknown
   // domain id (treat as "all") so a stale ?domain= link doesn't empty the board.
+  const possibleHires = members.flatMap(({ userId, firstName, lastName, possibleHire }) =>
+    possibleHire ? [{ userId, firstName, lastName, possibleHire }] : [],
+  );
   const domainFilterActive =
     selectedDomainId !== null && domains.some((d) => d.id === selectedDomainId);
+  const outsideDomain: MemberInput[] = [];
   if (domainFilterActive) {
     const assignedUserIds = new Set(
       assignmentRows
         .filter((a) => a.domainId === selectedDomainId)
         .map((a) => a.userId),
     );
-    const filtered = members.filter((m) =>
-      matchesDomainFilter(m, selectedDomainId, assignedUserIds),
-    );
-    members.length = 0;
-    members.push(...filtered);
+    for (const m of members.splice(0)) {
+      (matchesDomainFilter(m, selectedDomainId, assignedUserIds) ? members : outsideDomain).push(m);
+    }
   }
 
   const initialAssignments: Assignment[] = assignmentRows.map((a) => ({
@@ -375,7 +451,29 @@ export async function loader({ request }: Route.LoaderArgs) {
     selectedDomainId: domainFilterActive ? selectedDomainId : "",
     canManage,
     projects,
+    plans,
+    pisByProject: Object.fromEntries(
+      await Promise.all(
+        piRows.flatMap((r) =>
+          r.pi
+            ? [
+                resolvePhotoUrl(r.pi.photoUrl).then((photoUrl) => [
+                  r.projectId,
+                  { userId: r.pi!.id, name: personName(r.pi!), photoUrl },
+                ]),
+              ]
+            : [],
+        ),
+      ),
+    ) as Record<string, PiPerson>,
+    coreMembers,
+    mentorPairs: mentorPairRows.map(({ mentor, mentee, ...ids }) => ({
+      ...ids,
+      mentorName: personName(mentor),
+      menteeName: personName(mentee),
+    })),
     members,
+    outsideDomain,
     initialAssignments,
     // Manual card order rows (userId, columnKey, sortKey). buildBoard applies a
     // row only when its columnKey matches the card's current column, so a stale
@@ -383,6 +481,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     cardOrder: cardOrders,
     projectNames,
     domainNames,
+    waitlist,
+    possibleHires,
     bidsFormBound,
     ...presence,
   };
@@ -390,15 +490,14 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export default function StaffingPage() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle } = useOsChrome();
 
   if (!data.cycle) {
     return (
       <div className="flex flex-col gap-4">
         <header>
-          <h1 className={pageTitle}>Staffing</h1>
+          <PageTitle hidden>Staffing</PageTitle>
           <p className="text-sm text-muted-foreground mt-1">
-            No terms in the database yet — run the v0-reference seed first.
+            There are no terms yet.
           </p>
         </header>
       </div>
@@ -407,16 +506,17 @@ export default function StaffingPage() {
 
   const page = (
     <div className="flex flex-col gap-4">
-      <header className="flex items-start justify-between gap-3">
-        <h1 className={pageTitle}>Staffing</h1>
-        <PresenceBar />
-      </header>
+      <PageTitle hidden>Staffing</PageTitle>
+      <PresenceBar />
 
       {!data.bidsFormBound && (
-        <div className="rounded-os-item border border-os-amber/40 bg-os-amber/10 px-3 py-2 text-sm text-os-amber">
-          No Project Bids form is connected for this term — connect one on the
-          Project Bids page.
-        </div>
+        <Notice tone="warning">
+          This term has no Project Bids form. One can be connected on the{" "}
+          <Link to="/core/term-forms/project-bids" className="underline underline-offset-2 hover:opacity-80">
+            Project Bids page
+          </Link>
+          .
+        </Notice>
       )}
 
       <StaffingBoard
@@ -426,12 +526,19 @@ export default function StaffingPage() {
         domains={data.domains}
         selectedDomainId={data.selectedDomainId}
         projects={data.projects}
+        plans={data.plans}
         members={data.members}
+        outsideDomain={data.outsideDomain}
         initialAssignments={data.initialAssignments}
         cardOrder={data.cardOrder}
         projectNames={data.projectNames}
         domainNames={data.domainNames}
+        waitlist={data.waitlist}
+        possibleHires={data.possibleHires}
         canManage={data.canManage}
+        pisByProject={data.pisByProject}
+        coreMembers={data.coreMembers}
+        mentorPairs={data.mentorPairs}
       />
     </div>
   );

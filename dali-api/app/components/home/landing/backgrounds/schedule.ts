@@ -12,7 +12,7 @@
  *
  * Preview any week, background and title, with `/?background=<id>`.
  */
-export const LANDING_BACKGROUND_IDS = ['deep-space', 'library', 'delta', 'demo-expo', 'build', 'bug-hunt', 'technigala'] as const
+export const LANDING_BACKGROUND_IDS = ['deep-space', 'library', 'delta', 'demo-expo', 'build', 'bug-hunt', 'technigala', 'winterim'] as const
 
 export type LandingBackgroundId = (typeof LANDING_BACKGROUND_IDS)[number]
 
@@ -26,6 +26,7 @@ export const LANDING_BACKGROUND_SCHEDULE: readonly LandingWeek[] = [
   { id: 'build', title: 'Build', from: '2026-10-12' },
   { id: 'bug-hunt', title: 'Bug Hunt', from: '2026-11-02' },
   { id: 'technigala', title: 'Technigala', from: '2026-11-16' },
+  { id: 'winterim', title: 'Winterim', from: '2026-11-28' },
 ]
 
 export function isLandingBackgroundId(value: unknown): value is LandingBackgroundId {

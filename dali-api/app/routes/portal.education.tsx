@@ -1,32 +1,35 @@
+import { useTabHref } from "~/hooks/useTabHref";
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useSearchParams } from "react-router";
 import type { Route } from "./+types/portal.education";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { listCatalog } from "~/education/lib/offerings.server";
+import { browseOfferings } from "~/education/lib/offerings-browse.server";
 import { getStudentDashboard } from "~/education/lib/lms.server";
-import { OfferingCard } from "~/education/components/OfferingCard";
-import { OfferingCatalog } from "~/education/components/OfferingCatalog";
+import { OfferingsBrowser } from "~/education/components/OfferingsBrowser";
 import { StudentDashboard } from "~/education/components/StudentDashboard";
 import { BookOpen, Compass } from "lucide-react";
 import { PageTabRow } from "~/components/os-page";
-import { useFeatureFlag } from "~/components/FeatureFlags";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { Button } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
 
 export const meta: Route.MetaFunction = () => [
-  { title: "Education · DALI" },
+  { title: "Education · DALI OS" },
 ];
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
   // Lab members use the member-shell education surface instead.
-  if (auth.user.type === "member") return redirect("/education");
+  if (await isLabMemberSession(auth, request)) return redirect("/education");
 
-  const [offerings, dashboard] = await Promise.all([
-    listCatalog(auth.user.sub),
+  const [browse, dashboard] = await Promise.all([
+    browseOfferings(request, { userId: auth.user.sub, isCore: false }),
     getStudentDashboard(auth.user.sub),
   ]);
-  return { offerings, dashboard };
+  return { browse, dashboard };
 }
 
 type EducationTab = "courses" | "browse";
@@ -35,32 +38,29 @@ const TABS = [
   { key: "browse", label: "Browse offerings", icon: Compass },
 ] as const;
 
+function openTab(dashboard: { myCourses: { isPast: boolean }[] }, params: URLSearchParams): EducationTab {
+  const requested = params.get("tab");
+  if (requested === "courses" || requested === "browse") return requested;
+  return dashboard.myCourses.some((c) => !c.isPast) ? "courses" : "browse";
+}
+
+export const handle = {
+  breadcrumbTrail: (data: unknown, params: URLSearchParams) => {
+    const tab = openTab((data as { dashboard: Parameters<typeof openTab>[0] }).dashboard, params);
+    return [LISTS.portalEducation, { label: TABS.find((t) => t.key === tab)!.label }];
+  },
+};
+
 export default function PortalEducation() {
-  const { offerings, dashboard } = useLoaderData<typeof loader>();
-  const redesign = useFeatureFlag("education-redesign-v2");
-  const tz = useUserTimeZone();
-  // Enrolled courses show in the dashboard's "My courses"; the list below is
-  // offerings still open to apply to or RSVP for.
-  const openOfferings = offerings.filter((o) => o.myStatus !== "Approved");
+  const { browse, dashboard } = useLoaderData<typeof loader>();
   const hasCourses = dashboard.myCourses.some((c) => !c.isPast);
-  // My courses and the catalog are separate tabs. With nothing enrolled there
-  // is nothing to show on the first, so the page opens on Browse.
-  const [searchParams, setSearchParams] = useSearchParams();
-  const requested = searchParams.get("tab");
-  const tab: EducationTab =
-    requested === "courses" || requested === "browse"
-      ? requested
-      : hasCourses
-        ? "courses"
-        : "browse";
+  const [searchParams] = useSearchParams();
+  const { tabHref, openTab: goToTab } = useTabHref();
+  const tab = openTab(dashboard, searchParams);
 
   return (
     <div className="px-6 py-10 flex flex-col gap-8">
-      <header>
-        <h1 className="font-heading text-4xl font-medium text-foreground">
-          Education at DALI
-        </h1>
-      </header>
+      <PageTitle hidden>Education at DALI</PageTitle>
 
       <PageTabRow
         label="Education sections"
@@ -68,7 +68,7 @@ export default function PortalEducation() {
           label: t.label,
           icon: t.icon,
           active: tab === t.key,
-          onClick: () => setSearchParams({ tab: t.key }, { replace: true }),
+          href: tabHref(t.key),
         }))}
       />
 
@@ -76,55 +76,36 @@ export default function PortalEducation() {
         (hasCourses || dashboard.openCheckIns.length > 0 || dashboard.dueSoon.length > 0 ? (
           <StudentDashboard
             dashboard={dashboard}
-            tz={tz}
             paths={{
-              course: (id) => `/portal/education/${id}/hub`,
+              course: (id) => `/portal/education/${id}`,
               checkIn: (sessionId) => `/education/check-in/${sessionId}`,
               assignment: (offeringId, assignmentId) =>
                 `/portal/education/${offeringId}/assignments/${assignmentId}`,
             }}
           />
         ) : (
-          <div className="bg-os-card rounded-os-card p-8 text-center">
-            <p className="font-heading font-semibold text-foreground">
-              You are not in a course yet
-            </p>
-            <p className="text-sm text-muted-foreground mt-1">
-              Browse offerings to apply or RSVP.
-            </p>
+          <div className="bg-card rounded-os-card border border-border">
+            <EmptyState
+              art="grad-cap"
+              title="You're not in a course yet"
+              actions={
+                <Button variant="primary" onClick={() => goToTab("browse")}>
+                  Browse offerings
+                </Button>
+              }
+            >
+              Courses you sign up for show up here.
+            </EmptyState>
           </div>
         ))}
 
-      {tab !== "browse" ? null : redesign ? (
-        <OfferingCatalog
-          offerings={offerings}
-          to={(id) => `/portal/education/${id}`}
-        />
-      ) : (
-        <section className="flex flex-col gap-3">
-          {openOfferings.length === 0 ? (
-            <div className="bg-os-card rounded-os-card p-8 text-center">
-              <p className="font-heading font-semibold text-foreground">
-                Nothing scheduled right now
-              </p>
-              <p className="text-sm text-muted-foreground mt-1">
-                New miniseries and workshops are posted here each term.
-              </p>
-            </div>
-          ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {openOfferings.map((o) => (
-                <OfferingCard
-                  key={o.id}
-                  offering={o}
-                  myStatus={o.myStatus}
-                  to={`/portal/education/${o.id}`}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+      {tab === "browse" && (
+        <OfferingsBrowser {...browse} base="/portal/education" title={null} />
       )}
     </div>
   );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <ApplicantErrorBoundary error={error} />;
 }

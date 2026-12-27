@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { weekStartIsoForDay } from "~/calendar/lib/view-window";
+import { fetchWindow, loadedWindowCovers, parseAnchor, weekStartIsoForDay } from "~/calendar/lib/view-window";
 
 const NY = "America/New_York";
 
@@ -31,5 +31,35 @@ describe("weekStartIsoForDay", () => {
     expect(weekStartIsoForDay(NY, "2026-11-04")).toBe("2026-11-01T04:00:00.000Z");
     // The following week starts at EST midnight — an hour later in UTC.
     expect(weekStartIsoForDay(NY, "2026-11-11")).toBe("2026-11-08T05:00:00.000Z");
+  });
+});
+
+describe("loadedWindowCovers", () => {
+  const loaded = {
+    timezone: NY,
+    startIso: fetchWindow(NY, parseAnchor("2026-09-16")).start.toISOString(),
+    endIso: fetchWindow(NY, parseAnchor("2026-09-16")).end.toISOString(),
+  };
+  const covers = (search: string) => loadedWindowCovers(loaded, new URLSearchParams(search));
+
+  it("covers every view at the anchor it was loaded for", () => {
+    for (const view of ["day", "week", "month", "agenda"]) expect(covers(`view=${view}&anchor=2026-09-16`)).toBe(true);
+  });
+
+  it("covers the weeks either side, so prev/next draws without a reload", () => {
+    expect(covers("view=week&anchor=2026-09-09")).toBe(true);
+    expect(covers("view=week&anchor=2026-09-23")).toBe(true);
+    expect(covers("view=day&anchor=2026-10-03")).toBe(true);
+  });
+
+  it("does not cover a range that runs past either edge", () => {
+    expect(covers("view=month&anchor=2026-10-16")).toBe(false);
+    expect(covers("view=month&anchor=2026-08-16")).toBe(false);
+    expect(covers("view=week&anchor=2026-10-20")).toBe(false);
+  });
+
+  it("reads the legacy weekStart param as the anchor", () => {
+    expect(covers("weekStart=2026-09-09")).toBe(true);
+    expect(covers("weekStart=2026-11-01")).toBe(false);
   });
 });

@@ -9,8 +9,7 @@ export type AuditTargetModel =
   | "partnerOrg"
   | "educationOffering"
   | "activity"
-  | "room"
-  | "releaseNote";
+  | "room";
 
 // Longest matching prefix wins, so an exception (project.assignment.* targets
 // a user, already resolved elsewhere) can sit beside its broader rule. Actions
@@ -34,6 +33,7 @@ const TARGET_RULES: ReadonlyArray<readonly [prefix: string, model: AuditTargetMo
   ["domain.rubric.", "domain"],
   ["domain.mentors.", "domain"],
   ["domain.challenge-form.", "domain"],
+  ["cycle.domain.", "domain"],
   ["email.domain_added_notice", "domain"],
   ["partner.org.", "partnerOrg"],
   ["partner.invite", "partnerOrg"],
@@ -45,7 +45,6 @@ const TARGET_RULES: ReadonlyArray<readonly [prefix: string, model: AuditTargetMo
   ["activities.", "activity"],
   ["room.create", "room"],
   ["room.update", "room"],
-  ["release_note.", "releaseNote"],
 ];
 
 export function auditTargetModel(action: string): AuditTargetModel | null {
@@ -74,7 +73,6 @@ export type AuditTargetPrisma = Pick<
   | "educationOffering"
   | "activity"
   | "room"
-  | "releaseNote"
 >;
 
 // Only routes that exist in app/routes.ts. drive/reveal resolves any page id.
@@ -144,13 +142,6 @@ const MODELS: Record<
         (r) => ({ id: r.id, label: r.name }),
       ),
     href: null,
-  },
-  releaseNote: {
-    load: async (db, ids) =>
-      (
-        await db.releaseNote.findMany({ where: { id: { in: ids } }, select: { id: true, title: true } })
-      ).map((r) => ({ id: r.id, label: r.title })),
-    href: (id) => `/release-notes/${id}`,
   },
 };
 

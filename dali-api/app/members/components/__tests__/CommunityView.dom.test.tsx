@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { appliedFilters, clearFilters, filterColumns, pickFilter, removeFilter } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -6,7 +7,7 @@ import { createRoutesStub, data } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import type { CommunityPerson } from "~/members/lib/community";
-import type { CommunityEvent } from "~/members/lib/community.server";
+import type { CommunityEvent, CommunityFilterOptions } from "~/members/lib/community.server";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -94,7 +95,7 @@ const baseData = () => ({
   viewer: {
     id: "me",
     name: "Me",
-    isAlumni: true,
+    isAlum: true,
     canHost: true,
     hasLocation: true,
     classYear: 2020,
@@ -106,9 +107,9 @@ const baseData = () => ({
   unplaced: 0,
   filterOptions: {
     classYears: [{ value: 2020, count: 2 }],
-    roles: [] as { value: string; count: number }[],
-    projects: [] as { id: string; name: string; term: string; count: number }[],
-  },
+    roles: [],
+    projects: [],
+  } as CommunityFilterOptions,
   events: [event("ev1"), event("on1", { online: true, location: "Online", lat: null, lng: null, title: "Online chat" })],
   tz: "America/New_York",
   openTo: { coffeeChats: false, resumeReviews: false },
@@ -163,27 +164,51 @@ const type = async (el: Element, value: string) =>
     Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-const radio = (label: string) =>
-  [...document.querySelectorAll('[role="radio"]')].find((r) => r.textContent?.includes(label)) as HTMLElement;
+const tab = (label: string) =>
+  [...document.querySelectorAll('nav[aria-label="Show"] a')].find((r) => r.textContent?.includes(label)) as HTMLElement;
 const chip = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="Clear ${name}"]`);
-const filtersButton = () => button(/^Filters/);
-const openFilters = async () => click(filtersButton());
 const searchBox = () => document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
-const key = async (el: Element, k: string) =>
+const key = async (el: Element, k: string, isComposing = false) =>
   act(async () => {
-    el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, isComposing }));
   });
 const names = () => [...document.querySelectorAll('a[href^="/members/"]')].map((a) => a.textContent ?? "");
 const text = () => document.body.textContent ?? "";
 
+describe("search with a Japanese or Chinese keyboard", () => {
+  it("leaves the suggestions open while Enter accepts a word", async () => {
+    await mount();
+    await type(searchBox(), "bos");
+    expect(searchBox().getAttribute("aria-expanded")).toBe("true");
+    await key(searchBox(), "Enter", true);
+    expect(searchBox().getAttribute("aria-expanded")).toBe("true");
+    await key(searchBox(), "Enter");
+    expect(searchBox().getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
 describe("people list", () => {
+  it("clears the search from an empty list, and offers nothing to clear when only the map is empty", async () => {
+    await mount();
+    await type(searchBox(), "zzz");
+    expect(text()).toContain("No one matches");
+    await click(button("Clear filters"));
+    expect(searchBox().value).toBe("");
+    expect(names().length).toBe(PEOPLE.length);
+    act(() => root.unmount());
+    container.remove();
+    await mount({ people: [] });
+    expect(text()).toContain("No one matches");
+    expect(button("Clear filters")).toBeUndefined();
+  });
+
   it("lists everyone in view with counts on the tabs", async () => {
     await mount();
     expect(names()).toHaveLength(5);
     expect(text()).toContain("5 in this view");
     expect(text()).not.toContain("on the map");
-    expect(radio("People").getAttribute("aria-checked")).toBe("true");
-    expect(radio("People").textContent).toContain("5");
+    expect(tab("People").getAttribute("aria-current")).toBe("page");
+    expect(tab("People").textContent).toContain("5");
   });
 
   it("narrows the list as the search and filters change, and resets them", async () => {
@@ -191,18 +216,16 @@ describe("people list", () => {
     await type(searchBox(), "boston");
     expect(names()).toHaveLength(1);
     await type(searchBox(), "");
-    await openFilters();
-    await click(document.querySelector('input[role="switch"]')!);
+    await pickFilter("Active", "This week");
     expect(names()).toHaveLength(2);
-    await click(button("Reset"));
+    await clearFilters();
     expect(names()).toHaveLength(5);
-    expect(button("Reset")).toBeUndefined();
+    expect(button("Clear")).toBeUndefined();
   });
 
   it("fades the pins that no longer match", async () => {
     await mount();
-    await openFilters();
-    await click(document.querySelector('input[role="switch"]')!);
+    await pickFilter("Active", "This week");
     expect(document.querySelector('[data-testid="faded"]')!.textContent).toBe("42.36,-71.06,51.50,-0.12");
   });
 
@@ -233,15 +256,8 @@ describe("people list", () => {
   });
 });
 
-describe("filters button", () => {
-  it("sits beside the search box with no count until a filter is on", async () => {
-    await mount();
-    expect(filtersButton().textContent).toBe("Filters");
-    expect(button("Clear")).toBeUndefined();
-    expect(document.querySelector('[aria-label="Open to coffee chats"]')).not.toBeNull();
-  });
-
-  it("counts active filters in a badge and lists the people filters without a role tooltip", async () => {
+describe("filters", () => {
+  it("lists the people filters and shows what is on as chips", async () => {
     await mount({
       filterOptions: {
         classYears: [{ value: 2020, count: 2 }],
@@ -249,38 +265,38 @@ describe("filters button", () => {
         projects: [{ id: "pr1", name: "Maps", term: "21F", count: 1 }],
       },
     });
-    await openFilters();
-    const panel = document.querySelector('[aria-label="Filters"]')!;
-    for (const label of ["Who", "Class", "Role at DALI", "Project", "Open to", "Active this week"]) {
-      expect(panel.textContent).toContain(label);
-    }
-    expect(document.querySelector('[aria-label="About role at DALI"]')).toBeNull();
-    expect(text()).not.toContain("From their DALI terms");
+    expect(appliedFilters()).toEqual({});
+    expect(await filterColumns()).toEqual(["Who", "Class", "Role at DALI", "Project", "Open to", "Active"]);
 
-    await click(button("Alumni"));
-    await click(button("2020"));
-    expect(filtersButton().textContent).toBe("Filters2");
+    await pickFilter("Who", "Alumni");
+    await pickFilter("Class", "2020");
+    expect(appliedFilters()).toEqual({ Who: "Alumni", Class: "2020" });
     expect(names()).toHaveLength(2);
-    await click(button("Coffee chats"));
-    expect(filtersButton().textContent).toBe("Filters3");
-    await click(button("Reset"));
-    expect(filtersButton().textContent).toBe("Filters");
+    await clearFilters();
+    expect(appliedFilters()).toEqual({});
     expect(names()).toHaveLength(5);
   });
 
-  it("has its own event filters on the Events tab", async () => {
+  it("opens filtered to the project named in the link, as Similar alumni sends it", async () => {
+    await mount(
+      { filterOptions: { classYears: [], roles: [], projects: [{ id: "pr1", name: "Maps", term: "21F", count: 1 }] } },
+      { entry: "/community?project=pr1" },
+    );
+    expect(appliedFilters()).toEqual({ Project: "Maps, 21F" });
+    expect(names()).toHaveLength(1);
+    await removeFilter("Project");
+    expect(names()).toHaveLength(5);
+  });
+
+  it("has its own event filters on the Events tab, open on the next 3 months", async () => {
     await mount();
-    await click(radio("Events"));
-    await openFilters();
-    const panel = document.querySelector('[aria-label="Filters"]')!;
-    for (const label of ["Date window", "Alumni and DALI", "Alumni events", "DALI events", "In person and online", "In person", "Online"]) {
-      expect(panel.textContent).toContain(label);
-    }
-    await click(button("DALI events"));
-    expect(filtersButton().textContent).toBe("Filters1");
+    await click(tab("Events"));
+    expect(await filterColumns()).toEqual(["Date", "Hosted by", "Where"]);
+    expect(appliedFilters()).toEqual({ Date: "Next 3 months" });
+    await pickFilter("Hosted by", "DALI");
     expect(text()).toContain("No upcoming events.");
-    await click(button("Reset"));
-    expect(filtersButton().textContent).toBe("Filters");
+    await clearFilters();
+    expect(appliedFilters()).toEqual({ Date: "Next 3 months" });
     expect(text()).toContain("Event ev1");
   });
 });
@@ -301,26 +317,26 @@ describe("a selected place", () => {
     await mount();
     await click(button("pin Hanover"));
     expect(names()).toHaveLength(3);
-    expect(radio("People").textContent).toContain("3");
-    expect(radio("Events").textContent).toContain("1");
+    expect(tab("People").textContent).toContain("3");
+    expect(tab("Events").textContent).toContain("1");
     expect(text()).toContain("3 people, 1 from your class");
 
-    await click(radio("Events"));
+    await click(tab("Events"));
     expect(text()).toContain("1 upcoming event. 3 people are based here.");
     expect(text()).toContain("Event ev1");
     expect(text()).not.toContain("Online chat");
     expect(text()).not.toContain("Online");
-    expect(radio("People").textContent).toContain("3");
-    expect(radio("Events").textContent).toContain("1");
+    expect(tab("People").textContent).toContain("3");
+    expect(tab("Events").textContent).toContain("1");
   });
 
   it("shows a place with no events as such on the Events tab", async () => {
     await mount();
     await click(button("pin New England"));
-    await click(radio("Events"));
+    await click(tab("Events"));
     expect(text()).toContain("Hanover, NH and 1 more place");
     expect(text()).toContain("Event ev1");
-    await click(chip("Hanover, NH and 1 more place"));
+    await click(chip("Hanover, NH and 1 more place")!);
     expect(text()).toContain("Online chat");
   });
 
@@ -331,14 +347,14 @@ describe("a selected place", () => {
     expect(chip("Hanover, NH")).toBeDefined();
     expect(text()).not.toContain("All places");
     expect(searchBox().placeholder).toBe("Name or company");
-    await click(radio("Events"));
+    await click(tab("Events"));
     expect(searchBox().placeholder).toBe("Event or host");
   });
 
   it("clearing the chip brings everyone back and fits the map to all places", async () => {
     await mount();
     await click(button("pin Hanover"));
-    await click(chip("Hanover, NH"));
+    await click(chip("Hanover, NH")!);
     expect(chip("Hanover, NH")).toBeNull();
     expect(names()).toHaveLength(5);
     expect(document.querySelector('[data-testid="fit"]')!.textContent).toBe("43.70,-72.29,42.36,-71.06,51.50,-0.12");
@@ -383,7 +399,7 @@ describe("place suggestions", () => {
     await type(searchBox(), "Ada today");
     expect(options()).toHaveLength(1);
     expect(options()[0]).toContain("Ada todayCTO at Co · Hanover, NH");
-    await click(radio("Events"));
+    await click(tab("Events"));
     await type(searchBox(), "Ada today");
     expect(options()).toEqual([]);
   });
@@ -430,23 +446,23 @@ describe("hosting", () => {
   it("puts Host an event first in the Events tab, not in the header or the People tab", async () => {
     await mount();
     expect(button("Host an event")).toBeUndefined();
-    await click(radio("Events"));
+    await click(tab("Events"));
     const host = button(/Host an event/)!;
     expect(host.textContent).toContain("Drinks, a talk, a study night. It goes on the map.");
     expect(host.className).toContain("border-dashed");
-    expect(host.previousElementSibling!.querySelector('input[role="combobox"]')).not.toBeNull();
+    expect(host.previousElementSibling!.getAttribute("data-slot")).toBe("filter-bar");
   });
 
   it("offers Host an event only to people who can host", async () => {
-    await mount({ viewer: { ...baseData().viewer, isAlumni: false, canHost: false } });
-    await click(radio("Events"));
+    await mount({ viewer: { ...baseData().viewer, isAlum: false, canHost: false } });
+    await click(tab("Events"));
     expect(button(/Host an event/)).toBeUndefined();
     expect(button(/I'm open to/)).toBeUndefined();
   });
 
   it("shows validation messages and the server's reason inside the modal", async () => {
     await mount({}, { action: () => data({ ok: false, error: "We couldn't find that place. Check the name and address." }, { status: 400 }) });
-    await click(radio("Events"));
+    await click(tab("Events"));
     await click(button(/Host an event/));
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     expect(text()).toContain("It goes on the map when you post.");
@@ -479,7 +495,7 @@ describe("editing", () => {
 describe("events tab", () => {
   it("groups events on the map and online with going counts", async () => {
     await mount();
-    await click(document.querySelector('[role="radio"]:not([aria-checked="true"])')!);
+    await click(tab("Events"));
     expect(text()).toContain("1 in this view");
     expect(text()).toContain("Online");
     expect(document.querySelector('[data-testid="dim"]')!.textContent).toBe("true");
@@ -500,6 +516,37 @@ describe("events tab", () => {
     expect(button("Can't go")).toBeDefined();
     expect(button("Edit")).toBeDefined();
     expect(button("Cancel event")).toBeDefined();
+  });
+
+  it("lets someone who is going withdraw from the list, and spins only while saving", async () => {
+    let finish!: () => void;
+    const sent: unknown[] = [];
+    await mount(
+      { events: [event("ev1", { viewerGoing: true })] },
+      {
+        action: (async ({ request }: { request: Request }) => {
+          sent.push(Object.fromEntries(await request.formData()));
+          await new Promise<void>((resolve) => { finish = resolve; });
+          return { ok: true };
+        }) as never,
+      },
+    );
+    await click(tab("Events"));
+    const going = button("Going") as HTMLButtonElement;
+    expect(going.disabled).toBe(false);
+    await act(async () => going.click());
+    await vi.waitFor(() => expect(sent).toEqual([{ intent: "rsvp", eventId: "ev1", going: "false" }]));
+    expect((button("RSVP") as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => finish());
+    await vi.waitFor(() => expect((button("Going") as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it("says why an RSVP was refused", async () => {
+    await mount({ events: [event("ev1")] }, { action: () => data({ ok: false, error: "This event was cancelled." }, { status: 409 }) });
+    await click(tab("Events"));
+    await click(button("RSVP"));
+    await vi.waitFor(() => expect(document.querySelector("[data-toasts]")?.textContent).toContain("This event was cancelled."));
+    expect(button("RSVP").disabled).toBe(false);
   });
 
   it("offers Going to someone who has not RSVPed, and no manage buttons", async () => {
@@ -537,12 +584,12 @@ describe("I'm open to", () => {
     expect(pill().textContent).toBe(`I'm open to${summary}`);
   });
 
-  it("opens a panel with the anonymity note and a switch per option that saves", async () => {
+  it("opens a panel that says requests show their sender, with a switch per option that saves", async () => {
     const action = vi.fn(() => ({ ok: true }));
     await mount({}, { action });
     await click(pill());
     const panel = document.querySelector('[aria-label="I\'m open to"]')!;
-    expect(panel.textContent).toContain("Others can ask you for these from your profile. Requests stay anonymous until you say yes.");
+    expect(panel.textContent).toContain("Others can ask you for these from your profile. A request shows who sent it, and you can accept or decline it.");
     const switches = [...panel.querySelectorAll<HTMLInputElement>('input[role="switch"]')];
     expect(switches).toHaveLength(2);
     expect(panel.textContent).toContain("Coffee chats");
@@ -552,7 +599,7 @@ describe("I'm open to", () => {
   });
 
   it("is not on the map for students", async () => {
-    await mount({ viewer: { ...baseData().viewer, isAlumni: false, canHost: false } });
+    await mount({ viewer: { ...baseData().viewer, isAlum: false, canHost: false } });
     expect(pill()).toBeUndefined();
   });
 

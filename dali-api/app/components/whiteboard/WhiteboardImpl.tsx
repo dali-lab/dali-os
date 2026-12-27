@@ -1,4 +1,6 @@
+import { Button, buttonClasses } from "~/components/ui/Button";
 import "@excalidraw/excalidraw/index.css";
+import { Z } from "~/components/ui/z";
 import "./whiteboard.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useRevalidator } from "react-router";
@@ -11,7 +13,7 @@ import {
   CaptureUpdateAction,
 } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { Trash2, Maximize2, Minimize2, Workflow, Frame, Wand2, FolderSearch } from "lucide-react";
+import { Trash2, Maximize2, Minimize2, Workflow, Frame, Wand2, } from "lucide-react";
 import { PageBarPortal, PageBarTitle, pageBarTextButton } from "~/components/shell/page-bar-slot";
 import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
 import { PageTitleHeader } from "~/components/doc-chrome/PageTitleHeader";
@@ -20,7 +22,9 @@ import { Tooltip } from "~/components/ui/floating";
 import { MeetingStrip } from "~/components/meeting/MeetingStrip";
 import { meetingPlaceLabel, meetingSubtitle } from "~/components/meeting/meeting-strip-model";
 import { useDialog } from "~/components/ui/dialog";
-import { revealInDriveHref } from "~/drive/lib/drive-crumbs";
+import { useToast } from "~/components/ui/toast";
+import { savePageMeta } from "~/components/doc/save-page-meta";
+import { ItemMenu } from "~/components/drive/ItemMenu";
 import { acquireCollabDoc, releaseCollabDoc, nameToHexColor } from "~/components/doc/collab-doc";
 import { whiteboardRoomName } from "~/collab/roomName";
 import { bindExcalidrawToYjs, type WhiteboardBinding } from "./whiteboard-yjs";
@@ -28,26 +32,17 @@ import { uploadWhiteboardImage } from "./upload";
 import { MermaidDialog, type DiagramInsert } from "./MermaidDialog";
 import type { WhiteboardEditorProps } from "./WhiteboardEditor";
 
-// Shared style for our custom top-right buttons so they read like Excalidraw's
-// own islands in light and dark.
-const TOP_BTN_CLASS =
-  "flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-os-grey shadow-sm transition-colors hover:bg-os-hover";
-
 export default function WhiteboardImpl(props: WhiteboardEditorProps) {
   const { pageId, title, canEdit, collabToken, userName, photoUrl, meeting, canManageAccess, workspaceType } = props;
   const navigate = useNavigate();
   const revalidator = useRevalidator();
+  const toast = useToast();
   const [shareOpen, setShareOpen] = useState(false);
   const [emoji, setEmoji] = useState(props.iconEmoji);
   async function savePage(patch: { title?: string; iconEmoji?: string | null }) {
     if (patch.iconEmoji !== undefined) setEmoji(patch.iconEmoji);
-    await fetch(`/api/documents/${pageId}`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
-    });
-    revalidator.revalidate();
+    if (await savePageMeta(pageId, patch, toast)) revalidator.revalidate();
+    else if (patch.iconEmoji !== undefined) setEmoji((now) => (now === patch.iconEmoji ? emoji : now));
   }
   const dialog = useDialog();
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
@@ -135,7 +130,7 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
     <div
       className={
         isFullscreen
-          ? "dali-whiteboard fixed inset-0 z-40 flex flex-col bg-page"
+          ? `dali-whiteboard fixed inset-0 ${Z.chromeTop} flex flex-col bg-page`
           : "dali-whiteboard relative flex min-h-0 flex-1 flex-col bg-page"
       }
     >
@@ -162,12 +157,18 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
             aria-label={isFullscreen ? "Exit full screen" : "Full screen"}
             className={pageBarTextButton(isFullscreen)}
           >
-            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            {isFullscreen ? <Minimize2 className="size-icon" /> : <Maximize2 className="size-icon" />}
             <span className="hidden sm:inline">Full screen</span>
           </button>
         </Tooltip>
         {canManageAccess && <PageBarShareButton onClick={() => setShareOpen(true)} />}
       </PageBarPortal>
+      <ItemMenu
+        item={{ id: pageId, title, type: "doc", workspaceType, workspaceId: props.workspaceId }}
+        noun="whiteboard"
+        canManage={canManageAccess}
+        copyKind="Whiteboard"
+      />
       {canManageAccess && (
         <ShareDialog
           page={{ id: pageId, title, workspaceType }}
@@ -205,15 +206,10 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
         isCollaborating
         renderTopRightUI={() =>
           isFullscreen ? (
-            <button
-              type="button"
-              onClick={() => setIsFullscreen(false)}
-              title="Exit full screen"
-              aria-label="Exit full screen"
-              className={TOP_BTN_CLASS}
-            >
-              <Minimize2 className="h-4 w-4" />
-            </button>
+            <Button variant="secondary" onClick={() => setIsFullscreen(false)}>
+              <Minimize2 className="size-icon" aria-hidden />
+              <span className="max-md:sr-only">Exit full screen</span>
+            </Button>
           ) : null
         }
         onChange={(elements, appState, files) =>
@@ -230,7 +226,7 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
         <MainMenu>
           {canEdit && (
             <MainMenu.Item
-              icon={<Frame className="h-4 w-4" />}
+              icon={<Frame className="size-icon" />}
               shortcut="F"
               onSelect={() => api?.setActiveTool({ type: "frame" })}
             >
@@ -238,24 +234,18 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
             </MainMenu.Item>
           )}
           <MainMenu.Item
-            icon={<Wand2 className="h-4 w-4" />}
+            icon={<Wand2 className="size-icon" />}
             shortcut="K"
             onSelect={() => api?.setActiveTool({ type: "laser" })}
           >
             Laser pointer
-          </MainMenu.Item>
-          <MainMenu.Item
-            icon={<FolderSearch className="h-4 w-4" />}
-            onSelect={() => window.location.assign(revealInDriveHref(pageId))}
-          >
-            Reveal in Drive
           </MainMenu.Item>
           <MainMenu.Separator />
           <MainMenu.DefaultItems.SaveAsImage />
           <MainMenu.DefaultItems.ChangeCanvasBackground />
           {canEdit && (
             <MainMenu.Item
-              icon={<Trash2 className="h-4 w-4" />}
+              icon={<Trash2 className="size-icon" />}
               onSelect={() => void handleClearCanvas()}
             >
               Clear canvas
@@ -277,9 +267,9 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
               type="button"
               onClick={() => setDiagramOpen(true)}
               title="Insert a diagram from Mermaid"
-              className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm text-os-grey shadow-sm transition-colors hover:bg-os-hover"
+              className={buttonClasses("secondary", "md", "ml-2")}
             >
-              <Workflow className="h-4 w-4" /> Insert diagram
+              <Workflow className="size-icon" /> Insert diagram
             </button>
           </Footer>
         )}

@@ -1,17 +1,23 @@
 import { DocEditor } from "~/components/doc";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
+import { X } from "lucide-react";
 import { Radio } from "~/components/ui/Radio";
 import type { UrlCheckState } from "~/components/form-builder/QuestionField";
 import { FormField } from "~/forms/components/FormField";
 import { QuestionList } from "~/hiring/components/ApplicationAnswers";
-import { formatShortDate, getDomainColor, getPickedQuestions, type DomainShape } from "~/hiring/lib/apply-sections";
-import { visibleQuestions } from "~/forms/lib/form-logic";
+import { domainLockNote, getDomainColor, getPickedQuestions, type DomainLock, type DomainShape } from "~/hiring/lib/apply-sections";
+import type { ApplySegment } from "~/hiring/lib/apply-pages";
+import { challengeKey } from "~/hiring/lib/apply-check";
+import { FormPageHeading } from "~/forms/components/FormPager";
 import { isEmptyBlocks } from "~/lib/blocks";
 import type { WordCountViolation } from "~/lib/word-count";
 import type { Question } from "~/types";
 
 export type DomainQuestionsCardProps = {
   domainId: string;
+  /** The questions this page shows of the domain. */
+  segment: ApplySegment;
   domains: DomainShape[];
   hasChallenges: boolean;
   continuedFrom: Record<string, string>;
@@ -19,13 +25,14 @@ export type DomainQuestionsCardProps = {
   continuedAnswers: Record<string, Record<string, string>>;
   domainAnswers: Record<string, Record<string, string>>;
   pickedChallengeByDomain: Record<string, string>;
-  closedDomainIds: Set<string>;
+  lock: DomainLock | null;
   urlChecks: Record<string, UrlCheckState>;
   urlWarnings: Record<string, string>;
   wordCountErrors: Record<string, WordCountViolation>;
   reusing: boolean;
   stopReusing: (domainId: string, domainName: string) => void;
   toggleDomain: (domainId: string) => void;
+  canRemove: boolean;
   handleChallengePick: (domainId: string, challengeVersionId: string) => void;
   setDomainAnswer: (domainId: string, key: string, value: string) => void;
   setContinuedAnswer: (domainId: string, key: string, value: string) => void;
@@ -34,6 +41,7 @@ export type DomainQuestionsCardProps = {
 
 export function DomainQuestionsCard({
   domainId,
+  segment,
   domains,
   hasChallenges,
   continuedFrom,
@@ -41,13 +49,14 @@ export function DomainQuestionsCard({
   continuedAnswers,
   domainAnswers,
   pickedChallengeByDomain,
-  closedDomainIds,
+  lock,
   urlChecks,
   urlWarnings,
   wordCountErrors,
   reusing,
   stopReusing,
   toggleDomain,
+  canRemove,
   handleChallengePick,
   setDomainAnswer,
   setContinuedAnswer,
@@ -62,40 +71,48 @@ export function DomainQuestionsCard({
   const pickedCvId = pickedChallengeByDomain[domainId] ?? null;
   const pickedQuestions = getPickedQuestions(domain, pickedCvId);
   const showPicker = domain.challenges.length > 1;
+  const anchor = segment.first ? `section-domain-${domainId}` : undefined;
+  const heading = (
+    <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+      <span aria-hidden className={`size-2 shrink-0 rounded-full ${color.bg}`} />
+      {domain.name}
+    </h2>
+  );
+  const pageHeading = <FormPageHeading page={segment} />;
 
   // Reusing a waitlisted application: its answers read-only, then the
   // continued interest form.
   if (waitlistedCycle) {
     return (
-      <div id={`section-domain-${domainId}`} className={`rounded-os-card ${color.cardBg} px-6 py-5 space-y-6 scroll-mt-24`}>
+      <div id={anchor} data-apply-part={`domain-${domainId}`} className="scroll-mt-24 space-y-6 rounded-os-card border border-border bg-card px-5 py-5 max-md:scroll-mt-32">
         <div className="flex items-center justify-between gap-3">
-          <h3 className={`font-heading text-sm font-bold uppercase tracking-wider ${color.text}`}>
-            {domain.name} Questions
-          </h3>
-          <button
+          {heading}
+          {segment.first && !lock && <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => stopReusing(domainId, domain.name)}
             disabled={reusing}
-            className={buttonClasses("secondary", "sm")}
           >
             Start a new application
-          </button>
+          </Button>}
         </div>
-        <p className="text-xs text-muted-foreground">
-          Your waitlisted application from {waitlistedCycle}. These answers can't be edited.
-        </p>
-        {pickedQuestions.length > 0 && (
+        {segment.first && <p className="text-sm text-muted-foreground">
+          {lock && `${domainLockNote(domain, lock)} `}Your waitlisted application from {waitlistedCycle}. These answers can't be edited.
+        </p>}
+        {segment.first && pickedQuestions.length > 0 && (
           <QuestionList
             questions={pickedQuestions}
             answers={domainAnswers[domainId] ?? {}}
             presigned={false}
           />
         )}
-        <div className="border-t border-border pt-6 space-y-6">
-          <h4 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">
-            Continued Interest
-          </h4>
-          {!isEmptyBlocks(continuedInterest?.description) && (
+        <div className={segment.first ? "border-t border-border pt-6 space-y-6" : "space-y-6"}>
+          <h3 className="text-sm font-semibold text-foreground">
+            Continued interest
+          </h3>
+          {pageHeading}
+          {segment.first && !isEmptyBlocks(continuedInterest?.description) && (
             <div className="text-foreground">
               <DocEditor
                 features="notes"
@@ -105,7 +122,9 @@ export function DomainQuestionsCard({
               />
             </div>
           )}
-          {visibleQuestions(continuedInterest?.questions ?? [], continuedAnswers[domainId] ?? {}).map(q => (
+          {lock ? (
+            <QuestionList questions={segment.questions} answers={continuedAnswers[domainId] ?? {}} presigned={false} />
+          ) : segment.questions.map(q => (
             <FormField
               key={q.key}
               id={`question-${q.key}`}
@@ -134,17 +153,12 @@ export function DomainQuestionsCard({
     );
   }
 
-  const frozen = closedDomainIds.has(domainId);
-
-  if (frozen) {
+  if (lock) {
     return (
-      <div id={`section-domain-${domainId}`} className={`rounded-os-card ${color.cardBg} px-6 py-5 space-y-6 scroll-mt-24`}>
-        <h3 className={`font-heading text-sm font-bold uppercase tracking-wider ${color.text}`}>
-          {domain.name} Questions
-        </h3>
-        <p className="text-xs text-muted-foreground">
-          Closed {domain.closeDate ? formatShortDate(domain.closeDate) : ""}. This part is under
-          review and can't be changed.
+      <div id={anchor} data-apply-part={`domain-${domainId}`} className="scroll-mt-24 space-y-6 rounded-os-card border border-border bg-card px-5 py-5 max-md:scroll-mt-32">
+        {heading}
+        <p className="text-sm text-muted-foreground">
+          {domainLockNote(domain, lock)}
         </p>
         {pickedQuestions.length > 0 && (
           <QuestionList
@@ -158,25 +172,22 @@ export function DomainQuestionsCard({
   }
 
   return (
-    <div id={`section-domain-${domainId}`} className={`rounded-os-card ${color.cardBg} px-6 py-5 space-y-6 scroll-mt-24`}>
+    <div id={anchor} data-apply-part={`domain-${domainId}`} className="scroll-mt-24 space-y-6 rounded-os-card border border-border bg-card px-5 py-5 max-md:scroll-mt-32">
       <div className="flex items-center justify-between">
-        <h3 className={`font-heading text-sm font-bold uppercase tracking-wider ${color.text}`}>
-          {domain.name} Questions
-        </h3>
-        <button
-          onClick={() => toggleDomain(domainId)}
-          aria-label={`Remove ${domain.name}`}
-          className="w-6 h-6 rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
+        {heading}
+        {segment.first && canRemove && (
+          <IconButton
+            label={`Remove ${domain.name}`}
+            icon={X}
+            tone="destructive"
+            onClick={() => toggleDomain(domainId)}
+          />
+        )}
       </div>
 
-      {showPicker && (
-        <div>
-          <p className="text-xs font-semibold text-foreground mb-2">
+      {segment.first && showPicker && (
+        <div id={`question-${challengeKey(domainId)}`} className="scroll-mt-24">
+          <p className="text-sm font-semibold text-foreground mb-2">
             Choose your {domain.name} challenge <span className="os-required-mark">*</span>
           </p>
           <div className="space-y-2">
@@ -204,7 +215,7 @@ export function DomainQuestionsCard({
         <>
           {(() => {
             const pickedChallenge = domain.challenges.find(c => c.challengeVersionId === pickedCvId);
-            return !isEmptyBlocks(pickedChallenge?.description) ? (
+            return segment.first && !isEmptyBlocks(pickedChallenge?.description) ? (
               <div className="text-foreground">
                 {/* Keyed per picked challenge: DocEditor reads
                     initialContent once, so switching must remount. */}
@@ -218,7 +229,8 @@ export function DomainQuestionsCard({
               </div>
             ) : null;
           })()}
-          {visibleQuestions(pickedQuestions, domainAnswers[domainId] ?? {}).map((q: Question) => (
+          {pageHeading}
+          {segment.questions.map((q) => (
             <FormField
               key={q.key}
               id={`question-${q.key}`}

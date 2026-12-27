@@ -2,18 +2,22 @@ import type { Route } from "./+types/api.domain-applications.$id.schedule-interv
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
 import { assignInterviewers } from "~/hiring/lib/scheduling";
-// import { provisionZoomMeeting } from "~/lib/zoom.server"; // S2S Zoom not configured yet
 import { provisionInterviewMeet } from "~/hiring/lib/interview-meet";
 import { parseJson } from "~/lib/validate";
 import { sendInterviewInviteEmails } from "~/hiring/lib/interview-emails";
 import { notifyInterviewAssigned } from "~/hiring/lib/interview-notifications";
 import { invitedRoundId } from "~/hiring/lib/interview-rounds.server";
+import { isReopenedDraft, isWithdrawn } from "~/hiring/lib/application-pipeline-filter";
+import { applicantCancelledInterview } from "~/hiring/lib/domain-application-status";
+import {
+  BOOKING_FAILED,
+  modeForRound,
+  loadApplicantInterview,
+} from "~/hiring/lib/applicant-interview.server";
 
 const ScheduleInterviewSchema = z.object({
   startTime: z.string().datetime({ offset: true }),
-  mode: z.enum(["in-person", "online"]).optional(),
 });
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -26,16 +30,13 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const body = await parseJson(request, ScheduleInterviewSchema);
   if (body instanceof Response) return body;
-  const { startTime, mode } = body;
-  const interviewMode = mode === "in-person" ? "in-person" as const : "online" as const;
+  const { startTime } = body;
 
   const da = await prisma.domainApplication.findUnique({
     where: { id: params.id },
     include: {
-      application: true,
-      // Scheduled rows block any booking; a Completed one only blocks
-      // booking the same round again.
-      interviews: { where: { status: { in: ["Scheduled", "Completed"] } } },
+      application: { include: { statusUpdates: { select: { newStatus: true, createdAt: true } } } },
+      interviews: { where: { status: { in: ["Scheduled", "Completed", "CancelledByApplicant"] } } },
     },
   });
 
@@ -47,18 +48,30 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json({ error: "Not your application" }, { status: 403 });
   }
 
+  if (isWithdrawn(da.application.statusUpdates)) {
+    return Response.json({ error: "You withdrew this application, so you can't book an interview." }, { status: 403 });
+  }
+
+  if (isReopenedDraft(da.application.statusUpdates)) {
+    return Response.json({ error: "Submit your reopened application before you book an interview." }, { status: 403 });
+  }
+
   const roundId = await invitedRoundId(da.id);
   if (!roundId) {
     return Response.json({ error: "Not invited to interview" }, { status: 403 });
   }
 
-  if (da.interviews.some((i) => i.status === "Scheduled" || i.interviewRoundId === roundId)) {
+  if (applicantCancelledInterview(da.interviews, roundId)) {
+    return Response.json(
+      { error: "You cancelled your interview for this domain. Email the DALI team if you'd like to rebook." },
+      { status: 403 },
+    );
+  }
+
+  if (da.interviews.some((i) => i.status === "Scheduled" || (i.status === "Completed" && i.interviewRoundId === roundId))) {
     return Response.json({ error: "Interview already scheduled" }, { status: 409 });
   }
 
-  // DomainApplications always have a domainId on Standard cycles. Fellowship
-  // cycles don't run interviews, so reaching this route with a null domainId
-  // means something is misconfigured.
   if (!da.domainId) {
     return Response.json({ error: "Domain application is not attached to a domain" }, { status: 400 });
   }
@@ -70,6 +83,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         interviewRoundId: roundId,
       },
     },
+    include: { rooms: { where: { archivedAt: null }, select: { id: true } } },
   });
   if (!config) {
     return Response.json({ error: "No interview config for this round" }, { status: 400 });
@@ -86,8 +100,9 @@ export async function action({ request, params }: Route.ActionArgs) {
     );
   }
 
+  let interview: Awaited<ReturnType<typeof assignInterviewers>>;
   try {
-    const interview = await assignInterviewers(
+    interview = await assignInterviewers(
       da.application.applicationCycleId,
       roundId,
       da.id,
@@ -95,42 +110,23 @@ export async function action({ request, params }: Route.ActionArgs) {
       slotStart,
       slotEnd,
       undefined,
-      interviewMode,
+      modeForRound(config.rooms.length),
+      { userId: auth.user.sub, request },
     );
-
-    // Mint a Google Meet link on the shared hiring calendar for online
-    // interviews, awaited so the invite emails below re-read the row and carry
-    // the join link. Best-effort (never blocks booking). The Zoom S2S path
-    // (app/lib/zoom.ts) stays dormant until those credentials land.
-    await provisionInterviewMeet(interview.id);
-
-    await logAuditEvent({
-      action: "interview.schedule",
-      userId: auth.user.sub,
-      targetId: interview.id,
-      metadata: {
-        cycleId: da.application.applicationCycleId,
-        domainApplicationId: da.id,
-        startTime: slotStart.toISOString(),
-        mode: interviewMode,
-        interviewRoundId: roundId,
-      },
-      request,
-    });
-
-    // Best-effort: send calendar invites to applicant + interviewers
-    sendInterviewInviteEmails(interview.id, da.id).catch(() => {});
-    notifyInterviewAssigned({
-      assignmentIds: (interview.assignments ?? []).map((a) => a.id),
-    }).catch(() => {});
-
-    return Response.json(interview, { status: 201 });
   } catch (err: any) {
-    // Two bookings racing past the app-side check above: the partial unique
-    // index Interview_activeDomainApplication_key stops the second one.
     if (err?.code === "P2002") {
       return Response.json({ error: "Interview already scheduled" }, { status: 409 });
     }
-    return Response.json({ error: err.message }, { status: 409 });
+    console.error("schedule-interview failed", err?.message);
+    return Response.json({ error: BOOKING_FAILED }, { status: 409 });
   }
+
+  await provisionInterviewMeet(interview.id);
+
+  sendInterviewInviteEmails(interview.id, da.id).catch(() => {});
+  notifyInterviewAssigned({
+    assignmentIds: (interview.assignments ?? []).map((a) => a.id),
+  }).catch(() => {});
+
+  return Response.json(await loadApplicantInterview(interview.id), { status: 201 });
 }

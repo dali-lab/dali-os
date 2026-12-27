@@ -26,7 +26,7 @@ function MonthChip({ block, onOpen }: { block: EventBlock; onOpen: () => void })
         onOpen();
       }}
       style={skin.style}
-      title={block.issue ? `${block.label} — ${block.issue}` : block.label}
+      title={block.issue ? `${block.label}: ${block.issue}` : block.label}
       className={cn(
         "flex w-full items-center gap-1 rounded-[3px] px-1.5 py-0.5 text-left text-[11px] leading-tight",
         // A hairline at chip scale — the grid block's 2px would eat the row.
@@ -72,10 +72,10 @@ export function MonthGrid({
   for (let i = 0; i < days.length; i += 7) rows.push(days.slice(i, i + 7));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid grid-cols-7">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]">
+      <div className="grid grid-cols-7 border-b border-border">
         {WEEKDAY_LABELS.map((w) => (
-          <div key={w} className="border-b border-border px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <div key={w} className="border-r border-border px-2 py-2.5 text-sm font-semibold text-foreground last:border-r-0">
             {w}
           </div>
         ))}
@@ -109,16 +109,17 @@ export function MonthGrid({
                 onSelectDay(day.dateUtc);
               }}
               className={cn(
-                "flex min-h-0 flex-col gap-0.5 border-b border-r border-border p-1 text-left align-top transition-colors hover:bg-muted",
-                idx % 7 === 0 && "border-l",
-                !inMonth && "bg-muted/40 text-muted-foreground",
+                "flex min-h-0 flex-col gap-0.5 border-border p-1 text-left align-top transition-colors hover:bg-os-hover",
+                (idx + 1) % 7 !== 0 && "border-r",
+                idx < days.length - 7 && "border-b",
+                !inMonth && "bg-os-hover text-muted-foreground",
               )}
             >
               <div className="flex items-center justify-between px-1">
                 <span
                   className={cn(
                     "grid h-6 w-6 place-items-center rounded-full text-xs font-semibold",
-                    isToday ? "bg-os-accent text-os-bg" : inMonth ? "text-foreground" : "text-muted-foreground",
+                    isToday ? "bg-os-accent text-os-on-accent" : inMonth ? "text-foreground" : "text-muted-foreground",
                   )}
                 >
                   {day.dateUtc.getUTCDate()}
@@ -128,7 +129,7 @@ export function MonthGrid({
                     content={periodStart ? "First day of this pay period" : "Last day of this pay period"}
                     placement="bottom"
                   >
-                    <span className="rounded-full bg-accent-teal/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide leading-none text-accent-teal">
+                    <span className="rounded-full bg-os-accent-ink/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-os-accent-ink">
                       {periodStart ? "Pay starts" : "Pay ends"}
                     </span>
                   </Tooltip>
@@ -139,7 +140,7 @@ export function MonthGrid({
                   <MonthChip key={i} block={b} onOpen={() => onSelectDay(day.dateUtc)} />
                 ))}
                 {overflow > 0 && (
-                  <span className="px-1.5 text-[11px] font-medium text-muted-foreground">+{overflow} more</span>
+                  <span className="whitespace-nowrap px-1.5 text-[11px] font-medium text-muted-foreground">+{overflow}<span className="max-md:sr-only"> more</span></span>
                 )}
               </div>
             </div>

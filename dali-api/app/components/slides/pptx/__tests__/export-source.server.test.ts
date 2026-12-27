@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getDownloadUrl: vi.fn(async (key: string) => `https://s3.example/${key}`),
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(async () => false),
+  isLabMemberSession: vi.fn(async () => true),
   isPartnerAccount: vi.fn(async () => false),
   deckAccess: vi.fn(),
   readDeckModel: vi.fn(),
@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("~/lib/s3.server", () => ({ getDownloadUrl: mocks.getDownloadUrl }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: mocks.requireAuth,
-  isNonMember: mocks.isNonMember,
+  isLabMemberSession: mocks.isLabMemberSession,
   isPartnerAccount: mocks.isPartnerAccount,
 }));
 vi.mock("~/lib/slide-decks.server", () => ({ deckAccess: mocks.deckAccess, readDeckModel: mocks.readDeckModel }));
@@ -22,7 +22,7 @@ vi.mock("~/lib/audit", () => ({ logAuditEvent: mocks.logAuditEvent }));
 
 import JSZip from "jszip";
 import { readDeck } from "~/collab/read-deck.server";
-import { seedDeckDoc } from "~/collab/deck-write.server";
+import { seedDeck } from "~/collab/__tests__/seed-deck";
 import { addSlide, deleteSlide } from "~/components/slides/deck/deck-ops";
 import { initDeck } from "~/components/slides/deck/model";
 import { buildDeckPptx } from "../export.server";
@@ -86,7 +86,7 @@ describe("export route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
-    mocks.isNonMember.mockResolvedValue(false);
+    mocks.isLabMemberSession.mockResolvedValue(true);
     mocks.isPartnerAccount.mockResolvedValue(false);
     mocks.deckAccess.mockResolvedValue({ ok: true, page: { id: "p1", title: "Q4 review!", iconEmoji: null }, canEdit: false });
     mocks.readDeckModel.mockResolvedValue({ v: 1, themeId: "dali-dark", slides: [], plainText: "" });
@@ -95,7 +95,7 @@ describe("export route", () => {
   it("rejects signed-out, non-member and partner callers", async () => {
     mocks.requireAuth.mockResolvedValueOnce({ ok: false });
     expect((await loader(request())).status).toBe(401);
-    mocks.isNonMember.mockResolvedValueOnce(true);
+    mocks.isLabMemberSession.mockResolvedValueOnce(false);
     expect((await loader(request())).status).toBe(403);
     mocks.isPartnerAccount.mockResolvedValueOnce(true);
     expect((await loader(request())).status).toBe(403);
@@ -121,11 +121,11 @@ describe("export route", () => {
 
   it("exports the deck as the live model reads it", async () => {
     const doc = new Y.Doc();
-    seedDeckDoc(doc, [{ id: "s1", layout: "title", title: "Legacy title" }]);
+    seedDeck(doc, [{ id: "s1", layout: "title", title: "Live title" }]);
     mocks.readDeckModel.mockResolvedValueOnce(readDeck(doc));
     const res = await loader(request());
     const zip = await JSZip.loadAsync(await res.arrayBuffer());
-    expect(await zip.file("ppt/slides/slide1.xml")!.async("string")).toContain("Legacy title");
+    expect(await zip.file("ppt/slides/slide1.xml")!.async("string")).toContain("Live title");
     expect(mocks.readDeckModel).toHaveBeenCalledWith("p1");
   });
 });

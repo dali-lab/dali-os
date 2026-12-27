@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
-import { PersonalNotesRail } from "~/members/components/PersonalNotesRail";
 import { NoteShareModal } from "~/members/components/NoteShareModal";
 import { DialogProvider } from "~/components/ui/dialog";
 import type { NoteSummary } from "~/members/lib/personal-notes.server";
@@ -50,23 +49,6 @@ afterEach(() => {
 });
 
 describe("lab-wide mark in the members components", () => {
-  it("marks a note listed lab-wide with the people icon and a Lab pill", async () => {
-    await mount(() =>
-      createElement(PersonalNotesRail, {
-        ownerId: "u1",
-        ownerFirstName: "Ada",
-        isSelf: true,
-        notes: [note()],
-        sharedWithMe: [],
-        onOpenNote: vi.fn(),
-      }),
-    );
-    const mark = container.querySelector('[aria-label="Listed lab-wide"]')!;
-    expect(mark.textContent).toBe("Lab");
-    expect(mark.querySelector(".lucide-users")).not.toBeNull();
-    expect(container.querySelector(".lucide-landmark")).toBeNull();
-  });
-
   it("heads the share dialog's lab listing section with the people icon", async () => {
     await mount(() =>
       createElement(DialogProvider, null, createElement(NoteShareModal, { note: note(), open: true, onClose: vi.fn(), onChanged: vi.fn() })),

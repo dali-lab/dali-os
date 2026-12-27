@@ -1,26 +1,27 @@
 import type { Destination } from "~/components/drive/FolderPicker";
 import type { PickerRows } from "~/components/drive/picker-rows";
+import { isVirtualSpace } from "~/drive/lib/drive-spaces";
 
 export type MoveTarget = {
-  workspaceType: "Lab" | "Project" | "EducationOffering";
+  workspaceType: "Lab" | "Core" | "Project" | "EducationOffering";
   workspaceId: string | null;
   parentPageId: string | null;
   /** What the confirm and toast call the destination. */
   label: string;
-  /** Set when the destination is a process root (Core, Hiring, Mentorship). */
+  /** Set when the destination is a process root (Core, Mentorship). */
   rootDriveId: string | null;
 };
 
 export type MoveCurrent = { type: string; id?: string | null };
 
-/** Where a picked destination lands in the database. Core, Hiring and
- *  Mentorship are Lab-workspace pages under their root folder; "Projects" and
+/** Where a picked destination lands in the database. Core is the Core
+ *  workspace and Mentorship is Lab pages under its root folder; "Projects" and
  *  "Education" list each workspace as a top-level folder, so a pick there
  *  resolves to that workspace. Null when the pick is not a place a page can go
  *  (My Drive, or the bare Projects / Education list). */
 export function resolveMoveTarget(dest: Destination, rows: PickerRows): MoveTarget | null {
   const drive = rows.drives.find((d) => d.id === dest.driveId);
-  if (!drive || drive.id === "mine") return null;
+  if (!drive || drive.id === "mine" || isVirtualSpace(drive.id)) return null;
   if (drive.id === "projects" || drive.id === "education") {
     if (!dest.folderId) return null;
     const byId = new Map(rows.folders.map((f) => [f.id, f]));
@@ -40,7 +41,7 @@ export function resolveMoveTarget(dest: Destination, rows: PickerRows): MoveTarg
     };
   }
   return {
-    workspaceType: "Lab",
+    workspaceType: drive.id === "core" ? "Core" : "Lab",
     workspaceId: null,
     parentPageId: dest.folderId ?? drive.rootFolderId ?? null,
     label: drive.id === "lab" ? "Lab-wide" : drive.label,
@@ -59,8 +60,9 @@ export function needsAudienceConfirm(target: MoveTarget, current: MoveCurrent): 
 
 /** Where the picker opens: the page's current workspace. */
 export function moveInitial(current: MoveCurrent, rows: PickerRows): Destination | undefined {
-  if (current.type === "Lab") {
-    return rows.drives.some((d) => d.id === "lab") ? { driveId: "lab", folderId: null } : undefined;
+  if (current.type === "Lab" || current.type === "Core") {
+    const driveId = current.type === "Core" ? "core" : "lab";
+    return rows.drives.some((d) => d.id === driveId) ? { driveId, folderId: null } : undefined;
   }
   const driveId = current.type === "Project" ? "projects" : current.type === "EducationOffering" ? "education" : null;
   if (!driveId || !current.id) return undefined;

@@ -2,8 +2,6 @@ import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { publish } from "~/lib/realtime-bus.server";
 import { deckAccess } from "~/lib/slide-decks.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { getUserRoles } from "~/lib/roles";
 import { displayName } from "~/lib/mobile-format";
 import { INACTIVE_LIVE, type LiveState } from "~/components/slides/live/types";
 
@@ -17,10 +15,6 @@ export const liveIntentSchema = z.discriminatedUnion("intent", [
 export type LiveIntent = z.infer<typeof liveIntentSchema>;
 
 export type LiveResult = { ok: true; live: LiveState } | { ok: false; status: number; error: string };
-
-export async function slidesLiveEnabled(userId: string, request?: Request): Promise<boolean> {
-  return isFeatureEnabled("slides-live", userId, await getUserRoles(userId, request), request);
-}
 
 const fail = (status: number, error: string) => ({ ok: false as const, status, error });
 

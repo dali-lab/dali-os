@@ -19,7 +19,7 @@ const base: RailProps = {
   photoUrl: null,
   path: "/",
   navFlags: {},
-  isAlumni: false,
+  hasAlumniView: false,
   home: HOME_NAV_ITEM,
   pinned: pinnedNavItems(),
   tabClickProps: () => ({ onClick: vi.fn() }),
@@ -38,7 +38,6 @@ const base: RailProps = {
   activeHref: undefined,
   onSelectArea: vi.fn(),
   userMenuItems: [{ url: "/settings", label: "Settings", icon: Settings }],
-  showWhatsNewDot: false,
 };
 
 async function mount(over: Partial<RailProps> = {}) {
@@ -62,6 +61,11 @@ afterEach(() => {
 const area = (key: string) => ({ key, label: key.toUpperCase(), icon: Settings, hubPath: `/${key}`, subtabs: [] });
 
 const q = (sel: string) => container.querySelector(sel) as HTMLElement | null;
+const switcher = () => q("button[aria-label^='Section:']");
+const account = () => q("button[aria-label^='Account:']");
+const menu = () => document.body.querySelector<HTMLElement>("[role='menu']");
+const row = (label: string) =>
+  [...document.body.querySelectorAll<HTMLElement>("[role^='menuitem']")].find((r) => r.textContent?.includes(label))!;
 
 describe("Rail top inset", () => {
   it("adds 10px of top padding to the wordmark row when the tab strip is hidden", async () => {
@@ -114,17 +118,42 @@ describe("Rail", () => {
     expect(q("button[aria-label='DALI OS home']")).not.toBeNull();
   });
 
-  it("hides Email and Drive for alumni and sends Home to /", async () => {
+  it("hides Calendar, Email and Drive for alumni and sends Home to /", async () => {
     const tabClickProps = vi.fn(() => ({ onClick: vi.fn() }));
     await mount({
-      isAlumni: true,
-      pinned: pinnedNavItems({ isAlumni: true }),
+      hasAlumniView: true,
+      pinned: pinnedNavItems({ hasAlumniView: true }),
       path: "/community",
       tabClickProps,
     });
+    expect(q("button[aria-label='Calendar']")).toBeNull();
     expect(q("button[aria-label='Email']")).toBeNull();
     expect(q("button[aria-label='Drive']")).toBeNull();
     expect(tabClickProps).toHaveBeenCalledWith({ url: "/", label: "Home" });
+  });
+
+  it("renders a lone area as a small section label, not a tab-like row", async () => {
+    const lab = { ...area("projects"), label: "Lab" };
+    await mount({
+      hasAlumniView: true,
+      pinned: pinnedNavItems({ hasAlumniView: true }),
+      areas: [lab],
+      activeArea: lab,
+      activeSubtabs: [{ label: "Projects", href: "/projects", icon: Settings }],
+    });
+    expect(switcher()).toBeNull();
+    const header = [...container.querySelectorAll("p")].find((p) => p.textContent === "Lab")!;
+    expect(header.className).toContain("text-xs");
+    expect(header.className).toContain("text-muted-foreground");
+    expect(header.querySelector("svg")).toBeNull();
+    // No divider between the search box and the lone section either.
+    expect(q("[data-sidebar-scroll] > div:first-child [role='separator']")).toBeNull();
+  });
+
+  it("keeps the divider above the area section for members", async () => {
+    const core = { ...area("core"), label: "Core" };
+    await mount({ areas: [area("projects"), core], activeArea: core });
+    expect(q("[data-sidebar-scroll] > div:first-child [role='separator']")).not.toBeNull();
   });
 
   it("shows the pinned items it is given", async () => {
@@ -138,27 +167,27 @@ describe("Rail", () => {
     const only = area("connect");
     await mount({ areas: [only], activeArea: only });
     expect(container.textContent).toContain("CONNECT");
-    expect(q("button[aria-haspopup='listbox']")).toBeNull();
+    expect(switcher()).toBeNull();
   });
 
   it("offers the area switch when there is more than one area", async () => {
     const lab = area("lab");
     await mount({ areas: [lab, area("core")], activeArea: lab });
-    expect(q("button[aria-haspopup='listbox']")!.getAttribute("aria-label")).toBe("Section: LAB. Switch section");
+    expect(switcher()!.getAttribute("aria-label")).toBe("Section: LAB. Switch section");
   });
 
   it("shows the active area tile and label on the switcher row", async () => {
     const core = { ...area("core"), label: "Core" };
     await mount({ areas: [area("projects"), core], activeArea: core });
-    const trigger = q("button[aria-haspopup='listbox']")!;
+    const trigger = switcher()!;
     expect(trigger.textContent).toContain("Core");
     expect(trigger.querySelector("[data-area-tile='core']")).not.toBeNull();
   });
 
-  it("shows the tile on a lone area too", async () => {
+  it("drops the tile on a lone area; the label alone marks the section", async () => {
     const only = area("core");
     await mount({ areas: [only], activeArea: only });
-    expect(q("[data-area-tile='core']")).not.toBeNull();
+    expect(q("[data-area-tile='core']")).toBeNull();
   });
 
   it("lists areas in rail order, labels only", async () => {
@@ -166,9 +195,9 @@ describe("Rail", () => {
     const list = keys.map((k) => ({ ...area(k), label: k, description: `About ${k}` }));
     await mount({ areas: list, activeArea: list[0] });
     await act(async () => {
-      q("button[aria-haspopup='listbox']")!.click();
+      switcher()!.click();
     });
-    const options = Array.from(container.querySelectorAll("[role='option']"));
+    const options = Array.from(document.body.querySelectorAll("[role='menuitemradio']"));
     expect(options.map((o) => o.querySelector("[data-area-tile]")!.getAttribute("data-area-tile"))).toEqual([
       "projects",
       "community",
@@ -179,20 +208,20 @@ describe("Rail", () => {
     ]);
     expect(options[0].textContent).toContain("projects");
     expect(options[0].textContent).not.toContain("About projects");
-    expect(options.filter((o) => o.getAttribute("aria-selected") === "true")).toHaveLength(1);
+    expect(options.filter((o) => o.getAttribute("aria-checked") === "true")).toHaveLength(1);
   });
 
   it("closes the area menu on Escape", async () => {
     const list = [area("projects"), area("core")];
     await mount({ areas: list, activeArea: list[0] });
     await act(async () => {
-      q("button[aria-haspopup='listbox']")!.click();
+      switcher()!.click();
     });
-    expect(q("[role='listbox']")).not.toBeNull();
+    expect(menu()).not.toBeNull();
     await act(async () => {
-      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
-    expect(q("[role='listbox']")).toBeNull();
+    expect(menu()).toBeNull();
   });
 
   it("dots Email when there is unread mail", async () => {
@@ -242,102 +271,67 @@ describe("Rail", () => {
     await mount();
     expect(container.textContent).toContain("Ada Lovelace");
     await act(async () => {
-      q("button[aria-haspopup='menu']")!.click();
+      account()!.click();
     });
-    expect(q("[role='menu']")?.textContent).toContain("Settings");
-    expect(q("[role='menu']")?.textContent).toContain("Log out");
-  });
-});
-
-describe("Rail menu placement", () => {
-  const rect = { top: 600, bottom: 640, left: 12, right: 252, width: 240, height: 40, x: 12, y: 600 };
-
-  afterEach(() => vi.restoreAllMocks());
-
-  function stubRects() {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ ...rect, toJSON: () => rect } as DOMRect);
-    vi.spyOn(window, "innerHeight", "get").mockReturnValue(800);
-  }
-
-  it("opens the area menu 6px under its trigger, at the trigger's measured left and width", async () => {
-    stubRects();
-    const list = [area("projects"), area("core")];
-    await mount({ areas: list, activeArea: list[0] });
-    await act(async () => {
-      q("button[aria-haspopup='listbox']")!.click();
-    });
-    const menu = q("[role='listbox']")!;
-    expect(menu.style.top).toBe("646px");
-    expect(menu.style.left).toBe("12px");
-    expect(menu.style.width).toBe("240px");
+    expect(menu()?.textContent).toContain("Settings");
+    expect(menu()?.textContent).toContain("Log out");
   });
 
-  it("compact: opens the area menu 8px right of its trigger, level with its top", async () => {
-    stubRects();
-    const list = [area("projects"), area("core")];
-    await mount({ areas: list, activeArea: list[0], size: "compact" });
-    await act(async () => {
-      q("button[aria-haspopup='listbox']")!.click();
-    });
-    const menu = q("[role='listbox']")!;
-    expect(menu.style.top).toBe("600px");
-    expect(menu.style.left).toBe("260px");
-    expect(menu.style.width).toBe("264px");
-  });
-
-  it("opens the account menu 8px above its button, at the button's measured left", async () => {
-    stubRects();
+  it("logs out with a POST, never a link", async () => {
     await mount();
     await act(async () => {
-      q("button[aria-haspopup='menu']")!.click();
+      account()!.click();
     });
-    const menu = q("[role='menu']")!;
-    expect(menu.style.bottom).toBe("208px");
-    expect(menu.style.left).toBe("12px");
-  });
-
-  it("compact: opens the account menu 8px right of its button, level with its bottom", async () => {
-    stubRects();
-    await mount({ size: "compact" });
+    const form = q("form[action='/logout']") as HTMLFormElement;
+    expect(form.method).toBe("post");
+    const submit = vi.spyOn(form, "requestSubmit").mockImplementation(() => {});
     await act(async () => {
-      q("button[aria-haspopup='menu']")!.click();
+      row("Log out").click();
     });
-    const menu = q("[role='menu']")!;
-    expect(menu.style.bottom).toBe("160px");
-    expect(menu.style.left).toBe("260px");
+    expect(submit).toHaveBeenCalledOnce();
+    expect(q("a[href='/logout']")).toBeNull();
   });
 });
 
-describe("Rail compact sizing", () => {
+describe("Rail menus with the keyboard", () => {
+  const press = (key: string) =>
+    act(async () => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      await new Promise((r) => setTimeout(r, 40));
+    });
+
+  it("walks the section menu with the arrow keys and picks with Enter", async () => {
+    const onSelectArea = vi.fn();
+    const list = [area("projects"), area("core")];
+    await mount({ areas: list, activeArea: list[0], onSelectArea });
+    switcher()!.focus();
+    await press("ArrowDown");
+    expect(menu()).not.toBeNull();
+    await press("End");
+    expect(document.activeElement).toBe(row("CORE"));
+    await act(async () => {
+      row("CORE").click();
+    });
+    expect(onSelectArea).toHaveBeenCalled();
+  });
+
+  it("walks the account menu with the arrow keys", async () => {
+    await mount();
+    account()!.focus();
+    await press("ArrowDown");
+    await press("End");
+    expect(document.activeElement).toBe(row("Log out"));
+  });
+});
+
+describe("Rail sub-tabs", () => {
   const lab = { key: "lab", label: "Lab", icon: Settings, hubPath: "/lab", subtabs: [] };
   const subtabs = [
     { label: "Overview", href: "/lab", icon: Settings },
     { label: "Courses", href: "/lab/courses", icon: Settings },
   ];
 
-  it("compact: keeps the hide control, an icon-only search and the short wordmark", async () => {
-    await mount({ size: "compact" });
-    expect(q("button[aria-label='Hide sidebar']")).not.toBeNull();
-    expect(q("button[aria-label='Search']")!.textContent).toBe("");
-    expect(q("button[aria-label='DALI OS home']")!.textContent).toBe("d.");
-  });
-
-  it("compact: quick items and sub-tabs are icon-only with their labels as aria-labels", async () => {
-    await mount({
-      size: "compact",
-      path: "/calendar",
-      areas: [lab],
-      activeArea: lab,
-      activeSubtabs: subtabs,
-      activeHref: "/lab",
-    });
-    expect(q("button[aria-label='Calendar']")!.textContent).toBe("");
-    const row = q("button[aria-label='Overview']")!;
-    expect(row.textContent).toBe("");
-    expect(row.getAttribute("aria-current")).toBe("page");
-  });
-
-  it("expanded: the active sub-tab shows its label and marks the page", async () => {
+  it("the active sub-tab shows its label and marks the page", async () => {
     await mount({ areas: [lab], activeArea: lab, activeSubtabs: subtabs, activeHref: "/lab/courses" });
     const active = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Courses")!;
     expect(active.getAttribute("aria-current")).toBe("page");
@@ -376,9 +370,85 @@ describe("Rail section order", () => {
     expect(sectionsAfterDividers()).toEqual(["Favorite", "LAB"]);
     expect(container.textContent).not.toContain("Upcoming");
   });
+});
 
-  it("keeps Upcoming out of the compact rail", async () => {
-    await mount({ size: "compact", areas: [lab, area("core")], activeArea: lab, upcoming: [meeting] });
-    expect(container.textContent).not.toContain("Weekly sync");
+describe("Rail sub-tab counts", () => {
+  const lab = { ...area("projects"), label: "Lab" };
+  const subtabs = [
+    { label: "Projects", href: "/projects", icon: Settings },
+    { label: "Paperwork", href: "/paperwork", icon: Settings },
+  ];
+  const row = (label: string) =>
+    [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith(label))!;
+
+  it("shows a count beside the sub-tab it belongs to", async () => {
+    await mount({ areas: [lab, area("core")], activeArea: lab, activeSubtabs: subtabs, subtabCounts: { "/paperwork": 2 } });
+    expect(row("Paperwork").textContent).toBe("Paperwork2");
+    expect(row("Projects").textContent).toBe("Projects");
+  });
+
+  it("hides a zero count", async () => {
+    await mount({ areas: [lab, area("core")], activeArea: lab, activeSubtabs: subtabs, subtabCounts: { "/paperwork": 0 } });
+    expect(row("Paperwork").textContent).toBe("Paperwork");
+  });
+
+  it("shows counts on more than one sub-tab", async () => {
+    const withMentorship = [...subtabs, { label: "Mentorship", href: "/mentorship", icon: Settings }];
+    await mount({
+      areas: [lab, area("core")],
+      activeArea: lab,
+      activeSubtabs: withMentorship,
+      subtabCounts: { "/paperwork": 2, "/mentorship": 3 },
+    });
+    expect(row("Mentorship").textContent).toBe("Mentorship3");
+    expect(row("Paperwork").textContent).toBe("Paperwork2");
+  });
+
+  it("caps a large count", async () => {
+    await mount({ areas: [lab, area("core")], activeArea: lab, activeSubtabs: subtabs, subtabCounts: { "/paperwork": 140 } });
+    expect(row("Paperwork").textContent).toBe("Paperwork99+");
+  });
+});
+
+describe("Rail Pixel lab link", () => {
+  const lab = { ...area("projects"), label: "Lab" };
+  const tabs = [
+    { label: "Map", href: "/community", icon: Settings },
+    { label: "Pixel lab", href: "/alumni/lab", icon: Settings },
+  ];
+
+  async function clickRow(label: string, onClick = vi.fn()) {
+    const seen: unknown[] = [];
+    const take = (e: Event) => {
+      e.preventDefault();
+      seen.push((e as CustomEvent).detail);
+    };
+    window.addEventListener("dali:pixel-transition", take);
+    await mount({
+      hasAlumniView: true,
+      pinned: pinnedNavItems({ hasAlumniView: true }),
+      areas: [lab],
+      activeArea: lab,
+      activeSubtabs: tabs,
+      tabClickProps: () => ({ onClick }),
+    });
+    const row = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes(label))!;
+    await act(async () => {
+      row.click();
+    });
+    window.removeEventListener("dali:pixel-transition", take);
+    return { seen, onClick };
+  }
+
+  it("opens through the pixel transition instead of the shell's tab click", async () => {
+    const { seen, onClick } = await clickRow("Pixel lab");
+    expect(seen).toEqual([expect.objectContaining({ kind: "enter", to: "/alumni/lab" })]);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("leaves the other rows to the shell's tab click", async () => {
+    const { seen, onClick } = await clickRow("Map");
+    expect(seen).toEqual([]);
+    expect(onClick).toHaveBeenCalled();
   });
 });

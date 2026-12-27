@@ -12,6 +12,7 @@
 // W1 mounts this at the page level and passes open/onClose; DocEditorImpl
 // reads comments.panelOpen + comments.panelTargetId to drive the portal.
 
+import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useRef, useState, useSyncExternalStore, useCallback } from "react";
 import { Trash2 } from "lucide-react";
 
@@ -22,6 +23,7 @@ import { type BodySegment, segmentsToPlainText } from "~/lib/comment-body";
 import { DaliThreadStore, getOrCreateStore } from "./DaliThreadStore";
 import { RichCommentBody } from "./RichCommentBody";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
+import { Z } from "~/components/ui/z";
 
 // ── Props ────────────────────────────────────────────────────────────────────
 
@@ -74,15 +76,6 @@ interface ApiComment {
   createdAt: string;
 }
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
 // ── DocCommentsPanel ─────────────────────────────────────────────────────────
 
 export function DocCommentsPanel({
@@ -101,6 +94,8 @@ export function DocCommentsPanel({
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
+  const replyDraftRef = useRef(replyDraft);
+  replyDraftRef.current = replyDraft;
   const [busy, setBusy] = useState(false);
   const dialog = useDialog();
   const [fetchErr, setFetchErr] = useState<string | null>(null);
@@ -204,7 +199,7 @@ export function DocCommentsPanel({
       className={
         inline
           ? "w-full flex flex-col p-4"
-          : `absolute right-0 top-full z-30 mt-1 w-[min(380px,calc(100vw-1rem))] ${OS_SURFACE_CLASS} flex flex-col`
+          : `absolute right-0 top-full ${Z.chrome} mt-1 w-[min(380px,calc(100vw-1rem))] ${OS_SURFACE_CLASS} flex flex-col`
       }
       style={inline ? undefined : { maxHeight: "60vh" }}
       aria-label="Comments panel"
@@ -217,7 +212,7 @@ export function DocCommentsPanel({
       >
         <h3 className="text-xs font-medium text-muted-foreground">Comments</h3>
         {docRoots.length > 0 && (
-          <span className="text-[11px] text-muted-foreground">{docRoots.length}</span>
+          <span className="text-xs text-muted-foreground">{docRoots.length}</span>
         )}
       </div>
 
@@ -240,7 +235,7 @@ export function DocCommentsPanel({
             busy={busy}
             onSubmit={async (segments) => {
               const ok = await postDocComment(segments, null);
-              if (ok) setDraft("");
+              if (ok) setDraft((now) => (now === draft ? "" : now));
             }}
           />
         </div>
@@ -259,7 +254,7 @@ export function DocCommentsPanel({
             document-level comments only. */}
         {!inline && (
           <div className="px-3">
-            <p className="mb-1.5 text-[11px] text-muted-foreground">Inline</p>
+            <p className="mb-1.5 text-xs text-muted-foreground">Inline</p>
             <div
               id={targetId}
               className="bn-root bn-shadcn"
@@ -272,7 +267,7 @@ export function DocCommentsPanel({
         {docRoots.length > 0 && (
           <div className={inline ? "" : "px-3 pb-3"}>
             {!inline && (
-              <p className="mb-1.5 mt-3 text-[11px] text-muted-foreground">Document</p>
+              <p className="mb-1.5 mt-3 text-xs text-muted-foreground">Document</p>
             )}
             <ul className="flex flex-col">
               {docRoots.map((root) => {
@@ -281,7 +276,7 @@ export function DocCommentsPanel({
                   <li
                     key={root.id}
                     data-comment-id={root.id}
-                    className="group border-b border-border/60 py-3 text-sm last:border-b-0"
+                    className="group border-b border-border py-3 text-sm last:border-b-0"
                   >
                     <CommentHead comment={root} />
                     <div className="mt-1 pl-7 leading-relaxed text-foreground">
@@ -313,20 +308,20 @@ export function DocCommentsPanel({
                           }}
                           onSubmit={async (segments) => {
                             const ok = await postDocComment(segments, root.id);
-                            if (ok) {
+                            if (ok && replyDraftRef.current === replyDraft) {
                               setReplyDraft("");
-                              setReplyTo(null);
+                              setReplyTo((now) => (now === root.id ? null : now));
                             }
                           }}
                         />
                       </div>
                     ) : (
-                      <div className="mt-1.5 flex items-center gap-3 pl-7 text-[11px] opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                      <div className="mt-1.5 flex items-center gap-3 pl-7 text-xs opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
                         {canComment && (
                           <button
                             type="button"
                             onClick={() => setReplyTo(root.id)}
-                            className="text-muted-foreground hover:text-foreground"
+                            className="text-muted-foreground hover:text-foreground touch:min-h-8 touch:px-2"
                           >
                             Reply
                           </button>
@@ -336,9 +331,9 @@ export function DocCommentsPanel({
                             type="button"
                             disabled={busy}
                             onClick={() => deleteComment(root.id)}
-                            className="flex items-center gap-0.5 text-muted-foreground hover:text-destructive"
+                            className="flex items-center gap-0.5 text-muted-foreground hover:text-destructive touch:min-h-8 touch:px-2"
                           >
-                            <Trash2 className="h-3 w-3" /> Delete
+                            <Trash2 className="size-icon-sm" /> Delete
                           </button>
                         )}
                       </div>
@@ -365,7 +360,7 @@ function CommentHead({ comment }: { comment: ApiComment }) {
         className="shrink-0"
       />
       <span className="text-xs font-medium text-foreground">{comment.author}</span>
-      <span className="text-[11px] text-muted-foreground">{formatDate(comment.createdAt)}</span>
+      <span className="text-xs text-muted-foreground">{relativeTime(comment.createdAt)}</span>
     </div>
   );
 }

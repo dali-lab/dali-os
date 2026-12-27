@@ -1,34 +1,39 @@
-import { useState } from "react";
+import { LISTS, personLabel } from "~/lib/page-trails";
+import { formatDateShort, fullName } from "~/lib/display";
+import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/domain-lead.application.$id";
 import { prisma } from "~/lib/db.server";
+import { HIRING_APPLICANT_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { requireAuth } from "~/lib/auth";
-import { isDomainLeadForCycle } from "~/lib/roles";
+import { getUserRoles, isDomainLeadForCycle, leadDomainIds } from "~/lib/roles";
 import { redirectToLogin } from "~/lib/login-next";
 import { requirePageSignedOrRedirect } from "~/hiring/lib/confidentiality";
 import { presignAnswers } from "~/hiring/lib/presign";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
-import { ChevronDown } from "lucide-react";
-import { Tooltip, InfoTip } from "~/components/ui/floating";
-import { resolvePhotoUrl } from "~/lib/photo";
-import { Avatar } from "~/components/ui/Avatar";
+import { InfoTip } from "~/components/ui/floating";
+import { withReviewerPhotos } from "~/hiring/lib/reviewer-photos.server";
+import { PANEL_CARD } from "~/components/ApplicantPanel";
+import { SectionHeading } from "~/components/SectionHeading";
+import { cn } from "~/lib/cn";
 import { ApplicationViewer } from "~/hiring/components/ApplicationViewer";
 import { loadContinuedInterestView } from "~/hiring/lib/continued-interest.server";
-import { ReviewSummary } from "~/hiring/components/ReviewSummary";
-import { DetailCard } from "~/hiring/components/DetailCard";
+import { ReviewsCard } from "~/hiring/components/ReviewsCard";
+import { InterviewPrepNote } from "~/hiring/components/InterviewPrepNote";
+import { useHiringNote } from "~/hiring/components/HiringNote";
+import { canEditHiringNote } from "~/hiring/lib/hiring-note";
+import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
+import { findFinalizableDraft } from "~/hiring/lib/decision-pills";
+import { applicationStatusLook } from "~/hiring/lib/application-filters";
 import { ApplicantDetailHeader } from "~/hiring/components/ApplicantDetailHeader";
 import {
   InterviewNotesCard,
   type InterviewNotesData,
 } from "~/hiring/components/InterviewNotesCard";
-import {
-  ApplicationTimeline,
-  StageMoveControl,
-} from "~/hiring/components/ApplicationTimeline";
-import { Pill, type PillTone } from "~/components/ui/Pill";
-import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
+import { ApplicationTimeline, DecisionCard } from "~/hiring/components/ApplicationTimeline";
+import { Pill } from "~/components/ui/Pill";
 import { buildApplicationTimeline } from "~/hiring/lib/application-timeline";
 import { findRound, groupByInterviewRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { buildCriteriaLabelMap } from "~/hiring/lib/rubric-criteria";
@@ -36,29 +41,22 @@ import {
   inferDomainApplicationStatus,
   domainApplicationStatusInclude,
 } from "~/hiring/lib/domain-application-status";
+import { reviewPriorHref } from "~/hiring/lib/review-href";
 import { listPriorApplications } from "~/hiring/lib/prior-applications.server";
 import { readDocAsBlocks } from "~/collab/read";
 import { interviewNotesRoomName } from "~/collab/roomName";
 import { PriorApplicationsPanel } from "~/hiring/components/PriorApplicationsPanel";
-import { domainApplicationBlindLabel, blindUser } from "~/hiring/lib/anonymization.server";
+import { domainApplicationBlindLabel, blindApplication } from "~/hiring/lib/anonymization.server";
 import { getApplicantEmailEngagement } from "~/hiring/lib/email-engagement.server";
 import { ApplicantEmailPanel } from "~/hiring/components/ApplicantEmailPanel";
 import type { ApplicationCycleStatus } from "~/generated/prisma/enums";
 import type { Question } from "~/types";
-import { RECOMMENDATION_TONES } from "~/hiring/lib/labels";
 
-// One status per application, in the shared pill vocabulary: the dot carries
-// the state and the chip stays quiet.
-const STATUS_BADGE: Record<string, { tone: PillTone; label: string }> = {
-  ApplicationOpen: { tone: "neutral", label: "Draft" },
-  Pending: { tone: "warning", label: "Pending review" },
-  Rejected: { tone: "danger", label: "Rejected" },
-  InvitedToInterview: { tone: "accent", label: "Invited to interview" },
-  InterviewScheduled: { tone: "accent", label: "Interview scheduled" },
-  PostInterviewPending: { tone: "accent", label: "Post-interview" },
-  Accepted: { tone: "success", label: "Accepted" },
-  AcceptedElsewhere: { tone: "neutral", label: "Accepted elsewhere" },
-  Waitlisted: { tone: "warning", label: "Waitlisted" },
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.hiringDomain,
+    { label: personLabel((data as { application?: { user?: { firstName?: string; lastName?: string } } }).application?.user, "Application") },
+  ],
 };
 
 export const meta: Route.MetaFunction = ({ data }) => {
@@ -71,16 +69,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
 
-  const domainLeadAssignments = await prisma.domainLeadAssignment.findMany({
-    where: { userId: auth.user.sub },
-    select: { domainId: true },
-  });
+  const leadDomains = await leadDomainIds(auth.user.sub, request);
 
-  if (domainLeadAssignments.length === 0) {
+  if (leadDomains.length === 0) {
     return redirect("/hiring");
   }
-
-  const leadDomainIds = domainLeadAssignments.map((a) => a.domainId);
 
   const da = await prisma.domainApplication.findUnique({
     where: { id: params.id },
@@ -90,7 +83,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       domain: true,
       application: {
         include: {
-          user: true,
+          user: { select: HIRING_APPLICANT_USER_SELECT },
           statusUpdates: true,
           applicationFormVersion: true,
           applicationCycle: {
@@ -129,7 +122,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   if (!da) return redirect("/hiring/domain-lead");
   const daDomainId = da.domainId ?? null;
-  if (!daDomainId || !leadDomainIds.includes(daDomainId)) return redirect("/hiring/domain-lead");
+  if (!daDomainId || !leadDomains.includes(daDomainId)) return redirect("/hiring/domain-lead");
 
   const confRedirect = await requirePageSignedOrRedirect(
     auth.user.sub,
@@ -143,7 +136,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     domainApplicationId: da.id,
   });
   const blinded = blindLabel != null;
-  if (blindLabel) da.application.user = blindUser(da.application.user, blindLabel);
+  const applicantUserId = da.application.userId;
+  if (blindLabel) blindApplication(da.application, blindLabel);
 
   // After the domain + confidentiality gates — this application lands in the
   // lead's recents, keyed to the applicant's (possibly blinded) name.
@@ -283,6 +277,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     })),
   });
 
+  const draft = canMoveStage ? findFinalizableDraft(da.decisions ?? []) : null;
+  const roles = await getUserRoles(auth.user.sub, request);
+
   const cycleStatus = (da.application.applicationCycle.statusUpdates[0]?.newStatus ?? "Draft") as ApplicationCycleStatus;
   const inferredStatus = inferDomainApplicationStatus(
     { ...da, application: { statusUpdates: da.application.statusUpdates } } as any,
@@ -303,22 +300,26 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     da.answers as Record<string, string>,
   );
 
-  // Resolve reviewer avatars (raw photoUrl is an S3 key) for the review cards.
-  const reviewsWithPhotos = await Promise.all(
-    (da.reviews ?? []).map(async (r: any) => ({
-      ...r,
-      reviewerPhotoUrl: await resolvePhotoUrl(r.cycleReviewer?.user?.photoUrl),
-    })),
-  );
+  const reviewsWithPhotos = await withReviewerPhotos(da.reviews ?? []);
 
   const priorApplications = await listPriorApplications({
-    userId: da.application.user.id,
+    userId: applicantUserId,
     currentApplicationId: da.application.id,
     hideOutcomes: blinded,
   });
-  const emailEngagement = await getApplicantEmailEngagement(da.application.user.id, { blinded });
+  const emailEngagement = await getApplicantEmailEngagement(applicantUserId, { blinded });
+
+  const continuedInterest = await loadContinuedInterestView(da);
+  const referenceLabels = await applicationReferenceLabels({
+    answers: presignedGeneralAnswers,
+    generalChallengeVersion: da.application.applicationFormVersion,
+    domainApplications: [
+      { answers: presignedChallengeAnswers, challengeVersion: da.challengeFormVersion, continuedInterest },
+    ],
+  });
 
   return {
+      referenceLabels,
       domainApplication: {
         ...da,
         // Per-domain challenge: synthesize from the bound Drive Form.
@@ -331,7 +332,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             }
           : null,
         answers: presignedChallengeAnswers,
-        continuedInterest: await loadContinuedInterestView(da),
+        continuedInterest,
         interviews: interviewsWithNotes,
         reviews: reviewsWithPhotos,
       },
@@ -356,21 +357,31 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         interview: g.items[0],
       })),
       canMoveStage,
+      draft: draft && { id: draft.id, type: draft.type },
+      canEditNote: canEditHiringNote(roles, isAdminOnlyCycle(da.application.applicationCycle.applicants)),
       priorApplications,
       emailEngagement,
       blinded,
     };
 }
 
-export default function DomainLeadApplicationView() {
+export default function DomainLeadApplicationRoute() {
+  const { domainApplication } = useLoaderData<typeof loader>();
+  return <DomainLeadApplicationView key={domainApplication.id} />;
+}
+
+function DomainLeadApplicationView() {
   const {
     domainApplication: da,
     application,
+    referenceLabels,
     inferredStatus,
     criteriaByKey,
     timeline,
     interviewRounds,
     canMoveStage,
+    draft,
+    canEditNote,
     priorApplications,
     emailEngagement,
     blinded,
@@ -379,7 +390,8 @@ export default function DomainLeadApplicationView() {
   const generalQuestions = (application.generalChallengeVersion?.questions ?? []) as unknown as Question[];
   const challengeQuestions = (da.challengeVersion?.questions ?? []) as unknown as Question[];
   const reviews: any[] = da.reviews ?? [];
-  const statusInfo = STATUS_BADGE[inferredStatus] ?? STATUS_BADGE.Pending;
+  const status = applicationStatusLook(inferredStatus);
+  const hiringNote = useHiringNote(application.hiringNote, canEditNote, `/hiring/applications/${da.id}`);
 
   const questionLabels: Record<string, string> = {};
   for (const q of [...generalQuestions, ...challengeQuestions]) {
@@ -413,14 +425,15 @@ export default function DomainLeadApplicationView() {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Header */}
       <ApplicantDetailHeader
         name={`${application.user.firstName} ${application.user.lastName}`}
         domainName={da.domain?.name ?? da.challengeVersion?.domain?.name}
         cycleName={application.applicationCycle.name}
-        statusSlot={
-          <Pill dot={statusInfo.tone}>
-            {statusInfo.label}
+        note={da.submittedAt && `Submitted ${formatDateShort(da.submittedAt)}`}
+        actions={hiringNote.addButton}
+        status={
+          <Pill dot={status.dot}>
+            {status.label}
             {inferredStatus === "AcceptedElsewhere" && (
               <InfoTip content="This applicant accepted an offer from another DALI domain, so this application is closed and their other pending applications are withdrawn." />
             )}
@@ -428,13 +441,13 @@ export default function DomainLeadApplicationView() {
         }
       />
 
-      {/* Two-column layout */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left: Application content */}
         <div className="lg:col-span-2 space-y-6">
+          {hiringNote.note}
           <ApplicationViewer
             application={viewerApplication}
             questionLabels={questionLabels}
+            referenceLabels={referenceLabels}
             readOnly
           />
           <PriorApplicationsPanel
@@ -442,7 +455,7 @@ export default function DomainLeadApplicationView() {
             outcomesHidden={blinded}
             hrefFor={(entry: { id: string }, domainApplicationId: string) =>
               blinded
-                ? `/hiring/reviewer/application/${application.id}/prior/${entry.id}`
+                ? reviewPriorHref(application.id, entry.id, da.domainId)
                 : `/hiring/applications/${domainApplicationId}`
             }
             defaultOpen={false}
@@ -455,45 +468,26 @@ export default function DomainLeadApplicationView() {
           />
         </div>
 
-        {/* Right: Context sidebar */}
-        <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          {/* Reviews */}
-          <DetailCard
-            title="Reviews"
-            subtitle={
-              reviews.length === 0
-                ? "No reviewers assigned yet."
-                : `${reviews.filter((r: any) => r.submittedAt).length}/${reviews.length} submitted`
-            }
-            className="overflow-hidden"
-          >
-            {reviews.length > 0 && (
-              <div className="flex flex-col gap-2 px-6 pb-6">
-                {reviews.map((review: any) => (
-                  <ReviewCard key={review.id} review={review} criteriaByKey={criteriaByKey} />
-                ))}
-              </div>
-            )}
-          </DetailCard>
-
-          {/* One card per Interviews round, each with its own notes. */}
+        <div className="space-y-6">
+          {canMoveStage && <DecisionCard domainApplicationId={da.id} draft={draft} />}
+          <ReviewsCard
+            reviews={reviews.map((r: any) => ({
+              ...r,
+              reviewerName: fullName(r.cycleReviewer?.user) || "Reviewer",
+            }))}
+            expected={reviews.length}
+            criteria={criteriaByKey}
+          />
+          {da.interviewPrepNote?.trim() && <InterviewPrepNote>{da.interviewPrepNote.trim()}</InterviewPrepNote>}
           {(interviewRounds as { roundId: string; label: string; interview: any }[]).map((round) => (
-            <DetailCard
-              key={round.roundId}
-              title={interviewRounds.length > 1 ? round.label : "Interview"}
-              className="overflow-hidden"
-            >
-              <InterviewNotesCard interview={toInterviewNotesData(round.interview)} variant="compact" />
-            </DetailCard>
+            <section key={round.roundId} className="flex flex-col gap-2">
+              <SectionHeading title={interviewRounds.length > 1 ? round.label : "Interview"} />
+              <div className={cn(PANEL_CARD, "px-5 py-4")}>
+                <InterviewNotesCard interview={toInterviewNotesData(round.interview)} />
+              </div>
+            </section>
           ))}
-
-          {/* Every stage change in one list: delibs, interviews, decisions.
-              The move control sits in the body, not the title row: this column
-              is too narrow for a select beside the heading. */}
-          <SetupCard title="Decisions" description="Every stage change, oldest first.">
-            {canMoveStage && <StageMoveControl domainApplicationId={da.id} />}
-            <ApplicationTimeline entries={timeline} />
-          </SetupCard>
+          <ApplicationTimeline entries={timeline} />
         </div>
       </div>
     </div>
@@ -519,79 +513,4 @@ function toInterviewNotesData(interview: any): InterviewNotesData {
       };
     }),
   };
-}
-
-function ReviewCard({
-  review,
-  criteriaByKey,
-}: {
-  review: any;
-  criteriaByKey: Record<string, { label: string; maxScore?: number }>;
-}) {
-  // Reviewer feedback is shown open by default — domain leads want to read it
-  // at a glance, not click into each review.
-  const [expanded, setExpanded] = useState(true);
-  const reviewer = review.cycleReviewer?.user;
-  const name = reviewer ? `${reviewer.firstName} ${reviewer.lastName}` : "Unknown";
-  const isSubmitted = !!review.submittedAt;
-  const scores = (review.scores ?? {}) as Record<string, number>;
-
-  return (
-    <div className="rounded-os-item bg-os-well px-4 py-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Avatar photoUrl={review.reviewerPhotoUrl} name={name} size="sm" className="shrink-0" />
-          <span className="text-sm font-medium text-foreground">{name}</span>
-          <Pill dot={isSubmitted ? "success" : "warning"}>
-            {isSubmitted ? "Submitted" : "In progress"}
-          </Pill>
-        </div>
-        {review.overallRecommendation && (
-          <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "neutral"}>
-            {review.overallRecommendation}
-          </Pill>
-        )}
-      </div>
-
-      {/* Scores summary — iterate the review's own score keys so a score
-          survives even if its criterion was edited out of the current rubric;
-          the resolver supplies the label from the pinned/historical version. */}
-      {Object.keys(scores).length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1">
-          {Object.entries(scores).map(([key, score]) => {
-            if (score == null) return null;
-            const meta = criteriaByKey[key];
-            const label = meta?.label ?? key;
-            return (
-              <Tooltip key={key} content={label}>
-                <span className="text-xs bg-os-container text-foreground px-2 py-0.5 rounded-full">
-                  {label.split(" ")[0]}: {score}
-                  {meta?.maxScore != null ? `/${meta.maxScore}` : ""}
-                </span>
-              </Tooltip>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Expandable feedback */}
-      {(review.feedback || review.rejectionRationale) && (
-        <button
-          onClick={() => setExpanded(!expanded)}
-          className="mt-2 text-xs text-os-accent hover:text-os-accent-hover flex items-center gap-1"
-        >
-          {expanded ? "Hide" : "Show"} feedback
-          <ChevronDown className={`w-3 h-3 transition-transform ${expanded ? "rotate-180" : ""}`} />
-        </button>
-      )}
-      {expanded && (
-        <div className="mt-2">
-          <ReviewSummary
-            feedback={review.feedback}
-            rejectionRationale={review.rejectionRationale}
-          />
-        </div>
-      )}
-    </div>
-  );
 }

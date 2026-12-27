@@ -22,7 +22,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       authorization_servers: [issuer],
       scopes_supported: [...MCP_SCOPES],
       bearer_methods_supported: ["header"],
-      resource_documentation: `${issuer}/help/mcp`,
+      resource_documentation: `${issuer}/help/articles/ai-assistants`,
     },
     {
       headers: {

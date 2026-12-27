@@ -67,6 +67,25 @@ export async function postReply(
   return { ts: res.ts };
 }
 
+export async function unfurlLinks(channel: string, ts: string, cards: Record<string, KnownBlock[]>): Promise<void> {
+  const unfurls = Object.fromEntries(Object.entries(cards).map(([url, blocks]) => [url, { blocks }]));
+  await client().chat.unfurl({ channel, ts, unfurls });
+}
+
+/** Null when Slack won't describe the conversation, such as a private channel the app isn't in. */
+export async function conversationInfo(channel: string): Promise<{ isPrivate: boolean; isShared: boolean } | null> {
+  try {
+    const { channel: info } = await client().conversations.info({ channel });
+    if (!info) return null;
+    return {
+      isPrivate: info.is_private === true,
+      isShared: Boolean(info.is_ext_shared || info.is_pending_ext_shared),
+    };
+  } catch {
+    return null;
+  }
+}
+
 // Top-level (non-thread) channel message. Used by the staffing finalize
 // automation to announce a project's confirmed roster.
 export async function postMessage(
@@ -166,19 +185,26 @@ export async function inviteToWorkspace(
   }
 }
 
-// Resolve a Slack user id from an email via users.lookupByEmail (needs the bot
-// token's users:read.email scope). Returns null when the email isn't a Slack
-// user or the scope/token is missing — callers treat that as "no Slack account
-// yet" rather than an error. Used by the onboarding Slack-account sync.
-export async function lookupSlackUserByEmail(email: string): Promise<string | null> {
-  if (!getEnv().SLACK_BOT_TOKEN) return null;
+function isUserNotFound(err: unknown): boolean {
+  const code = (err as { data?: { error?: string } } | null)?.data?.error;
+  if (code) return code === "users_not_found";
+  return /\busers_not_found\b/.test(err instanceof Error ? err.message : String(err));
+}
+
+export async function findSlackUserByEmail(email: string): Promise<string | null> {
   try {
     const res = await client().users.lookupByEmail({ email });
     return res.user?.id ?? null;
-  } catch {
-    // users_not_found / missing_scope / etc. — no id resolvable.
-    return null;
+  } catch (err) {
+    if (isUserNotFound(err)) return null;
+    throw err;
   }
+}
+
+// Best-effort variant for interactive callers that show "not found" either way.
+export async function lookupSlackUserByEmail(email: string): Promise<string | null> {
+  if (!getEnv().SLACK_BOT_TOKEN) return null;
+  return findSlackUserByEmail(email).catch(() => null);
 }
 
 // Get-or-create a public channel and return its id + final name. Slack lowercases
@@ -221,9 +247,18 @@ export async function ensureChannel(
   }
 }
 
-// Invite Slack user ids to a channel. Slack's conversations.invite takes up to
-// ~1000 users per call; we pass them comma-joined. already_in_channel and
-// not_in_channel-type errors for some users are benign and don't fail the rest.
+async function channelMemberIds(channelId: string): Promise<Set<string>> {
+  const ids = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    const res = await client().conversations.members({ channel: channelId, limit: 1000, cursor });
+    for (const id of res.members ?? []) ids.add(id);
+    cursor = res.response_metadata?.next_cursor || undefined;
+  } while (cursor);
+  return ids;
+}
+
+// Slack rejects the whole batch with already_in_channel when any one user is in it.
 export async function inviteUsersToChannel(
   channelId: string,
   userIds: string[],
@@ -235,9 +270,13 @@ export async function inviteUsersToChannel(
     return { invited: unique.length, skipped: 0 };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    // If everyone's already in, that's success; otherwise surface the count.
-    if (/already_in_channel/.test(msg)) return { invited: 0, skipped: unique.length };
-    throw err;
+    if (!/already_in_channel/.test(msg)) throw err;
+    const present = await channelMemberIds(channelId);
+    const missing = unique.filter((id) => !present.has(id));
+    if (missing.length > 0) {
+      await client().conversations.invite({ channel: channelId, users: missing.join(",") });
+    }
+    return { invited: missing.length, skipped: unique.length - missing.length };
   }
 }
 

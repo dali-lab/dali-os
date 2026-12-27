@@ -116,6 +116,30 @@ describe("runTrash", () => {
     expect(s.recorded[0].redoneMessage).toBe("Moved “Title a” to Trash");
   });
 
+  it("tells the user where an item landed when its folder could not come back", async () => {
+    const s = setup();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, rehomedTo: { workspaceType: "Lab", workspaceId: null } }))));
+    await runTrash({ items: [item("a")], deleteOne: async () => ok(), driveName: () => "Lab-wide", ...s });
+    expect(await s.recorded[0].undo()).toBe("Restored “Title a” to Lab-wide");
+  });
+
+  it("keeps the default message when the item came back where it was", async () => {
+    const s = setup();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, rehomedTo: null }))));
+    await runTrash({ items: [item("a")], deleteOne: async () => ok(), driveName: () => "Lab-wide", ...s });
+    expect(await s.recorded[0].undo()).toBeUndefined();
+  });
+
+  it("says how many items went to Trash with a folder", async () => {
+    const s = setup();
+    await runTrash({
+      items: [item("a", "folder")],
+      deleteOne: async () => new Response(JSON.stringify({ ok: true, archivedDescendants: 3 })),
+      ...s,
+    });
+    expect(s.toast.success.mock.calls[0][0]).toBe("Moved “Title a” and 3 items inside to Trash");
+  });
+
   it("undo throws when something could not be restored", async () => {
     const s = setup();
     await runTrash({

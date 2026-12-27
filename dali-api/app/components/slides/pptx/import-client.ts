@@ -1,3 +1,5 @@
+import { runPool } from "~/lib/run-pool";
+import { MAX_CONCURRENT_UPLOADS } from "~/lib/upload-batch";
 import { mapPresentation, type ParsedPresentation } from "./import-map";
 import { skippedTotal, SKIPPED_LABELS, type ImportPlan, type ReadyFree, type ReadySlide, type SkippedKind } from "./import-types";
 
@@ -6,7 +8,6 @@ export const MAX_PPTX_SLIDES = 300;
 export const PPTX_ACCEPT = ".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
 const PPTX_TYPES = new Set(["", "application/octet-stream", "application/vnd.openxmlformats-officedocument.presentationml.presentation"]);
-const UPLOAD_WORKERS = 4;
 
 export function validatePptxFile(file: { name: string; size: number; type: string }): string | null {
   if (!/\.pptx$/i.test(file.name) || !PPTX_TYPES.has(file.type)) return "Choose a PowerPoint file that ends in .pptx.";
@@ -67,14 +68,11 @@ export async function uploadImages(
     onProgress?.(done, total);
     return url;
   };
-  const workers = Array.from({ length: Math.min(UPLOAD_WORKERS, queue.length) }, async () => {
-    for (let job = queue.shift(); job; job = queue.shift()) {
-      const pending = run(job);
-      unique.set(job.dataUrl, pending);
-      await pending;
-    }
+  await runPool(queue, MAX_CONCURRENT_UPLOADS, async (job) => {
+    const pending = run(job);
+    unique.set(job.dataUrl, pending);
+    await pending;
   });
-  await Promise.all(workers);
 
   const slides: ReadySlide[] = [];
   for (const slide of plan.slides) {

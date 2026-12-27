@@ -1,14 +1,16 @@
 import type { Route } from "./+types/api.files.$id";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, requireMemberSession, isNonMember, redirectPartnerToPortal } from "~/lib/auth";
+import { requireAuth, requireLabMemberSession, isLabMemberSession, redirectPartnerToPortal } from "~/lib/auth";
 import { canViewFile, canEditFile } from "~/lib/fileAccess.server";
 import { UNKNOWN_LABEL } from "~/lib/display";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent } from "~/lib/audit";
+import { addFileVersion } from "~/drive/lib/file-lifecycle.server";
+import { renameItem, trashItem, failureResponse } from "~/drive/lib/drive-items.server";
 import { getDownloadUrl } from "~/lib/s3.server";
 import { downloadFileName } from "~/lib/file-download-name";
 import { hydrateAuthors } from "~/lib/collabAuth.server";
+import { isUploadKeyIssuedTo } from "~/lib/upload-keys";
 import { notifyFileNewVersion } from "../lib/file-notifications.server";
 
 // GET    /api/files/:id           — version list (newest first) + signed download URLs
@@ -41,7 +43,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const auth = await requireAuth(request);
   if (!auth.ok) return withCors(request, auth.response);
-  if ((await isNonMember(auth, request)) || (await redirectPartnerToPortal(auth))) {
+  if (!(await isLabMemberSession(auth, request)) || (await redirectPartnerToPortal(auth))) {
     return withCors(request, Response.json({ error: "File not found" }, { status: 404 }));
   }
 
@@ -108,7 +110,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (request.method !== "POST" && request.method !== "DELETE") {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
   }
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
   const auth = gate.auth;
   const file = await prisma.projectFile.findUnique({
@@ -132,17 +134,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (request.method === "DELETE") {
-    await prisma.projectFile.update({
-      where: { id: file.id },
-      data: { archivedAt: new Date() },
-    });
-    await logAuditEvent({
-      action: "projectFile.delete",
-      userId: auth.user.sub,
-      targetId: file.id,
-      metadata: { soft: true },
-      request,
-    });
+    const trashed = await trashItem({ item: { type: "file", id: file.id }, userId: auth.user.sub, request });
+    if (!trashed.ok) return withCors(request, failureResponse(trashed));
     return withCors(request, Response.json({ ok: true }));
   }
 
@@ -159,43 +152,31 @@ export async function action({ request, params }: Route.ActionArgs) {
   const body = parsed.data;
 
   if (body.intent === "rename") {
-    await prisma.projectFile.update({
-      where: { id: file.id },
-      data: { title: body.title },
-    });
-    return withCors(request, Response.json({ ok: true }));
+    const renamed = await renameItem({ item: { type: "file", id: file.id }, userId: auth.user.sub, request, title: body.title });
+    if (!renamed.ok) return withCors(request, failureResponse(renamed));
+    return withCors(request, Response.json({ ok: true, title: renamed.title }));
   }
 
   // intent === "version" — append a new version and make it current.
-  if (!body.s3Key.startsWith("uploads/")) {
+  const versionDirs = ["lab-files", ...(file.projectId ? [`project-files/${file.projectId}`] : [])];
+  if (!isUploadKeyIssuedTo(body.s3Key, auth.user.sub, versionDirs)) {
     return withCors(request, Response.json({ error: "Invalid file key" }, { status: 400 }));
   }
-  const version = await prisma.projectFileVersion.create({
-    data: {
-      fileId: file.id,
+  const version = await addFileVersion({
+    fileId: file.id,
+    actorId: auth.user.sub,
+    request,
+    version: {
       s3Key: body.s3Key,
       fileName: body.fileName,
       contentType: body.contentType,
       sizeBytes: body.sizeBytes,
-      uploadedById: auth.user.sub,
     },
-    select: { id: true },
-  });
-  await prisma.projectFile.update({
-    where: { id: file.id },
-    data: { currentVersionId: version.id },
-  });
-  await logAuditEvent({
-    action: "projectFile.version",
-    userId: auth.user.sub,
-    targetId: file.id,
-    metadata: { versionId: version.id },
-    request,
   });
   // Close the feedback loop: whoever commented on the previous iteration
   // hears that a new one landed.
   void notifyFileNewVersion({ fileId: file.id, uploadedById: auth.user.sub }).catch(
     (err) => console.error(`file ${file.id}: new version notify failed`, err),
   );
-  return withCors(request, Response.json({ ok: true, versionId: version.id }));
+  return withCors(request, Response.json({ ok: true, versionId: version.versionId }));
 }

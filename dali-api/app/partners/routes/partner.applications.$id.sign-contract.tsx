@@ -6,7 +6,10 @@
 // cohorts, so the generic /sign/:bindingId route would always redirect them
 // away (see partner-contract.server.ts's header comment).
 
-import { redirect, Link, useLoaderData, useActionData } from "react-router";
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
+import { buttonClasses } from "~/components/ui/Button";
+import { redirect, useLoaderData, useActionData } from "react-router";
 import { ShieldCheck, Download } from "lucide-react";
 import type { Route } from "./+types/partner.applications.$id.sign-contract";
 import { prisma } from "~/lib/db.server";
@@ -19,23 +22,46 @@ import {
   resolvePartnerContractVariables,
   onPartnerContractSigned,
 } from "~/partners/lib/partner-contract.server";
+import { partnerApplicationScope } from "~/partners/lib/partner-application-view.server";
+import { CONTRACT_SIGNER_SELECT, pickContractSigner } from "~/partners/lib/partner-contract";
 import { SigningFillView } from "~/signing/components/SigningFillView";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => {
+    const d = data as { applicationId?: string; title?: string };
+    return [
+      LISTS.partnerHome,
+      { label: d.title ?? "Application", to: d.applicationId && `/partner/applications/${d.applicationId}` },
+      { label: "Sign contract" },
+    ];
+  },
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const title = (data as { title?: string } | undefined)?.title;
   return [{ title: title ? `Sign contract · ${title} · DALI OS` : "Sign contract · DALI OS" }];
 };
 
+async function findSignableApplication(
+  ctx: Awaited<ReturnType<typeof requirePartnerAccount>>,
+  id: string,
+) {
+  const application = await prisma.partnerApplication.findFirst({
+    where: partnerApplicationScope(ctx, id),
+    select: { id: true, title: true, contractBindingId: true, ...CONTRACT_SIGNER_SELECT },
+  });
+  if (!application) throw new Response("Not found", { status: 404 });
+  if (!application.contractBindingId) throw redirect(`/partner/applications/${application.id}`);
+  if (pickContractSigner(application)?.contactId !== ctx.contact.id) {
+    throw new Response("Not found", { status: 404 });
+  }
+  return { ...application, contractBindingId: application.contractBindingId };
+}
+
 export async function loader({ request, params }: Route.LoaderArgs) {
   const ctx = await requirePartnerAccount(request);
 
-  // Scoped by contact — another contact's application (or wrong contact
-  // entirely) 404s, never 403, matching the rest of the portal.
-  const application = await prisma.partnerApplication.findFirst({
-    where: { id: params.id, applicantContactId: ctx.contact.id },
-    select: { id: true, title: true, contractBindingId: true },
-  });
-  if (!application?.contractBindingId) throw new Response("Not found", { status: 404 });
+  const application = await findSignableApplication(ctx, params.id);
 
   const binding = await prisma.signingBinding.findUnique({
     where: { id: application.contractBindingId },
@@ -68,11 +94,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
 export async function action({ request, params }: Route.ActionArgs) {
   const ctx = await requirePartnerAccount(request);
-  const application = await prisma.partnerApplication.findFirst({
-    where: { id: params.id, applicantContactId: ctx.contact.id },
-    select: { id: true, contractBindingId: true },
-  });
-  if (!application?.contractBindingId) throw new Response("Not found", { status: 404 });
+  const application = await findSignableApplication(ctx, params.id);
 
   const form = await request.formData();
   if ((form.get("intent") as string | null) !== "sign") return { error: "Unknown action." };
@@ -115,35 +137,27 @@ export default function SignPartnerContract() {
 
   if (data.signed) {
     return (
-      <div className="max-w-3xl mx-auto py-10 space-y-6">
+      <div className="max-w-reading space-y-6">
         <div className="flex items-center gap-3">
-          <ShieldCheck className="h-6 w-6 text-accent-teal" />
-          <h1 className="text-2xl font-bold text-foreground">You signed the contract for {data.title}</h1>
+          <ShieldCheck className="size-icon-xl text-os-green" />
+          <PageTitle>You signed the contract for {data.title}</PageTitle>
         </div>
         <p className="text-sm text-muted-foreground">
           Thanks for signing. A copy has been emailed to you and is available to download below.
         </p>
-        <div className="flex items-center gap-3">
-          <a
-            href={`/sign/${data.bindingId}/pdf`}
-            className="inline-flex items-center gap-1 px-4 py-2 text-sm font-medium rounded-md text-foreground bg-card border border-border hover:bg-muted/50"
-          >
-            <Download className="h-4 w-4" /> Download PDF
-          </a>
-          <Link
-            to={`/partner/applications/${data.applicationId}`}
-            className="text-sm text-accent-coral hover:underline"
-          >
-            Back to your application
-          </Link>
-        </div>
+        <a
+          href={`/sign/${data.bindingId}/pdf`}
+          className={buttonClasses("secondary")}
+        >
+          <Download className="size-icon" /> Download PDF
+        </a>
       </div>
     );
   }
 
   return (
-    <div className="max-w-3xl mx-auto py-10 space-y-6">
-      <h1 className="text-2xl font-bold text-foreground">{data.title}</h1>
+    <div className="max-w-reading space-y-6">
+      <PageTitle>{data.title}</PageTitle>
       <p className="text-sm text-muted-foreground">
         Please read the contract below and complete your fields to sign.
       </p>

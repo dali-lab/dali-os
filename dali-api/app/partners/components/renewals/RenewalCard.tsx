@@ -1,6 +1,10 @@
+import { formatDateShort } from "~/lib/display";
 import type { ReactNode } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { BoardCard } from "~/components/board/BoardCard";
-import { osStatusAccent } from "~/components/board/status-accent";
+import { StatusMark } from "~/components/ui/Pill";
+import { buttonClasses } from "~/components/ui/Button";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { Select } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import {
@@ -14,25 +18,23 @@ import {
 function Field({ label, warn, children }: { label: string; warn?: boolean; children: ReactNode }) {
   return (
     <>
-      <dt className="text-os-grey">{label}</dt>
+      <dt className="text-muted-foreground">{label}</dt>
       <dd className={cn("min-w-0 break-words", warn ? "text-os-amber" : "text-foreground")}>{children}</dd>
     </>
   );
 }
 
-const MAINTAIN_ACCENT = osStatusAccent("progress");
-
 const shortDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+  formatDateShort(iso, "UTC");
 
 function DecisionButton({
   active,
-  tone,
+  meaning,
   onClick,
   children,
 }: {
   active: boolean;
-  tone: "good" | "bad" | "neutral";
+  meaning: StatusMeaning;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -40,21 +42,13 @@ function DecisionButton({
     <button
       type="button"
       aria-pressed={active}
-      style={tone === "neutral" ? { background: MAINTAIN_ACCENT.fill, color: MAINTAIN_ACCENT.ink } : undefined}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
       }}
-      className={cn(
-        "rounded-full px-2.5 py-1 text-xs font-semibold transition-colors",
-        tone === "good"
-          ? "bg-os-green/15 text-os-green hover:bg-os-green/25"
-          : tone === "neutral"
-            ? "hover:brightness-95"
-            : "bg-destructive/10 text-destructive hover:bg-destructive/20",
-        active && "ring-1 ring-current",
-      )}
+      className={buttonClasses("secondary", "sm", active ? "ring-1 ring-ring" : undefined)}
     >
+      <StatusMark meaning={meaning} />
       {children}
     </button>
   );
@@ -62,7 +56,6 @@ function DecisionButton({
 
 export function RenewalCard({
   card,
-  accentEdge,
   now,
   dragHandleProps = {},
   isDragging,
@@ -74,7 +67,6 @@ export function RenewalCard({
   expansion,
 }: {
   card: RenewalCardModel;
-  accentEdge: string;
   now: Date;
   dragHandleProps?: Record<string, unknown>;
   isDragging: boolean;
@@ -82,7 +74,7 @@ export function RenewalCard({
   /** Continue / Not continuing right on the card; while the card is expanded
    *  the same buttons switch the pending decision. */
   onDecide?: (decision: RenewalColumn) => void;
-  coreMembers?: { userId: string; name: string }[];
+  coreMembers?: { userId: string; name: string; photoUrl?: string | null }[];
   onPiChange?: (piUserId: string | null) => void;
   /** The decision being edited while the card is expanded. */
   pendingDecision?: RenewalColumn;
@@ -93,11 +85,11 @@ export function RenewalCard({
   const showButtons = onDecide && (expanded || card.column === "undecided");
   return (
     <BoardCard
-      accentEdge={accentEdge}
       dragHandleProps={dragHandleProps}
       isDragging={isDragging}
       onOpen={onOpen}
       testId="renewal-card"
+      hasControls
     >
       <span className="flex min-w-0 items-center gap-1.5 text-foreground">
         {card.iconEmoji && <span aria-hidden className="shrink-0">{card.iconEmoji}</span>}
@@ -115,7 +107,7 @@ export function RenewalCard({
           onKeyDown={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          <span className="text-os-grey">PI</span>
+          <span className="text-muted-foreground">PI</span>
           <Select
             ariaLabel={`PI for ${card.name}`}
             value={card.piUserId ?? ""}
@@ -125,7 +117,7 @@ export function RenewalCard({
               ...(card.piUserId && !coreMembers.some((m) => m.userId === card.piUserId)
                 ? [{ value: card.piUserId, label: card.piName ?? "Former Core member" }]
                 : []),
-              ...coreMembers.map((m) => ({ value: m.userId, label: m.name })),
+              ...coreMembers.map((m) => personOption({ id: m.userId, name: m.name, photoUrl: m.photoUrl })),
             ]}
           />
         </div>
@@ -151,21 +143,21 @@ export function RenewalCard({
       {showButtons && (
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           <DecisionButton
-            tone="good"
+            meaning="done"
             active={pendingDecision === "continuing"}
             onClick={() => onDecide("continuing")}
           >
             Continue
           </DecisionButton>
           <DecisionButton
-            tone="neutral"
+            meaning="active"
             active={pendingDecision === "maintaining"}
             onClick={() => onDecide("maintaining")}
           >
             Maintain
           </DecisionButton>
           <DecisionButton
-            tone="bad"
+            meaning="stopped"
             active={pendingDecision === "not_continuing"}
             onClick={() => onDecide("not_continuing")}
           >
@@ -175,7 +167,7 @@ export function RenewalCard({
       )}
       {expanded && (
         <div
-          className="mt-3 border-t border-os-container pt-3"
+          className="mt-3 border-t border-border pt-3"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >

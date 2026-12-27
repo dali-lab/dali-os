@@ -2,6 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { DialogProvider } from "~/components/ui/dialog";
+import { getButton } from "~/test-utils/render";
+import { PresenterView } from "../PresenterView";
 import { PollContext, PollBox, toggleChoice, type PollResult } from "~/components/slides/deck/content-render";
 import type { RenderElement } from "~/components/slides/deck/snapshot";
 import { PollLayer } from "../PollLayer";
@@ -26,7 +29,7 @@ afterEach(() => {
   container.remove();
   vi.useRealTimers();
 });
-const render = (node: React.ReactElement) => act(() => root.render(node));
+const render = (node: React.ReactElement) => act(() => root.render(createElement(DialogProvider, null, node)));
 const click = (el: Element | null) => act(() => void (el as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
 const element = (poll: unknown): RenderElement =>
@@ -135,12 +138,19 @@ describe("PresenterPolls", () => {
     expect(container.textContent).toContain("4 votes");
   });
 
-  it("closes voting, reopens it, and resets", () => {
+  it("closes voting, reopens it, and resets once confirmed", async () => {
     const p = props();
     render(createElement(PresenterPolls, { polls, state: { active: true, polls: { poll1: result() } }, reactionsOff: false, ...p }));
     click([...container.querySelectorAll("button")].find((b) => b.textContent === "Close voting")!);
     expect(p.onClose).toHaveBeenCalledWith("poll1");
-    click([...container.querySelectorAll("button")].find((b) => b.textContent === "Reset")!);
+    const reset = getButton(container, "Reset");
+    const dialog = () => document.querySelector("[role=dialog]")!;
+    click(reset);
+    expect(dialog().textContent).toContain("All 4 votes are deleted.");
+    await act(async () => getButton(dialog(), "Cancel").click());
+    expect(p.onReset).not.toHaveBeenCalled();
+    click(reset);
+    await act(async () => getButton(dialog(), "Reset").click());
     expect(p.onReset).toHaveBeenCalledWith("poll1");
     const q = props();
     render(createElement(PresenterPolls, { polls, state: { active: true, polls: { poll1: result({ closed: true }) } }, reactionsOff: false, ...q }));

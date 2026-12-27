@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/db.server");
 vi.mock("~/mcp/tools/access", () => ({ canEditProject: vi.fn() }));
 vi.mock("~/projects/lib/task-notifications.server", () => ({
@@ -9,10 +13,7 @@ vi.mock("~/projects/lib/task-notifications.server", () => ({
 import { prisma } from "~/lib/db.server";
 import { canEditProject } from "~/mcp/tools/access";
 import { notifyTaskComment } from "~/projects/lib/task-notifications.server";
-import {
-  runAddTaskComment,
-  ADD_TASK_COMMENT_TOOL,
-} from "~/mcp/tools/add-task-comment";
+import { runAddTaskComment } from "~/mcp/tools/add-task-comment";
 
 const mockPrisma = prisma as unknown as {
   $transaction: ReturnType<typeof vi.fn>;
@@ -22,15 +23,11 @@ const mockPrisma = prisma as unknown as {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockPrisma.$transaction.mockImplementation((ops: Promise<unknown>[]) => Promise.all(ops));
+  mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   mockPrisma.task.update.mockResolvedValue({});
 });
 
 describe("add_task_comment", () => {
-  it("requires mcp:write", () => {
-    expect(ADD_TASK_COMMENT_TOOL.requiredScope).toBe("mcp:write");
-  });
-
   it("allows an assignee without checking project edit access", async () => {
     mockPrisma.task.findUnique.mockResolvedValue({
       id: "t1",

@@ -5,7 +5,10 @@ vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn() };
 });
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/partners/lib/partner-contact-records.server", () => ({
+  createPartnerContact: vi.fn(),
+  updatePartnerContact: vi.fn(),
+}));
 vi.mock("~/mcp/registry", () => {
   class McpError extends Error {
     status: number;
@@ -35,6 +38,7 @@ vi.mock("~/mcp/registry", () => {
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
+import { createPartnerContact, updatePartnerContact } from "~/partners/lib/partner-contact-records.server";
 import { runManagePartnerContact, MANAGE_PARTNER_CONTACT_TOOL } from "../manage-partner-contact";
 
 const mockPrisma = prisma as unknown as {
@@ -66,17 +70,19 @@ describe("manage_partner_contact", () => {
       vi.mocked(isCore).mockResolvedValue(true);
       mockPrisma.partnerContact = {
         findUnique: vi.fn().mockResolvedValue(null),
-        create: vi.fn().mockResolvedValue({ id: "c1", name: "Jo" }),
+        create: vi.fn(),
         update: vi.fn(),
       };
+      vi.mocked(createPartnerContact).mockResolvedValue({ id: "c1", name: "Jo" });
       const out = await runManagePartnerContact("u1", {
         action: "create",
         name: "Jo",
         email: "Jo@Acme.com",
       });
       expect(out).toMatchObject({ id: "c1", name: "Jo", linkedExisting: false });
-      expect(mockPrisma.partnerContact.create).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ email: "jo@acme.com" }) }),
+      expect(createPartnerContact).toHaveBeenCalledWith(
+        expect.objectContaining({ email: "jo@acme.com" }),
+        { actorUserId: "u1", via: "mcp" },
       );
     });
 
@@ -93,7 +99,7 @@ describe("manage_partner_contact", () => {
         email: "jo@acme.com",
       });
       expect(out).toMatchObject({ id: "c-existing", linkedExisting: true });
-      expect(mockPrisma.partnerContact.create).not.toHaveBeenCalled();
+      expect(createPartnerContact).not.toHaveBeenCalled();
     });
 
     it("rejects an invalid preferredChannel", async () => {
@@ -127,7 +133,7 @@ describe("manage_partner_contact", () => {
       mockPrisma.partnerContact = {
         findUnique: vi.fn().mockResolvedValue({ id: "c1" }),
         create: vi.fn(),
-        update: vi.fn().mockResolvedValue({}),
+        update: vi.fn(),
       };
       const out = await runManagePartnerContact("u1", {
         action: "update",
@@ -135,10 +141,7 @@ describe("manage_partner_contact", () => {
         title: "VP Engineering",
       });
       expect(out).toMatchObject({ ok: true });
-      expect(mockPrisma.partnerContact.update).toHaveBeenCalledWith({
-        where: { id: "c1" },
-        data: { title: "VP Engineering" },
-      });
+      expect(updatePartnerContact).toHaveBeenCalledWith("c1", { title: "VP Engineering" }, { actorUserId: "u1" });
     });
 
     it("surfaces a P2002 email collision as McpInvalidError", async () => {
@@ -146,8 +149,9 @@ describe("manage_partner_contact", () => {
       mockPrisma.partnerContact = {
         findUnique: vi.fn().mockResolvedValue({ id: "c1" }),
         create: vi.fn(),
-        update: vi.fn().mockRejectedValue({ code: "P2002" }),
+        update: vi.fn(),
       };
+      vi.mocked(updatePartnerContact).mockRejectedValue({ code: "P2002" });
       await expect(
         runManagePartnerContact("u1", { action: "update", contactId: "c1", email: "taken@acme.com" }),
       ).rejects.toMatchObject({ name: "McpInvalidError" });

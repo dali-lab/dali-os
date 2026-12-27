@@ -49,18 +49,34 @@ afterEach(() => {
 });
 
 describe("TasksDrawer", () => {
-  it("shows the true count and a link to My Tasks when rows are not shown", () => {
+  it("shows the true count and a link to My tasks when rows are not shown", () => {
     mount({ totals: { generalTasks: 120 } });
     expect(container.querySelector("h2")?.textContent).toBe("Tasks (120)");
     expect(container.textContent).toContain("Showing 50 of 120");
     expect(container.querySelector('a[href="/notifications"]')).not.toBeNull();
   });
 
-  it("opens My Tasks through onOpen", () => {
+  it("opens My tasks through onOpen", () => {
     const onOpen = vi.fn();
     mount({ totals: { generalTasks: 120 }, onOpen });
     act(() => container.querySelector<HTMLAnchorElement>('a[href="/notifications"]')!.click());
-    expect(onOpen).toHaveBeenCalledWith("/notifications", "My Tasks");
+    expect(onOpen).toHaveBeenCalledWith("/notifications", "My tasks");
+  });
+
+  it("shows a task's body under its title, like notification cards", () => {
+    mount({
+      tasks: [
+        {
+          id: "a1",
+          title: "You were marked absent from All-lab meeting",
+          body: "Check-in closed with no check-in for you. If you were there, tell Mira Chen by Dec 24.",
+          link: "/calendar/meeting/m1",
+          eventType: "meeting.marked_absent",
+        },
+      ],
+      singleFeed: true,
+    });
+    expect(container.textContent).toContain("Check-in closed with no check-in for you.");
   });
 
   it("says nothing extra when every row is shown", () => {
@@ -68,7 +84,7 @@ describe("TasksDrawer", () => {
     expect(container.textContent).not.toContain("Showing");
   });
 
-  it("leaves out the link where My Tasks is not reachable", () => {
+  it("leaves out the link where My tasks is not reachable", () => {
     mount({ totals: { generalTasks: 120 }, allTasksLink: false });
     expect(container.textContent).toContain("Showing 50 of 120");
     expect(container.querySelector('a[href="/notifications"]')).toBeNull();
@@ -102,5 +118,49 @@ describe("TasksDrawer", () => {
     mount({ tasks: [], singleFeed: true });
     expect(container.querySelector("h2")?.textContent).toBe("Tasks (0)");
     expect(container.textContent).toContain("New tasks will show up here.");
+  });
+});
+
+describe("stacked notifications", () => {
+  const invite = (id: string, title: string) => ({
+    id,
+    kind: "MeetingInvite" as const,
+    eventType: "meeting.invite",
+    title,
+    body: null,
+    link: null,
+    readAt: null,
+    createdAt: "2026-12-18T12:00:00.000Z",
+    scheduledMeetingId: null,
+    rsvp: null,
+  });
+
+  function mountStack() {
+    mount({
+      tasks: [],
+      singleFeed: true,
+      notifications: [invite("a", "Ada invited you"), invite("b", "Bo invited you"), invite("c", "Cy invited you")],
+    });
+  }
+  const stack = () => container.querySelector<HTMLElement>('[data-feed-stack="meeting.invite"]')!;
+
+  it("shows the newest one on top with a count of the rest", () => {
+    mountStack();
+    expect(stack().getAttribute("data-open")).toBe("0");
+    expect(stack().textContent).toContain("Ada invited you");
+    expect(stack().textContent).not.toContain("Bo invited you");
+    expect(stack().textContent).toContain("2 more");
+  });
+
+  it("opens to show every card, then folds back", () => {
+    mountStack();
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Show 2 more: Meeting invites"]')!.click());
+    expect(stack().getAttribute("data-open")).toBe("1");
+    expect(stack().textContent).toContain("Meeting invites · 3");
+    expect(stack().textContent).toContain("Bo invited you");
+    expect(stack().textContent).toContain("Cy invited you");
+    const less = [...stack().querySelectorAll("button")].find((b) => b.textContent === "Show less")!;
+    act(() => less.click());
+    expect(stack().getAttribute("data-open")).toBe("0");
   });
 });

@@ -5,8 +5,8 @@ import { useFileTabs } from "./useFileTabs";
 import { useLabRuntime } from "./useLabRuntime";
 
 /** Learner-side lab state: a private copy of the starter files plus tabs and runtime. */
-export function useLab(lab: Lab) {
-  const [files, setFiles] = useState<LabFiles>(lab.files);
+export function useLab(lab: Lab, savedFiles?: LabFiles) {
+  const [files, setFiles] = useState<LabFiles>(savedFiles ?? lab.files);
   const tabs = useFileTabs(files, lab.defaultFile);
   const runtime = useLabRuntime(files, lab.steps);
   const { open, rename } = tabs;

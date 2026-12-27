@@ -176,6 +176,19 @@ describe("TranscriptChipHoverLayer hover card", () => {
     unmount();
   });
 
+  it("still names the speaker and time when the transcript can't be read", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false })));
+    const { container, unmount } = mount(
+      createElement(TranscriptChipHoverLayer, {
+        children: createElement("a", { href: "/documents/p1?transcript=rec-1&at=340" }, "Ada · 5:40"),
+      }),
+    );
+    await hoverChip(container);
+    expect(card()!.textContent).toContain("Ada · 5:40");
+    expect(card()!.textContent).toContain("Transcript unavailable.");
+    unmount();
+  });
+
   it("Open in transcript hands the chip's recording and second to onChipClick and closes", async () => {
     const onChipClick = vi.fn(() => true);
     const { container, unmount } = mount(layer({ onChipClick }, "/documents/p1?transcript=rec-1&at=843"));

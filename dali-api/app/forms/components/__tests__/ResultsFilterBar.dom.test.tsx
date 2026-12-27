@@ -43,7 +43,7 @@ const answers = () => params().getAll("a");
 
 async function mount(
   entry: string,
-  props: { questions?: FilterableQuestion[]; slotOptions?: string[]; count?: string } = {},
+  props: { questions?: FilterableQuestion[]; slotOptions?: string[]; count?: string; loader?: () => Promise<null> } = {},
 ) {
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -52,6 +52,7 @@ async function mount(
     [
       {
         path: "/forms/edit/f1",
+        loader: props.loader,
         element: createElement(
           "div",
           null,
@@ -75,10 +76,10 @@ const click = (el: Element | null | undefined) => {
 };
 const byText = (selector: string, text: string) =>
   [...document.body.querySelectorAll<HTMLElement>(selector)].find((el) => el.textContent?.trim().includes(text));
-const openMenu = () => click(container!.querySelector("button[aria-haspopup='menu']"));
+const openMenu = () => click(container!.querySelector("button[aria-haspopup='dialog']"));
 const openQuestion = async (label: string) => {
   await openMenu();
-  await click(byText("[role='menuitem']", label));
+  await click(byText("[data-column]", label));
 };
 const type = (input: Element | null | undefined, value: string) =>
   act(async () => {
@@ -87,9 +88,9 @@ const type = (input: Element | null | undefined, value: string) =>
     input!.dispatchEvent(new Event("input", { bubbles: true }));
   });
 const field = (label: string) =>
-  [...container!.querySelectorAll("label")].find((l) => l.textContent?.startsWith(label))?.querySelector("input");
+  [...document.querySelectorAll("label")].find((l) => l.textContent?.startsWith(label))?.querySelector("input");
 
-const BASE = "/forms/edit/f1?view=results&version=2";
+const BASE = "/forms/edit/f1?tab=summary&version=2";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -116,9 +117,9 @@ describe("ResultsFilterBar", () => {
 
   it("lists the filterable questions prefixed with their number, with no badge and the count line", async () => {
     await mount(BASE, { count: "49 responses" });
-    expect(container!.querySelector("button[aria-haspopup='menu']")!.textContent).toBe("Filter");
+    expect(container!.querySelector("button[aria-haspopup='dialog']")!.textContent).toBe("Filter");
     await openMenu();
-    const items = [...document.querySelectorAll("[role='menuitem']")].map((i) => i.textContent);
+    const items = [...document.querySelectorAll("[data-column]")].map((i) => i.textContent);
     expect(items).toEqual(["Q1Role", "Q2Bio", "Q3Age", "Q4Start date"]);
     expect(container!.textContent).toContain("49 responses");
   });
@@ -132,14 +133,52 @@ describe("ResultsFilterBar", () => {
     expect(params().get("page")).toBeNull();
     expect(params().get("version")).toBe("2");
     expect(container!.querySelector("button[aria-label='Role: Developer, Designer. Edit']")).not.toBeNull();
-    expect(container!.querySelector("button[aria-haspopup='menu']")!.textContent).toContain("2");
+    expect(container!.querySelector("button[aria-haspopup='dialog']")!.textContent).toContain("2");
+  });
+
+  describe("while an earlier change is still loading", () => {
+    let release: () => void;
+    const slowly = async (label: string) => {
+      let first = true;
+      await mount(BASE, { loader: () => (first ? ((first = false), Promise.resolve(null)) : new Promise((r) => (release = () => r(null)))) });
+      await openQuestion(label);
+    };
+    const finish = () => act(async () => release());
+
+    it("keeps both values ticked one after the other", async () => {
+      await slowly("Role");
+      await click(byText("[role='option']", "Developer"));
+      await click(byText("[role='option']", "Designer"));
+      await finish();
+      expect(answers()).toEqual(["role:is:dev", "role:is:des"]);
+    });
+
+    it("keeps Min when Max follows", async () => {
+      await slowly("Age");
+      await type(field("Min"), "3");
+      await act(async () => void vi.advanceTimersByTime(400));
+      await type(field("Max"), "9");
+      await act(async () => void vi.advanceTimersByTime(400));
+      await finish();
+      expect(answers()).toEqual(["age:min:3", "age:max:9"]);
+    });
+  });
+
+  it("keeps Min when Max is typed before Min has landed", async () => {
+    await mount(BASE);
+    await openQuestion("Age");
+    await type(field("Min"), "3");
+    await act(async () => void vi.advanceTimersByTime(200));
+    await type(field("Max"), "9");
+    await act(async () => void vi.advanceTimersByTime(400));
+    expect(answers()).toEqual(["age:min:3", "age:max:9"]);
   });
 
   it("goes back from a question to the list", async () => {
     await mount(BASE);
     await openQuestion("Role");
     await click(byText("button", "Filters /"));
-    expect(document.querySelector("[role='menu']")).not.toBeNull();
+    expect(document.querySelector("[data-column]")).not.toBeNull();
   });
 
   it("writes a contains filter after a pause", async () => {
@@ -205,9 +244,9 @@ describe("ResultsFilterBar", () => {
     expect(answers()).toEqual(["bio:answered"]);
   });
 
-  it("clears every answer filter and the slot with Clear all but keeps the other params", async () => {
+  it("clears every answer filter and the slot with Clear but keeps the other params", async () => {
     await mount(BASE + "&a=role:is:dev&a=bio:answered&slot=Mon&q=ada&page=2", { slotOptions: ["Mon"] });
-    await click(byText("button", "Clear all"));
+    await click(byText("button", "Clear"));
     expect(answers()).toEqual([]);
     expect(params().get("slot")).toBeNull();
     expect(params().get("q")).toBe("ada");

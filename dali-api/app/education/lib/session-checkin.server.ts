@@ -1,18 +1,15 @@
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
-import { isManualCheckInOpen } from "~/lib/check-in-window";
+import { withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { emitSessionUpdated } from "~/lib/offering-events.server";
+import { CHECK_IN_GRACE_MS, isManualCheckInOpen } from "~/lib/check-in-window";
 import { isOfferingManager } from "./access.server";
 import { saveAttendance } from "./attendance.server";
 
-const DEFAULT_SESSION_MS = 3 * 60 * 60 * 1000;
-
-type SessionWindow = { datetime: Date; endsAt: Date | null; checkInOpenAt: Date | null };
+type SessionWindow = { endsAt: Date; checkInOpenAt: Date | null };
 
 export function isSessionCheckInOpen(s: SessionWindow, now: Date = new Date()): boolean {
-  return isManualCheckInOpen(
-    { checkInOpenAt: s.checkInOpenAt, endsAt: s.endsAt ?? new Date(s.datetime.getTime() + DEFAULT_SESSION_MS) },
-    now,
-  );
+  return isManualCheckInOpen({ checkInOpenAt: s.checkInOpenAt, endsAt: s.endsAt }, now);
 }
 
 export async function setSessionCheckInOpen(args: {
@@ -20,20 +17,33 @@ export async function setSessionCheckInOpen(args: {
   sessionId: string;
   open: boolean;
   actorId: string;
-}): Promise<{ ok: true } | { error: string; status: number }> {
+  request?: Request;
+}, tx?: EventTx): Promise<{ ok: true } | { error: string; status: number }> {
   if (!(await isOfferingManager(args.actorId, args.offeringId))) {
     return { error: "Forbidden", status: 403 };
   }
   const session = await prisma.educationSession.findUnique({
     where: { id: args.sessionId },
-    select: { offeringId: true },
+    select: { offeringId: true, endsAt: true },
   });
   if (!session || session.offeringId !== args.offeringId) {
     return { error: "Session not found", status: 404 };
   }
-  await prisma.educationSession.update({
-    where: { id: args.sessionId },
-    data: { checkInOpenAt: args.open ? new Date() : null },
+  if (args.open && Date.now() > session.endsAt.getTime() + CHECK_IN_GRACE_MS) {
+    return { error: "This session has ended.", status: 400 };
+  }
+  await withEventsTx(tx, async (db) => {
+    await db.educationSession.update({
+      where: { id: args.sessionId },
+      data: { checkInOpenAt: args.open ? new Date() : null },
+    });
+    await emitSessionUpdated(db, {
+      sessionId: args.sessionId,
+      offeringId: args.offeringId,
+      fields: ["checkInOpenAt"],
+      actorId: args.actorId,
+      request: args.request,
+    });
   });
   await logAuditEvent({
     action: args.open ? "education.session.checkin.open" : "education.session.checkin.close",
@@ -56,6 +66,7 @@ export type SelfCheckInResult =
 export async function selfCheckInToSession(args: {
   sessionId: string;
   userId: string;
+  request?: Request;
 }): Promise<SelfCheckInResult> {
   const session = await prisma.educationSession.findUnique({
     where: { id: args.sessionId },
@@ -93,6 +104,7 @@ export async function selfCheckInToSession(args: {
     marks: [{ applicationId: application.id, status: "Present" }],
     // The student is the actor for their own check-in.
     actorId: args.userId,
+    request: args.request,
   });
   if ("error" in result) return result;
   return { ok: true, alreadyPresent: false };

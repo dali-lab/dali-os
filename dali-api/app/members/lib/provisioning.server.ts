@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { SYSTEM, emit, withEvents } from "~/lib/events/emit.server";
 import { ensureTeam, addTeamMember, isNo2fa } from "~/lib/github";
 import { inviteToWorkspace } from "~/slack/lib/slack-client";
 import { provisionWorkspaceAccount, type WorkspaceResult } from "~/lib/google-workspace";
@@ -97,9 +98,14 @@ export async function provisionNewMember(args: {
       // Persist the new DALI email onto the User so login + future flows use it.
       if (!user.daliEmail || user.daliEmail !== w.email) {
         try {
-          await prisma.user.update({
-            where: { id: args.userId },
-            data: { daliEmail: w.email },
+          await withEvents(async (db) => {
+            await db.user.update({ where: { id: args.userId }, data: { daliEmail: w.email } });
+            await emit(db, {
+              type: "member.provisioned",
+              entityId: args.userId,
+              actor: SYSTEM,
+              data: { field: "daliEmail" },
+            });
           });
         } catch {
           // A unique-collision here shouldn't fail provisioning; leave as-is.

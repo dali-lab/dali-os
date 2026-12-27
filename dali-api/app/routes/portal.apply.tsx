@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { useState, useRef, useEffect } from "react";
 import { useLoaderData, useFetcher } from "react-router";
 import type { Route } from "./+types/portal.apply";
@@ -5,19 +6,27 @@ import { loadPortalApply } from "~/hiring/lib/portal-apply.server";
 import { runPortalApplyAction } from "~/hiring/lib/portal-apply-actions.server";
 import { ApplyReviewModal } from "~/components/portal/apply/ApplyReviewModal";
 import { UrlWarningModal } from "~/components/portal/apply/UrlWarningModal";
-import { ChallengeSwitchModal } from "~/components/portal/apply/ChallengeSwitchModal";
 import { WaitlistedModal } from "~/components/portal/apply/WaitlistedModal";
 import { DomainQuestionsCard } from "~/components/portal/apply/DomainQuestionsCard";
 import { useApplyUrlChecks } from "~/components/portal/apply/use-apply-url-checks";
 import { CycleChooser } from "~/components/portal/apply/CycleChooser";
+import { PageTitle } from "~/components/PageTitle";
+import { ReopenApplication } from "~/components/portal/apply/ReopenApplication";
+import { useApplyAutosave } from "~/components/portal/apply/use-apply-autosave";
+import { domainRemoval } from "~/components/portal/apply/domain-removal";
+import { SubmitCheckCard } from "~/components/portal/apply/SubmitCheckCard";
+import { applyPages, generalPartsWithBreaks, pageOfPart, pageOfQuestion, type ApplyPart, type ApplySegment } from "~/hiring/lib/apply-pages";
+import { checkApplication, submitPlan, START_TERM_KEY, type ApplyIssue } from "~/hiring/lib/apply-check";
+import { FormPageHeading, FormPagerNav, useFormPager } from "~/forms/components/FormPager";
+import { PageBarPortal } from "~/components/shell/page-bar-slot";
+import { SaveStatus } from "~/components/ui/SaveStatus";
+import { Notice } from "~/components/ui/Notice";
 import { SectionNavMobile, SectionNavDesktop, BackToTopButton } from "~/components/portal/apply/SectionNav";
-import { getDomainColor, formatShortDate, computeRequiredProgress, buildSections, visibleGeneralParts, type DomainShape, type ContinuedProgress } from "~/hiring/lib/apply-sections";
+import { getDomainColor, getPickedQuestions, formatShortDate, buildSections, domainLock, domainLockNote, type DomainLock, type DomainShape, type ContinuedProgress } from "~/hiring/lib/apply-sections";
 import type { WaitlistedApplicationOption } from "~/hiring/lib/continued-interest.server";
-import { formatDeadline } from "~/hiring/components/ApplicationTracker";
-import { APPLICATION_TZ } from "~/lib/timezone";
+import { formatDeadline } from "~/lib/display";
 import { Tooltip } from "~/components/ui/floating";
 import type { SubmissionCheckResult } from "~/lib/submission-check";
-import type { WordCountViolation } from "~/lib/word-count";
 import { countRequired, visibleQuestions } from "~/forms/lib/form-logic";
 import { termCodeLabel } from "~/lib/display";
 import type { Question } from "~/types";
@@ -28,8 +37,18 @@ import { isEmptyBlocks } from "~/lib/blocks";
 import { FormField } from "~/forms/components/FormField";
 import { useToast } from "~/components/ui/toast";
 import { useDialog } from "~/components/ui/dialog";
-import { buttonClasses } from "~/components/ui/Button";
-import { Pill } from "~/components/ui/Pill";
+import { Button } from "~/components/ui/Button";
+import { ToggleChip } from "~/components/ui/ToggleChip";
+import { Pill, StatusTag } from "~/components/ui/Pill";
+import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => {
+    const { cycleName } = data as { cycleName?: string | null };
+    return [LISTS.portalApplications, { label: cycleName ?? "Apply" }];
+  },
+};
 
 export const meta: Route.MetaFunction = () => [{ title: "Apply · DALI OS" }];
 
@@ -43,7 +62,10 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function PortalApply() {
   const loaderData = useLoaderData<typeof loader>();
-  if (loaderData.kind === "choose") return <CycleChooser cycles={loaderData.choose} />;
+  if (loaderData.kind === "choose") return <CycleChooser cycles={loaderData.choose} requested={loaderData.requested} />;
+  if (loaderData.isWithdrawn && loaderData.draft) {
+    return <ReopenApplication cycleName={loaderData.cycleName} applicationId={loaderData.draft.id} />;
+  }
   return <ApplyForm key={loaderData.formKey} loaderData={loaderData} />;
 }
 
@@ -51,21 +73,13 @@ type ApplyLoaderData = Extract<ReturnType<typeof useLoaderData<typeof loader>>, 
 
 function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
   const toast = useToast();
-  const { cycleId, cycleName, applicationFormVersionId, formQuestions, generalDescription, domains, isAlreadySubmitted, hasChallenges } = loaderData;
-  // Empty unless the cycle offers a real choice (two or more) and the flag is on.
+  const { cycleId, cycleName, formQuestions, generalDescription, domains, isAlreadySubmitted, hasChallenges } = loaderData;
   const startTermOptions: { id: string; code: string }[] = loaderData.startTermOptions ?? [];
-  // Continued interest: the cycle's form, the applicant's waitlisted
-  // applications it can be attached to, and which domains already reuse one.
   const continuedInterest: { description: any; questions: Question[] } | null =
     loaderData.continuedInterest;
   const waitlistedApplications: WaitlistedApplicationOption[] = loaderData.waitlistedApplications;
   const continuedFrom: Record<string, string> = loaderData.continuedFrom;
-  const generalLocked = Object.keys(continuedFrom).length > 0;
-  // A selected domain has closed: the shared general answers are frozen (under
-  // review) and that domain's own answers can no longer be edited either.
   const generalFrozen: boolean = !!loaderData.generalFrozen;
-  const closedSelectedDomainIds: string[] = loaderData.closedSelectedDomainIds ?? [];
-  const closedDomainIds = new Set((domains as DomainShape[]).filter(d => d.closed).map(d => d.id));
   const deadline: string | null = loaderData.deadline ?? null;
   const cycleCloseDate: string | null = loaderData.closeDate ?? null;
   const [continuedAnswers, setContinuedAnswers] = useState<Record<string, Record<string, string>>>(
@@ -78,6 +92,13 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
   const [selectedDomainIds, setSelectedDomainIds] = useState<string[]>(
     loaderData.draft?.selectedDomainIds ?? [],
   );
+  const lockedDomains: Record<string, DomainLock> = {};
+  for (const d of domains as DomainShape[]) {
+    const row = (draft?.domainApplications ?? []).find((da: any) => da.domainId === d.id);
+    const lock = domainLock(d, row, { selected: selectedDomainIds.includes(d.id), reopened: !!loaderData.isReopened });
+    if (lock) lockedDomains[d.id] = lock;
+  }
+  const lockedDomainIds = new Set(Object.keys(lockedDomains));
   const [answers, setAnswers] = useState<Record<string, string>>(
     (loaderData.draft?.answers as Record<string, string>) ?? {},
   );
@@ -90,10 +111,6 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
       return initial;
     },
   );
-  // Which challenge version the applicant has picked for each domain.
-  // Populated from the draft for existing DomainApplications; for newly toggled
-  // domains, defaults to the first linked CV (or stays unset for >1-CV domains
-  // until the applicant picks).
   const [pickedChallengeByDomain, setPickedChallengeByDomain] = useState<Record<string, string>>(
     () => {
       const initial: Record<string, string> = {};
@@ -103,16 +120,10 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
       return initial;
     },
   );
-  const [pendingChallengeChange, setPendingChallengeChange] = useState<{
-    domainId: string;
-    fromCvId: string;
-    toCvId: string;
-  } | null>(null);
   const [startTermId, setStartTermId] = useState<string | null>(
     loaderData.draft?.startTermId ?? null,
   );
-  const [saving, setSaving] = useState(false);
-  const [hasSavedOnce, setHasSavedOnce] = useState(() => {
+  const [hasSavedOnce] = useState(() => {
     const initialAnswers = (loaderData.draft?.answers as Record<string, string> | undefined) ?? {};
     if (Object.values(initialAnswers).some(v => typeof v === "string" && v.trim() !== "")) return true;
     for (const da of loaderData.draft?.domainApplications ?? []) {
@@ -126,19 +137,27 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
   const [acceptedUrlWarnings, setAcceptedUrlWarnings] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [urlWarnings, setUrlWarnings] = useState<Record<string, string>>({});
-  const [wordCountErrors, setWordCountErrors] = useState<Record<string, WordCountViolation>>({});
   const [showWarningModal, setShowWarningModal] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const warningBannerRef = useRef<HTMLDivElement | null>(null);
   const createFetcher = useFetcher();
   const submitFetcher = useFetcher();
+  const selectionBeforeUpdate = useRef<{ ids: string[]; picks: Record<string, string> } | null>(null);
 
-  // Auto-save debounce
-  function scheduleSave() {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => doSave(), 1500);
-  }
+  const autosave = useApplyAutosave({
+    url: "/portal/apply",
+    initiallySaved: hasSavedOnce,
+    buildBody: () =>
+      draft
+        ? new URLSearchParams({
+            intent: "save-draft",
+            applicationId: draft.id,
+            answers: JSON.stringify(answers),
+            domainAnswers: JSON.stringify(buildDomainAnswersPayload()),
+            ...(startTermOptions.length > 0 && { startTermId: startTermId ?? "" }),
+          })
+        : null,
+  });
+  const scheduleSave = autosave.schedule;
 
   function setAnswer(key: string, value: string) {
     setAnswers(prev => ({ ...prev, [key]: value }));
@@ -173,11 +192,8 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
       }));
   }
 
-  // Reusing overwrites the draft server-side and the loader then remounts this
-  // form, so pending edits to the other domains are flushed first.
   async function reuseWaitlisted(option: WaitlistedApplicationOption) {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    await doSave();
+    await autosave.saveNow();
     reuseFetcher.submit(
       {
         intent: "use-waitlisted",
@@ -194,13 +210,12 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
         title: `Start a new ${domainName} application?`,
         description:
           "Your waitlisted application stays on file, but your continued interest answers are cleared and you answer this cycle's questions instead.",
-        confirmLabel: "Start new",
+        confirmLabel: "Start",
         tone: "destructive",
       }))
     )
       return;
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    await doSave();
+    await autosave.saveNow();
     reuseFetcher.submit(
       { intent: "stop-using-waitlisted", applicationId: draft?.id ?? "", domainId },
       { method: "post" },
@@ -213,35 +228,6 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     }
   }, [reuseFetcher.state, reuseFetcher.data]);
 
-  // `overrides` carries a value that must reach the server as posted rather
-  // than as this closure saw it. The debounced path re-reads state on the next
-  // keystroke, but a discrete one-click control (the start term) has no next
-  // keystroke to correct a stale capture, so it saves immediately and explicitly.
-  async function doSave(overrides?: { startTermId?: string }) {
-    if (!draft) return;
-    setSaving(true);
-    try {
-      const daPayload = buildDomainAnswersPayload();
-
-      await fetch(`/portal/apply`, {
-        method: "POST",
-        credentials: "include",
-        body: new URLSearchParams({
-          intent: "save-draft",
-          applicationId: draft.id,
-          answers: JSON.stringify(answers),
-          domainAnswers: JSON.stringify(daPayload),
-          ...(startTermOptions.length > 0 && {
-            startTermId: overrides?.startTermId ?? startTermId ?? "",
-          }),
-        }),
-      });
-      setHasSavedOnce(true);
-    } finally {
-      setSaving(false);
-    }
-  }
-
   function buildSelectedDomainsPayload(
     ids: string[],
     picks: Record<string, string>,
@@ -249,27 +235,38 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     const payload: { domainId: string; challengeVersionId: string }[] = [];
     for (const id of ids) {
       const cvId = picks[id];
-      // A cycle without challenges sends bare domains.
       if (cvId || !hasChallenges) payload.push({ domainId: id, challengeVersionId: cvId ?? "" });
     }
     return payload;
   }
 
-  function toggleDomain(domainId: string) {
-    // A closed domain can't be added or removed by the applicant — the pill
-    // is rendered disabled, but guard here too since the server also enforces
-    // this and a stale client state shouldn't even try.
-    if (closedDomainIds.has(domainId)) return;
+  function isSubmittedDomain(domainId: string): boolean {
+    return (draft?.domainApplications ?? []).some((da: any) => da.domainId === domainId && !!da.submittedAt);
+  }
+
+  async function toggleDomain(domainId: string) {
+    if (lockedDomainIds.has(domainId)) return;
     const isAdding = !selectedDomainIds.includes(domainId);
     const newIds = isAdding
       ? [...selectedDomainIds, domainId]
       : selectedDomainIds.filter(id => id !== domainId);
+    const removal = isAdding
+      ? "allowed"
+      : domainRemoval({ hasDraft: !!draft, remainingCount: newIds.length, submitted: isSubmittedDomain(domainId) });
+    if (removal === "blocked") return;
+    if (removal === "confirm") {
+      const name = (domains as DomainShape[]).find(d => d.id === domainId)?.name ?? "this domain";
+      const ok = await dialog.confirm({
+        title: `Remove ${name} from your application?`,
+        description: `Your ${name} application is under review. Removing it takes it out of review right away.`,
+        confirmLabel: "Remove",
+        tone: "destructive",
+      });
+      if (!ok) return;
+    }
 
     let nextPicks = pickedChallengeByDomain;
     if (isAdding && !pickedChallengeByDomain[domainId]) {
-      // Default to the first linked challenge so single-challenge domains don't
-      // require an extra click. Multi-challenge domains: applicant can switch
-      // via the radio picker rendered in the domain section.
       const domain = (domains as DomainShape[]).find((d: DomainShape) => d.id === domainId);
       const defaultCvId = domain?.challenges[0]?.challengeVersionId;
       if (defaultCvId) {
@@ -281,6 +278,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     setSelectedDomainIds(newIds);
 
     if (draft) {
+      selectionBeforeUpdate.current = { ids: selectedDomainIds, picks: pickedChallengeByDomain };
       const form = new FormData();
       form.set("intent", "update-domains");
       form.set("applicationId", draft.id);
@@ -290,14 +288,21 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     }
   }
 
-  function handleChallengePick(domainId: string, newCvId: string) {
+  async function handleChallengePick(domainId: string, newCvId: string) {
     const currentCvId = pickedChallengeByDomain[domainId];
     if (currentCvId === newCvId) return;
     const hasAnswers = Object.values(domainAnswers[domainId] ?? {}).some(
       v => typeof v === "string" && v.trim() !== "",
     );
     if (currentCvId && hasAnswers) {
-      setPendingChallengeChange({ domainId, fromCvId: currentCvId, toCvId: newCvId });
+      const ok = await dialog.confirm({
+        title: "Switch challenge?",
+        description:
+          "Switching to a different challenge clears the answers you've written for this domain, since each challenge has its own questions. This can't be undone.",
+        confirmLabel: "Switch",
+        tone: "destructive",
+      });
+      if (ok) applyChallengePick(domainId, newCvId);
       return;
     }
     applyChallengePick(domainId, newCvId);
@@ -306,9 +311,9 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
   function applyChallengePick(domainId: string, newCvId: string) {
     const nextPicks = { ...pickedChallengeByDomain, [domainId]: newCvId };
     setPickedChallengeByDomain(nextPicks);
-    // Clear local answers — the backend will too, since the question set changed.
     setDomainAnswers(prev => ({ ...prev, [domainId]: {} }));
     if (draft) {
+      selectionBeforeUpdate.current = { ids: selectedDomainIds, picks: pickedChallengeByDomain };
       const form = new FormData();
       form.set("intent", "update-domains");
       form.set("applicationId", draft.id);
@@ -323,19 +328,18 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
 
   function handleCreateDraft() {
     if (selectedDomainIds.length === 0) {
-      setError("Please select at least one domain.");
+      setError("Select at least one domain.");
       return;
     }
     const missing = hasChallenges && selectedDomainIds.find(id => !pickedChallengeByDomain[id]);
     if (missing) {
-      setError("Please pick a challenge for every selected domain.");
+      setError("Pick a challenge for every selected domain.");
       return;
     }
 
     const form = new FormData();
     form.set("intent", "create-draft");
     form.set("cycleId", cycleId);
-    form.set("applicationFormVersionId", applicationFormVersionId ?? "");
     form.set(
       "selectedDomains",
       JSON.stringify(buildSelectedDomainsPayload(selectedDomainIds, pickedChallengeByDomain)),
@@ -343,12 +347,22 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     createFetcher.submit(form, { method: "post" });
   }
 
-  // When create-draft or update-domains returns, update the draft state
   useEffect(() => {
-    if (createFetcher.data?.draft) {
+    if (createFetcher.state !== "idle" || !createFetcher.data) return;
+    if (createFetcher.data.error) {
+      toast.error(createFetcher.data.error);
+      const before = selectionBeforeUpdate.current;
+      if (before) {
+        setSelectedDomainIds(before.ids);
+        setPickedChallengeByDomain(before.picks);
+      }
+      selectionBeforeUpdate.current = null;
+      return;
+    }
+    selectionBeforeUpdate.current = null;
+    if (createFetcher.data.draft) {
       const newDraft = createFetcher.data.draft;
       setDraft(newDraft);
-      // Restore domain answers from any existing DomainApplications (for re-added domains)
       setDomainAnswers(prev => {
         const updated = { ...prev };
         for (const da of newDraft.domainApplications ?? []) {
@@ -358,7 +372,6 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
         }
         return updated;
       });
-      // Sync picked CV from server (authoritative — handles backend CV switches)
       setPickedChallengeByDomain(prev => {
         const updated = { ...prev };
         for (const da of newDraft.domainApplications ?? []) {
@@ -369,7 +382,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
         return updated;
       });
     }
-  }, [createFetcher.data]);
+  }, [createFetcher.state, createFetcher.data]);
 
   const continuedProgress: ContinuedProgress = Object.fromEntries(
     Object.keys(continuedFrom).map(domainId => {
@@ -381,44 +394,41 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     }),
   );
 
-  // Validation gate: runs before opening the review modal. Returns null on
-  // success, or an error string to surface to the user.
-  function validateForReview(): string | null {
-    if (!draft) return null;
-    if (selectedDomainIds.length === 0) {
-      return "Please select at least one domain.";
-    }
-    const missingPick = hasChallenges && selectedDomainIds.find(id => !pickedChallengeByDomain[id]);
-    if (missingPick) {
-      return "Please pick a challenge for every selected domain.";
-    }
-    if (startTermOptions.length > 0 && !startTermId) {
-      return "Please choose the term you'd start in.";
-    }
-    const { totalRequired, totalAnswered } = computeRequiredProgress(
-      formQuestions as Question[],
-      domains as DomainShape[],
-      selectedDomainIds,
-      pickedChallengeByDomain,
-      answers,
-      domainAnswers,
-      continuedProgress,
-      closedDomainIds,
-      generalFrozen,
-    );
-    const totalMissing = totalRequired - totalAnswered;
-    if (totalMissing > 0) {
-      return `Please answer all required questions (${totalMissing} of ${totalRequired} unanswered).`;
-    }
-    return null;
-  }
+  const openDomainIds = selectedDomainIds.filter(id => !lockedDomainIds.has(id));
+  const check = checkApplication({
+    formQuestions: formQuestions as Question[],
+    answers,
+    generalFrozen,
+    startTermMissing: startTermOptions.length > 0 && !startTermId,
+    openDomainIds,
+    domains: domains as DomainShape[],
+    hasChallenges,
+    pickedChallengeByDomain,
+    domainAnswers,
+    continuedFrom,
+    continuedQuestions: continuedInterest?.questions ?? [],
+    continuedAnswers,
+  });
+  const { wordCountErrors } = check;
+  const plan = submitPlan(
+    check,
+    openDomainIds.map(id => ({
+      id,
+      name: (domains as DomainShape[]).find(d => d.id === id)?.name ?? "",
+      submitted: isAlreadySubmitted && isSubmittedDomain(id),
+    })),
+    selectedDomainIds
+      .filter(id => lockedDomains[id] === "returning")
+      .map(id => (domains as DomainShape[]).find(d => d.id === id)?.name ?? ""),
+  );
+  const issues = [...check.shared, ...openDomainIds.flatMap(id => check.byDomain[id] ?? [])];
 
   const { urlChecks, checkUrlField, collectUrlQuestions, runUrlChecksForReview } = useApplyUrlChecks({
     formQuestions: formQuestions as Question[],
     answers,
-    generalLocked,
+    generalLocked: generalFrozen,
     domains: domains as DomainShape[],
-    selectedDomainIds,
+    selectedDomainIds: plan.sendIds,
     continuedFrom,
     continuedInterest,
     continuedAnswers,
@@ -426,24 +436,16 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     pickedChallengeByDomain,
   });
 
-  async function openReviewIfValid() {
-    setError(null);
+  async function openReview() {
     setUrlWarnings({});
-    setWordCountErrors({});
     setAcceptedUrlWarnings(false);
-    if (!draft) return;
-    const validationError = validateForReview();
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
+    if (!draft || plan.blocked) return;
     setCheckingUrls(true);
     try {
       const warnings = await runUrlChecksForReview();
       if (Object.keys(warnings).length > 0) {
         setUrlWarnings(warnings);
         setShowWarningModal(true);
-        setTimeout(() => warningBannerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
         return;
       }
       setShowReviewModal(true);
@@ -453,9 +455,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
   }
 
   function doSubmit(force = false) {
-    setError(null);
     setUrlWarnings({});
-    setWordCountErrors({});
     if (!draft) return;
 
     const urlQuestions = collectUrlQuestions();
@@ -470,23 +470,20 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     form.set("answers", JSON.stringify(answers));
     form.set("domainAnswers", JSON.stringify(daPayload));
     form.set("selectedDomainIds", JSON.stringify(selectedDomainIds));
+    form.set("submitDomainIds", JSON.stringify(plan.sendIds));
     form.set("urlQuestions", JSON.stringify(force ? [] : urlQuestions));
     if (startTermOptions.length > 0) form.set("startTermId", startTermId ?? "");
 
     submitFetcher.submit(form, { method: "post" });
   }
 
-  function scrollToFirstWarning() {
-    const firstKey = Object.keys(urlWarnings)[0];
-    if (!firstKey) return;
-    const el = document.getElementById(`question-${firstKey}`);
-    if (el) {
-      // Small delay to let the modal close before scrolling
-      setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
-    }
+  function goToFirstWarning() {
+    const key = Object.keys(urlWarnings)[0];
+    if (!key) return;
+    const part = parts.find(({ questions }) => questions.some(q => q.key === key));
+    goTo(pageOfQuestion(pages, part?.id ?? "", key), `question-${key}`);
   }
 
-  // Handle submit response (urlWarnings, wordCountErrors, error) — redirects are handled automatically by React Router
   useEffect(() => {
     if (submitFetcher.state === "idle" && submitFetcher.data) {
       setSubmitting(false);
@@ -495,8 +492,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
         return;
       }
       if (submitFetcher.data.wordCountErrors) {
-        setWordCountErrors(submitFetcher.data.wordCountErrors);
-        setTimeout(() => warningBannerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
+        toast.error("Some answers are over their word limit. Shorten them, then submit again.");
         return;
       }
       if (submitFetcher.data.urlWarnings) {
@@ -506,14 +502,12 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
         }
         setUrlWarnings(warnings);
         setShowWarningModal(true);
-        setTimeout(() => warningBannerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
       }
     } else if (submitFetcher.state === "idle") {
       setSubmitting(false);
     }
   }, [submitFetcher.state, submitFetcher.data]);
 
-  // Derive sections + progress from current answers
   const sections = buildSections(
     formQuestions as Question[],
     domains as DomainShape[],
@@ -522,20 +516,59 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     answers,
     domainAnswers,
     continuedProgress,
-    closedDomainIds,
+    lockedDomainIds,
     generalFrozen,
   );
-  const { totalRequired, totalAnswered } = computeRequiredProgress(
-    formQuestions as Question[],
-    domains as DomainShape[],
-    selectedDomainIds,
-    pickedChallengeByDomain,
-    answers,
-    domainAnswers,
-    continuedProgress,
-    closedDomainIds,
-    generalFrozen,
+  const generalParts = generalPartsWithBreaks(formQuestions as Question[], answers);
+  const withoutBreaks = (questions: Question[]) => questions.filter(q => q.type !== "pageBreak");
+  const generalPart = (id: string, questions: Question[]): ApplyPart[] =>
+    withoutBreaks(questions).length === 0 ? [] : [{ id, questions: generalFrozen ? withoutBreaks(questions) : questions }];
+  const parts: ApplyPart[] = [
+    ...generalPart("general-before", generalParts.before),
+    ...selectedDomainIds.flatMap((domainId): ApplyPart[] => {
+      const domain = (domains as DomainShape[]).find(d => d.id === domainId);
+      if (!domain || (!hasChallenges && !continuedFrom[domainId])) return [];
+      const questions = continuedFrom[domainId]
+        ? visibleQuestions(continuedInterest?.questions ?? [], continuedAnswers[domainId] ?? {})
+        : visibleQuestions(getPickedQuestions(domain, pickedChallengeByDomain[domainId]), domainAnswers[domainId] ?? {});
+      return [{ id: `domain-${domainId}`, questions: lockedDomainIds.has(domainId) ? withoutBreaks(questions) : questions }];
+    }),
+    ...generalPart("general-after", generalParts.after),
+  ];
+  const pages = applyPages(parts);
+  const pager = useFormPager(
+    pages.map(page => ({ questions: page.segments.flatMap(segment => segment.questions) })),
   );
+  const page = pages[pager.index];
+
+  const [target, setTarget] = useState<{ anchor: string; focus: boolean } | null>(null);
+  function goTo(pageIndex: number, anchor: string, focus = true) {
+    pager.goTo(pageIndex);
+    setTarget({ anchor, focus });
+  }
+  function goToIssue(issue: ApplyIssue) {
+    goTo(issue.key === START_TERM_KEY ? 0 : pageOfQuestion(pages, issue.partId, issue.key), `question-${issue.key}`);
+  }
+  useEffect(() => {
+    if (!target) return;
+    const el = document.getElementById(target.anchor);
+    setTarget(null);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (target.focus) {
+      el.querySelector<HTMLElement>("input, textarea, button, [contenteditable='true']")?.focus({ preventScroll: true });
+    }
+  }, [target, pager.index]);
+  function jumpToSection(id: string) {
+    goTo(Math.max(0, pageOfPart(pages, id)), `section-${id}`, false);
+  }
+  const shownPage = useRef(pager.index);
+  useEffect(() => {
+    if (shownPage.current === pager.index) return;
+    shownPage.current = pager.index;
+    if (!target) document.getElementById("apply-top")?.scrollIntoView({ block: "start" });
+  }, [pager.index, target]);
+
   const [activeSection, setActiveSection] = useState<string | null>(null);
   const sectionIdsKey = sections.map(s => s.id).join(",");
 
@@ -548,37 +581,28 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
         const top = visible.reduce((a, b) =>
           a.boundingClientRect.top < b.boundingClientRect.top ? a : b,
         );
-        const id = top.target.id.replace(/^section-/, "");
-        setActiveSection(id);
+        setActiveSection(top.target.getAttribute("data-apply-part"));
       },
       { rootMargin: "-120px 0px -55% 0px", threshold: 0 },
     );
-    for (const s of sections) {
-      const el = document.getElementById(`section-${s.id}`);
-      if (el) observer.observe(el);
-    }
+    document.querySelectorAll("[data-apply-part]").forEach(el => observer.observe(el));
     return () => observer.disconnect();
-  }, [draft, sectionIdsKey]);
+  }, [draft, sectionIdsKey, pager.index]);
 
-  // Names of selected domains still open but never themselves submitted —
-  // drives the header pill and the "Submit changes" button copy below.
   const notSubmittedDomainNames: string[] = (draft?.domainApplications ?? [])
-    .filter((da: any) => selectedDomainIds.includes(da.domainId) && !closedDomainIds.has(da.domainId) && !da.submittedAt)
+    .filter((da: any) => selectedDomainIds.includes(da.domainId) && !lockedDomainIds.has(da.domainId) && !da.submittedAt)
     .map((da: any) => (domains as DomainShape[]).find(d => d.id === da.domainId)?.name)
     .filter((name: string | undefined): name is string => !!name);
 
-  // The applicant's deadline, under the page title. A per-domain breakdown
-  // only shows up when the selected domains don't all share one close date.
   function renderDeadlineLine() {
     if (!deadline) return null;
     const selected = (domains as DomainShape[]).filter(d => selectedDomainIds.includes(d.id));
     const distinctCloseDates = new Set(selected.map(d => d.closeDate).filter(Boolean));
     const showPerDomain = selected.length > 0 && distinctCloseDates.size > 1;
     return (
-      <div className="text-sm text-muted-foreground mb-6">
+      <div className="mt-1 text-sm text-muted-foreground">
         <p>
-          Your deadline:{" "}
-          <span className="font-medium text-foreground">{formatDeadline(deadline, APPLICATION_TZ)}</span>
+          Closes <span className="font-semibold text-foreground">{formatDeadline(deadline)}</span>. Your answers save as you type.
         </p>
         {showPerDomain && (
           <ul className="mt-1 space-y-0.5">
@@ -586,7 +610,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
               .filter(d => d.closeDate)
               .map(d => (
                 <li key={d.id}>
-                  {d.name} {d.closed ? "closed" : "closes"} {formatDeadline(d.closeDate!, APPLICATION_TZ)}
+                  {d.name} {d.closed ? "closed" : "closes"} {formatDeadline(d.closeDate!)}
                 </li>
               ))}
           </ul>
@@ -595,113 +619,133 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     );
   }
 
-  // Render domain pill selector (shared between both states)
+  function renderGeneralField(q: Question) {
+    return (
+      <FormField
+        key={q.key}
+        id={`question-${q.key}`}
+        question={q}
+        labelClassName="font-semibold"
+        value={answers[q.key] ?? ""}
+        onChange={v => setAnswer(q.key, v)}
+        urlCheckState={urlChecks[q.key]}
+        onUrlBlur={() => checkUrlField(q.key, answers[q.key] ?? "", q.type as "github_url" | "figma_url" | "drive_url")}
+        belowField={
+          <>
+            {urlWarnings[q.key] && (
+              <p className="text-xs text-os-amber mt-1">{urlWarnings[q.key]}</p>
+            )}
+            {wordCountErrors[q.key] && (
+              <p className="text-xs text-destructive mt-1">
+                Over the {wordCountErrors[q.key].maxWords}-word limit ({wordCountErrors[q.key].wordCount} words).
+              </p>
+            )}
+          </>
+        }
+      />
+    );
+  }
+
+  const lastSelectedLocked = !!draft && selectedDomainIds.length === 1;
+
   function renderDomainSelector() {
     return (
-      <div className="px-6 py-5 rounded-os-card bg-os-card">
-        <h3 className="font-heading text-base font-bold text-foreground mb-1">
+      <section aria-labelledby="apply-domains" className="rounded-os-card border border-border bg-card px-5 py-5">
+        <h2 id="apply-domains" className="text-base font-semibold text-foreground">
           Domains <span className="os-required-mark">*</span>
-        </h3>
-        <p className="text-xs text-muted-foreground mb-3">
-          Select the domains you'd like to apply for. You can change this anytime before submitting.
+        </h2>
+        <p className="mb-3 mt-1 text-sm text-muted-foreground">
+          {hasChallenges ? "Each one adds its own questions. You can change this until you submit." : "Pick the ones you want to join. You can change this until you submit."}
         </p>
         <div className="flex flex-wrap gap-2">
           {(domains as DomainShape[]).map((d, i) => {
             const isSelected = selectedDomainIds.includes(d.id);
             const color = getDomainColor(i);
-            const isClosed = !!d.closed;
             const closeLabel = d.closeDate ? formatShortDate(d.closeDate) : null;
             const showSecondaryDate = !!closeLabel && d.closeDate !== cycleCloseDate;
-            const pillClasses = `px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-              isSelected
-                ? `${color.bg} ${color.pillText} border-transparent`
-                : isClosed
-                  ? "bg-muted text-muted-foreground border-border cursor-not-allowed opacity-70"
-                  : "bg-card text-foreground border-border hover:border-os-accent"
-            }`;
-            const label = (
-              <span className="flex items-center gap-1.5">
-                {d.name}
-                {showSecondaryDate && (
-                  <span className={isSelected ? "text-xs opacity-80" : "text-xs text-muted-foreground"}>
-                    · closes {closeLabel}
-                  </span>
-                )}
-              </span>
-            );
-            if (isClosed) {
-              return (
-                <Tooltip
-                  key={d.id}
-                  content={`Closed ${closeLabel}.${isSelected ? " Under review." : ""}`}
-                >
-                  <button type="button" disabled className={pillClasses}>
-                    {label}
-                  </button>
-                </Tooltip>
-              );
-            }
+            const why = lockedDomains[d.id]
+              ? domainLockNote(d, lockedDomains[d.id])
+              : isSelected && lastSelectedLocked && "Add another domain before removing this one.";
             return (
-              <button key={d.id} type="button" onClick={() => toggleDomain(d.id)} className={pillClasses}>
-                {label}
-              </button>
+              <ToggleChip key={d.id} on={isSelected} disabledReason={why} onToggle={() => toggleDomain(d.id)}>
+                <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", color.bg)} />
+                {d.name}
+                {showSecondaryDate && <span className="text-xs">· closes {closeLabel}</span>}
+              </ToggleChip>
             );
           })}
         </div>
-      </div>
+      </section>
     );
   }
 
-  // The term the applicant would begin in, when the cycle offers more than one.
-  // A first-class field rather than a form question: the choices are per-cycle
-  // config, and the answers blob is the frozen record of what was submitted.
   function renderStartTermPicker() {
     if (startTermOptions.length === 0) return null;
     return (
-      <div className="px-6 py-5 rounded-os-card bg-os-card">
-        <h3 className="font-heading text-base font-bold text-foreground mb-1">
+      <section id={`question-${START_TERM_KEY}`} aria-labelledby="apply-start-term" className="scroll-mt-24 rounded-os-card border border-border bg-card px-5 py-5 max-md:scroll-mt-32">
+        <h2 id="apply-start-term" className="text-base font-semibold text-foreground">
           Start term <span className="os-required-mark">*</span>
-        </h3>
-        <p className="text-xs text-muted-foreground mb-3">
-          Which term would you begin in if you're hired? You can change this anytime before submitting.
-        </p>
+        </h2>
+        <p className="mb-3 mt-1 text-sm text-muted-foreground">The term you would begin if you are hired.</p>
         <div className="flex flex-wrap gap-2">
           {startTermOptions.map(t => {
             const isSelected = startTermId === t.id;
             return (
-              <button
+              <ToggleChip
                 key={t.id}
-                type="button"
-                onClick={() => {
+                on={isSelected}
+                onToggle={() => {
                   setStartTermId(t.id);
-                  void doSave({ startTermId: t.id });
+                  void autosave.saveNow(body => body.set("startTermId", t.id));
                 }}
-                aria-pressed={isSelected}
-                className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-                  isSelected
-                    ? "bg-os-accent text-os-bg border-transparent"
-                    : "bg-card text-foreground border-border hover:border-os-accent"
-                }`}
               >
                 {termCodeLabel(t.code)}
-              </button>
+              </ToggleChip>
             );
           })}
         </div>
-      </div>
+      </section>
+    );
+  }
+
+  function renderGeneralSegment(segment: ApplySegment) {
+    const after = segment.partId === "general-after";
+    return (
+      <section
+        key={`${segment.partId}-${segment.questions[0]?.key}`}
+        id={segment.first ? `section-${segment.partId}` : undefined}
+        data-apply-part={segment.partId}
+        className="scroll-mt-24 space-y-6 rounded-os-card border border-border bg-card px-5 py-5 max-md:scroll-mt-32"
+      >
+        <h2 className="text-base font-semibold text-foreground">{after ? "Anything else" : "General"}</h2>
+        <FormPageHeading page={segment} />
+        {!after && segment.first && !isEmptyBlocks(generalDescription) && (
+          <div className="text-foreground">
+            <DocEditor features="notes" density="compact" editable={false} initialContent={generalDescription} />
+          </div>
+        )}
+        {generalFrozen ? (
+          <>
+            {!after && (
+              <p className="text-sm text-muted-foreground">
+                These answers are being reviewed and can't be changed. You can still finish any domain that is open.
+              </p>
+            )}
+            <QuestionList questions={segment.questions} answers={answers} presigned={false} />
+          </>
+        ) : (
+          segment.questions.map(renderGeneralField)
+        )}
+      </section>
     );
   }
 
   const reusing = reuseFetcher.state !== "idle";
+  const creating = createFetcher.state !== "idle";
   const waitlistedButton = waitlistedApplications.length > 0 && (
-    <button
-      type="button"
-      onClick={() => setShowWaitlistedModal(true)}
-      disabled={reusing}
-      className={buttonClasses("secondary", "sm")}
-    >
+    <Button type="button" variant="secondary" onClick={() => setShowWaitlistedModal(true)} disabled={reusing}>
       Use waitlisted application
-    </button>
+    </Button>
   );
   const waitlistedModal = (
     <WaitlistedModal
@@ -714,32 +758,26 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     />
   );
 
-  // No draft yet — show domain selector + start button
   if (!draft) {
     return (
-      <div className="px-6 py-10">
-        <div className="flex items-center justify-between gap-3 mb-2">
-          <h2 className="font-heading text-4xl font-medium text-foreground">{cycleName} Application</h2>
+      <div className="max-w-reading px-4 py-10 sm:px-6">
+        <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <PageTitle>{`${cycleName} application`}</PageTitle>
+            {renderDeadlineLine()}
+          </div>
           {waitlistedButton}
         </div>
-        {renderDeadlineLine()}
-        <p className="text-sm text-muted-foreground mb-8">
-          Select the domains you'd like to apply for, then start your application.
-        </p>
 
-        <div className="space-y-8">
+        <div className="space-y-4">
           {renderDomainSelector()}
 
           {error && <p className="text-sm text-destructive">{error}</p>}
 
           <div>
-            <button
-              onClick={handleCreateDraft}
-              disabled={selectedDomainIds.length === 0}
-              className={buttonClasses("primary")}
-            >
-              Start Application
-            </button>
+            <Button onClick={handleCreateDraft} pending={creating} disabled={selectedDomainIds.length === 0}>
+              Start application
+            </Button>
           </div>
         </div>
         {waitlistedModal}
@@ -747,235 +785,109 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     );
   }
 
-  // Application form (single screen with inline domain management)
   return (
-    <div className="px-6 py-10">
-      {/* Sticky header: (mobile) section chip strip */}
-      <div className="lg:hidden sticky top-0 z-30 -mx-6 px-6 pt-1 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 mb-2">
-        <SectionNavMobile sections={sections} activeSection={activeSection} />
+    <div id="apply-top" className="scroll-mt-24 px-4 py-10 touch:pb-24 sm:px-6">
+      <PageBarPortal slot="status">
+        <SaveStatus
+          state={autosave.status}
+          title={autosave.error ?? undefined}
+          onRetry={autosave.status === "error" ? () => void autosave.saveNow() : undefined}
+        />
+      </PageBarPortal>
+      <div className={cn("sticky top-[calc(var(--spacing-os-topbar)+var(--os-shell-header-h,0px))] -mx-4 mb-2 bg-background/95 px-4 pt-1 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:-mx-6 sm:px-6 md:top-[var(--os-shell-header-h,0px)] lg:hidden", Z.sticky)}>
+        <SectionNavMobile sections={sections} activeSection={activeSection} onJump={jumpToSection} />
       </div>
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-10">
+      <div className="lg:grid lg:grid-cols-[minmax(0,720px)_220px] lg:gap-10">
         <div className="min-w-0">
-          <div className="flex items-center justify-between gap-3 mb-2">
-            <h2 className="font-heading text-4xl font-medium text-foreground">{cycleName} Application</h2>
-            <div className="flex shrink-0 items-center gap-3">
-              {submitting ? (
-                <Pill outline>Submitting...</Pill>
-              ) : Object.keys(wordCountErrors).length > 0 ? (
-                <Pill outline dot="danger">Action required</Pill>
-              ) : Object.keys(urlWarnings).length > 0 ? (
-                <Pill outline dot="warning">Action required</Pill>
-              ) : isAlreadySubmitted && notSubmittedDomainNames.length > 0 ? (
-                <Pill outline dot="warning">Not submitted: {notSubmittedDomainNames.join(", ")}</Pill>
+          <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 basis-[260px]">
+              <PageTitle className="max-sm:break-words">{`${cycleName} application`}</PageTitle>
+              {renderDeadlineLine()}
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {isAlreadySubmitted && notSubmittedDomainNames.length > 0 ? (
+                <Pill dot="unset">Not submitted: {notSubmittedDomainNames.join(", ")}</Pill>
               ) : isAlreadySubmitted ? (
-                <Pill outline dot="success">Submitted</Pill>
+                <StatusTag word="Submitted" />
               ) : (
-                <Pill outline dot="neutral">Draft</Pill>
+                <StatusTag word="Draft" />
               )}
               {waitlistedButton}
             </div>
           </div>
-          {renderDeadlineLine()}
-          <p className="text-sm text-muted-foreground mb-8">
-            Fill out the form below. Your progress is saved automatically.
-          </p>
 
-          <div className="space-y-8">
-            {/* Domain selector (interactive) */}
-            {renderDomainSelector()}
-
-            {/* Start term, when the cycle offers a choice of them */}
-            {renderStartTermPicker()}
-
-        {/* General questions (before domains) */}
-        {(() => {
-          const { before: beforeQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
-          return beforeQuestions.length > 0 ? (
-            <div id="section-general-before" className="rounded-os-card bg-os-card px-6 py-5 space-y-6 scroll-mt-24">
-              <h3 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">General Questions</h3>
-              {!isEmptyBlocks(generalDescription) && (
-                <div className="text-foreground">
-                  <DocEditor
-                    features="notes"
-                    density="compact"
-                    editable={false}
-                    initialContent={generalDescription}
-                  />
-                </div>
-              )}
-              {generalLocked && (
-                <p className="text-xs text-muted-foreground">
-                  From your waitlisted application. These answers can't be edited.
-                </p>
-              )}
-              {!generalLocked && generalFrozen && (
-                <p className="text-xs text-muted-foreground">
-                  Your general application is under review and can't be changed. You can still finish
-                  any domain that is open.
-                </p>
-              )}
-              {(generalLocked || generalFrozen) && (
-                <QuestionList questions={beforeQuestions} answers={answers} presigned={false} />
-              )}
-              {(generalLocked || generalFrozen ? [] : beforeQuestions).map(q => (
-                <FormField
-                  key={q.key}
-                  id={`question-${q.key}`}
-                  question={q}
-                  labelClassName="font-semibold"
-                  value={answers[q.key] ?? ""}
-                  onChange={v => setAnswer(q.key, v)}
-                  urlCheckState={urlChecks[q.key]}
-                  onUrlBlur={() => checkUrlField(q.key, answers[q.key] ?? "", q.type as "github_url" | "figma_url" | "drive_url")}
-                  belowField={
-                    <>
-                      {urlWarnings[q.key] && (
-                        <p className="text-xs text-os-amber mt-1">{urlWarnings[q.key]}</p>
-                      )}
-                      {wordCountErrors[q.key] && (
-                        <p className="text-xs text-destructive mt-1">
-                          Over the {wordCountErrors[q.key].maxWords}-word limit ({wordCountErrors[q.key].wordCount} words).
-                        </p>
-                      )}
-                    </>
-                  }
-                />
-              ))}
-            </div>
-          ) : null;
-        })()}
-
-        {/* Domain-specific questions — colored left border cards */}
-        {selectedDomainIds.map(domainId => (
-          <DomainQuestionsCard
-            key={domainId}
-            domainId={domainId}
-            domains={domains as DomainShape[]}
-            hasChallenges={hasChallenges}
-            continuedFrom={continuedFrom}
-            continuedInterest={continuedInterest}
-            continuedAnswers={continuedAnswers}
-            domainAnswers={domainAnswers}
-            pickedChallengeByDomain={pickedChallengeByDomain}
-            closedDomainIds={closedDomainIds}
-            urlChecks={urlChecks}
-            urlWarnings={urlWarnings}
-            wordCountErrors={wordCountErrors}
-            reusing={reusing}
-            stopReusing={stopReusing}
-            toggleDomain={toggleDomain}
-            handleChallengePick={handleChallengePick}
-            setDomainAnswer={setDomainAnswer}
-            setContinuedAnswer={setContinuedAnswer}
-            checkUrlField={checkUrlField}
-          />
-        ))}
-
-        {/* General questions (after domains — "anything else") */}
-        {(() => {
-          const { after: afterQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
-          return afterQuestions.length > 0 ? (
-            <div id="section-general-after" className="rounded-os-card bg-os-card px-6 py-5 space-y-6 scroll-mt-24">
-              <h3 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">Anything Else</h3>
-              {(generalLocked || generalFrozen) && (
-                <QuestionList questions={afterQuestions} answers={answers} presigned={false} />
-              )}
-              {(generalLocked || generalFrozen ? [] : afterQuestions).map(q => (
-                <FormField
-                  key={q.key}
-                  id={`question-${q.key}`}
-                  question={q}
-                  labelClassName="font-semibold"
-                  value={answers[q.key] ?? ""}
-                  onChange={v => setAnswer(q.key, v)}
-                  belowField={
-                    wordCountErrors[q.key] ? (
-                      <p className="text-xs text-destructive mt-1">
-                        Over the {wordCountErrors[q.key].maxWords}-word limit ({wordCountErrors[q.key].wordCount} words).
-                      </p>
-                    ) : null
-                  }
-                />
-              ))}
-            </div>
-          ) : null;
-        })()}
-
-        {error && <p className="text-sm text-destructive">{error}</p>}
-
-        {/* Word-count errors banner — hard error, blocks submission */}
-        {Object.keys(wordCountErrors).length > 0 && (
-          <div ref={warningBannerRef} className="rounded-os-item border border-destructive/35 bg-destructive/10 px-5 py-4">
-            <p className="text-sm font-semibold text-destructive mb-1">Some answers exceed the word limit</p>
-            <p className="text-xs text-destructive">
-              The following answers are over the allowed word count. Trim them down before submitting.
-            </p>
-            <ul className="text-xs text-destructive mt-2 list-disc list-inside space-y-0.5">
-              {Object.entries(wordCountErrors).map(([key, v]) => (
-                <li key={key}>
-                  <span className="font-semibold">{v.label}:</span> {v.wordCount} / {v.maxWords} words
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {/* URL warnings banner */}
-        {Object.keys(urlWarnings).length > 0 && (
-          <div ref={Object.keys(wordCountErrors).length > 0 ? undefined : warningBannerRef} className="rounded-os-item border border-os-amber/35 bg-os-amber/15 px-5 py-4">
-            <p className="text-sm font-semibold text-os-amber mb-1">Some URLs may have issues</p>
-            <p className="text-xs text-os-amber">
-              One or more of your submitted links appear to be private or inaccessible. You can still submit, but reviewers may not be able to view them.
-            </p>
-          </div>
-        )}
-
-        {/* Actions */}
-        <div className="flex items-center gap-3 pt-2">
-          <button
-            onClick={() => openReviewIfValid()}
-            disabled={submitting || checkingUrls}
-            className={buttonClasses("primary")}
-          >
-            {checkingUrls && (
-              <span className="inline-block w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+          <div className="space-y-4">
+            {autosave.status === "error" && autosave.error && (
+              <Notice
+                tone="danger"
+                action={
+                  <Button type="button" variant="secondary" size="sm" onClick={() => void autosave.saveNow()}>
+                    Try again
+                  </Button>
+                }
+              >
+                {autosave.error}
+              </Notice>
             )}
-            {submitting
-              ? "Submitting..."
-              : checkingUrls
-                ? "Checking links..."
-                : isAlreadySubmitted
-                  ? notSubmittedDomainNames.length > 0
-                    ? "Submit changes"
-                    : "Review Updates"
-                  : "Review Application"}
-          </button>
-          <span className="text-xs text-muted-foreground/70 flex items-center gap-1.5">
-            {saving ? (
-              <>
-                <span className="inline-block w-3 h-3 border-2 border-border border-t-os-accent rounded-full animate-spin" />
-                Saving...
-              </>
-            ) : hasSavedOnce ? (
-              <>
-                <svg className="w-3.5 h-3.5 text-os-green" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-                Draft auto-saved
-              </>
-            ) : (
-              <>Changes will be saved automatically</>
+            {pager.isFirst && renderDomainSelector()}
+            {pager.isFirst && renderStartTermPicker()}
+
+            {page.segments.map(segment => {
+              if (!segment.partId.startsWith("domain-")) return renderGeneralSegment(segment);
+              const domainId = segment.partId.slice("domain-".length);
+              return (
+                <DomainQuestionsCard
+                  key={`${segment.partId}-${segment.first ? "first" : segment.questions[0]?.key}`}
+                  domainId={domainId}
+                  segment={segment}
+                  domains={domains as DomainShape[]}
+                  hasChallenges={hasChallenges}
+                  continuedFrom={continuedFrom}
+                  continuedInterest={continuedInterest}
+                  continuedAnswers={continuedAnswers}
+                  domainAnswers={domainAnswers}
+                  pickedChallengeByDomain={pickedChallengeByDomain}
+                  lock={lockedDomains[domainId] ?? null}
+                  urlChecks={urlChecks}
+                  urlWarnings={urlWarnings}
+                  wordCountErrors={wordCountErrors}
+                  reusing={reusing}
+                  stopReusing={stopReusing}
+                  toggleDomain={toggleDomain}
+                  canRemove={!lastSelectedLocked}
+                  handleChallengePick={handleChallengePick}
+                  setDomainAnswer={setDomainAnswer}
+                  setContinuedAnswer={setContinuedAnswer}
+                  checkUrlField={checkUrlField}
+                />
+              );
+            })}
+
+            {pager.isLast && (
+              <SubmitCheckCard
+                plan={plan}
+                issues={issues}
+                onGoTo={goToIssue}
+                onSubmit={() => void openReview()}
+                pending={submitting || checkingUrls}
+              >
+                {Object.keys(urlWarnings).length > 0 && (
+                  <Notice tone="warning">
+                    Some of your links look private or broken. You can still submit, but reviewers may not be able to open them.
+                  </Notice>
+                )}
+              </SubmitCheckCard>
             )}
-          </span>
-        </div>
-      </div>
+            <FormPagerNav pager={pager} noun="Page" />
+            <div className="flex justify-center">
+              <BackToTopButton />
+            </div>
+          </div>
         </div>
 
-        <SectionNavDesktop sections={sections} activeSection={activeSection} />
+        <SectionNavDesktop sections={sections} activeSection={activeSection} onJump={jumpToSection} />
       </div>
-
-      <BackToTopButton />
 
       <ApplyReviewModal
         open={showReviewModal}
@@ -988,9 +900,10 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
         isAlreadySubmitted={isAlreadySubmitted}
         startTermOptions={startTermOptions}
         startTermId={startTermId}
-        selectedDomainIds={selectedDomainIds}
+        leftOut={plan.leftOut}
+        selectedDomainIds={selectedDomainIds.filter(id => plan.sendIds.includes(id) || lockedDomainIds.has(id))}
         domains={domains as DomainShape[]}
-        closedDomainIds={closedDomainIds}
+        lockedDomains={lockedDomains}
         formQuestions={formQuestions as Question[]}
         answers={answers}
         domainAnswers={domainAnswers}
@@ -1004,7 +917,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
         open={showWarningModal}
         onFix={() => {
           setShowWarningModal(false);
-          scrollToFirstWarning();
+          goToFirstWarning();
         }}
         onSubmitAnyway={() => {
           setAcceptedUrlWarnings(true);
@@ -1018,17 +931,6 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
       />
 
       {waitlistedModal}
-
-      <ChallengeSwitchModal
-        open={pendingChallengeChange !== null}
-        onCancel={() => setPendingChallengeChange(null)}
-        onConfirm={() => {
-          if (pendingChallengeChange) {
-            applyChallengePick(pendingChallengeChange.domainId, pendingChallengeChange.toCvId);
-          }
-          setPendingChallengeChange(null);
-        }}
-      />
     </div>
   );
 }

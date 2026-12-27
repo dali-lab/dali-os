@@ -1,49 +1,112 @@
-import { redirect, useLoaderData, useActionData, Form } from "react-router";
+import { formatDateShort } from "~/lib/display";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { Notice } from "~/components/ui/Notice";
+import { Table } from "~/components/ui/Table";
+import { PageTitle } from "~/components/PageTitle";
+import { FilterBar, filterCountText } from "~/components/FilterBar";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
+import { useState } from "react";
+import {
+  Form,
+  Link,
+  redirect,
+  useActionData,
+  useLoaderData,
+  useNavigate,
+  useNavigation,
+  useSearchParams,
+} from "react-router";
 import { redirectToLogin } from "~/lib/login-next";
 import type { Route } from "./+types/education.compliance";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
+import { resolvePhotoUrl } from "~/lib/photo";
 import {
+  ceOfferingsForTerm,
   complianceForTerm,
-  grantManualCredit,
-  creditHistory,
   remindNonCompliant,
+  saveCeEdit,
+  type CeCompletionChoice,
+  type CeStatusRow,
 } from "~/education/lib/ce-credits.server";
-import { redirectDartmouthToPortal } from "~/education/lib/access.server";
-import { TermFilter } from "~/components/TermFilter";
+import {
+  CE_EARNED_ADMIN,
+  CE_EARNED_NONE,
+  CE_STATE_LABEL,
+  automaticOutcome,
+} from "~/education/lib/ce-status";
+import { redirectNonMemberToPortalEducation } from "~/education/lib/access.server";
+import { TermPicker } from "~/components/TermPicker";
+import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
+import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
+import { TextArea } from "~/components/ui/TextArea";
+import { Checkbox } from "~/components/ui/Checkbox";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { PagerLinks } from "~/components/ui/Pager";
+import { Pill, StatusTag } from "~/components/ui/Pill";
+import { ProgressBar } from "~/components/ui/ProgressBar";
+import { Segmented } from "~/components/ui/Segmented";
+import { Select } from "~/components/ui/floating";
 import { useConfirmSubmit } from "~/components/ui/dialog";
+import { modalCardClass, useOsChrome } from "~/components/os-chrome";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { cn } from "~/lib/cn";
-import { InfoTip, Tooltip } from "~/components/ui/floating";
 
-export const meta: Route.MetaFunction = () => [
-  { title: "CE Compliance · DALI OS" },
-];
+export const PAGE_SIZE = 8;
+
+export const meta: Route.MetaFunction = () => [{ title: "CE compliance · DALI OS" }];
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = redirectDartmouthToPortal(auth);
+  const portalRedirect = await redirectNonMemberToPortalEducation(auth, request);
   if (portalRedirect) return portalRedirect;
   if (!(await isCore(auth.user.sub))) return redirect("/education");
 
-  const { terms, selected, termId } = await resolveTermFilter(request);
-  // Compliance is inherently per-term; "All terms" falls back to the newest.
+  const url = new URL(request.url);
+  const { terms, selected, termId } = await resolveTermFilter(request, { default: "started" });
   const effectiveTermId = termId ?? terms[0]?.id ?? null;
-  const rows = effectiveTermId ? await complianceForTerm(effectiveTermId) : [];
+  const [all, offerings] = effectiveTermId
+    ? await Promise.all([complianceForTerm(effectiveTermId), ceOfferingsForTerm(effectiveTermId)])
+    : [[], []];
 
-  // Expandable detail for one member via ?member=.
-  const memberId = new URL(request.url).searchParams.get("member");
-  const memberHistory = memberId ? await creditHistory(memberId) : null;
+  const q = (url.searchParams.get("q") ?? "").trim();
+  const filtered = q
+    ? all.filter((r) => r.name.toLowerCase().includes(q.toLowerCase()))
+    : all;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const page = Math.min(pageCount, Math.max(1, Number(url.searchParams.get("page")) || 1));
+  const withPhoto = async (r: (typeof all)[number]) => ({ ...r, photoUrl: await resolvePhotoUrl(r.photoUrl) });
+  const find = async (param: string) => {
+    const id = url.searchParams.get(param);
+    const row = id ? all.find((r) => r.userId === id) : undefined;
+    return row ? withPhoto(row) : null;
+  };
+  const [rows, editing, viewing] = await Promise.all([
+    Promise.all(filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(withPhoto)),
+    find("member"),
+    find("view"),
+  ]);
 
   return {
     terms,
     selected,
     termId: effectiveTermId,
+    termCode: terms.find((t) => t.id === effectiveTermId)?.code ?? "",
+    q,
+    page,
+    pageCount,
     rows,
-    expandedMemberId: memberId,
-    memberHistory,
+    total: all.length,
+    shown: filtered.length,
+    completed: all.filter((r) => r.compliant).length,
+    needSession: all.filter((r) => r.state === "credit_due").length,
+    needReflection: all.filter((r) => r.state === "reflection_due").length,
+    offerings,
+    editing,
+    viewing,
   };
 }
 
@@ -61,159 +124,383 @@ export async function action({ request }: Route.ActionArgs) {
     const result = await remindNonCompliant({ termId, actorId: auth.user.sub });
     return { ok: true, reminded: result.reminded };
   }
-  if (intent !== "grant-credit")
-    return Response.json({ error: "Unknown intent" }, { status: 400 });
-  const result = await grantManualCredit({
+  if (intent !== "save-ce") return Response.json({ error: "Unknown intent" }, { status: 400 });
+  const result = await saveCeEdit({
+    request,
     userId: String(formData.get("userId") ?? ""),
     termId: String(formData.get("termId") ?? ""),
-    reason: String(formData.get("reason") ?? ""),
+    earnedFrom: String(formData.get("earnedFrom") ?? ""),
+    completion: String(formData.get("completion") ?? "") as CeCompletionChoice,
+    note: String(formData.get("note") ?? ""),
     actorId: auth.user.sub,
   });
-  if ("error" in result)
-    return Response.json({ error: result.error }, { status: result.status });
-  return { ok: true };
+  if ("error" in result) return { error: result.error };
+  const back = new URL(request.url);
+  back.searchParams.delete("member");
+  return redirect(`${back.pathname}${back.search}`);
+}
+
+const TYPE_LABEL = { Workshop: "Workshop", Miniseries: "Miniseries", Fellowship: "Fellowship" };
+
+type Offering = {
+  offeringId: string;
+  offeringTitle: string;
+  offeringType: keyof typeof TYPE_LABEL;
+};
+
+function uniqueOfferings<T extends Offering>(list: T[]): T[] {
+  const seen = new Set<string>();
+  return list.filter((o) => (seen.has(o.offeringId) ? false : (seen.add(o.offeringId), true)));
+}
+
+function EditCeModal({
+  row,
+  termId,
+  termCode,
+  offerings,
+  error,
+  onClose,
+}: {
+  row: CeStatusRow;
+  termId: string;
+  termCode: string;
+  offerings: Offering[];
+  error?: string;
+  onClose: () => void;
+}) {
+  const chrome = useOsChrome();
+  const navigation = useNavigation();
+  const [earnedFrom, setEarnedFrom] = useState(row.earnedFrom);
+  const [completion, setCompletion] = useState<CeCompletionChoice>(row.completion ?? "auto");
+
+  const options = [
+    ...uniqueOfferings<Offering>([...offerings, ...row.attended]).map((o) => ({
+      value: o.offeringId,
+      label: o.offeringTitle,
+      description: TYPE_LABEL[o.offeringType],
+    })),
+    {
+      value: CE_EARNED_ADMIN,
+      label: "Granted by admin",
+      description: row.grants[0]?.reason ?? "Async CEC check-in",
+    },
+    { value: CE_EARNED_NONE, label: "No credit yet" },
+  ];
+  const checkedIn = row.attended.some((a) => !a.addedByAdmin);
+  const hasCredit = earnedFrom !== CE_EARNED_NONE || checkedIn;
+
+  return (
+    <Modal open onClose={onClose} labelledBy="edit-ce-title" containerClassName={modalCardClass("medium")}>
+      <ModalHeader
+        titleId="edit-ce-title"
+        onClose={onClose}
+        title={
+          <span className="flex flex-col gap-1">
+            <span className={chrome.heading}>Edit CE · {termCode}</span>
+            <span>{row.name}</span>
+          </span>
+        }
+      />
+      <Form method="post" className={cn(chrome.formClass, "flex flex-col gap-5")}>
+        <input type="hidden" name="intent" value="save-ce" />
+        <input type="hidden" name="userId" value={row.userId} />
+        <input type="hidden" name="termId" value={termId} />
+        <input type="hidden" name="completion" value={completion} />
+        <div className="os-field-group">
+          <span className="os-field-label">Credit earned from</span>
+          <Select
+            name="earnedFrom"
+            value={earnedFrom}
+            onChange={setEarnedFrom}
+            options={options}
+            ariaLabel="Credit earned from"
+          />
+          {checkedIn && (
+            <p className="os-field-hint">
+              Checked in at a session. Change that in the offering's attendance.
+            </p>
+          )}
+        </div>
+        <div className="os-field-group">
+          <span className="os-field-label">Complete</span>
+          <Segmented<CeCompletionChoice>
+            value={completion}
+            onChange={setCompletion}
+            ariaLabel="Complete"
+            options={[
+              { value: "auto", label: "Automatic" },
+              { value: "Complete", label: "Mark complete" },
+              { value: "NotComplete", label: "Mark not complete" },
+            ]}
+          />
+          <p className="os-field-hint">{automaticOutcome(hasCredit, row.reflection !== null)}</p>
+        </div>
+        <label className="os-field-group">
+          <span>Admin note</span>
+          <TextArea
+            name="note"
+            rows={2}
+            maxLength={1000}
+            defaultValue={row.note ?? ""}
+            placeholder="Why this was changed (optional)"
+          />
+        </label>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <ModalFooter onCancel={onClose}>
+          <Button type="submit" disabled={navigation.state === "submitting"}>
+            Save
+          </Button>
+        </ModalFooter>
+      </Form>
+    </Modal>
+  );
+}
+
+function ResponseModal({ row, onClose }: { row: CeStatusRow; onClose: () => void }) {
+  const chrome = useOsChrome();
+  const tz = useUserTimeZone();
+  const reflection = row.reflection!;
+  const session = row.attended.find((a) => a.sessionId === reflection.sessionId);
+  return (
+    <Modal open onClose={onClose} labelledBy="ce-response-title" containerClassName={modalCardClass("medium")}>
+      <ModalHeader
+        titleId="ce-response-title"
+        onClose={onClose}
+        title={row.name}
+        subtitle={`On ${session ? session.offeringTitle : "an admin-granted credit"}, updated ${formatDateShort(reflection.updatedAt, tz)}`}
+      />
+      <p className={cn(chrome.bodyText, "whitespace-pre-wrap text-foreground")}>{reflection.body}</p>
+    </Modal>
+  );
 }
 
 export default function CECompliance() {
-  const { terms, selected, termId, rows, expandedMemberId, memberHistory } =
-    useLoaderData<typeof loader>();
+  const data = useLoaderData<typeof loader>();
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300, resets: "page" });
+  const { terms, selected, termId, rows, editing, viewing } = data;
   const actionData = useActionData<{ error?: string; reminded?: number }>();
+  const chrome = useOsChrome();
   const confirmSubmit = useConfirmSubmit();
-  const nonCompliant = rows.filter((r) => !r.compliant).length;
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+
+  const hrefWith = (changes: Record<string, string | null>) => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(changes)) {
+      if (v === null) next.delete(k);
+      else next.set(k, v);
+    }
+    const s = next.toString();
+    return s ? `?${s}` : "?";
+  };
+  const go = (changes: Record<string, string | null>) =>
+    navigate(hrefWith(changes), { preventScrollReset: true });
+
+  const toRemind = data.needSession + data.needReflection;
+  const remindDescription = [
+    data.needSession > 0 &&
+      `${data.needSession} need${data.needSession === 1 ? "s" : ""} to attend a session`,
+    data.needReflection > 0 &&
+      `${data.needReflection} need${data.needReflection === 1 ? "s" : ""} to write a reflection`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const pct = data.total ? (data.completed / data.total) * 100 : 0;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-4 max-w-3xl">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-bold text-foreground inline-flex items-center gap-2">
-            CE credit compliance
-            <InfoTip
-              content="Every DALI member earns one continuing-education (CE) credit per term by attending any workshop or miniseries session. Missing a credit never auto-blocks anything — this page is for coordinators to nudge and manually grant credits when needed."
-              placement="bottom"
-            />
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Every member needs at least one continuing-education credit per
-            term — earned by attending a workshop or miniseries session, or
-            granted manually (e.g. the async CEC check-in). Display-only:
-            nothing is blocked automatically.
-          </p>
-        </div>
-        <TermFilter terms={terms} selected={selected} />
-      </header>
+    <div className="flex flex-col gap-5">
+      <PageTitle hidden>CE compliance</PageTitle>
 
-      {actionData?.error && (
-        <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">
+      {actionData?.error && !editing && (
+        <Notice tone="danger">
           {actionData.error}
-        </p>
+        </Notice>
       )}
       {actionData?.reminded !== undefined && (
-        <p className="text-sm text-foreground bg-os-green/10 border border-os-green/40 rounded-md px-3 py-2">
+        <Notice tone="success">
           Reminded {actionData.reminded} member{actionData.reminded === 1 ? "" : "s"}.
-        </p>
+        </Notice>
       )}
 
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-foreground">
-          {rows.length} current member{rows.length === 1 ? "" : "s"} ·{" "}
-          <span className={nonCompliant > 0 ? "text-os-amber font-semibold" : ""}>
-            {nonCompliant} without a credit
-          </span>
+      <FilterBar
+        lead={
+          <TermPicker
+            terms={terms}
+            selected={selected}
+            includeAll={false}
+            replace
+            clearOnChange={["page", "member", "view"]}
+          />
+        }
+        search={{ value: query, onChange: setQuery, placeholder: "Search members" }}
+        columns={[]}
+        count={filterCountText(data.shown, data.total, ["member", "members"])}
+        end={
+          termId && toRemind > 0 && (
+            <Form
+              method="post"
+              onSubmit={confirmSubmit({
+                title: `Remind ${toRemind} member${toRemind === 1 ? "" : "s"}?`,
+                description: `${remindDescription}. Each gets an in-app nudge about their next step, and an email if their settings allow it.`,
+                confirmLabel: "Send",
+              })}
+            >
+              <input type="hidden" name="intent" value="remind-non-compliant" />
+              <input type="hidden" name="termId" value={termId} />
+              <Button type="submit">Remind</Button>
+            </Form>
+          )
+        }
+      />
+
+      <div className="flex flex-wrap items-center gap-3">
+        <ProgressBar label="Lab members completed CE" pct={pct} tone="success" className="w-64" />
+        <p className="text-xs text-muted-foreground">
+          <span className="font-semibold text-foreground">
+            {data.completed}/{data.total}
+          </span>{" "}
+          lab members completed CE
         </p>
-        {nonCompliant > 0 && termId && (
-          <Form
-            method="post"
-            onSubmit={confirmSubmit({
-              title: `Remind ${nonCompliant} member${nonCompliant === 1 ? "" : "s"}?`,
-              description:
-                "Sends an in-app nudge (and email per preference) to everyone who still owes a CE credit this term.",
-              confirmLabel: "Send reminders",
-            })}
-          >
-            <input type="hidden" name="intent" value="remind-non-compliant" />
-            <input type="hidden" name="termId" value={termId} />
-            <Button type="submit" variant="secondary" size="sm">
-              Remind {nonCompliant} non-compliant
-            </Button>
-          </Form>
-        )}
       </div>
 
-      <ul className="bg-card border border-border rounded-lg divide-y divide-border">
-        {rows.map((r) => (
-          <li key={r.userId} className="px-4 py-2.5">
-            <div className="flex items-center justify-between gap-4">
-              <a
-                href={`?term=${selected}&member=${r.userId}`}
-                className="text-sm text-foreground hover:text-os-accent"
-              >
-                {r.name}
-              </a>
-              <Tooltip
-                content={r.compliant ? "Has at least 1 CE credit this term — compliant." : "0 credits this term. Use Grant credit below or Send reminders above."}
-                variant="rich"
-                placement="top"
-              >
-                <span
-                  className={cn(
-                    "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                    r.compliant
-                      ? "bg-os-green/15 text-os-green"
-                      : "bg-os-amber/15 text-os-amber",
-                  )}
-                >
-                  {r.credits} credit{r.credits === 1 ? "" : "s"}
-                </span>
-              </Tooltip>
-            </div>
-
-            {expandedMemberId === r.userId && (
-              <div className="mt-3 pt-3 border-t border-border flex flex-col gap-3">
-                {memberHistory && memberHistory.length > 0 ? (
-                  <ul className="flex flex-col gap-1">
-                    {memberHistory.map((c) => (
-                      <li key={c.id} className="text-xs text-muted-foreground">
-                        <span className="font-semibold text-foreground">{c.termCode}</span>
-                        {" · "}
-                        {c.source}
-                        {c.manual && c.grantedByName ? ` (granted by ${c.grantedByName})` : ""}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-xs text-muted-foreground italic">
-                    No credits on record.
-                  </p>
-                )}
-                {termId && (
-                  <Form method="post" className="flex items-end gap-2">
-                    <input type="hidden" name="intent" value="grant-credit" />
-                    <input type="hidden" name="userId" value={r.userId} />
-                    <input type="hidden" name="termId" value={termId} />
-                    <label className="block flex-1">
-                      <span className="text-xs font-semibold text-muted-foreground">
-                        Manual grant reason
+      {rows.length === 0 ? (
+        data.q ? (
+          <NoResults title="No members match" onClear={() => setQuery("")}>
+            {`Nobody on this term's roster matches "${data.q}".`}
+          </NoResults>
+        ) : (
+          <EmptyState art="grad-cap" title="No members this term">
+            Nobody is on this term's roster yet.
+          </EmptyState>
+        )
+      ) : (
+        <div className={cn(chrome.panel, "overflow-hidden")}>
+          <Table card={false} minWidth={820}>
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>CE credit</th>
+                <th>Workshop attended</th>
+                <th>Reflection</th>
+                <th>Complete</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const first = r.attended[0];
+                const grant = r.grants[0];
+                const done = r.state === "auto" || r.state === "override";
+                return (
+                  <tr key={r.userId}>
+                    <td>
+                      <span className="flex items-center gap-3">
+                        <Avatar name={r.name} photoUrl={r.photoUrl} size="sm" />
+                        <span className="font-medium text-foreground">{r.name}</span>
                       </span>
-                      <input
-                        type="text"
-                        name="reason"
-                        required
-                        placeholder="Completed async CEC check-in"
-                        className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1.5 text-sm"
+                    </td>
+                    <td>
+                      <Pill dot={r.compliant ? "done" : "stopped"}>
+                        {r.compliant ? "Met" : "Not yet"}
+                      </Pill>
+                    </td>
+                    <td>
+                      {first ? (
+                        <>
+                          <p className="font-medium text-foreground">{first.offeringTitle}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {TYPE_LABEL[first.offeringType]}
+                            {uniqueOfferings(r.attended).length > 1
+                              ? ` · +${uniqueOfferings(r.attended).length - 1} more`
+                              : ""}
+                          </p>
+                        </>
+                      ) : grant ? (
+                        <>
+                          <p className="font-medium text-foreground">Granted by admin</p>
+                          <p className="text-xs text-muted-foreground">{grant.reason ?? "No reason given"}</p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="font-medium text-foreground">No session yet</p>
+                          <p className="text-xs text-muted-foreground">Attend a workshop or miniseries</p>
+                        </>
+                      )}
+                    </td>
+                    <td>
+                      {r.reflection ? (
+                        <Link
+                          to={hrefWith({ view: r.userId, member: null })}
+                          preventScrollReset
+                          className="text-xs font-medium text-foreground underline underline-offset-2 hover:text-muted-foreground"
+                        >
+                          View response
+                        </Link>
+                      ) : (
+                        <StatusTag word="Not submitted" />
+                      )}
+                    </td>
+                    <td data-check>
+                      <Checkbox
+                        tone={r.state === "override" ? "warning" : "success"}
+                        checked={done}
+                        onChange={() => go({ member: r.userId, view: null })}
+                        aria-label={`Edit CE completion for ${r.name}`}
+                        className="items-center"
+                        label={
+                          <span
+                            className={cn(
+                              "text-xs font-semibold",
+                              r.state === "auto" && "text-os-green",
+                              r.state === "override" && "text-os-amber",
+                            )}
+                          >
+                            {CE_STATE_LABEL[r.state]}
+                          </span>
+                        }
                       />
-                    </label>
-                    <Button type="submit" variant="secondary" size="sm">
-                      Grant credit
-                    </Button>
-                  </Form>
-                )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+          <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
+            <span className="text-xs text-muted-foreground">
+              {(data.page - 1) * PAGE_SIZE + 1} to {(data.page - 1) * PAGE_SIZE + rows.length} of{" "}
+              {data.shown}
+            </span>
+            {data.pageCount > 1 && (
+              <div className="w-24">
+                <PagerLinks
+                  page={data.page}
+                  hasNext={data.page < data.pageCount}
+                  hrefFor={(p) => hrefWith({ page: String(p), member: null, view: null })}
+                  label="Members pages"
+                  endLabel={`Page ${data.page}`}
+                />
               </div>
             )}
-          </li>
-        ))}
-      </ul>
-      </div>
+          </div>
+        </div>
+      )}
+
+      {editing && termId && (
+        <EditCeModal
+          key={editing.userId}
+          row={editing}
+          termId={termId}
+          termCode={data.termCode}
+          offerings={data.offerings}
+          error={actionData?.error}
+          onClose={() => go({ member: null })}
+        />
+      )}
+      {viewing?.reflection && <ResponseModal row={viewing} onClose={() => go({ view: null })} />}
     </div>
   );
 }

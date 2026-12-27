@@ -8,6 +8,9 @@ import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { NO_REPEAT, RepeatField, repeatSpecToRRule, type RepeatSpec } from "~/calendar/components/RepeatField";
 import { atTime, type ScheduleItem } from "~/rooms/lib/timeline";
+import type { RepeatTermDTO } from "~/calendar/lib/types";
+import { TextInput } from "~/components/ui/TextInput";
+import { Button } from "~/components/ui/Button";
 
 export type BookingRoom = { id: string; name: string };
 
@@ -29,11 +32,13 @@ const HEADINGS = {
 
 export function BookingModal({
   rooms,
+  terms,
   initial,
   onClose,
   onSaved,
 }: {
   rooms: BookingRoom[];
+  terms?: RepeatTermDTO[];
   initial: BookingDraft | null;
   onClose: () => void;
   onSaved: (date: string) => void;
@@ -136,7 +141,7 @@ export function BookingModal({
             onChange={setRoomId}
             ariaLabel="Room"
             disabled={onlyTime || started}
-            buttonClassName={chrome.formTrigger}
+            buttonClassName="w-full"
           />
         </div>
         <div className="os-field-group">
@@ -147,7 +152,7 @@ export function BookingModal({
             value={date}
             onChange={(v) => v && setDate(v)}
             disabled={wholeSeries || started}
-            buttonClassName={chrome.formTrigger}
+            buttonClassName="w-full"
           />
         </div>
         <div className="os-field-row">
@@ -169,8 +174,8 @@ export function BookingModal({
               value={repeat}
               onChange={setRepeat}
               anchorLocal={`${date}T${start}`}
+              terms={terms}
               labelClassName="os-field-label"
-              fieldClassName={chrome.formTrigger}
             />
             {repeatNeedsEnd && (
               <p className="text-xs text-destructive">
@@ -181,8 +186,7 @@ export function BookingModal({
         )}
         <label className="os-field-group">
           <span>What for</span>
-          <input
-            type="text"
+          <TextInput
             maxLength={200}
             placeholder="Optional"
             value={title}
@@ -191,9 +195,9 @@ export function BookingModal({
           />
         </label>
         <ModalFooter onCancel={onClose}>
-          <button type="submit" className="os-btn-primary" disabled={!valid || repeatNeedsEnd || saving}>
+          <Button variant="primary" type="submit" disabled={!valid || repeatNeedsEnd || saving}>
             {edit ? "Save" : "Book"}
-          </button>
+          </Button>
         </ModalFooter>
       </form>
     </Modal>

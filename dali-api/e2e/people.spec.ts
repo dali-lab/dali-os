@@ -12,6 +12,7 @@ import {
 
 const OWNER = 'marcus.bell@dali.dartmouth.edu';
 const PEER = 'casey.lindqvist@dali.dartmouth.edu';
+const CURRENT_MEMBER = 'reviewer2@dali.dartmouth.edu';
 
 test.describe('directory', () => {
   test('a member searches the directory and opens another member profile', async ({ page, loginAs }) => {
@@ -53,9 +54,8 @@ test.describe('profile edit and privacy', () => {
 
     const about = page.getByRole('complementary', { name: /profile card/ });
     await about.getByRole('button', { name: 'Edit' }).click();
-    // Editing is inline in the profile card: the same card holds the fields and Save.
     await about.locator('input[name="pronouns"]').fill(pronouns);
-    await about.locator('input[name="major"]').fill(major);
+    await about.locator('input[name="majors"]').fill(major);
 
     const saved = page.waitForResponse(
       (r) => r.request().method() === 'POST' && r.url().includes(`/members/${ownerId}`),
@@ -86,7 +86,7 @@ test.describe('profile edit and privacy', () => {
     await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
 
     const res = await page.request.post(`/members/${ownerId}`, {
-      form: { intent: 'profile', firstName: 'Marcus', lastName: 'Bell', pronouns: 'hijacked', major: 'hijacked' },
+      form: { intent: 'profile', firstName: 'Marcus', lastName: 'Bell', pronouns: 'hijacked', majors: 'hijacked' },
     });
     expect(await res.text()).toContain("You don&#x27;t have permission to edit this member.");
     expect(await readProfile(ownerId)).toEqual(before);
@@ -95,14 +95,14 @@ test.describe('profile edit and privacy', () => {
   test('compliance standing is shown to the member but not to a peer', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: OWNER });
     await page.goto(`/members/${ownerId}`);
-    await page.getByRole('tab', { name: 'Activity' }).click();
+    await page.getByRole('link', { name: 'Activity' }).click();
     await expect(page.getByRole('heading', { name: /standing$/ })).toBeVisible();
 
     await loginAs({ daliEmail: PEER });
     await page.goto(`/members/${ownerId}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Marcus Bell' })).toBeVisible();
-    await page.getByRole('tab', { name: 'Activity' }).click();
-    await expect(page.getByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('link', { name: 'Activity' }).click();
+    await expect(page.getByRole('link', { name: 'Activity' })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('heading', { name: /standing$/ })).toHaveCount(0);
   });
 });
@@ -139,11 +139,11 @@ test.describe('groups', () => {
     await expect(card.getByText('1 member')).toBeVisible();
     await card.getByRole('button', { name: 'Expand group' }).click();
     await card.getByRole('button', { name: 'Add member' }).click();
-    await card.getByPlaceholder('Search…').fill('Theo');
+    await card.getByPlaceholder('Search members').fill('Theo');
     const added = page.waitForResponse(
       (r) => r.request().method() === 'POST' && r.url().includes('/members/groups'),
     );
-    await card.getByRole('button', { name: /Theo Abernathy/ }).click();
+    await page.getByRole('option', { name: /Theo Abernathy/ }).click();
     expect((await added).ok()).toBe(true);
 
     await page.reload();
@@ -157,9 +157,10 @@ test.describe('groups', () => {
     expect(row?.staticMemberIds.sort()).toEqual([miraId, theoId].sort());
   });
 
-  test('a plain member cannot reach the groups page', async ({ page, loginAs }) => {
-    await loginAs({ daliEmail: PEER });
+  test('a plain member can open the groups page and start a group', async ({ page, loginAs }) => {
+    await loginAs({ daliEmail: CURRENT_MEMBER });
     await page.goto('/members/groups');
-    await expect(page).toHaveURL(/\/members$/);
+    await expect(page).toHaveURL(/\/members\/groups$/);
+    await expect(page.getByRole('button', { name: 'New group' }).first()).toBeVisible();
   });
 });

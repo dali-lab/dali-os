@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "~/components/ui/Button";
 import { Modal, ModalHeader, ModalFooter } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Select } from "~/components/ui/floating";
@@ -6,6 +7,7 @@ import { useToast } from "~/components/ui/toast";
 import { ScheduleWeekGrid } from "~/calendar/components/scheduling";
 import { weekWindow } from "~/calendar/lib/view-window";
 import { getZonedYMD, zonedDayStartUtc } from "~/lib/timezone";
+import { TextArea } from "~/components/ui/TextArea";
 
 const DURATION_OPTIONS = [
   { value: "30", label: "30 minutes" },
@@ -84,7 +86,7 @@ export function RequestMeetingModal({
       open
       onClose={onClose}
       labelledBy="request-meeting-title"
-      containerClassName={modalCardClass("max-w-3xl")}
+      containerClassName={modalCardClass("wide")}
     >
       <ModalHeader
         titleId="request-meeting-title"
@@ -100,7 +102,7 @@ export function RequestMeetingModal({
             value={durationMinutes}
             onChange={(v) => setDurationMinutes(v as "30" | "45" | "60")}
             options={DURATION_OPTIONS}
-            buttonClassName="rounded-full border border-border px-3 py-1.5 text-sm"
+            buttonClassName="rounded-full border border-border px-3 py-1.5 text-sm" bare
           />
         </label>
 
@@ -129,27 +131,21 @@ export function RequestMeetingModal({
           <label htmlFor="request-meeting-note" className="mb-1 block text-xs font-medium text-muted-foreground">
             Anything the team should know? (optional)
           </label>
-          <textarea
+          <TextArea
             id="request-meeting-note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             rows={2}
-            className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent-coral"
           />
         </div>
 
-        {error && <p className="text-sm text-os-red">{error}</p>}
+        {error && <p className="text-sm text-destructive">{error}</p>}
       </div>
 
       <ModalFooter onCancel={onClose}>
-        <button
-          type="button"
-          onClick={submit}
-          disabled={!canSubmit}
-          className="rounded-xl bg-dark-blue text-white text-sm font-heading font-semibold px-5 py-2.5 hover:opacity-90 transition disabled:opacity-50"
-        >
-          {submitting ? "Sending…" : "Send request"}
-        </button>
+        <Button pending={submitting} type="button" variant="primary" onClick={submit} disabled={!canSubmit}>
+          Send request
+        </Button>
       </ModalFooter>
     </Modal>
   );

@@ -11,7 +11,7 @@
 import type { UserRoles } from "~/lib/roles";
 
 // Role flags that a flag may target. A subset of UserRoles keys — the boolean
-// authority flags that make sense as an audience (excludes isLabMemberOrAlum, which
+// authority flags that make sense as an audience (excludes isLabMember, which
 // is "everyone signed in"). Must be keys of UserRoles, since evaluateFlag reads
 // them off the resolved roles object. The admin action constrains writes here.
 export const ROLE_TARGETS = [
@@ -21,7 +21,7 @@ export const ROLE_TARGETS = [
   "isInstructor",
   "isInterviewer",
   "isStaff",
-  "isAlumni",
+  "hasAlumniView",
 ] as const satisfies readonly (keyof UserRoles)[];
 
 export type RoleTarget = (typeof ROLE_TARGETS)[number];
@@ -50,46 +50,10 @@ export type FeatureFlagDef = {
 
 export const FEATURE_FLAGS = [
   {
-    key: "release-notes",
-    label: "Release notes",
+    key: "mentorship-warnings",
+    label: "Mentorship warnings",
     description:
-      "A /release-notes page listing what shipped, with demo videos, and a \"What's new\" item in the account menu that shows a dot when there is something unread. Core also gets Communications > Release notes to write, review and publish entries. Ships off.",
-  },
-  {
-    key: "banners",
-    label: "Banners",
-    description:
-      "Communications > Banners: Core schedules full-screen banners shown when members open DALI OS or visit a page, with audience, frequency and a hide-for-today option. Turning this off also stops banners from showing. Ships off.",
-  },
-  {
-    key: "infra-dashboard",
-    label: "Infrastructure dashboard",
-    description:
-      "Admin → System → Infrastructure: a cross-project console pulling Fly.io + Neon inventory and usage (no dollar cost — usage only, with links out to each provider's billing) into one place, with scale / limit / provision / cleanup actions. Reads and safe reversible actions are Core; provisioning, quotas, and destructive actions are Admin-only. Ships off.",
-  },
-  {
-    key: "project-tldr-ai",
-    label: "Project AI TL;DR",
-    description:
-      "Adds an AI-written one-or-two-sentence summary of the project's work status beneath the status bar. Only shows when an AI provider is configured. Ships off.",
-  },
-  {
-    key: "education-redesign-v2",
-    label: "Education redesign",
-    description:
-      "Project-hub-style education catalog — a grid of cover cards with a per-offering emoji, a search field, and a Miniseries/Workshop type filter — on both /education (members) and /portal/education (applicants). Also switches the applicant portal home to conditional action cards (Apply to DALI, Apply to an offering, My applications, My courses) that link to the combined /portal/applications history. The offering emoji picker and the applications page ship regardless; this flag only gates the redesigned surfaces. Ships off.",
-  },
-  {
-    key: "community",
-    label: "Community",
-    description:
-      "The Community sidebar area: Community, Opportunities, Gallery and Stories. Stories opens /resources: a front page of member stories (Internal, or Public to also appear on dali.website) plus bookmark tabs, reference pages that Core/Admin create, edit and delete and every lab member reads. Ships off; without it Community stays under Lab and the other Community pages are not reachable.",
-  },
-  {
-    key: "resource-hub",
-    label: "Resource Hub",
-    description:
-      "A Resource Hub entry beside Calendar, Email and Drive: freely created hub pages, each a blank canvas its owners lay out with the editor's / blocks. Every lab member can read published hubs. Ships off.",
+      "Core sees a Warnings page under Core to record and resolve participation concerns about members, and open warnings show on the notes page. Ships off.",
   },
   {
     key: "email-personal",
@@ -98,90 +62,34 @@ export const FEATURE_FLAGS = [
       "Lets a member connect their own @dali.dartmouth.edu mailbox to the Email tab, next to project and shared inboxes. Only they can read it. Connecting requires agreeing to a risk notice first, and each agreement is recorded in the audit log. Turning this off hides connected personal inboxes without deleting the sign-in. Ships off.",
   },
   {
-    key: "work-history-import",
-    label: "Work history import",
+    key: "pixel-lab-members",
+    label: "Pixel lab for current members",
     description:
-      "Import jobs from a resume or LinkedIn export, and store a resume on the profile. Ships off.",
+      "Opens the pixel lab game at /alumni/lab to current members, Core and Admin, with Pixel lab in the Community section of the sidebar. They build an avatar in the DALI store, walk the lab, talk to people, gesture and leave notes on boards. Tim's alumni profile quest stays alumni-only. Alumni always have the lab, whether or not this is on. Ships off.",
   },
   {
-    key: "drive-slides",
-    label: "Drive slide decks",
+    key: "project-overview",
+    label: "Project overview",
     description:
-      "Adds Slides to the Drive New menus: a deck of title, text, text and image, and image slides, edited in the app and presented full screen. Decks already made keep opening when this is off. Ships off.",
+      "The project Overview tab shows About with link chips, the current term's people, a Partner card and, for Core, the payroll chart string. Off keeps Project details as it is. Ships off.",
   },
   {
-    key: "onboarding-journeys",
-    label: "Onboarding journeys",
+    key: "mcp-email",
+    label: "Email over MCP",
     description:
-      "Self-paced onboarding at /journeys: per-domain journeys of modules on a prerequisite map, each with lesson pages, slides, an in-browser coding lab and a quiz, with progress saved per member. First-term members find Journeys pinned under Drive; everyone else finds it in the Lab area. Core and domain leads create journeys and share edit access per journey. Ships off.",
+      "AI assistants connected to DALI OS can search the project and shared inboxes a member can open in Email, read threads, apply labels, comment, and save drafts for the member to send. Personal inboxes are never included. Ships off.",
   },
   {
-    key: "core-taskboard",
-    label: "Core taskboard",
+    key: "meeting-notes-simple-filing",
+    label: "Simple meeting note filing",
     description:
-      "A kanban of Core's own tasks on the Core landing page at /core, with a Taskboard tab first in the Core area. Core members only. Turning this off sends /core back to Staffing and hides the tab; tasks already created stay. Ships off.",
+      "Creating a meeting asks one thing (a Meeting notes checkbox) and shows who can open the notes. Notes for meetings outside a project or Core go in General > Meetings and are private to the people invited unless the organizer picks Everyone in the lab. Moving a note of a repeating meeting offers to keep future notes in that notebook. Ships off.",
   },
   {
-    key: "refer-a-partner",
-    label: "Refer a partner",
+    key: "blocknote-ai",
+    label: "New AI writing assistant",
     description:
-      "The Refer a partner page at /refer, where members and alumni pass along leads for project partners after a short quiz, and its Lab sidebar item. Turning this off hides the page and the sidebar item; referrals already sent stay in Core > Partners > Referrals. Ships on.",
-    defaultEnabled: true,
-    defaultEveryone: true,
-  },
-  {
-    key: "ask-dali",
-    label: "Ask DALI",
-    description:
-      "Ask a question in plain language and get a short answer that cites the docs, meetings and tasks it came from, drawn only from what the member can already open. Read-only. Ships off.",
-  },
-  {
-    key: "slides-collab",
-    label: "Slides: live editing",
-    description:
-      "Slide decks open as live shared documents. Turning this on moves a deck to live editing the first time someone opens it, and new decks start live. A deck that has moved stays live if this is turned off. Ships off.",
-  },
-  {
-    key: "slides-live",
-    label: "Slides: live presenting",
-    description:
-      "Present a deck with a presenter view, and let anyone with the deck open follow along on their own screen, with a way to browse on their own. Also polls and emoji reactions while presenting. Ships off.",
-  },
-  {
-    key: "mcp-block-edits",
-    label: "AI assistant block edits",
-    description:
-      "AI assistants connected over MCP can edit part of a page or blog post (a phrase, a block, a table row) instead of rewriting the whole body, and can point at text in a document people have open. Their edits light up the changed blocks for anyone watching. Ships off.",
-  },
-  {
-    key: "form-prefill",
-    label: "Forms: fill in from records",
-    description:
-      "Form questions can start filled in from what DALI OS already knows about the person filling them (their name and email, and for partners their organization and project). The answer stays editable. Also adds a \"Partners\" option to a form's sharing. Ships off.",
-  },
-  {
-    key: "form-response-views",
-    label: "Forms: add columns to results",
-    description:
-      "A + button on a form's results table adds columns about each respondent (hired roles, project history, terms in lab, current role). Added columns are saved on the form for everyone who can edit it and are included in the CSV. Replaces the Member columns dropdown. Ships off.",
-  },
-  {
-    key: "alumni-home",
-    label: "Alumni: Baker tower Home",
-    description:
-      "Alumni see Baker tower over the Green on Home, in Hanover's current season, by day or night, with the clock showing Hanover time. Ships off.",
-  },
-  {
-    key: "project-band-header",
-    label: "Project band header",
-    description:
-      "Project pages show a band header: the emoji, title, partner and terms, roles and team on the left and the cover image on the right. Off keeps the current header. Ships off.",
-  },
-  {
-    key: "mentorship-warnings",
-    label: "Mentorship warnings",
-    description:
-      "Core sees a Warnings page under Core to record and resolve participation concerns about members, and open warnings show on the notes page. Ships off.",
+      "In documents, Resources pages and stories, Ask AI and Edit with AI use BlockNote's assistant: the AI edits blocks in place, shows each change as a suggestion to accept or reject, and other editors don't see its changes until you accept. Off, the current assistant stays. Ships off.",
   },
 ] as const satisfies readonly FeatureFlagDef[];
 

@@ -4,7 +4,7 @@ vi.mock("~/lib/db.server", () => ({ prisma: { page: { findUnique: vi.fn(), findM
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   redirectPartnerToPortal: vi.fn(),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
 }));
 vi.mock("~/lib/public-doc.server", () => ({ publicDocRedirectForPath: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
@@ -17,7 +17,7 @@ vi.mock("~/calendar/lib/notebook-series.server", () => ({ nextNoteTargets: vi.fn
 vi.mock("~/lib/user-pages.server", () => ({ isFavorited: vi.fn(), recordPageVisit: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth, redirectPartnerToPortal, isNonMember } from "~/lib/auth";
+import { requireAuth, redirectPartnerToPortal, isLabMemberSession } from "~/lib/auth";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { canManageNotebook } from "~/calendar/lib/notebooks.server";
 import { nextNoteTargets } from "~/calendar/lib/notebook-series.server";
@@ -42,7 +42,7 @@ const notebookPage = {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as any);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(redirectPartnerToPortal).mockResolvedValue(null as any);
   vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true } as any);
   vi.mocked(canManageNotebook).mockResolvedValue(true);

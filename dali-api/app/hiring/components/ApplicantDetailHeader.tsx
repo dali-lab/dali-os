@@ -1,29 +1,37 @@
-import type React from "react";
+import { PageTitle } from "~/components/PageTitle";
+import type { ReactNode } from "react";
 import { useOsChrome } from "~/components/os-chrome";
 
-// Applicant name + "domain · cycle" subtitle for the hiring detail routes,
-// with an optional status pill rendered top-right.
+/** The top of every page about one application: name, status, then "Engineering, Fall 2026. Submitted Sep 12". */
 export function ApplicantDetailHeader({
   name,
   domainName,
   cycleName,
-  statusSlot,
+  note,
+  status,
+  actions,
 }: {
   name: string;
-  domainName: string;
+  domainName?: string | null;
   cycleName: string;
-  statusSlot?: React.ReactNode;
-}): React.ReactElement {
-  const { pageTitle, bodyText } = useOsChrome();
+  note?: ReactNode;
+  status?: ReactNode;
+  actions?: ReactNode;
+}) {
+  const { bodyText } = useOsChrome();
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4">
-      <div className="flex flex-col gap-1">
-        <h1 className={pageTitle}>{name}</h1>
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <PageTitle>{name}</PageTitle>
+          {status}
+        </div>
         <p className={bodyText}>
-          {domainName} · {cycleName}
+          {[domainName, cycleName].filter(Boolean).join(", ")}
+          {note && <>. {note}</>}
         </p>
       </div>
-      {statusSlot != null && <div className="flex flex-shrink-0 items-center gap-3">{statusSlot}</div>}
-    </div>
+      {actions && <div className="flex shrink-0 items-center gap-3">{actions}</div>}
+    </header>
   );
 }

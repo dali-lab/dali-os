@@ -37,7 +37,6 @@ vi.mock("~/calendar/lib/enhance-meeting-notes.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { HttpError } from "~/lib/http-error";
-import { PageNameConflictError } from "~/drive/lib/page-names.server";
 import { loader as listLoader, action as quickNote, parseNotesCursor, MAX_NOTES } from "../api.mobile.notes";
 import { loader as detailLoader, action as detailAction } from "../api.mobile.notes.$id";
 
@@ -283,12 +282,6 @@ describe("POST /api/mobile/notes (a page to take notes in)", () => {
     const res = (await quickNote({ request: post("/api/mobile/notes", { scheduledMeetingId: "m1", occurrenceStart: "soon" }) } as never)) as Response;
     expect(res.status).toBe(400);
     expect(attachMeetingNote).not.toHaveBeenCalled();
-  });
-
-  it("answers 409 when a note with that title already exists", async () => {
-    createNote.mockRejectedValue(new PageNameConflictError({ id: "p", title: "x", kind: "FreeForm" } as never));
-    const res = (await quickNote({ request: post("/api/mobile/notes", { title: "x" }) } as never)) as Response;
-    expect(res.status).toBe(409);
   });
 
   it("requires a title", async () => {

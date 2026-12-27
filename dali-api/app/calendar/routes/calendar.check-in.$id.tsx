@@ -1,6 +1,8 @@
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
 import { useLoaderData } from "react-router";
 import QRCode from "qrcode";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
@@ -11,11 +13,9 @@ import type { Route } from "./+types/calendar.check-in.$id";
 export const meta: Route.MetaFunction = () => [{ title: "Check in · DALI OS" }];
 
 export const handle = {
-  // Leaf only — "check-in" is dropped as a structural segment in Breadcrumbs
-  // (there is no /calendar/check-in index; linking it 404'd as a duplicate crumb).
-  breadcrumb: (data: unknown) => {
-    const d = data as { meetingLabel?: string } | undefined;
-    return d?.meetingLabel || "Check in";
+  breadcrumbTrail: (data: unknown) => {
+    const d = data as { meetingId?: string; meetingLabel?: string };
+    return [LISTS.attendance, { label: d.meetingLabel || "Event", to: `/calendar/meeting/${d.meetingId}` }, { label: "Check in" }];
   },
 };
 
@@ -26,7 +26,7 @@ export const handle = {
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
 
   const meeting = await prisma.scheduledMeeting.findUnique({
@@ -79,13 +79,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     viewerPresent: viewerRow?.present ?? false,
     checkInUrl,
     checkInQrSvg,
+    window: { startIso: now.start.toISOString(), endIso: now.end.toISOString() },
   };
 }
 
 export default function CalendarCheckInPage() {
   const data = useLoaderData<typeof loader>();
   return (
-    <div className="max-w-lg mx-auto py-8 px-4">
+    <div className="mx-auto flex max-w-lg flex-col gap-4 px-4 py-8">
+      <PageTitle>{data.meetingLabel}</PageTitle>
       <CheckInPanel
         meetingId={data.meetingId}
         meetingLabel={data.meetingLabel}
@@ -93,6 +95,7 @@ export default function CalendarCheckInPage() {
         initialPresent={data.viewerPresent}
         checkInUrl={data.checkInUrl}
         checkInQrSvg={data.checkInQrSvg}
+        window={data.window}
       />
       {!data.viewerInvited && !data.checkInUrl && (
         <p className="text-sm text-muted-foreground mt-4 text-center">

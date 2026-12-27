@@ -1,3 +1,4 @@
+import { taskHref } from "~/lib/task-href";
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { getOpenCycles, type ActiveCycle } from "~/hiring/lib/cycles";
@@ -13,7 +14,6 @@ import {
 } from "~/lib/notifications.server";
 import {
   OPEN_WORK_STATUSES,
-  projectTaskLink,
   type ProjectWorkItem,
 } from "~/lib/project-work";
 import { PROJECT_WORK_EVENT_TYPES, isProjectWorkEvent } from "~/lib/notification-events";
@@ -125,7 +125,7 @@ export function resolveNotificationState(
     return "Cleared";
   }
 
-  if (n.dueAt && n.dueAt.getTime() < now.getTime()) return "Expired";
+  if (n.eventType !== "task.due_reminder" && n.dueAt && n.dueAt.getTime() < now.getTime()) return "Expired";
   if (hiddenFromLiveSurfaces(n, now)) return "Expired";
   return "Open";
 }
@@ -328,7 +328,7 @@ export async function listMyProjectTasksPage(
       dueAt: true,
       activityAt: true,
       projectId: true,
-      project: { select: { name: true } },
+      project: { select: { name: true, kind: true } },
     },
   });
   const items = rows.slice(0, limit).map((t) => ({
@@ -339,7 +339,7 @@ export async function listMyProjectTasksPage(
     status: t.status as ProjectWorkItem["status"],
     dueAt: t.dueAt?.toISOString() ?? null,
     activityAt: t.activityAt.toISOString(),
-    link: projectTaskLink(t.projectId, t.id),
+    link: taskHref({ id: t.id, projectId: t.projectId, projectKind: t.project.kind }),
   }));
   return { items, nextCursor: rows.length > limit ? String(skip + limit) : null };
 }
@@ -386,6 +386,7 @@ export async function listOpenTasksPage(
         readAt: true,
         formId: true,
         scheduledMeetingId: true,
+        occurrenceStart: true,
         scheduledMeeting: { select: { selectedAt: true, status: true } },
         interviewAssignment: {
           select: { status: true, interview: { select: { status: true } } },
@@ -412,7 +413,7 @@ export async function listOpenTasksPage(
             ? "announcement"
             : "general";
 
-    const meetingDue = n.scheduledMeeting?.selectedAt?.toISOString() ?? null;
+    const meetingDue = (n.occurrenceStart ?? n.scheduledMeeting?.selectedAt)?.toISOString() ?? null;
     const notifDue = n.dueAt ? n.dueAt.toISOString() : null;
     // Reminders stamp dueAt to the specific occurrence; prefer that over the
     // series selectedAt so recurring meetings show the right chip.
@@ -510,7 +511,7 @@ export type NotificationHistoryItem = {
   clearedAt: string | null;
   link: string | null;
   // Present when this row is a MeetingInvite that still needs Accept/Decline.
-  // History Open filter surfaces these with the same RSVP UI as Home / My Tasks.
+  // History Open filter surfaces these with the same RSVP UI as Home / My tasks.
   canRsvp: boolean;
 };
 

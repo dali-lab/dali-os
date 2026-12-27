@@ -2,6 +2,7 @@
 // is editable inline (pencil → textarea → Save/Cancel); the rest is read-only.
 // Terms, domains and team size are left to the rail so nothing shows twice.
 
+import { AnswerValue } from "~/forms/components/AnswerValue";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Pencil } from "lucide-react";
@@ -9,8 +10,15 @@ import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
 import { RailGroup } from "./rail";
+import { TextArea } from "~/components/ui/TextArea";
 
-type FormAnswerRow = { key: string; label: string; value: string };
+type FormAnswerRow = {
+  key: string;
+  label: string;
+  value: string;
+  files?: { name: string; key: string }[];
+  kind?: "url" | "skills";
+};
 type DomainRow = {
   id: string;
   domainName: string;
@@ -75,7 +83,7 @@ export function DetailsTab({
             {domains.map((d) => (
               <div key={d.id}>
                 <p className="text-sm font-medium text-foreground">{d.domainName}</p>
-                <p className="text-sm text-os-grey">{blocksExcerpt(d.expectedChallenges) ?? "Not described yet"}</p>
+                <p className="text-sm text-muted-foreground">{blocksExcerpt(d.expectedChallenges) ?? "Not described yet"}</p>
               </div>
             ))}
           </div>
@@ -87,13 +95,13 @@ export function DetailsTab({
           <div className="flex flex-col gap-3">
             {shownAnswers.map((row) => (
               <div key={row.key}>
-                <p className="mb-0.5 text-sm text-os-grey">{row.label}</p>
-                <p className="whitespace-pre-wrap text-sm text-foreground">{row.value || "—"}</p>
+                <p className="mb-0.5 text-sm text-muted-foreground">{row.label}</p>
+                <p className="whitespace-pre-wrap text-sm text-foreground"><AnswerValue value={row.value} files={row.files} kind={row.kind} /></p>
               </div>
             ))}
           </div>
           {truncated && viewAllHref && (
-            <Link to={viewAllHref} className="inline-block text-sm font-medium text-os-accent hover:underline">
+            <Link to={viewAllHref} className="inline-block text-sm font-medium text-os-accent-ink hover:underline">
               View all {formAnswers.length} answers
             </Link>
           )}
@@ -152,7 +160,7 @@ function SummarySection({
     <RailGroup title="Summary" action={action}>
       {editing ? (
         <div className="flex flex-col gap-2">
-          <textarea
+          <TextArea
             autoFocus
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -160,27 +168,25 @@ function SummarySection({
             rows={4}
             aria-label="Internal summary"
             placeholder="A short synopsis for the lab. Partners don't see this."
-            className="w-full rounded-xl bg-os-card px-3 py-2 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40 disabled:opacity-60"
           />
           {error && <p className="text-sm text-destructive">{error}</p>}
           <div className="flex justify-end gap-2">
             <Button
               type="button"
-              variant="secondary"
-              size="sm"
+              variant="ghost"
               onClick={() => setEditing(false)}
               disabled={saving}
             >
               Cancel
             </Button>
-            <Button type="button" variant="primary" size="sm" onClick={() => void save()} disabled={saving}>
+            <Button type="button" variant="primary" onClick={() => void save()} disabled={saving}>
               Save
             </Button>
           </div>
         </div>
       ) : (
         <p className="whitespace-pre-wrap text-sm text-foreground">
-          {summary || <span className="text-os-grey">No summary yet</span>}
+          {summary || <span className="text-muted-foreground">No summary yet</span>}
         </p>
       )}
     </RailGroup>

@@ -1,9 +1,10 @@
 import type { Route } from "./+types/api.partner-application-domains.$id";
-import { prisma, Prisma } from "~/lib/db.server";
+import { Prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { isEmptyBlocks } from "~/lib/blocks";
+import { removeApplicationDomain, updateApplicationDomain } from "~/partners/lib/partner-application-scope.server";
 
 // POST   /api/partner-application-domains/:id — update expected scope.
 //          Body: { expectedMembers: number, expectedChallenges?: Block[]|null }
@@ -72,7 +73,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   if (request.method === "DELETE") {
     try {
-      await prisma.partnerApplicationDomain.delete({ where: { id } });
+      await removeApplicationDomain({ id, actorId: auth.user.sub, request });
     } catch (e) {
       const res = notFound(e);
       if (res) return res;
@@ -109,10 +110,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   try {
-    await prisma.partnerApplicationDomain.update({
-      where: { id },
-      data,
-    });
+    await updateApplicationDomain({ id, data, actorId: auth.user.sub, request });
   } catch (e) {
     const res = notFound(e);
     if (res) return res;

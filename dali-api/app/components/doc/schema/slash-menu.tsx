@@ -35,6 +35,7 @@ import type { DefaultReactSuggestionItem } from "@blocknote/react";
 import { insertItemIntoGroup } from "../blocks-util";
 import { COMPONENT_KINDS, blankComponentData } from "../components/kinds";
 import type { Features } from "../features";
+import { markFreshComponent } from "./fresh-components";
 import type { DocEditorInstance } from "./build";
 
 // DefaultReactSuggestionItem's type omits `key`, but the runtime objects carry
@@ -97,7 +98,7 @@ function columnItems(editor: DocEditorInstance): KeyedItem[] {
     ...item,
     key: i === 0 ? "two_columns" : "three_columns",
     group,
-    icon: <Columns2 size={18} aria-hidden />,
+    icon: <Columns2 className="size-icon-lg" aria-hidden />,
   }));
 }
 
@@ -108,7 +109,7 @@ function embedItem(editor: DocEditorInstance): KeyedItem {
     subtext: "Link card with the page's domain",
     aliases: ["bookmark", "embed", "link", "url", "web"],
     group: (editor.dictionary.slash_menu.paragraph as { group: string }).group,
-    icon: <Globe size={18} aria-hidden />,
+    icon: <Globe className="size-icon-lg" aria-hidden />,
     onItemClick: () => {
       insertOrUpdateBlockForSlashMenu(editor, { type: "embed" });
     },
@@ -122,7 +123,7 @@ function taskItem(editor: DocEditorInstance, onOpen: () => void): KeyedItem {
     subtext: "Add a task to the project board",
     aliases: ["task", "todo", "action", "assign"],
     group: (editor.dictionary.slash_menu.paragraph as { group: string }).group,
-    icon: <ListChecks size={18} aria-hidden />,
+    icon: <ListChecks className="size-icon-lg" aria-hidden />,
     onItemClick: onOpen,
   };
 }
@@ -141,12 +142,6 @@ const COMPONENT_ICONS: Record<string, LucideIcon> = {
   code: Code2,
 };
 
-// A new component opens its editor empty (flagged `_new`) instead of dropping sample content into the page.
-function newComponentData(def: (typeof COMPONENT_KINDS)[number]) {
-  const blank = blankComponentData(def);
-  return { ...blank, fields: { ...blank.fields, _new: "1" } };
-}
-
 // One item per library entry, in a group of their own at the end of the menu.
 function componentItems(editor: DocEditorInstance): KeyedItem[] {
   return COMPONENT_KINDS.map((def) => {
@@ -159,10 +154,11 @@ function componentItems(editor: DocEditorInstance): KeyedItem[] {
       group: "Components",
       icon: <Icon size={18} aria-hidden />,
       onItemClick: () => {
-        insertOrUpdateBlockForSlashMenu(editor, {
+        const block = insertOrUpdateBlockForSlashMenu(editor, {
           type: "component",
-          props: { kind: def.kind, data: JSON.stringify(newComponentData(def)) },
+          props: { kind: def.kind, data: JSON.stringify(blankComponentData(def)) },
         });
+        markFreshComponent(block.id);
       },
     };
   });
@@ -193,7 +189,7 @@ export function getDocSlashMenuItems(
     // generic parameters don't overlap with DocEditorInstance's narrow schema.
     const pbItems = getPageBreakSlashMenuItems(editor as unknown as Parameters<typeof getPageBreakSlashMenuItems>[0]);
     for (const pb of pbItems) {
-      const withIcon = { ...(pb as unknown as DefaultReactSuggestionItem), icon: <Scissors size={18} aria-hidden /> };
+      const withIcon = { ...(pb as unknown as DefaultReactSuggestionItem), icon: <Scissors className="size-icon-lg" aria-hidden /> };
       items = insertItemIntoGroup(items, withIcon);
     }
   }

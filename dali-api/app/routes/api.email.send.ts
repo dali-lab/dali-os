@@ -13,7 +13,8 @@
 
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
-import { sanitizeRichEmailHtml } from "~/lib/email";
+import { htmlToPlainText, sanitizeRichEmailHtml } from "~/lib/email";
+import { renderFramedEmail } from "~/email/lib/layout.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { logAuditEvent } from '~/lib/audit'
 import { checkRateLimit } from '~/lib/rate-limit'
@@ -59,12 +60,18 @@ export async function action({ request }: { request: Request }) {
     // resend of the same subject must go through; the outbox adds retry, a
     // per-sender daily cap, and an audit trail (Admin → Communications).
     // drainNow attempts it inline so the common case still sends in-request.
+    const safeHtml = sanitizeRichEmailHtml(html)
+    const mail = renderFramedEmail(
+      { subject, preheader: subject, bodyHtml: safeHtml, text: htmlToPlainText(safeHtml) },
+      { footer: 'transactional', blocksSeed: 'email.send' },
+    )
     const { id } = await enqueueOutbound({
       channel: "email",
       purpose: "Hiring",
       target: to,
       subject,
-      bodyHtml: sanitizeRichEmailHtml(html),
+      bodyHtml: mail.html,
+      bodyText: mail.text,
       eventType: "email.send",
       createdByUserId: auth.user.sub,
     })

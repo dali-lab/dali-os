@@ -1,16 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
-vi.mock("~/lib/audit", () => ({
-  logAuditEvent: vi.fn().mockResolvedValue(undefined),
-}));
 vi.mock("~/lib/feature-flags.server", () => ({
   listFlagsForAdmin: vi.fn(),
   updateFlag: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
 import { listFlagsForAdmin, updateFlag } from "~/lib/feature-flags.server";
 import {
   runManageFeatureFlag,
@@ -19,7 +15,7 @@ import {
 import type { McpCtx } from "~/mcp/registry";
 
 const CURRENT = {
-  key: "infra-dashboard",
+  key: "project-overview",
   label: "Infrastructure dashboard",
   description: "…",
   enabled: false,
@@ -58,46 +54,40 @@ describe("manage_feature_flag", () => {
   it("throws McpForbiddenError when caller is not isCore", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
     await expect(
-      runManageFeatureFlag(makeCtx("u-nobody"), { action: "list" }),
+      runManageFeatureFlag(makeCtx("u-nobody"), { action: "set_config", key: "project-overview", enabled: true }),
     ).rejects.toMatchObject({ name: "McpForbiddenError", status: 403 });
   });
 
-  describe("action: list", () => {
-    it("returns all flags", async () => {
-      const out = await runManageFeatureFlag(makeCtx(), { action: "list" });
-      expect(out).toEqual({ flags: [{ ...CURRENT }] });
-    });
+  it("no longer lists", async () => {
+    expect((MANAGE_FEATURE_FLAG_TOOL.inputSchema.properties.action as { enum: string[] }).enum).toEqual(["set_config"]);
+    await expect(runManageFeatureFlag(makeCtx(), { action: "list" })).rejects.toMatchObject({ name: "McpInvalidError" });
   });
 
   describe("action: set_config", () => {
     it("patches only the provided fields, preserving the rest", async () => {
       const out = await runManageFeatureFlag(makeCtx(), {
         action: "set_config",
-        key: "infra-dashboard",
+        key: "project-overview",
         enabled: true,
       });
       expect(out).toEqual({ ok: true });
-      expect(updateFlag).toHaveBeenCalledWith("infra-dashboard", {
-        enabled: true,
-        everyone: false,
-        roles: ["isCore"],
-        userIds: ["u-1"],
-        note: "old note",
-      });
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ action: "feature-flags.update", targetId: "infra-dashboard" }),
+      expect(updateFlag).toHaveBeenCalledWith(
+        "project-overview",
+        { enabled: true, everyone: false, roles: ["isCore"], userIds: ["u-1"], note: "old note" },
+        { userId: "u-core", request: expect.any(Request) },
       );
     });
 
     it("clears the note with an empty string", async () => {
       await runManageFeatureFlag(makeCtx(), {
         action: "set_config",
-        key: "infra-dashboard",
+        key: "project-overview",
         note: "",
       });
       expect(updateFlag).toHaveBeenCalledWith(
-        "infra-dashboard",
+        "project-overview",
         expect.objectContaining({ note: null }),
+        { userId: "u-core", request: expect.any(Request) },
       );
     });
 
@@ -116,7 +106,7 @@ describe("manage_feature_flag", () => {
       await expect(
         runManageFeatureFlag(makeCtx(), {
           action: "set_config",
-          key: "infra-dashboard",
+          key: "project-overview",
           roles: ["isWizard"],
         }),
       ).rejects.toMatchObject({ name: "McpInvalidError", status: 400 });
@@ -131,7 +121,7 @@ describe("manage_feature_flag", () => {
 
     it("throws McpInvalidError when nothing to update", async () => {
       await expect(
-        runManageFeatureFlag(makeCtx(), { action: "set_config", key: "infra-dashboard" }),
+        runManageFeatureFlag(makeCtx(), { action: "set_config", key: "project-overview" }),
       ).rejects.toMatchObject({ name: "McpInvalidError", status: 400 });
     });
   });

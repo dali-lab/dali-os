@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { useFetcher } from "react-router";
 import { Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
@@ -6,7 +7,7 @@ import type { RenewalRole } from "../../lib/partner-renewals";
 import { SpotsStepper } from "../SpotsStepper";
 import { fetcherError, PLANNING_ACTION } from "./SavedTextField";
 
-export type CoreMember = { userId: string; name: string };
+export type CoreMember = { userId: string; name: string; photoUrl?: string | null };
 export type DomainOption = { id: string; name: string };
 
 export function sameSpots(a: RenewalRole[], b: RenewalRole[]): boolean {
@@ -59,7 +60,7 @@ export function PlanBlock({
   const piOptions = [
     { value: "", label: "No PI" },
     ...(pi && !coreMembers.some((m) => m.userId === pi.userId) ? [{ value: pi.userId, label: pi.name }] : []),
-    ...coreMembers.map((m) => ({ value: m.userId, label: m.name })),
+    ...coreMembers.map((m) => personOption({ id: m.userId, name: m.name, photoUrl: m.photoUrl })),
   ];
 
   const post = (fetcher: typeof piFetcher, fields: Record<string, string>, extra: Record<string, string>) => {
@@ -69,7 +70,7 @@ export function PlanBlock({
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-os-card bg-os-container/40 p-3">
+    <div className="flex flex-col gap-3 rounded-os-card bg-os-well p-3">
       <div className="flex items-center justify-between gap-2">
         <div className="text-sm font-semibold text-foreground">{title}</div>
         <span className="text-xs text-muted-foreground">
@@ -121,19 +122,18 @@ export function PlanBlock({
           {error && <p className="mr-auto text-xs text-destructive">{error}</p>}
           {dirty && spotsFields && (
             <>
-              <Button variant="ghost" size="sm" disabled={savingSpots} onClick={() => setDraft(spots)}>
+              <Button variant="ghost" disabled={savingSpots} onClick={() => setDraft(spots)}>
                 Cancel
               </Button>
               <Button
-                size="sm"
-                disabled={savingSpots}
+                pending={savingSpots}
                 onClick={() =>
                   post(spotsFetcher, spotsFields, {
                     roles: JSON.stringify(draft.map((r) => ({ domainId: r.domainId, slots: r.slots }))),
                   })
                 }
               >
-                {savingSpots ? "Saving" : (saveSpotsLabel ?? `Save ${label} spots`)}
+                {(saveSpotsLabel ?? `Save ${label} spots`)}
               </Button>
             </>
           )}

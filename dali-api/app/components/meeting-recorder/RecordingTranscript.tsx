@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { Combobox, type SelectOption } from "~/components/ui/floating";
-import { useSelectTriggerClass } from "~/components/ui/floating/os-styles";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { buttonClasses } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
 import { isSearchableQuery, useLabMemberSearch } from "./member-search";
 import { formatClock, speakerLabelFor } from "./transcript";
 import type { UseMeetingRecording } from "./use-meeting-recording";
+import { TextInput } from "~/components/ui/TextInput";
 
 const SOMEONE_ELSE = "__other__";
 const SAME_AS_PREFIX = "__same_as__:";
@@ -60,25 +60,33 @@ export function RecordingTranscript({ rec }: { rec: UseMeetingRecording }) {
         placeholder="Search transcript"
         aria-label="Search transcript"
       />
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-xl bg-os-well px-3 py-2 text-sm leading-relaxed">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-xl bg-popover px-3 py-2 text-sm leading-relaxed border border-border">
         {filtered.length === 0 ? (
           <p className="text-muted-foreground">No lines match.</p>
         ) : (
           filtered.map((l, i) => (
-            <p
+            // Who and when over what was said; each line rises in, the first
+            // few staggered so a loaded transcript opens like a list, not a block.
+            <div
               key={i}
-              ref={l === highlightedLine ? rec.highlightLineRef : undefined}
+              data-testid="transcript-line"
+              style={{ animationDelay: `${Math.min(i, 8) * 25}ms` }}
               className={cn(
-                "scroll-mt-2 rounded px-1 -mx-1",
-                l === highlightedLine ? "bg-os-accent/15 text-foreground" : "text-foreground",
+                "os-enter-rise -mx-1 rounded-md px-1 py-1.5 text-foreground",
+                l === highlightedLine && "bg-os-accent-ink/15",
               )}
             >
-              <span className="mr-2 font-mono text-[11px] text-muted-foreground">{formatClock(l.at)}</span>
-              <span className="mr-1 font-medium text-muted-foreground">
-                {speakerLabelFor(l, rec.speakerCounts, rec.speakers, rec.roster, rec.speakerNames)}:
-              </span>
-              {l.text}
-            </p>
+              <p
+                ref={l === highlightedLine ? rec.highlightLineRef : undefined}
+                className="flex scroll-mt-2 items-baseline gap-2 text-xs"
+              >
+                <span className="font-semibold text-foreground">
+                  {speakerLabelFor(l, rec.speakerCounts, rec.speakers, rec.roster, rec.speakerNames)}
+                </span>
+                <span className="font-mono tabular-nums text-muted-foreground">{formatClock(l.at)}</span>
+              </p>
+              <p className="mt-0.5 text-sm leading-[21px]">{l.text}</p>
+            </div>
           ))
         )}
       </div>
@@ -87,7 +95,6 @@ export function RecordingTranscript({ rec }: { rec: UseMeetingRecording }) {
 }
 
 function SpeakerChip({ speakerKey, rec }: { speakerKey: string; rec: UseMeetingRecording }) {
-  const triggerClass = useSelectTriggerClass();
   const line = rec.lines.find((l) => l.speaker === speakerKey);
   const label = line ? speakerLabelFor(line, rec.speakerCounts, rec.speakers, rec.roster, rec.speakerNames) : speakerKey;
   const lineCount = lineCountFor(rec.lines, speakerKey);
@@ -97,7 +104,7 @@ function SpeakerChip({ speakerKey, rec }: { speakerKey: string; rec: UseMeetingR
 
   if (!rec.canEdit) {
     return (
-      <span className="rounded-full bg-os-container px-2 py-0.5 text-xs">
+      <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
         {label} · {lineCountLabel(lineCount)}
       </span>
     );
@@ -164,19 +171,19 @@ function SpeakerChip({ speakerKey, rec }: { speakerKey: string; rec: UseMeetingR
           placeholder={label}
           ariaLabel={`Rename ${label}`}
           emptyLabel={isSearchableQuery(query) ? "No matches" : "Type to search lab members"}
-          className={triggerClass}
+          className="w-full"
         />
-        <span className="text-[11px] text-muted-foreground">{lineCountLabel(lineCount)}</span>
+        <span className="text-xs text-muted-foreground">{lineCountLabel(lineCount)}</span>
       </div>
       {editingOther && (
         <div className="flex items-center gap-1">
-          <input
-            type="text"
+          <TextInput
+            size="sm"
             autoFocus
             value={otherText}
             onChange={(e) => setOtherText(e.target.value)}
             placeholder="e.g. a guest"
-            className="w-28 rounded-md border border-border bg-card px-2 py-1 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/30"
+            className="w-28 px-2 py-1 text-xs"
           />
           <button
             type="button"
@@ -186,7 +193,7 @@ function SpeakerChip({ speakerKey, rec }: { speakerKey: string; rec: UseMeetingR
               setEditingOther(false);
               setOtherText("");
             }}
-            className={buttonClasses("secondary", "sm")}
+            className={buttonClasses("secondary")}
           >
             Save
           </button>

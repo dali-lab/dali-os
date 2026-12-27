@@ -10,6 +10,8 @@ import { Field, FieldPair } from "~/components/ui/modal-fields";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import type { CommunityEvent } from "~/members/lib/community.server";
 import { wallClockFields } from "~/members/lib/community-view";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 type FormState = {
   title: string;
@@ -56,9 +58,6 @@ function fromEvent(e: CommunityEvent, tz: string): FormState {
     notifyNearby: e.notifyNearby,
   };
 }
-
-const INPUT_CLASS =
-  "w-full rounded-[10px] border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/40";
 
 function clientError(f: FormState): string | null {
   if (!f.title.trim()) return "Give the event a name.";
@@ -130,8 +129,7 @@ export function HostEventModal({
         noValidate
       >
         <Field label="Name">
-          <input
-            className={INPUT_CLASS}
+          <TextInput
             value={form.title}
             onChange={(e) => set("title", e.target.value)}
             maxLength={120}
@@ -143,7 +141,7 @@ export function HostEventModal({
           <div className="flex flex-wrap items-center gap-2">
             <DateField mode="date" value={form.date} onChange={(v) => set("date", v)} ariaLabel="Date" />
             <TimeField value={form.startTime} onChange={(v) => set("startTime", v)} ariaLabel="Start time" />
-            <span className="text-sm text-os-grey">to</span>
+            <span className="text-sm text-muted-foreground">to</span>
             <TimeField value={form.endTime} onChange={(v) => set("endTime", v)} ariaLabel="End time" />
           </div>
         </div>
@@ -163,16 +161,15 @@ export function HostEventModal({
           {form.mode === "inPerson" ? (
             <FieldPair>
               <Field label="Place name">
-                <input className={INPUT_CLASS} value={form.placeName} onChange={(e) => set("placeName", e.target.value)} />
+                <TextInput value={form.placeName} onChange={(e) => set("placeName", e.target.value)} />
               </Field>
               <Field label="Address">
-                <input className={INPUT_CLASS} value={form.address} onChange={(e) => set("address", e.target.value)} />
+                <TextInput value={form.address} onChange={(e) => set("address", e.target.value)} />
               </Field>
             </FieldPair>
           ) : (
             <Field label="Link">
-              <input
-                className={INPUT_CLASS}
+              <TextInput
                 value={form.meetingUrl}
                 onChange={(e) => set("meetingUrl", e.target.value)}
                 placeholder="https://"
@@ -196,8 +193,7 @@ export function HostEventModal({
         </div>
 
         <Field label="About">
-          <textarea
-            className={`${INPUT_CLASS} resize-y`}
+          <TextArea
             rows={3}
             value={form.description}
             onChange={(e) => set("description", e.target.value)}
@@ -213,14 +209,14 @@ export function HostEventModal({
         />
 
         {error && (
-          <p role="alert" className="text-sm text-os-red">
+          <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
         )}
 
         <p className="text-xs text-os-muted">It goes on the map when you post. You can edit or cancel it anytime.</p>
 
-        <ModalFooter onCancel={onClose} cancelDisabled={busy} className="mt-2">
+        <ModalFooter onCancel={onClose} cancelDisabled={busy}>
           <Button type="submit" disabled={busy}>
             {event ? "Save changes" : "Post event"}
           </Button>

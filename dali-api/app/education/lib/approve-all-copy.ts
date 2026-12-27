@@ -1,6 +1,5 @@
 export const approveAllConfirm = (pending: number) => ({
-  title: `Approve all ${pending} pending applicants?`,
-  description:
-    "Approves up to capacity and emails each approved applicant. Applicants beyond the seat limit stay pending.",
-  confirmLabel: "Approve all",
+  title: pending === 1 ? "Accept the application in review?" : `Accept all ${pending} applications in review?`,
+  description: "Seats go in the order people applied, and everyone accepted gets an email. When the seats run out, the rest stay in review.",
+  confirmLabel: "Accept",
 });

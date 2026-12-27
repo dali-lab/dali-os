@@ -75,7 +75,7 @@ afterEach(() => {
 describe("pushWalletPassUpdate", () => {
   it("does nothing at all when Apple Wallet is not configured", async () => {
     vi.mocked(walletAppleConfigured).mockReturnValue(false);
-    await pushWalletPassUpdate("u1");
+    expect(await pushWalletPassUpdate("u1")).toEqual({ sent: 0, gone: 0, failures: [] });
     expect(m.user.update).not.toHaveBeenCalled();
     expect(m.walletPassRegistration.findMany).not.toHaveBeenCalled();
     expect(h.connectArgs).toHaveLength(0);
@@ -96,7 +96,7 @@ describe("pushWalletPassUpdate", () => {
       { id: "r1", pushToken: "tok-a" },
       { id: "r2", pushToken: "tok-b" },
     ]);
-    await pushWalletPassUpdate("u1");
+    expect(await pushWalletPassUpdate("u1")).toEqual({ sent: 2, gone: 0, failures: [] });
     expect(h.requests.map((r) => r.headers)).toEqual([
       { ":method": "POST", ":path": "/3/device/tok-a", "apns-topic": "pass.example.test", "content-type": "application/json" },
       { ":method": "POST", ":path": "/3/device/tok-b", "apns-topic": "pass.example.test", "content-type": "application/json" },
@@ -131,25 +131,45 @@ describe("pushWalletPassUpdate", () => {
       { id: "r3", pushToken: "tok-b" },
     ]);
     h.statusByToken = { "tok-dead": 410, "tok-b": 400 };
-    await pushWalletPassUpdate("u1");
+    const result = await pushWalletPassUpdate("u1");
     expect(m.walletPassRegistration.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["r2"] } } });
+    expect(result).toEqual({
+      sent: 1,
+      gone: 1,
+      failures: [{ label: "registration r3", error: new Error("APNs answered 400") }],
+    });
   });
 
-  it("keeps going past a device whose push errors, without throwing", async () => {
+  it("keeps going past a device whose push errors and returns the failure", async () => {
     m.walletPassRegistration.findMany.mockResolvedValue([
       { id: "r1", pushToken: "tok-bad" },
       { id: "r2", pushToken: "tok-dead" },
     ]);
     h.statusByToken = { "tok-bad": new Error("stream reset"), "tok-dead": 410 };
-    await expect(pushWalletPassUpdate("u1")).resolves.toBeUndefined();
+    const err = h.statusByToken["tok-bad"];
+    await expect(pushWalletPassUpdate("u1")).resolves.toEqual({
+      sent: 0,
+      gone: 1,
+      failures: [{ label: "registration r1", error: err }],
+    });
     expect(h.requests).toHaveLength(2);
     expect(m.walletPassRegistration.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["r2"] } } });
   });
 
-  it("swallows a failure to open the APNs session and deletes nothing", async () => {
-    m.walletPassRegistration.findMany.mockResolvedValue([{ id: "r1", pushToken: "tok-a" }]);
+  it("returns every device as failed when the APNs session won't open, and deletes nothing", async () => {
+    m.walletPassRegistration.findMany.mockResolvedValue([
+      { id: "r1", pushToken: "tok-a" },
+      { id: "r2", pushToken: "tok-b" },
+    ]);
     h.connectError = new Error("ECONNREFUSED");
-    await expect(pushWalletPassUpdate("u1")).resolves.toBeUndefined();
+    await expect(pushWalletPassUpdate("u1")).resolves.toEqual({
+      sent: 0,
+      gone: 0,
+      failures: [
+        { label: "APNs session for registration r1", error: h.connectError },
+        { label: "APNs session for registration r2", error: h.connectError },
+      ],
+    });
     expect(h.requests).toHaveLength(0);
     expect(m.walletPassRegistration.deleteMany).not.toHaveBeenCalled();
   });
@@ -165,7 +185,7 @@ describe("pushAllWalletPassUpdates", () => {
   });
 
   it("counts distinct registered members without pushing on a dry run", async () => {
-    expect(await pushAllWalletPassUpdates(false)).toEqual({ users: 2 });
+    expect(await pushAllWalletPassUpdates(false)).toEqual({ users: 2, sent: 0, gone: 0, failures: [] });
     expect(m.walletPassRegistration.findMany).toHaveBeenCalledWith({
       select: { serialNumber: true },
       distinct: ["serialNumber"],
@@ -174,7 +194,21 @@ describe("pushAllWalletPassUpdates", () => {
   });
 
   it("pushes each member once when committing", async () => {
-    expect(await pushAllWalletPassUpdates(true)).toEqual({ users: 2 });
+    expect(await pushAllWalletPassUpdates(true)).toEqual({ users: 2, sent: 0, gone: 0, failures: [] });
     expect(m.user.update.mock.calls.map((c: any[]) => c[0].where.id)).toEqual(["u1", "u2"]);
+  });
+
+  it("adds up devices pushed across members and keeps going past a member that throws", async () => {
+    m.walletPassRegistration.findMany.mockImplementation(async (args: any) =>
+      args?.distinct ? [{ serialNumber: "u1" }, { serialNumber: "u2" }] : [{ id: `r-${args.where.serialNumber}`, pushToken: "tok-a" }],
+    );
+    const err = new Error("db down");
+    m.user.update.mockRejectedValueOnce(err);
+    expect(await pushAllWalletPassUpdates(true)).toEqual({
+      users: 2,
+      sent: 1,
+      gone: 0,
+      failures: [{ label: "member u1", error: err }],
+    });
   });
 });

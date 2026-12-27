@@ -1,24 +1,25 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, redirect, useLoaderData, useSearchParams } from "react-router";
 import QRCode from "qrcode";
 import { pageOpenHref } from "~/drive/lib/page-href";
 import { Shapes, Trash2 } from "lucide-react";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
 import { PageBarMenuItems, usePageBarSlot } from "~/components/shell/page-bar-slot";
-import { Menu } from "~/components/ui/floating";
 import type { Route } from "./+types/documents.$pageId";
 import { prisma } from "~/lib/db.server";
-import { ensureOccurrenceRoster } from "~/calendar/lib/meeting-roster.server";
+import { ensureOccurrenceRoster, resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
+import { getAttendanceCaps } from "~/calendar/lib/attendance-access.server";
+import { loadAttendancePanel } from "~/calendar/lib/attendance-panel.server";
+import { noteMeetingInfo } from "~/calendar/lib/note-meeting-info.server";
 import { ACTIVE_RECORDING_STATUSES, latestRecordingFor } from "~/calendar/lib/meeting-recording.server";
-import { requireAuth, redirectPartnerToPortal, isNonMember } from "~/lib/auth";
+import { requireAuth, redirectPartnerToPortal, isLabMemberSession } from "~/lib/auth";
 import { publicDocRedirectForPath } from "~/lib/public-doc.server";
 import { getCollabToken } from "~/lib/collab-token.server";
-import { fullName } from "~/lib/display";
 import { getPresenceUser } from "~/lib/presence-user.server";
 import { PAGE_ACCESS_SELECT, getPageAccess, getPageAccessBulk } from "~/lib/pageAccess.server";
-import { canEditProject } from "~/lib/project-access";
+import { canEditProject } from "~/lib/project-access.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import type { MeetingType } from "~/generated/prisma/client";
 import { isFavorited, recordPageVisit } from "~/lib/user-pages.server";
@@ -30,9 +31,17 @@ import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
 import { workspaceDriveScope } from "~/drive/lib/drive-crumbs";
 import type { ItemLocation } from "~/components/drive/location";
 import { DocumentEditor } from "~/components/DocumentEditor";
-import type { AttendanceRow } from "~/components/AttendanceChecklist";
 import { CheckInPanel } from "~/components/CheckInPanel";
-import { NoteMeetingStrip } from "~/components/meeting/NoteMeetingStrip";
+import { NoteAttendanceButton, NoteRecordButton } from "~/components/meeting/NoteMeetingStrip";
+import { RecordingDock, dockHasContent } from "~/components/meeting-recorder/RecordingDock";
+import { HereStrip } from "~/components/meeting/HereStrip";
+import { CancelledMeetingBanner, type CancelledMeeting } from "~/components/meeting/CancelledMeetingBanner";
+import { AttendanceDrawer } from "~/components/meeting/AttendanceDrawer";
+import { AttendancePromptMount } from "~/components/meeting/attendance/AttendancePromptMount";
+import { PendingRequestRow } from "~/components/meeting/attendance/PendingRequestRow";
+import { useMeetingAttendance } from "~/components/meeting/attendance/useMeetingAttendance";
+import { NO_PANEL, hereCount, presenceRows } from "~/components/meeting/attendance/panel-rows";
+import type { AttendancePanelData } from "~/components/meeting/attendance/types";
 import { RecordingPresencePill } from "~/components/RecordingPresencePill";
 import { RecordPromptBanner } from "~/components/RecordPromptBanner";
 import { TranscriptChipHoverLayer } from "~/components/meeting-recorder/TranscriptChipHoverLayer";
@@ -46,11 +55,13 @@ import { useRecordingEditor } from "~/components/meeting-recorder/use-recording-
 import { EnhanceReviewContext } from "~/components/doc";
 import { pageDocName } from "~/collab/roomName";
 import { canManageNotebook } from "~/calendar/lib/notebooks.server";
+import { whoCanOpen } from "~/drive/lib/notebook-who.server";
 import { nextNoteTargets } from "~/calendar/lib/notebook-series.server";
-import { NotebookRail, NoteLocationLine, type NotebookView } from "~/components/notebooks/NotebookRail";
-import { itemTrail, noteTabLabel, noteTrail, tabWeekLabels, withLeafEmoji } from "~/components/notebooks/note-trail";
+import { NotebookRail, NotebookRailToggle, NoteLocationLine, type NotebookView } from "~/components/notebooks/NotebookRail";
+import { useNotebookRailState } from "~/components/notebooks/use-rail-collapsed";
+import { itemTrail, noteTabLabel, openingTab, noteTrail, tabWeekLabels, withLeafEmoji } from "~/components/notebooks/note-trail";
 import { termWindows } from "~/lib/terms";
-import { APPLICATION_TZ, getZonedYMD } from "~/lib/timezone";
+import { APPLICATION_TZ, getZonedYMD, ymdDayStartUtc } from "~/lib/timezone";
 import { EmptyNotebook } from "~/components/notebooks/EmptyNotebook";
 import { redirectToLogin } from "~/lib/login-next";
 import { walletTokensConfigured } from "~/wallet/lib/wallet-token.server";
@@ -61,8 +72,6 @@ export const meta: Route.MetaFunction = ({ data }) => {
 };
 
 export const handle = {
-  docKey: "document.editor",
-  docTitle: "Documents",
   hideBreadcrumbs: true,
   /** A note in a notebook names its place in the shell's trail: space, folders, notebook, tab. */
   breadcrumbTrail: (data: unknown) => {
@@ -92,6 +101,15 @@ type NotebookPage = {
   templatePage?: { id: string } | null;
 };
 
+// A tab without a meeting can carry a bare date, stored as midnight UTC. A
+// meeting's start can fall on midnight UTC too, and is a real time.
+function noteDay(tab: { meetingNoteId: string | null; meetingOccurrenceStart: Date | null }): Date | null {
+  const start = tab.meetingOccurrenceStart;
+  const iso = start?.toISOString();
+  if (!iso || tab.meetingNoteId !== null || !iso.endsWith("T00:00:00.000Z")) return start;
+  return ymdDayStartUtc(iso.slice(0, 10), APPLICATION_TZ);
+}
+
 function notebookShell(
   nb: NotebookPage,
   gate: { canEdit: boolean; manager: boolean; nextNotes: NotebookView["nextNotes"] },
@@ -117,7 +135,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // the public-doc fallback has to be mirrored here for the shell gate to hold.
   const publicDoc = () => publicDocRedirectForPath(new URL(request.url).pathname);
   if (!auth.ok) return (await publicDoc()) ?? redirectToLogin(request);
-  if (await isNonMember(auth, request)) return (await publicDoc()) ?? redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return (await publicDoc()) ?? redirect("/portal");
   const partnerRedirect = await redirectPartnerToPortal(auth);
   if (partnerRedirect) return (await publicDoc()) ?? partnerRedirect;
 
@@ -211,16 +229,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return redirect(`/forms/edit/${page.id}`);
   }
 
-  // A meeting notebook has no body of its own: it opens on the note for the
-  // latest meeting that has started, or the first one coming up.
   if (page.kind === "Notebook") {
     const tabs = await prisma.page.findMany({
       where: { parentPageId: page.id, archivedAt: null },
       orderBy: { meetingOccurrenceStart: "desc" },
       select: { id: true, meetingOccurrenceStart: true },
     });
-    const now = new Date();
-    const tab = tabs.find((t) => (t.meetingOccurrenceStart ?? now) <= now) ?? tabs.at(-1);
+    const tab = openingTab(tabs);
     if (tab) return redirect(`/documents/${tab.id}${new URL(request.url).search}`);
     const [nextNotes, manager] = await Promise.all([
       nextNoteTargets(page.id),
@@ -236,7 +251,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   let notebook: NotebookView | null = null;
   let noteLocation: { location: ItemLocation; tabLabel: string } | null = null;
   if (page.parent?.kind === "Notebook") {
-    const [tabRows, notebookAccess, nextNotes, notebookManager, notebookPlace, terms] = await Promise.all([
+    const [tabRows, notebookAccess, nextNotes, notebookManager, notebookPlace, terms, notebookWho] = await Promise.all([
       prisma.page.findMany({
         where: { parentPageId: page.parent.id, OR: [{ archivedAt: null }, { id: page.id }] },
         orderBy: { meetingOccurrenceStart: "desc" },
@@ -253,6 +268,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       canManageNotebook(auth.user.sub, page.parent, request),
       notebookItemLocation(page.parent, auth.user.sub, request),
       termWindows(),
+      whoCanOpen(page.parent),
     ]);
     noteLocation = {
       location: notebookPlace,
@@ -266,16 +282,27 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const mixed = new Set(visible.map((t) => t.meetingNote?.title)).size > 1;
     const canEditNotebook = notebookAccess.canEdit && !trashed;
     const weeks = tabWeekLabels(
-      visible.map((t) => t.meetingOccurrenceStart),
+      visible.map(noteDay),
       terms,
       APPLICATION_TZ,
     );
+    const meetingInfo = page.meetingNoteId
+      ? await noteMeetingInfo({
+          notebook: page.parent,
+          meetingId: page.meetingNoteId,
+          viewerId: auth.user.sub,
+          request,
+        })
+      : null;
     notebook = {
       ...notebookShell(page.parent, { canEdit: canEditNotebook, manager: notebookManager && !trashed, nextNotes }),
+      who: notebookWho,
+      ...(meetingInfo ? { meetingInfo } : {}),
       tabs: visible.map((t, i) => {
         let date: string | null = null;
-        if (t.meetingOccurrenceStart) {
-          const ymd = getZonedYMD(t.meetingOccurrenceStart, APPLICATION_TZ);
+        const day = noteDay(t);
+        if (day) {
+          const ymd = getZonedYMD(day, APPLICATION_TZ);
           date = `${ymd.year}-${String(ymd.month).padStart(2, "0")}-${String(ymd.day).padStart(2, "0")}`;
         }
         return {
@@ -326,6 +353,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
               id: true,
               organizerId: true,
               participantUserIds: true,
+              optionalUserIds: true,
+              projectId: true,
+              externalEventId: true,
               selectedAt: true,
               createdAt: true,
               recurrenceRule: true,
@@ -336,6 +366,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
               meetingTypeLabel: true,
               attendanceMode: true,
               durationMinutes: true,
+              status: true,
+              exceptions: {
+                where: {
+                  cancelled: true,
+                  ...(page.meetingOccurrenceStart ? { originalStart: page.meetingOccurrenceStart } : {}),
+                },
+                select: { id: true },
+                take: 1,
+              },
               recordPrompt: true,
               whiteboardPage: { select: { id: true } },
               project: { select: { recordingPolicy: true } },
@@ -377,7 +416,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         /** The meeting's linked whiteboard, when it has one (whiteboard flag). */
         whiteboardPageId: string | null;
         canMark: boolean;
-        rows: AttendanceRow[];
+        panel: AttendancePanelData;
         selfCheckIn: boolean;
         viewerInvited: boolean;
         viewerPresent: boolean;
@@ -391,23 +430,37 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         windowEndIso: string;
       }
     | null = null;
-  if (meeting) {
+  let cancelledMeeting: CancelledMeeting | null = null;
+  if (meeting && (meeting.status === "Cancelled" || meeting.exceptions.length > 0)) {
+    const cancelEvent =
+      meeting.status === "Cancelled"
+        ? await prisma.event.findFirst({
+            where: { type: "meeting.cancelled", entityId: meeting.id },
+            orderBy: { occurredAt: "desc" },
+            select: { occurredAt: true },
+          })
+        : null;
+    cancelledMeeting = {
+      meetingId: meeting.id,
+      meetingTitle: meeting.title,
+      occurrenceIso: (page.meetingOccurrenceStart ?? meeting.selectedAt ?? meeting.createdAt).toISOString(),
+      cancelledOnIso: cancelEvent?.occurredAt.toISOString() ?? null,
+    };
+  }
+  if (meeting && !cancelledMeeting) {
     const occurrenceStart = page.meetingOccurrenceStart ?? meeting.selectedAt ?? meeting.createdAt;
     await ensureOccurrenceRoster(meeting, occurrenceStart);
-    const rows = await prisma.meetingAttendance.findMany({
-      where: { scheduledMeetingId: meeting.id, occurrenceStart },
-      select: {
-        userId: true,
-        present: true,
-        user: { select: { firstName: true, lastName: true, daliEmail: true } },
-      },
-    });
+    const [occurrence, caps] = await Promise.all([
+      resolveMeetingOccurrence(meeting, occurrenceStart),
+      getAttendanceCaps(auth, meeting, { request }),
+    ]);
+    const panel = await loadAttendancePanel({ meeting, occurrence, viewerId: auth.user.sub, caps });
     const label =
       meeting.meetingType === "Other"
         ? meeting.meetingTypeLabel || "Other"
         : (meeting.meetingType ?? "Meeting");
-    const canMark = canEdit || auth.user.sub === meeting.organizerId;
-    const viewerRow = rows.find((a) => a.userId === auth.user.sub);
+    const canMark = caps.canMark;
+    const viewerRow = panel.rows.find((a) => a.userId === auth.user.sub);
     const selfCheckIn = meeting.attendanceMode === "SelfCheckIn";
 
     // Only the organizer/Core need the QR/link to display at the event —
@@ -434,21 +487,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       meetingLabel: label,
       whiteboardPageId: meeting.whiteboardPage?.id ?? null,
       canMark,
-      rows: rows.map((a) => ({
-        userId: a.userId,
-        name: fullName(a.user) || a.user.daliEmail || a.userId,
-        present: a.present,
-      })),
+      panel,
       selfCheckIn,
       viewerInvited: viewerRow !== undefined,
-      viewerPresent: viewerRow?.present ?? false,
+      viewerPresent: viewerRow?.status === "Here",
       checkInUrl,
       checkInQrSvg,
       walletConfigured: walletTokensConfigured(),
       recordingPolicy: meeting.project?.recordingPolicy ?? "Allowed",
       recordPromptEnabled: meeting.recordPrompt,
       canDontSuggestRecording: auth.user.sub === meeting.organizerId || roles.isCore,
-      windowEndIso: new Date(occurrenceStart.getTime() + meeting.durationMinutes * 60_000).toISOString(),
+      windowEndIso: occurrence.end.toISOString(),
     };
   }
 
@@ -507,6 +556,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     photoUrl: presenceUser?.photoUrl ?? null,
     subtitle: presenceUser?.subtitle ?? null,
     attendance,
+    cancelledMeeting,
     notebook,
     noteLocation,
     docLocation,
@@ -580,12 +630,12 @@ function TrashedNoteBanner({ pageId, canRestore }: { pageId: string; canRestore:
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-os-card border border-border bg-muted px-4 py-3">
       <p className="flex items-center gap-2 text-sm text-foreground">
-        <Trash2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+        <Trash2 className="size-icon shrink-0 text-muted-foreground" aria-hidden />
         This note is in the trash, so it's read-only.
       </p>
       {canRestore && (
-        <Button size="sm" onClick={() => void restore()} disabled={restoring}>
-          {restoring ? "Restoring…" : "Restore"}
+        <Button onClick={() => void restore()} pending={restoring}>
+          Restore
         </Button>
       )}
     </div>
@@ -593,23 +643,30 @@ function TrashedNoteBanner({ pageId, canRestore }: { pageId: string; canRestore:
 }
 
 function WhiteboardLink({ pageId }: { pageId: string }) {
-  const { actionBtnPrimary, actionIcon } = useOsChrome();
+  const { actionIcon } = useOsChrome();
   const to = `/whiteboard/${pageId}`;
   if (usePageBarSlot()) {
     return (
-      <PageBarMenuItems>
-        <Menu.LinkItem to={to} icon={<Shapes className="h-3.5 w-3.5" />}>
-          Whiteboard
-        </Menu.LinkItem>
-      </PageBarMenuItems>
+      <PageBarMenuItems items={[{ group: "overflow", key: "whiteboard", label: "Whiteboard", icon: Shapes, to }]} />
     );
   }
   return (
-    <Link to={to} aria-label="Whiteboard" className={actionBtnPrimary}>
+    <Link to={to} aria-label="Whiteboard" className={buttonClasses("primary", "md")}>
       <Shapes className={actionIcon} />
       <span className="hidden sm:inline">Whiteboard</span>
     </Link>
   );
+}
+
+/** The recording panel and the attendance panel share the rail, so when one
+ *  opens the other closes. */
+function CloseWhen({ when, close }: { when: boolean; close: () => void }) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (when) closeRef.current();
+  }, [when]);
+  return null;
 }
 
 export default function DocumentRoute() {
@@ -641,6 +698,7 @@ function DocumentPage() {
     typography,
     updatedAt,
     attendance,
+    cancelledMeeting,
     notebook,
     noteLocation,
     editViaMeeting,
@@ -667,13 +725,18 @@ function DocumentPage() {
   const recordingAllowed = attendance?.recordingPolicy !== "Disabled";
   const hasTranscriptParam = Boolean(searchParams.get("transcript"));
   const [recordAutoOpen, setRecordAutoOpen] = useState(searchParams.get("record") === "1");
-  const recordingMountEnabled = recordingAllowed && (canEdit || hasTranscriptParam);
+  const recordingMountEnabled = recordingAllowed && !cancelledMeeting && (canEdit || hasTranscriptParam);
   // DocumentEditor is the only component that measures the ≥ 1150px check;
   // the top-bar Record button needs it too, to answer a live recording with
   // a Popover instead of toggling the rail on a narrow canvas
   // (specs/archive/meeting-recording-rail.md "Wiring").
   const [containerWide, setContainerWide] = useState(false);
   const toast = useToast();
+
+  // One live roster for every attendance surface on the page: the strip's
+  // count, the here strip, and the side panel all mark through it.
+  const att = useMeetingAttendance(attendance?.panel ?? NO_PANEL);
+  const [rosterOpen, setRosterOpen] = useState(false);
 
   async function dontSuggestRecording() {
     if (!attendance) return;
@@ -687,6 +750,11 @@ function DocumentPage() {
     if (!res?.ok) toast.error("Couldn't turn off the record prompt for this meeting.");
   }
 
+  // The rail and the button above the title that opens it share one state.
+  const notebookRail = useNotebookRailState();
+  // The recording toolbar floats at the foot of the note until it is put away.
+  const [dockHidden, setDockHidden] = useState(false);
+
   const { editorRef, onEditorReady, hookProps: recordingEditorProps } = useRecordingEditor({
     notePath: `/documents/${pageId}`,
   });
@@ -697,7 +765,7 @@ function DocumentPage() {
       documentName={pageDocName(pageId)}
       scheduledMeetingId={attendance?.meetingId}
       occurrenceStart={attendance?.occurrenceStart}
-      roster={attendance?.rows.map((r) => ({ userId: r.userId, name: r.name }))}
+      roster={attendance?.panel.rows.map((r) => ({ userId: r.userId, name: r.name }))}
       canEdit={canEdit}
       isCore={isCore}
       latestRecording={latestRecording}
@@ -710,6 +778,42 @@ function DocumentPage() {
     >
       {(rec) => {
         const recordingLive = rec ? rec.phase === "recording" || rec.phase === "starting" || rec.phase === "stopping" : false;
+
+        // One side panel at a time, in the document's rail: attendance or the
+        // recording. Opening one closes the other.
+        const openRoster = () => {
+          rec?.setOpen(false);
+          setRosterOpen(true);
+        };
+        const toggleRoster = () => (rosterOpen ? setRosterOpen(false) : openRoster());
+        const attendanceRail =
+          attendance && rosterOpen
+            ? {
+                node: (
+                  <AttendanceDrawer
+                    data={attendance.panel}
+                    att={att}
+                    canScan={attendance.walletConfigured && attendance.canMark}
+                    checkInQrSvg={attendance.checkInQrSvg}
+                    renderRequest={
+                      (attendance.panel.isOrganizer || attendance.panel.isCoreOrAdmin) && attendance.panel.canChangeNow
+                        ? (q) => (
+                            <PendingRequestRow
+                              meetingId={attendance.meetingId}
+                              request={q}
+                              started={Date.now() >= new Date(attendance.panel.startIso).getTime()}
+                            />
+                          )
+                        : undefined
+                    }
+                    onClose={() => setRosterOpen(false)}
+                  />
+                ),
+                open: true,
+                onClose: () => setRosterOpen(false),
+                label: "Attendance",
+              }
+            : null;
 
         function onChipClick(recordingId: string, at: number): boolean {
           if (!rec || rec.recordingId !== recordingId) return false;
@@ -750,34 +854,59 @@ function DocumentPage() {
             onEditorReady={onEditorReady}
             onContainerWideChange={setContainerWide}
             belowTabs={rec ? <EnhanceBar rec={rec} /> : undefined}
+            dock={
+              attendance && !dockHidden && dockHasContent(rec) ? (
+                <RecordingDock rec={rec} onDismiss={() => setDockHidden(true)} />
+              ) : undefined
+            }
+            leadingTitle={
+              notebook && notebook.tabs.length > 1 && notebookRail.collapsed ? (
+                <NotebookRailToggle count={notebook.tabs.length} rail={notebookRail} />
+              ) : undefined
+            }
+            belowTitle={
+              cancelledMeeting ? (
+                <CancelledMeetingBanner meeting={cancelledMeeting} />
+              ) : attendance && att.rows.length > 0 ? (
+                <HereStrip
+                  rows={presenceRows(att.rows)}
+                  count={hereCount(att.rows, attendance.panel.optionalUserIds)}
+                  canMark={attendance.panel.canChangeNow}
+                  pendingIds={att.pendingIds}
+                  onToggle={att.setHere}
+                  onOpenRoster={openRoster}
+                />
+              ) : undefined
+            }
             rail={
-              rec
+              attendanceRail ??
+              (rec
                 ? {
                     node: <RecordingRail rec={rec} />,
                     open: rec.open && rec.phase !== "idle",
                     onClose: () => rec.setOpen(false),
                     live: recordingLive,
                   }
-                : undefined
+                : undefined)
             }
             topBarActions={
               <>
-                <RecordingPresencePill documentName={pageDocName(pageId)} collabToken={collabToken} />
+                {/* A meeting note's recording lives in its dock; the pill is for documents without one. */}
+                {!attendance && <RecordingPresencePill documentName={pageDocName(pageId)} collabToken={collabToken} />}
                 {attendance?.whiteboardPageId && (
                   <WhiteboardLink pageId={attendance.whiteboardPageId} />
                 )}
+                {attendance && (
+                  <NoteAttendanceButton
+                    count={hereCount(att.rows, attendance.panel.optionalUserIds)}
+                    rosterOpen={rosterOpen}
+                    onToggleRoster={toggleRoster}
+                  />
+                )}
+                {attendance && <NoteRecordButton rec={rec} dockHidden={dockHidden} onShowDock={() => setDockHidden(false)} />}
               </>
             }
-            meetingStrip={
-              attendance ? (
-                <NoteMeetingStrip
-                  title={attendance.meetingTitle}
-                  source={{ startIso: attendance.startIso, location: attendance.location, roomNames: attendance.roomNames }}
-                  attendance={attendance}
-                  rec={rec}
-                />
-              ) : undefined
-            }
+            flat={Boolean(attendance)}
           />
         );
 
@@ -811,12 +940,24 @@ function DocumentPage() {
               )}
               {attendance?.selfCheckIn && (
                 <CheckInPanel
+                  key={`${attendance.meetingId}:${attendance.panel.startIso}`}
                   meetingId={attendance.meetingId}
                   meetingLabel={attendance.meetingLabel}
                   viewerInvited={attendance.viewerInvited}
                   initialPresent={attendance.viewerPresent}
                   checkInUrl={attendance.checkInUrl}
                   checkInQrSvg={attendance.checkInQrSvg}
+                  window={{ startIso: attendance.panel.startIso, endIso: attendance.panel.endIso }}
+                />
+              )}
+              <CloseWhen when={Boolean(rec?.open && rosterOpen)} close={() => setRosterOpen(false)} />
+              {att.modal}
+              {attendance && (
+                <AttendancePromptMount
+                  meetingId={attendance.meetingId}
+                  occurrenceStart={attendance.occurrenceStart}
+                  canMark={attendance.canMark}
+                  selfCheckIn={attendance.selfCheckIn}
                 />
               )}
               {notebook && (
@@ -828,7 +969,7 @@ function DocumentPage() {
               )}
               {notebook && notebook.tabs.length > 1 ? (
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-                  <NotebookRail notebook={notebook} currentId={pageId} />
+                  <NotebookRail notebook={notebook} currentId={pageId} rail={notebookRail} />
                   <div className="min-w-0 flex-1">
                     <TranscriptChipHoverLayer onChipClick={onChipClick} railOpen={Boolean(rec?.open)}>
                       {editor}

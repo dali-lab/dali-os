@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({ prisma: { room: { findUnique: vi.fn() } } }));
-vi.mock("~/lib/roles", () => ({ isLabMemberOrAlum: vi.fn() }));
+vi.mock("~/rooms/lib/access.server", () => ({ canUseRooms: vi.fn() }));
 vi.mock("~/calendar/lib/meeting-occurrences", () => ({ buildRule: vi.fn() }));
 vi.mock("~/rooms/lib/rooms.server", () => {
   const parseWindowParams = (start: string, end: string) => {
@@ -21,7 +21,7 @@ vi.mock("~/rooms/lib/rooms.server", () => {
 
 import { prisma } from "~/lib/db.server";
 import { buildRule } from "~/calendar/lib/meeting-occurrences";
-import { isLabMemberOrAlum } from "~/lib/roles";
+import { canUseRooms } from "~/rooms/lib/access.server";
 import {
   cancelRoomBookingAsMember,
   createRoomBooking,
@@ -47,7 +47,7 @@ const roomFindUnique = prisma.room.findUnique as unknown as ReturnType<typeof vi
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  vi.mocked(canUseRooms).mockResolvedValue(true);
 });
 
 describe("room tool scopes", () => {
@@ -65,8 +65,8 @@ describe("lab membership", () => {
     ["get_room_schedule", () => runGetRoomSchedule("u1", { roomId: "r1", start: START, end: END })],
     ["book_room", () => runBookRoom("u1", { roomId: "r1", start: START, end: END })],
     ["cancel_room_booking", () => runCancelRoomBooking("u1", { bookingId: "b1" })],
-  ])("%s refuses a non-member", async (_name, call) => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+  ])("%s refuses a non-member or alum", async (_name, call) => {
+    vi.mocked(canUseRooms).mockResolvedValue(false);
     await expect(call()).rejects.toMatchObject({ status: 403 });
     expect(createRoomBooking).not.toHaveBeenCalled();
     expect(cancelRoomBookingAsMember).not.toHaveBeenCalled();

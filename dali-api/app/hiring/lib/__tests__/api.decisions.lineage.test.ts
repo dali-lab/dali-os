@@ -1,30 +1,39 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
+  hasLabMemberRecord: vi.fn(async () => true),
   requireCore: vi.fn(),
   requireCoreOrDomainLead: vi.fn(),
-  requireMemberSession: vi.fn(),
+  requireLabMemberSession: vi.fn(),
   forbidden: vi.fn((_req: Request) =>
     Response.json({ error: "Forbidden" }, { status: 403 }),
   ),
   unauthorized: vi.fn((_req: Request) =>
     Response.json({ error: "Unauthorized" }, { status: 401 }),
   ),
-  redirectNonMemberToPortal: vi.fn(async () => null),
+  redirectToPortalUnlessLabMember: vi.fn(async () => null),
 }));
 vi.mock("~/lib/roles");
 vi.mock("~/lib/gmail");
+vi.mock("~/hiring/lib/blind-review.server", () => ({ maskForViewer: vi.fn(async () => null) }));
 
 import { prisma } from "~/lib/db.server";
 import {
   requireAuth,
   requireCoreOrDomainLead,
-  requireMemberSession,
+  requireLabMemberSession,
 } from "~/lib/auth";
-import { isCore, isDomainLead, hasCycleAccess } from "~/lib/roles";
+import { getUserRoles, isCore, isDomainLead, hasCycleAccess } from "~/lib/roles";
 import { sendEmail } from "~/lib/gmail";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { action as finalizeAction } from "~/hiring/routes/api.decisions.$id.finalize";
 import { action as releaseAction } from "~/hiring/routes/api.decisions.$id.release";
 import { action as delibsAction } from "~/hiring/routes/api.delibs.$id";
@@ -58,11 +67,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   (mockPrisma as any).dALIMember = { findUnique: vi.fn() };
   (mockPrisma as any).gmailIntegration = { findFirst: vi.fn() };
-  (mockPrisma as any).decision = { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), findMany: vi.fn() };
+  (mockPrisma as any).decision = { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), findMany: vi.fn(async () => []) };
   (mockPrisma as any).domainApplication = { findUnique: vi.fn() };
   (mockPrisma as any).emailTemplate = { findUnique: vi.fn() };
   (mockPrisma as any).user = { findUnique: vi.fn() };
   (mockPrisma as any).delibsSession = { findUnique: vi.fn(), update: vi.fn() };
+  (mockPrisma as any).$queryRaw = vi.fn().mockResolvedValue([]);
   (mockPrisma as any).$transaction = vi.fn(async (fn: any) => fn(mockPrisma));
   vi.mocked(sendEmail).mockResolvedValue(undefined as any);
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: USER_ID } } as any);
@@ -75,7 +85,7 @@ beforeEach(() => {
     },
   };
   vi.mocked(requireCoreOrDomainLead).mockResolvedValue(okGate as any);
-  vi.mocked(requireMemberSession).mockResolvedValue(okGate as any);
+  vi.mocked(requireLabMemberSession).mockResolvedValue(okGate as any);
   mockPrisma.dALIMember.findUnique.mockResolvedValue({ id: MEMBER_ID, userId: USER_ID });
 });
 
@@ -90,7 +100,7 @@ describe("Decision lineage (parentDecisionId)", () => {
       domainApplicationId: "da-1",
       notes: "drafted",
       waitlistRank: null,
-      domainApplication: { application: { applicationCycleId: "cycle-1" } },
+      domainApplication: { application: { applicationCycleId: "cycle-1", statusUpdates: [{ newStatus: "Submitted" }] } },
     });
     mockPrisma.decision.findFirst.mockResolvedValue(null); // no existing Final
     mockPrisma.decision.create.mockResolvedValue({ id: FINAL_ID });
@@ -118,7 +128,7 @@ describe("Decision lineage (parentDecisionId)", () => {
       domainApplicationId: "da-1",
       notes: null,
       waitlistRank: null,
-      domainApplication: { application: { applicationCycleId: "cycle-1" } },
+      domainApplication: { application: { applicationCycleId: "cycle-1", statusUpdates: [{ newStatus: "Submitted" }] } },
     });
     // A Final of this type already exists (e.g. a double-click after the first
     // finalize landed) → the guard short-circuits before creating a second.
@@ -146,7 +156,8 @@ describe("Decision lineage (parentDecisionId)", () => {
       application: {
         userId: "applicant-user-id",
         applicationCycleId: "cycle-1",
-        applicationCycle: { applicants: "Students" },
+        statusUpdates: [{ newStatus: "Submitted" }],
+        applicationCycle: { applicants: "Students", startTermIds: [] },
         user: { firstName: "Test", dartmouthEmail: null, netId: null },
       },
     });
@@ -165,8 +176,13 @@ describe("Decision lineage (parentDecisionId)", () => {
   it("delibs close: leaves parentDecisionId unset (no Draft predecessor exists)", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
     vi.mocked(isDomainLead).mockResolvedValue(true);
+    const roles = await import("~/lib/roles");
+    vi.mocked(roles.isLeadOfDomain).mockResolvedValue(true);
     mockPrisma.delibsSession.findUnique.mockResolvedValue({
       id: "session-1",
+      applicationCycleId: "cycle-1",
+        statusUpdates: [{ newStatus: "Submitted" }],
+      domainId: "domain-1",
       roundId: "final",
       applicationCycle: { timeline: null },
       columnOrder: { Accept: ["da-a"], Waitlist: ["da-w"], Reject: ["da-r"] },
@@ -191,8 +207,9 @@ describe("Decision lineage (parentDecisionId)", () => {
 
   it("decisions loader: includes parent so callers can render drafter alongside finalizer", async () => {
     vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(getUserRoles).mockResolvedValue({ isAdmin: true } as never);
     mockPrisma.domainApplication.findUnique.mockResolvedValue({
-      application: { applicationCycleId: "cycle-1" },
+      application: { applicationCycleId: "cycle-1", statusUpdates: [{ newStatus: "Submitted" }] },
     });
     mockPrisma.decision.findMany.mockResolvedValue([
       {
@@ -225,4 +242,9 @@ describe("Decision lineage (parentDecisionId)", () => {
     expect(body[0].parent.madeBy.firstName).toBe("Drew");
     expect(body[0].madeBy.firstName).toBe("Finn");
   });
+});
+
+beforeEach(async () => {
+  const roles = await import("~/lib/roles");
+  vi.mocked(roles.isCycleAdmin).mockImplementation(async (userId) => !!(await roles.isCore(userId)));
 });

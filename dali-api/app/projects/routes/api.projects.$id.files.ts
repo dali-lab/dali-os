@@ -4,7 +4,8 @@ import { prisma } from "~/lib/db.server";
 import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
-import { logAuditEvent } from "~/lib/audit";
+import { isUploadKeyIssuedTo } from "~/lib/upload-keys";
+import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 
 // POST /api/projects/:id/files
 //
@@ -36,9 +37,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const body = await parseJson(request, CreateFileSchema);
   if (body instanceof Response) return withCors(request, body);
 
-  // The presign route scopes every key under uploads/; reject anything that
-  // didn't come through it.
-  if (!body.s3Key.startsWith("uploads/")) {
+  if (!isUploadKeyIssuedTo(body.s3Key, auth.user.sub, `project-files/${params.id}`)) {
     return withCors(request, Response.json({ error: "Invalid file key" }, { status: 400 }));
   }
 
@@ -50,36 +49,16 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Project not found" }, { status: 404 }));
   }
 
-  // Create the file + first version atomically, then point the file at it.
-  const file = await prisma.$transaction(async (tx) => {
-    const created = await tx.projectFile.create({
-      data: { projectId: params.id!, title: body.title },
-      select: { id: true },
-    });
-    const version = await tx.projectFileVersion.create({
-      data: {
-        fileId: created.id,
-        s3Key: body.s3Key,
-        fileName: body.fileName,
-        contentType: body.contentType,
-        sizeBytes: body.sizeBytes,
-        uploadedById: auth.user.sub,
-      },
-      select: { id: true },
-    });
-    await tx.projectFile.update({
-      where: { id: created.id },
-      data: { currentVersionId: version.id },
-    });
-    return created;
-  });
-
-  await logAuditEvent({
-    action: "projectFile.create",
-    userId: auth.user.sub,
-    targetId: file.id,
-    metadata: { projectId: params.id, title: body.title },
+  const file = await createFileWithVersion({
+    actorId: auth.user.sub,
     request,
+    file: { projectId: params.id!, title: body.title },
+    version: {
+      s3Key: body.s3Key,
+      fileName: body.fileName,
+      contentType: body.contentType,
+      sizeBytes: body.sizeBytes,
+    },
   });
 
   return withCors(request, Response.json({ id: file.id }, { status: 201 }));

@@ -7,7 +7,9 @@ import {
 } from "./slot-roles";
 import type { ColumnOp } from "~/forms/lib/column-ops";
 import type { Question } from "~/types";
-import { setFormPublished } from "~/forms/lib/form-publish.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
+import { memberActor, withEvents } from "~/lib/events/emit.server";
+import { emitTermFormBindingChanged } from "./term-form-events.server";
 
 // Audiences an operator can lock a bound form to (a subset of the signing
 // SigningAudience enum, whose resolvers the gate reuses). Manual/HiringParticipants
@@ -43,72 +45,35 @@ export function isSlot(value: string): value is Slot {
   return value in SLOTS;
 }
 
-// Which of a form's cycle bindings a submission should feed. A form is bound
-// per-cycle (one binding per cycle+slot), so the binding names the cycle — we
-// pick from the form's own bindings rather than re-deriving the cycle from the
-// calendar's current term, which would silently drop submissions for any term
-// that isn't "live" today.
-//
-// Fills always serve the form's latest version, so when `servedVersionId` is
-// given, bindings pinned to that version (or to none) win over bindings still
-// pinned to an older one — those belong to a past round and keep their
-// submissions without collecting new ones. Among candidates the most recently
-// bound one wins, so the choice follows the manager's last action and is
-// always deterministic.
-//
-// Deliberately NOT "the live term's binding wins": intent-to-work for the
-// next term is collected during this one, so preferring the current term sent
-// 27W intent to the 26F cycle for every form bound to both.
+// A form linked to several terms collects for the newest one. Edit time is
+// only a tie-break across slots in the same term.
 export function pickStaffingBinding<
-  B extends {
-    slot: string;
-    updatedAt: Date;
-    formVersionId?: string | null;
-  },
->(bindings: B[], servedVersionId?: string | null): B | undefined {
-  const staffing = bindings.filter(
-    (b) =>
-      b.slot === "project-bids" ||
-      b.slot === "intent-to-work" ||
-      b.slot === "level-up",
-  );
-  const current = servedVersionId
-    ? staffing.filter(
-        (b) => b.formVersionId == null || b.formVersionId === servedVersionId,
-      )
-    : staffing;
-  return (current.length > 0 ? current : staffing).sort(
-    (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
-  )[0];
+  B extends { slot: string; updatedAt: Date; staffingCycle: { term: { sortKey: number } } },
+>(bindings: B[]): B | undefined {
+  return bindings
+    .filter((b) => isSlot(b.slot))
+    .sort(
+      (a, b) =>
+        b.staffingCycle.term.sortKey - a.staffingCycle.term.sortKey ||
+        b.updatedAt.getTime() - a.updatedAt.getTime(),
+    )[0];
 }
 
-// Every cycle this form is bound to for one slot WITH its current (latest)
-// version. The one-and-done gate spans all of them: which cycle a fill records
-// against is decided per-fill by pickStaffingBinding, so keying the gate on a
-// single cycle lets a re-bind reopen a form the member already filled under
-// another cycle. Bindings pinned to an older version are a different round —
-// a member who filled that round still owes the new one.
 export async function boundSlotCycleIds(
   formId: string,
   slot: string,
 ): Promise<string[]> {
-  const [latest, rows] = await Promise.all([
-    prisma.formVersion.findFirst({
-      where: { formId },
-      orderBy: { versionNumber: "desc" },
-      select: { id: true },
-    }),
-    prisma.staffingCycleFormBinding.findMany({
-      where: { formId, slot },
-      select: { staffingCycleId: true, formVersionId: true },
-    }),
-  ]);
-  return rows
-    .filter(
-      (r) =>
-        r.formVersionId == null || !latest || r.formVersionId === latest.id,
-    )
-    .map((r) => r.staffingCycleId);
+  const rows = await prisma.staffingCycleFormBinding.findMany({
+    where: { formId, slot: { in: Object.keys(SLOTS) } },
+    select: {
+      staffingCycleId: true,
+      slot: true,
+      updatedAt: true,
+      staffingCycle: { select: { term: { select: { sortKey: true } } } },
+    },
+  });
+  const picked = pickStaffingBinding(rows);
+  return picked && picked.slot === slot ? [picked.staffingCycleId] : [];
 }
 
 // The form bound to a slot for a cycle, with just enough of its latest
@@ -173,9 +138,16 @@ export async function setSlotColumnMapping(
   if (!binding)
     return { ok: false, error: "Bind a form before mapping its columns." };
 
-  await prisma.staffingCycleFormBinding.update({
-    where: { id: binding.id },
-    data: { columnMapping: mapping as object, updatedById: userId },
+  await withEvents(async (tx) => {
+    await tx.staffingCycleFormBinding.update({
+      where: { id: binding.id },
+      data: { columnMapping: mapping as object, updatedById: userId },
+    });
+    await emitTermFormBindingChanged(tx, {
+      binding: { id: binding.id, slot, cycleId: staffingCycleId },
+      change: "mapping",
+      actor: memberActor(userId),
+    });
   });
   return { ok: true };
 }
@@ -188,7 +160,7 @@ export async function applySlotColumnOp(
   slot: Slot,
   op: ColumnOp,
   userId: string,
-): Promise<{ ok: true; mapping: ColumnMapping } | { ok: false; error: string }> {
+): Promise<{ ok: true; mapping: ColumnMapping; questions: Question[] } | { ok: false; error: string }> {
   const binding = await prisma.staffingCycleFormBinding.findUnique({
     where: { staffingCycleId_slot: { staffingCycleId, slot } },
     select: { id: true, formId: true, columnMapping: true },
@@ -204,17 +176,25 @@ export async function applySlotColumnOp(
       ? prisma.term.findUnique({ where: { id: op.termId }, select: { id: true, code: true } })
       : null,
   ]);
+  const questions = (latest?.questions as unknown as Question[]) ?? [];
   const result = applyBoardColumnOp(parseColumnMapping(binding.columnMapping), op, {
     slot,
-    questions: (latest?.questions as unknown as Question[]) ?? [],
+    questions,
     termCodes: new Map(term ? [[term.id, term.code]] : []),
   });
   if (!result.ok) return { ok: false, error: result.reason };
-  await prisma.staffingCycleFormBinding.update({
-    where: { id: binding.id },
-    data: { columnMapping: result.mapping as object, updatedById: userId },
+  await withEvents(async (tx) => {
+    await tx.staffingCycleFormBinding.update({
+      where: { id: binding.id },
+      data: { columnMapping: result.mapping as object, updatedById: userId },
+    });
+    await emitTermFormBindingChanged(tx, {
+      binding: { id: binding.id, slot, cycleId: staffingCycleId },
+      change: "mapping",
+      actor: memberActor(userId),
+    });
   });
-  return { ok: true, mapping: result.mapping };
+  return { ok: true, mapping: result.mapping, questions };
 }
 
 // Upsert the binding for (cycle, slot). `formId` is validated against an
@@ -223,24 +203,20 @@ export async function applySlotColumnOp(
 // will take it off whatever cycle currently holds it. Defaults to false so a
 // non-interactive caller (MCP, a stale picker) can't silently stop another
 // cycle's collection; the picker asks first and then passes it.
-export async function setSlotBinding(
+async function bindSlot(
   staffingCycleId: string,
   slot: Slot,
   formId: string,
   userId: string,
   opts?: { allowMove?: boolean },
-): Promise<{ ok: true; movedFrom?: string } | { ok: false; error: string }> {
-  // SlotFormPicker's "— No form selected —" posts an empty formId: that's an
-  // unbind, not a form lookup. Submissions keep the staffingCycleId and slot
-  // they were filled under — unbinding stops new fills reaching this cycle, it
-  // doesn't rewrite what's already recorded.
+): Promise<{ ok: true; movedFrom?: string } | { ok: false; error: string; needsMove?: boolean }> {
   if (!formId.trim()) {
-    await clearSlotBinding(staffingCycleId, slot);
+    await clearSlotBinding(staffingCycleId, slot, userId);
     return { ok: true };
   }
 
-  const form = await prisma.form.findUnique({
-    where: { id: formId },
+  const form = await prisma.form.findFirst({
+    where: { id: formId, archivedAt: null },
     select: {
       id: true,
       versions: {
@@ -253,27 +229,17 @@ export async function setSlotBinding(
   if (!form) return { ok: false, error: "That form no longer exists." };
   const versionId = form.versions[0]?.id ?? null;
 
-  // ONE staffing binding per form VERSION, across every slot — not one per
-  // slot. pickStaffingBinding chooses among a form's slot bindings on the
-  // version being served, so a form on 26F Project Bids and 27W Intent to Work
-  // with the SAME version is ambiguous: a fill is addressed by the form's
-  // token and carries neither cycle nor slot. Binding the same version here
-  // MOVES the form. A binding holding an older version isn't collecting
-  // anymore (fills serve the latest version), so it stays put and keeps its
-  // cycle's submissions.
   const held = await prisma.staffingCycleFormBinding.findFirst({
     where: {
       formId,
       slot: { in: Object.keys(SLOTS) },
       NOT: { staffingCycleId, slot },
-      OR: [
-        { formVersionId: null },
-        ...(versionId ? [{ formVersionId: versionId }] : []),
-      ],
     },
+    orderBy: { updatedAt: "desc" },
     select: {
       id: true,
       slot: true,
+      staffingCycleId: true,
       columnMapping: true,
       gateAudience: true,
       gateAudienceGroupId: true,
@@ -290,9 +256,18 @@ export async function setSlotBinding(
   if (held && !opts?.allowMove) {
     return {
       ok: false,
-      error: `This form is already collecting for ${heldLabel}. Confirm the move, or pick a different form.`,
+      error: `This form is already used by ${heldLabel}. Move it here to use it for this instead, or pick a different form.`,
+      needsMove: true,
     };
   }
+  const claimed = await claimForm({
+    formId,
+    selfKey: `staffing:${staffingCycleId}:${slot}`,
+    allowMove: opts?.allowMove,
+    actorId: userId,
+    ignoreKind: "staffing",
+  });
+  if (!claimed.ok) return { ok: false, error: claimed.error, needsMove: claimed.needsMove };
 
   // The mapping and app lock only travel within the same slot: a mapping's
   // roles are slot-shaped (a project-bids mapping can't validate as
@@ -307,10 +282,16 @@ export async function setSlotBinding(
         }
       : {};
 
-  await prisma.$transaction(async (tx) => {
-    if (held)
+  await withEvents(async (tx) => {
+    if (held) {
       await tx.staffingCycleFormBinding.delete({ where: { id: held.id } });
-    await tx.staffingCycleFormBinding.upsert({
+      await emitTermFormBindingChanged(tx, {
+        binding: { id: held.id, slot: held.slot, cycleId: held.staffingCycleId },
+        change: "cleared",
+        actor: memberActor(userId),
+      });
+    }
+    const bound = await tx.staffingCycleFormBinding.upsert({
       where: { staffingCycleId_slot: { staffingCycleId, slot } },
       create: {
         staffingCycleId,
@@ -326,9 +307,22 @@ export async function setSlotBinding(
         updatedById: userId,
         ...carried,
       },
+      select: { id: true },
+    });
+    await emitTermFormBindingChanged(tx, {
+      binding: { id: bound.id, slot, cycleId: staffingCycleId },
+      change: "bound",
+      actor: memberActor(userId),
     });
   });
   return heldLabel ? { ok: true, movedFrom: heldLabel } : { ok: true };
+}
+
+export async function setSlotBinding(
+  ...args: Parameters<typeof bindSlot>
+): ReturnType<typeof bindSlot> {
+  const formId = args[2];
+  return formId.trim() ? withFormLock(formId, () => bindSlot(...args)) : bindSlot(...args);
 }
 
 // Set (or clear) the app-lock audience for a bound slot. `audience === null`
@@ -349,118 +343,46 @@ export async function setSlotGate(
   if (!binding)
     return { ok: false, error: "Bind a form before locking the app to it." };
 
-  await prisma.staffingCycleFormBinding.update({
-    where: { id: binding.id },
-    data: {
-      gateAudience: audience,
-      gateAudienceGroupId: audience === "Group" ? groupId : null,
-      updatedById: userId,
-    },
+  await withEvents(async (tx) => {
+    await tx.staffingCycleFormBinding.update({
+      where: { id: binding.id },
+      data: {
+        gateAudience: audience,
+        gateAudienceGroupId: audience === "Group" ? groupId : null,
+        updatedById: userId,
+      },
+    });
+    await emitTermFormBindingChanged(tx, {
+      binding: { id: binding.id, slot, cycleId: staffingCycleId },
+      change: "gate",
+      actor: memberActor(userId),
+    });
   });
   return { ok: true };
-}
-
-// Open or close the bound form for submissions. The form is managed, so Forms
-// refuses to publish it; this is the only place a staffing manager can.
-export async function setSlotPublished(
-  staffingCycleId: string,
-  slot: Slot,
-  published: boolean,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const binding = await prisma.staffingCycleFormBinding.findUnique({
-    where: { staffingCycleId_slot: { staffingCycleId, slot } },
-    select: { formId: true },
-  });
-  if (!binding)
-    return { ok: false, error: "Connect a form before opening it." };
-  const result = await setFormPublished(binding.formId, published, {
-    clearWindow: true,
-  });
-  return "error" in result ? { ok: false, error: result.error } : { ok: true };
 }
 
 // Clearing a slot returns it to default (no form surfaced to members).
 export async function clearSlotBinding(
   staffingCycleId: string,
   slot: Slot,
+  actorId: string,
 ): Promise<void> {
-  await prisma.staffingCycleFormBinding.deleteMany({
+  const bindings = await prisma.staffingCycleFormBinding.findMany({
     where: { staffingCycleId, slot },
+    select: { id: true },
+  });
+  if (bindings.length === 0) return;
+  await withEvents(async (tx) => {
+    await tx.staffingCycleFormBinding.deleteMany({ where: { staffingCycleId, slot } });
+    for (const b of bindings) {
+      await emitTermFormBindingChanged(tx, {
+        binding: { id: b.id, slot, cycleId: staffingCycleId },
+        change: "cleared",
+        actor: memberActor(actorId),
+      });
+    }
   });
 }
 
-// Forms an admin can pick for any slot: every form that has at least one
-// version (an empty form can't be filled). id + name, ordered by name.
-// `boundToCycleName` is set when another cycle holds this form for the slot —
-// picking it there is a move, so the picker warns before saving.
-export type SelectableForm = {
-  id: string;
-  name: string;
-  published: boolean;
-  boundToCycleName?: string;
-};
-
-export async function listSelectableForms(opts?: {
-  slot: Slot;
-  exceptCycleId: string;
-}): Promise<SelectableForm[]> {
-  const rows = await prisma.form.findMany({
-    where: { versions: { some: {} } },
-    orderBy: { name: "asc" },
-    select: {
-      id: true,
-      name: true,
-      published: true,
-      versions: {
-        orderBy: { versionNumber: "desc" },
-        take: 1,
-        select: { id: true },
-      },
-    },
-  });
-  const forms = rows.map(({ versions, ...f }) => ({
-    ...f,
-    latestVersionId: versions[0]?.id ?? null,
-  }));
-  if (!opts)
-    return forms.map(({ latestVersionId: _latestVersionId, ...f }) => f);
-
-  const held = await prisma.staffingCycleFormBinding.findMany({
-    where: {
-      slot: { in: Object.keys(SLOTS) },
-      NOT: { staffingCycleId: opts.exceptCycleId, slot: opts.slot },
-    },
-    select: {
-      formId: true,
-      formVersionId: true,
-      slot: true,
-      staffingCycle: { select: { name: true } },
-    },
-  });
-  const latestByForm = new Map(forms.map((f) => [f.id, f.latestVersionId]));
-  // Only a binding holding the form's CURRENT version blocks picking it here —
-  // binding would re-pin to the latest version, so only that one would move.
-  const heldBy = new Map(
-    held
-      .filter((b) => {
-        const latest = latestByForm.get(b.formId);
-        return (
-          b.formVersionId == null ||
-          latest == null ||
-          b.formVersionId === latest
-        );
-      })
-      .map((b) => [
-        b.formId,
-        `${b.staffingCycle.name}${
-          b.slot === opts.slot
-            ? ""
-            : ` (${isSlot(b.slot) ? SLOTS[b.slot] : b.slot})`
-        }`,
-      ]),
-  );
-  return forms.map(({ latestVersionId: _latestVersionId, ...f }) => {
-    const cycleName = heldBy.get(f.id);
-    return cycleName ? { ...f, boundToCycleName: cycleName } : f;
-  });
-}
+export { listBindableForms as listSelectableForms } from "~/forms/lib/form-binding.server";
+export type { BindableForm as SelectableForm } from "~/forms/lib/form-binding.server";

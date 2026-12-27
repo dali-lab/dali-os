@@ -175,10 +175,7 @@ describe("submitMemberForm one-response gate", () => {
     expect(mockNotify).not.toHaveBeenCalled();
   });
 
-  it("409s when the prior submission sits under another cycle the form is bound to", async () => {
-    // The prod bug: bound to both the 26F and 27W cycles' slot. The fill
-    // records against the most recently bound cycle, but a row under EITHER
-    // one means they've filled it — the per-cycle @@unique can't see that.
+  it("keys the gate on the cycle the fill records against, so a moved form opens a new round", async () => {
     mockPrisma.form.findUnique.mockResolvedValue(
       formRow({
         cycleBindings: [
@@ -196,74 +193,18 @@ describe("submitMemberForm one-response gate", () => {
         ],
       }),
     );
-    mockPrisma.formSubmission.findFirst.mockResolvedValue({
-      id: "sub-0",
-      createdAt: new Date("2026-09-24T12:00:00Z"),
-    });
-
-    const result = await submit();
-
-    expect(result).toEqual({
-      error: "You've already filled out this form.",
-      status: 409,
-    });
-    expect(mockPrisma.formSubmission.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          staffingCycleId: { in: ["cyc-1", "cyc-2"] },
-        }),
-      }),
-    );
-    expect(mockPrisma.formSubmission.create).not.toHaveBeenCalled();
-  });
-
-  it("lets a member fill a new version's round after filling an old round", async () => {
-    // 26F holds v1 of the form, 27W holds v2 (the latest). A member who
-    // filled the 26F round owes the 27W round: the fill must record to 27W
-    // and the one-and-done gate must not count the 26F cycle.
-    mockPrisma.form.findUnique.mockResolvedValue(
-      formRow({
-        versions: [{ id: "ver-2", questions: QUESTIONS }],
-        cycleBindings: [
-          { ...LEVEL_UP_BINDING, formVersionId: "ver-1" },
-          {
-            ...LEVEL_UP_BINDING,
-            formVersionId: "ver-2",
-            updatedAt: new Date("2026-05-01"),
-            staffingCycle: {
-              id: "cyc-2",
-              termId: "term-2",
-              maxPreferencesPerMember: 3,
-              term: { code: "27W" },
-            },
-          },
-        ],
-      }),
-    );
     mockPrisma.formSubmission.findFirst.mockResolvedValue(null);
 
-    const result = await submitMemberForm({
-      token: "tok",
-      versionId: "ver-2",
-      userId: "user-1",
-      answers: { q1: "hi" },
-    });
+    const result = await submit();
 
     expect(result).toEqual({ ok: true });
     expect(mockPrisma.formSubmission.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({
-          staffingCycleId: { in: ["cyc-2"] },
-        }),
+        where: expect.objectContaining({ staffingCycleId: { in: ["cyc-2"] } }),
       }),
     );
     expect(mockPrisma.formSubmission.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          staffingCycleId: "cyc-2",
-          formVersionId: "ver-2",
-        }),
-      }),
+      expect.objectContaining({ data: expect.objectContaining({ staffingCycleId: "cyc-2" }) }),
     );
   });
 
@@ -317,7 +258,7 @@ describe("submitMemberForm one-response gate", () => {
     expect(mockNotify).toHaveBeenCalledTimes(1);
   });
 
-  it("lets education-context fills resubmit regardless of the toggle", async () => {
+  it("holds education-context fills to one per session, whatever the toggle", async () => {
     mockPrisma.form.findUnique.mockResolvedValue(
       formRow({ oneResponsePerMember: true }),
     );
@@ -344,9 +285,9 @@ describe("submitMemberForm one-response gate", () => {
       education: { sessionId: "sess-1" },
     });
 
-    expect(result).toEqual({ ok: true });
-    expect(mockPrisma.formSubmission.findFirst).not.toHaveBeenCalled();
-    expect(mockNotify).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ error: "You've already filled out this form.", status: 409 });
+    expect(mockPrisma.formSubmission.create).not.toHaveBeenCalled();
+    expect(mockNotify).not.toHaveBeenCalled();
   });
 });
 
@@ -438,5 +379,29 @@ describe("submitMemberForm closes the person's notifications", () => {
       },
       data: { readAt: expect.any(Date) },
     });
+  });
+});
+
+describe("submitMemberForm mentorship context", () => {
+  it("records the term of the latest started term form link", async () => {
+    mockPrisma.mentorshipTermForm.findFirst.mockResolvedValue({ termId: "term-1" });
+    await submit();
+    expect(mockPrisma.mentorshipTermForm.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { formId: "form-1", term: { startDate: { lte: expect.any(Date) } } },
+        orderBy: [{ term: { startDate: "desc" } }, { termId: "asc" }],
+      }),
+    );
+    expect(mockPrisma.formSubmission.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ mentorshipTermId: "term-1" }) }),
+    );
+  });
+
+  it("leaves it empty for a form no term uses", async () => {
+    mockPrisma.mentorshipTermForm.findFirst.mockResolvedValue(null);
+    await submit();
+    expect(mockPrisma.formSubmission.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ mentorshipTermId: null }) }),
+    );
   });
 });

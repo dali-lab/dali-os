@@ -2,9 +2,13 @@ import type { Route } from "./+types/api.domain-applications.$id.reviews";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore, hasCycleAccess } from "~/lib/roles";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { parseJson, idSchema } from "~/lib/validate";
+import { applicationContextAccess } from "~/hiring/lib/application-full-context.server";
+import { maskForViewer } from "~/hiring/lib/blind-review.server";
+import { maskProse } from "~/hiring/lib/blind-answers";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
+import { createReviews } from "~/hiring/lib/reviews.server";
 
 const CreateReviewSchema = z.object({
   cycleReviewerId: idSchema,
@@ -16,11 +20,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const domainApp = await prisma.domainApplication.findUnique({
     where: { id: params.id },
-    select: { application: { select: { applicationCycleId: true } } },
+    select: { domainId: true, application: { select: { applicationCycleId: true, userId: true } } },
   });
   if (!domainApp) return Response.json({ error: "Not found" }, { status: 404 });
-  if (!(await hasCycleAccess(auth.user.sub, domainApp.application.applicationCycleId)))
-    return Response.json({ error: "Forbidden" }, { status: 403 });
+  const access = await applicationContextAccess(
+    auth.user.sub,
+    domainApp,
+    request,
+  );
+  if (!access.ok) return Response.json({ error: "Forbidden" }, { status: 403 });
 
   const gate = await requireApiSignedOrForbidden(
     auth.user.sub,
@@ -29,7 +37,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (gate) return gate;
 
   const reviews = await prisma.applicationReview.findMany({
-    where: { domainApplicationId: params.id },
+    where: {
+      domainApplicationId: params.id,
+      ...(access.canSeeLeadsOnly
+        ? {}
+        : { OR: [{ submittedAt: { not: null } }, { cycleReviewer: { userId: auth.user.sub } }] }),
+    },
     include: {
       cycleReviewer: {
         include: {
@@ -40,7 +53,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     orderBy: { createdAt: "asc" },
   });
 
-  return Response.json(reviews);
+  const mask = await maskForViewer({
+    viewerId: auth.user.sub,
+    cycleId: domainApp.application.applicationCycleId,
+    domainApplicationId: params.id,
+    applicantUserId: domainApp.application.userId,
+    request,
+  });
+  return Response.json(mask ? maskProse(reviews, mask) : reviews);
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -82,15 +102,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   );
   if (gate) return gate;
 
-  if (!(await isCore(auth.user.sub))) {
-    const domainLead = await prisma.domainLeadAssignment.findFirst({
-      where: { userId: auth.user.sub, domainId },
-      select: { id: true },
-    });
-    if (!domainLead) {
-      return Response.json({ error: "Forbidden" }, { status: 403 });
-    }
-  }
+  const denied = await requireCycleAccess(
+    request,
+    auth.user.sub,
+    domainApp.application.applicationCycleId,
+    domainId,
+  );
+  if (denied) return denied;
 
   const cycle = await prisma.applicationCycle.findUniqueOrThrow({
     where: { id: domainApp.application.applicationCycleId },
@@ -110,11 +128,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   }
 
-  const review = await prisma.applicationReview.create({
-    data: {
-      domainApplicationId: params.id,
-      cycleReviewerId,
-    },
+  const [review] = await createReviews({
+    cycleId: cycle.id,
+    actorId: auth.user.sub,
+    source: "manual",
+    rows: [{ domainApplicationId: params.id, cycleReviewerId }],
+    request,
   });
 
   return Response.json(review, { status: 201 });

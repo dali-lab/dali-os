@@ -18,6 +18,7 @@ import {
   boxesKey,
   contentBounds,
   fitTransform,
+  focusTransform,
   toGraphPoint,
   zoomAround,
   type NodeBox,
@@ -108,9 +109,11 @@ export function GraphCanvas({
   children,
   onPaneClick,
   refitOnChange = true,
+  refitOnResize = false,
   className,
   label,
   viewRef,
+  focusId,
 }: {
   /** Every node's box, for fitting the view to the content. */
   boxes: NodeBox[];
@@ -119,10 +122,14 @@ export function GraphCanvas({
   onPaneClick?: () => void;
   /** Refit when the set of nodes changes, not only on first layout. */
   refitOnChange?: boolean;
+  /** Refit whenever the container resizes, resetting any pan/zoom. */
+  refitOnResize?: boolean;
   className?: string;
   label: string;
   /** Filled with the live view, for pointer handlers owned by the caller. */
   viewRef?: { current: GraphView | null };
+  /** On the automatic fit, zoom to this node when the whole graph would be too small to read. */
+  focusId?: string | null;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [transform, setTransform] = useState<Transform>(IDENTITY);
@@ -131,15 +138,21 @@ export function GraphCanvas({
   transformRef.current = transform;
   const boxesRef = useRef(boxes);
   boxesRef.current = boxes;
+  const focusRef = useRef(focusId);
+  focusRef.current = focusId;
 
-  const fit = useCallback(() => {
+  const fitWith = useCallback((focus: boolean) => {
     const el = containerRef.current;
     if (!el) return;
     const size = { width: el.clientWidth, height: el.clientHeight };
     if (!size.width || !size.height) return;
-    setTransform(fitTransform(contentBounds(boxesRef.current), size));
+    const all = boxesRef.current;
+    const target = focus && focusRef.current ? all.find((b) => b.id === focusRef.current) : null;
+    setTransform(target ? focusTransform(all, target, size) : fitTransform(contentBounds(all), size));
     setReady(true);
   }, []);
+  const fit = useCallback(() => fitWith(false), [fitWith]);
+  const autoFit = useCallback(() => fitWith(true), [fitWith]);
 
   const key = boxesKey(boxes);
   const fittedKey = useRef<string | null>(null);
@@ -148,8 +161,8 @@ export function GraphCanvas({
     const el = containerRef.current;
     if (!el?.clientWidth) return;
     fittedKey.current = key;
-    fit();
-  }, [key, refitOnChange, fit]);
+    autoFit();
+  }, [key, refitOnChange, autoFit]);
 
   // The first fit waits for the container to have a size (it can mount at 0
   // inside a collapsing layout).
@@ -157,14 +170,17 @@ export function GraphCanvas({
     const el = containerRef.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
-      if (fittedKey.current === null && el.clientWidth) {
+      if (!el.clientWidth) return;
+      if (fittedKey.current === null) {
         fittedKey.current = boxesKey(boxesRef.current);
-        fit();
+        autoFit();
+      } else if (refitOnResize) {
+        autoFit();
       }
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [fit]);
+  }, [autoFit, refitOnResize]);
 
   const viewportPoint = useCallback((clientX: number, clientY: number): Point => {
     const rect = containerRef.current?.getBoundingClientRect();
@@ -278,11 +294,11 @@ export function GraphCanvas({
 
       <div
         data-graph-controls
-        className="absolute bottom-4 left-4 flex flex-col overflow-hidden rounded-os-item border border-os-container bg-os-card"
+        className="absolute bottom-4 left-4 flex flex-col overflow-hidden os-glass rounded-os-item"
       >
-        <IconButton label="Zoom in" icon={Plus} tooltipSide="top" className="rounded-none p-2" onClick={() => zoomBy(BUTTON_ZOOM)} />
-        <IconButton label="Zoom out" icon={Minus} tooltipSide="top" className="rounded-none p-2" onClick={() => zoomBy(1 / BUTTON_ZOOM)} />
-        <IconButton label="Fit to view" icon={Maximize} tooltipSide="top" className="rounded-none p-2" onClick={fit} />
+        <IconButton label="Zoom in" icon={Plus} tooltipSide="top" size="md" className="rounded-none" onClick={() => zoomBy(BUTTON_ZOOM)} />
+        <IconButton label="Zoom out" icon={Minus} tooltipSide="top" size="md" className="rounded-none" onClick={() => zoomBy(1 / BUTTON_ZOOM)} />
+        <IconButton label="Fit to view" icon={Maximize} tooltipSide="top" size="md" className="rounded-none" onClick={fit} />
       </div>
     </div>
   );

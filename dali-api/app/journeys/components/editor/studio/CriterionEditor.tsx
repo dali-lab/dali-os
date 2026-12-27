@@ -6,19 +6,20 @@ import { Select } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { defaultRule, describeRule, ITEM_TYPE_LABELS, MODE_LABELS, RULE_KINDS_FOR, STICKY_COLORS } from "~/journeys/lib/studio";
 import type { AutoRule, AutoRuleKind, CanvasItemType, CheckMode, Criterion, StickyColor, StudioKind } from "~/journeys/lib/studio-types";
+import { TextInput } from "~/components/ui/TextInput";
 
-const captionClass = "text-xs text-os-grey flex flex-col gap-1";
+const captionClass = "text-xs text-muted-foreground flex flex-col gap-1";
 
 function NumberField({ label, value, onChange, min = 1 }: { label: string; value: number; onChange: (n: number) => void; min?: number }) {
   return (
     <label className={captionClass}>
       {label}
-      <input
+      <TextInput
         type="number"
         min={min}
         value={value}
         onChange={(e) => onChange(Math.max(min, Math.round(Number(e.target.value)) || min))}
-        className="w-full tabular-nums"
+        className="tabular-nums"
       />
     </label>
   );
@@ -28,7 +29,7 @@ function TextField({ label, value, placeholder, onChange }: { label: string; val
   return (
     <label className={captionClass}>
       {label}
-      <input type="text" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="w-full" />
+      <TextInput value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
     </label>
   );
 }
@@ -142,21 +143,19 @@ export function CriterionEditor({
         </div>
       </div>
 
-      <input
-        type="text"
+      <TextInput
         aria-label="What the learner sees"
         value={criterion.label}
         placeholder="What the learner needs to do"
         onChange={(e) => onChange({ ...criterion, label: e.target.value })}
-        className="mt-2 w-full font-medium"
+        className="mt-2 font-medium"
       />
-      <input
-        type="text"
+      <TextInput
         aria-label="Extra detail"
         value={criterion.description ?? ""}
         placeholder="Extra detail (optional)"
         onChange={(e) => onChange({ ...criterion, description: e.target.value || undefined })}
-        className="mt-2 w-full"
+        className="mt-2"
       />
 
       <Segmented
@@ -175,7 +174,7 @@ export function CriterionEditor({
       />
 
       {criterion.mode === "auto" && criterion.rule && (
-        <div className="mt-3 space-y-3 rounded-os-item bg-os-well p-3">
+        <div className="mt-3 space-y-3 border border-border bg-os-well rounded-os-item p-3">
           <Labelled label="Check that">
             <Select
               ariaLabel="Check that"
@@ -187,9 +186,9 @@ export function CriterionEditor({
           <RuleFields rule={criterion.rule} hotspotCount={hotspotCount} onChange={(rule) => onChange({ ...criterion, rule })} />
           <p className={cn("flex items-start gap-1.5 text-xs leading-5", passesOnStarter ? "text-os-amber" : "text-os-muted")}>
             {passesOnStarter ? (
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              <AlertTriangle className="mt-0.5 size-icon-sm shrink-0" aria-hidden />
             ) : (
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              <Check className="mt-0.5 size-icon-sm shrink-0" aria-hidden />
             )}
             {passesOnStarter ? "Already passes on the starter content, so learners get it for free." : describeRule(criterion.rule)}
           </p>

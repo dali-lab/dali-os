@@ -19,19 +19,18 @@ function walletApnsHost(): string {
   return process.env.APPLE_PASS_APNS_HOST ?? "https://api.push.apple.com";
 }
 
-/**
- * Bump the pass-update tag and push an APNs notification to every device that
- * has this member's pass installed, prompting the device to re-fetch the pass
- * from our PassKit web service.
- *
- * Safe to fire-and-forget: push failures are logged but never thrown to the
- * caller. No-ops gracefully when Apple Wallet is unconfigured (dev/staging).
- */
-export async function pushWalletPassUpdate(userId: string): Promise<void> {
-  // No-op when certs aren't configured — mirrors the 503 pattern on pass build.
-  if (!walletAppleConfigured()) return;
+export type WalletPushFailure = { label: string; error: unknown };
+export type WalletPushResult = { sent: number; gone: number; failures: WalletPushFailure[] };
 
-  // Bump the tag so the "passes updated since" endpoint returns this pass.
+const nothingPushed = (): WalletPushResult => ({ sent: 0, gone: 0, failures: [] });
+
+/**
+ * Bump the pass-update tag and ping every device that has this member's pass so
+ * it re-fetches the pass. Push failures come back in the result, never thrown.
+ */
+export async function pushWalletPassUpdate(userId: string): Promise<WalletPushResult> {
+  if (!walletAppleConfigured()) return nothingPushed();
+
   await prisma.user.update({
     where: { id: userId },
     data: { walletPassUpdatedAt: new Date() },
@@ -40,16 +39,14 @@ export async function pushWalletPassUpdate(userId: string): Promise<void> {
   const registrations = await prisma.walletPassRegistration.findMany({
     where: { serialNumber: userId },
   });
-  if (registrations.length === 0) return;
+  if (registrations.length === 0) return nothingPushed();
 
-  // Normalize escaped newlines — hosting platforms often store PEMs with
-  // literal \n sequences.
+  // Hosting platforms often store PEMs with literal \n sequences.
   const cert = process.env.APPLE_PASS_CERT_PEM!.replace(/\\n/g, "\n");
   const key = process.env.APPLE_PASS_KEY_PEM!.replace(/\\n/g, "\n");
   const passphrase = process.env.APPLE_PASS_KEY_PASSPHRASE || undefined;
   const passTypeId = process.env.APPLE_PASS_TYPE_ID!;
 
-  // Open one TLS-authenticated http2 session for all tokens in this call.
   let session: http2.ClientHttp2Session;
   try {
     session = await new Promise<http2.ClientHttp2Session>((resolve, reject) => {
@@ -63,23 +60,29 @@ export async function pushWalletPassUpdate(userId: string): Promise<void> {
     });
   } catch (err) {
     console.warn("[wallet-apns] failed to open APNs session:", err);
-    return;
+    return {
+      sent: 0,
+      gone: 0,
+      failures: registrations.map((reg) => ({ label: `APNs session for registration ${reg.id}`, error: err })),
+    };
   }
 
+  const result = nothingPushed();
   const toDelete: string[] = [];
 
   for (const reg of registrations) {
     try {
       const status = await sendApnsPush(session, reg.pushToken, passTypeId);
-      if (status === 410) {
-        // 410 Gone: device has unregistered the pass. Clean up the row so we
-        // don't keep pushing to a dead token.
+      if (status === 200) result.sent++;
+      else if (status === 410) {
         toDelete.push(reg.id);
+        result.gone++;
+      } else {
+        result.failures.push({ label: `registration ${reg.id}`, error: new Error(`APNs answered ${status}`) });
       }
     } catch (err) {
-      // A per-device push failure shouldn't abort the loop or surface to the
-      // caller — the pass will update on next manual open.
-      console.warn(`[wallet-apns] push failed for token ${reg.pushToken}:`, err);
+      console.warn(`[wallet-apns] push failed for registration ${reg.id}:`, err);
+      result.failures.push({ label: `registration ${reg.id}`, error: err });
     }
   }
 
@@ -90,29 +93,35 @@ export async function pushWalletPassUpdate(userId: string): Promise<void> {
       where: { id: { in: toDelete } },
     });
   }
+  return result;
 }
 
 /**
- * Re-push every installed Apple pass so each registered device re-fetches the
- * current (redesigned) .pkpass from our web service — the Apple half of a wallet
- * restyle release. `commit=false` counts the distinct registered members without
- * pushing. Reuses pushWalletPassUpdate per member (which no-ops when Apple Wallet
- * is unconfigured), so this is safe to call in any environment.
+ * Re-push every installed Apple pass so each device re-fetches the current
+ * design. `commit=false` counts the distinct registered members without pushing.
  */
 export async function pushAllWalletPassUpdates(
   commit: boolean,
-): Promise<{ users: number }> {
+): Promise<{ users: number } & WalletPushResult> {
   const regs = await prisma.walletPassRegistration.findMany({
     select: { serialNumber: true },
     distinct: ["serialNumber"],
   });
   const userIds = regs.map((r) => r.serialNumber);
+  const total = nothingPushed();
   if (commit) {
     for (const userId of userIds) {
-      await pushWalletPassUpdate(userId);
+      try {
+        const r = await pushWalletPassUpdate(userId);
+        total.sent += r.sent;
+        total.gone += r.gone;
+        total.failures.push(...r.failures);
+      } catch (err) {
+        total.failures.push({ label: `member ${userId}`, error: err });
+      }
     }
   }
-  return { users: userIds.length };
+  return { users: userIds.length, ...total };
 }
 
 /**

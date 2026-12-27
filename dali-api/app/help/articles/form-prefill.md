@@ -1,9 +1,10 @@
 ---
 title: Fill in form answers from records
 summary: Start form answers with what DALI OS already knows about the person filling it, like their name or their organization, and share a form with partners.
-flag: form-prefill
+audience: [alumni]
 paths: [/forms/edit/:formId, /forms/fill/:token]
 keywords: [prefill, autofill, fill in, partner, organization, project, records]
+questions: ["How do I fill a form question in from records?","Who does a prefilled answer fill in for?","How do I share a form with partners?"]
 ---
 
 A form question can start with an answer already filled in from the records of the person filling it out. They see the answer in the field and can change it before they submit. What they submit is saved, not the record, so editing the answer never changes their profile or their organization.
@@ -35,4 +36,4 @@ If you change the sharing later and a question can no longer fill in, the questi
 
 ## Share a form with partners
 
-In **Share**, set general access to **Partners**. Partners who belong to a partner organization can then fill the form. A partner contact who isn't linked to an organization yet can't, so link them in Core first. Lab members who can't edit the form can't fill it unless you add them by name. Send partners the form link from **Copy form link**.
+In **Share**, set general access to **Partners**. Partners who belong to a partner organization can then fill the form. A partner contact who isn't linked to an organization yet can't, so link them in Core first. Lab members who can't edit the form can't fill it unless you add them by name. Send partners the form link from **Copy form link** in the three-dot menu.

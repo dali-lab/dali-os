@@ -2,6 +2,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireProjectEditAccess: vi.fn() }));
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
@@ -9,6 +13,7 @@ vi.mock("~/lib/cors", () => ({
 
 import { requireProjectEditAccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { action } from "~/projects/routes/api.stories.$id";
 
 const STORY_ID = "story-1";
@@ -31,18 +36,19 @@ function call(method: string, body?: unknown, rawBody?: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true } as any);
+  vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
   m.userStory = {
     findUnique: vi.fn().mockResolvedValue({ id: STORY_ID, epic: { projectId: PROJECT_ID } }),
-    update: vi.fn().mockReturnValue("story-update-op"),
+    update: vi.fn().mockResolvedValue({}),
     delete: vi.fn().mockResolvedValue({}),
     count: vi.fn().mockResolvedValue(0),
   };
   m.userStoryDependency = {
-    deleteMany: vi.fn().mockReturnValue("dep-clear-op"),
-    create: vi.fn((args: any) => `dep-create-${args.data.dependsOnStoryId}`),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    createMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
-  m.$transaction = vi.fn().mockResolvedValue([]);
+  m.task = { updateMany: vi.fn().mockResolvedValue({ count: 0 }) };
+  m.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(m));
 });
 
 describe("access", () => {
@@ -83,6 +89,13 @@ describe("DELETE", () => {
     const res = await call("DELETE");
     expect(res.status).toBe(200);
     expect(m.userStory.delete).toHaveBeenCalledWith({ where: { id: STORY_ID } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "story.deleted",
+      entityId: STORY_ID,
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: PROJECT_ID },
+      request: expect.any(Request),
+    });
   });
 });
 
@@ -93,7 +106,6 @@ describe("POST validation", () => {
 
   it.each([
     ["non-string title", { title: 5 }],
-    ["non-string status", { status: 1 }],
     ["non-string notes", { notes: 4 }],
     ["non-string category", { category: 4 }],
     ["non-array dependsOn", { dependsOn: "a" }],
@@ -110,17 +122,6 @@ describe("POST validation", () => {
     expect(await res.json()).toEqual({ error: "Title is required" });
   });
 
-  it("rejects an unknown status", async () => {
-    const res = await call("POST", { status: "Blocked" });
-    expect(await res.json()).toEqual({ error: "Invalid status" });
-    expect(res.status).toBe(400);
-  });
-
-  it("rejects an unknown priority", async () => {
-    const res = await call("POST", { priority: "Urgent" });
-    expect(await res.json()).toEqual({ error: "Invalid priority" });
-  });
-
   it("rejects an unparseable date", async () => {
     const res = await call("POST", { startsAt: "garbage" });
     expect(res.status).toBe(400);
@@ -132,10 +133,10 @@ describe("POST validation", () => {
 
 describe("POST update data", () => {
   it("only sets the fields that were sent", async () => {
-    await call("POST", { status: "Done" });
+    await call("POST", { notes: "n", status: "Done" });
     expect(m.userStory.update).toHaveBeenCalledWith({
       where: { id: STORY_ID },
-      data: { status: "Done" },
+      data: { notes: "n" },
     });
   });
 
@@ -153,19 +154,14 @@ describe("POST update data", () => {
         title: "Ship it",
         notes: null,
         successMetric: "80%",
-        acceptanceCriteria: null,
         category: null,
       },
     });
   });
 
-  it("accepts a valid priority and clears it with null or empty string", async () => {
-    await call("POST", { priority: "Must" });
-    expect(m.userStory.update.mock.calls[0][0].data).toEqual({ priority: "Must" });
-    await call("POST", { priority: null });
-    expect(m.userStory.update.mock.calls[1][0].data).toEqual({ priority: null });
-    await call("POST", { priority: "" });
-    expect(m.userStory.update.mock.calls[2][0].data).toEqual({ priority: null });
+  it("ignores a priority in the body and leaves the stored one alone", async () => {
+    await call("POST", { priority: "Must", title: "Kept" });
+    expect(m.userStory.update.mock.calls[0][0].data).toEqual({ title: "Kept" });
   });
 
   it("stores dates at UTC midnight and clears them with null or empty string", async () => {
@@ -181,39 +177,47 @@ describe("POST update data", () => {
   it("runs the update in a transaction and does not touch dependencies when dependsOn is absent", async () => {
     const res = await call("POST", { title: "A" });
     expect(res.status).toBe(200);
-    expect(m.$transaction).toHaveBeenCalledWith(["story-update-op"]);
+    expect(m.$transaction).toHaveBeenCalledTimes(1);
     expect(m.userStoryDependency.deleteMany).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "story.updated",
+      entityId: STORY_ID,
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: PROJECT_ID, fields: ["title"] },
+      request: expect.any(Request),
+    });
   });
 });
 
 describe("POST dependsOn", () => {
   it("replaces dependencies wholesale, deduping and dropping self-references", async () => {
+    m.userStory.findUnique.mockResolvedValue({ id: STORY_ID, epicId: "e1", epic: { projectId: PROJECT_ID } });
     m.userStory.count.mockResolvedValue(2);
     const res = await call("POST", { dependsOn: ["a", "b", "a", STORY_ID, ""] });
     expect(res.status).toBe(200);
-    expect(m.userStory.count).toHaveBeenCalledWith({
-      where: { id: { in: ["a", "b"] }, epic: { projectId: PROJECT_ID } },
-    });
+    expect(m.userStory.count).toHaveBeenCalledWith({ where: { id: { in: ["a", "b"] }, epicId: "e1" } });
     expect(m.userStoryDependency.deleteMany).toHaveBeenCalledWith({ where: { storyId: STORY_ID } });
-    expect(m.$transaction).toHaveBeenCalledWith([
-      "story-update-op",
-      "dep-clear-op",
-      "dep-create-a",
-      "dep-create-b",
-    ]);
+    expect(m.userStoryDependency.createMany).toHaveBeenCalledWith({
+      data: [
+        { storyId: STORY_ID, dependsOnStoryId: "a" },
+        { storyId: STORY_ID, dependsOnStoryId: "b" },
+      ],
+    });
   });
 
-  it("rejects targets outside the project and writes nothing", async () => {
+  it("rejects targets outside the story's epic and writes nothing", async () => {
     m.userStory.count.mockResolvedValue(1);
     const res = await call("POST", { dependsOn: ["a", "other-project"] });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "Invalid dependency target" });
     expect(m.$transaction).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("an empty list clears all dependencies without a validity lookup", async () => {
     await call("POST", { dependsOn: [] });
     expect(m.userStory.count).not.toHaveBeenCalled();
-    expect(m.$transaction).toHaveBeenCalledWith(["story-update-op", "dep-clear-op"]);
+    expect(m.userStoryDependency.deleteMany).toHaveBeenCalledWith({ where: { storyId: STORY_ID } });
+    expect(m.userStoryDependency.createMany).not.toHaveBeenCalled();
   });
 });

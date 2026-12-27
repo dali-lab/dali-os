@@ -29,6 +29,7 @@ export function MentorNoteOverlay({
   onClose,
   prev,
   next,
+  onRated,
   initial,
   variant = "modal",
   anchor,
@@ -46,6 +47,8 @@ export function MentorNoteOverlay({
   /** Steps to the pairing's previous or next written week. */
   prev?: WeekStep | null;
   next?: WeekStep | null;
+  /** A rating was saved, so the grid behind can refresh. */
+  onRated?: () => void;
 }) {
   const fetcher = useFetcher<Loaded>();
   const { load } = fetcher;
@@ -104,7 +107,7 @@ export function MentorNoteOverlay({
       )}
     >
       {data ? (
-        <MentorNoteView data={data} variant="overlay" />
+        <MentorNoteView key={data.id} data={data} variant="overlay" onRated={onRated} />
       ) : error ? (
         <p className="py-10 text-center text-sm text-os-grey" role="alert">
           {error === "forbidden" ? "You can't open this note." : "This note no longer exists."}
@@ -163,9 +166,10 @@ export function MentorNoteOverlay({
     <Modal
       open={noteId != null}
       onClose={onClose}
+      isDirty={false}
       labelledBy={TITLE_ID}
       initialFocusRef={doneRef}
-      containerClassName={modalCardClass("max-w-2xl")}
+      containerClassName={modalCardClass("wide")}
     >
       <ModalHeader
         titleId={TITLE_ID}

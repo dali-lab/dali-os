@@ -4,6 +4,7 @@ import {
   fetchGeneralCalendarEvents,
   generalCalendarConfigured,
   generalCalendarId,
+  generalCalendarName,
   generalCalendarState,
   isGeneralCalendarEvent,
   warmGeneralCalendarFeed,
@@ -319,5 +320,65 @@ describe("generalCalendarState", () => {
         google([{ id: GENERAL }]),
       ]),
     ).toBe("linked");
+  });
+});
+
+describe("generalCalendarName", () => {
+  const NAME_ENV = process.env.DALI_GENERAL_CALENDAR_NAME;
+  afterEach(() => {
+    if (NAME_ENV === undefined) delete process.env.DALI_GENERAL_CALENDAR_NAME;
+    else process.env.DALI_GENERAL_CALENDAR_NAME = NAME_ENV;
+  });
+
+  const feed = (header: string) =>
+    `BEGIN:VCALENDAR\r\n${header}BEGIN:VEVENT\r\nSUMMARY:Standup\r\nDTSTART:20260526T140000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`;
+
+  it("reads the name from X-WR-CALNAME with an article", async () => {
+    delete process.env.DALI_GENERAL_CALENDAR_NAME;
+    process.env.DALI_GENERAL_CALENDAR_ICS = "https://example.com/name-from-feed.ics";
+    mockFetchIcs(feed("X-WR-CALNAME:DALI General Calendar\r\n"));
+    await warmGeneralCalendarFeed();
+    expect(generalCalendarName()).toBe("the DALI General Calendar");
+  });
+
+  it("does not double an article the name already has", async () => {
+    delete process.env.DALI_GENERAL_CALENDAR_NAME;
+    process.env.DALI_GENERAL_CALENDAR_ICS = "https://example.com/name-with-article.ics";
+    mockFetchIcs(feed("X-WR-CALNAME:The Lab Calendar\r\n"));
+    await warmGeneralCalendarFeed();
+    expect(generalCalendarName()).toBe("The Lab Calendar");
+  });
+
+  it("ignores an X-WR-CALNAME inside an event", async () => {
+    delete process.env.DALI_GENERAL_CALENDAR_NAME;
+    process.env.DALI_GENERAL_CALENDAR_ICS = "https://example.com/name-in-event.ics";
+    mockFetchIcs(feed("").replace("SUMMARY:Standup", "SUMMARY:Standup\r\nX-WR-CALNAME:Wrong"));
+    await warmGeneralCalendarFeed();
+    expect(generalCalendarName()).toBe("the lab calendar");
+  });
+
+  it("prefers the env override over the feed", async () => {
+    process.env.DALI_GENERAL_CALENDAR_ICS = "https://example.com/name-override.ics";
+    process.env.DALI_GENERAL_CALENDAR_NAME = "  Studio Calendar ";
+    mockFetchIcs(feed("X-WR-CALNAME:From feed\r\n"));
+    await warmGeneralCalendarFeed();
+    expect(generalCalendarName()).toBe("the Studio Calendar");
+  });
+
+  it("falls back to a neutral name when the feed has none", async () => {
+    delete process.env.DALI_GENERAL_CALENDAR_NAME;
+    process.env.DALI_GENERAL_CALENDAR_ICS = "https://example.com/name-missing.ics";
+    mockFetchIcs(feed(""));
+    await warmGeneralCalendarFeed();
+    expect(generalCalendarName()).toBe("the lab calendar");
+  });
+
+  it("falls back before the feed has loaded and when nothing is configured", () => {
+    delete process.env.DALI_GENERAL_CALENDAR_NAME;
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(() => {})));
+    process.env.DALI_GENERAL_CALENDAR_ICS = "https://example.com/name-cold.ics";
+    expect(generalCalendarName()).toBe("the lab calendar");
+    delete process.env.DALI_GENERAL_CALENDAR_ICS;
+    expect(generalCalendarName()).toBe("the lab calendar");
   });
 });

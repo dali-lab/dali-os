@@ -40,7 +40,7 @@ import { action } from "../api.mentorship.nudge";
 const m = prisma as any;
 const term = { id: "term1", code: "26F", startDate: new Date("2026-09-14"), endDate: new Date("2026-11-20") };
 
-const cell = (week: number, state: "submitted" | "missing" | "future", vibe: string | null = null) => ({ week, state, vibe });
+const cell = (week: number, state: "submitted" | "missing" | "future", vibe: string | null = null, due = state !== "future") => ({ week, state, vibe, due });
 const person = (id: string, firstName: string, lastName: string) => ({ id, firstName, lastName });
 
 function grid() {
@@ -164,6 +164,17 @@ describe("targeting", () => {
     expect(await res.json()).toEqual({ messaged: [], skippedNoSlack: [], sentInEnv: true });
     expect(m.user.findMany).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("skips a mentor whose only gap is the current week", async () => {
+    const current = {
+      mentor: person("m4", "Current", "Week"),
+      rows: [{ mentee: person("e6", "Z", "W"), cells: [cell(1, "submitted", "Good"), cell(2, "future"), cell(2, "submitted", null, false)] }],
+    };
+    vi.mocked(buildGrid).mockResolvedValue({ mentors: [current] } as any);
+    const res = await post({ termId: "term1" });
+    expect(await res.json()).toEqual({ messaged: [], skippedNoSlack: [], sentInEnv: true });
+    expect(m.user.findMany).not.toHaveBeenCalled();
   });
 
   it("bulk nudge targets only mentors with unfilled due weeks, and looks only those users up", async () => {

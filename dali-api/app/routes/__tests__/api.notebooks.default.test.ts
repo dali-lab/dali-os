@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: unknown, res: unknown) => res,
   handlePreflight: () => null,
 }));
 vi.mock("~/calendar/lib/notebook-default.server", () => ({ resolveDefaultNotebook: vi.fn() }));
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { resolveDefaultNotebook } from "~/calendar/lib/notebook-default.server";
 import { loader } from "~/routes/api.notebooks.default";
 
@@ -18,7 +18,7 @@ const result = { kind: "new", notebook: null, newPath: "General ▸ Meetings" };
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
   vi.mocked(resolveDefaultNotebook).mockResolvedValue(result as never);
 });
 
@@ -78,7 +78,7 @@ describe("GET /api/notebooks/default", () => {
   });
 
   it("answers the session gate's refusal", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: new Response("no", { status: 401 }) } as never);
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: new Response("no", { status: 401 }) } as never);
 
     expect((await get("?scopeType=None")).status).toBe(401);
     expect(resolveDefaultNotebook).not.toHaveBeenCalled();

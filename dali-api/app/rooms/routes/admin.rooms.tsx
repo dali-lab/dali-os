@@ -4,6 +4,8 @@
 // here and typing it into the iPad, which redeems it for its own token (see
 // app/lib/room-display.server.ts).
 
+import { formatTimeOnly } from "~/lib/display";
+import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useState } from "react";
 import { Link, redirect, useFetcher, useLoaderData } from "react-router";
 import { Archive, ArchiveRestore, Pencil, Plus, Tablet, Trash2 } from "lucide-react";
@@ -17,18 +19,19 @@ import { logAuditEvent } from "~/lib/audit";
 import { parseForm } from "~/lib/validate";
 import { formatUserCode } from "~/lib/pairing.server";
 import { createDisplaySetupCode } from "~/rooms/lib/room-display.server";
+import { createRoom, updateRoom } from "~/rooms/lib/rooms.server";
 import { getActiveDisplayScan, stopDisplayScan } from "~/lib/display-scan.server";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { useOsChrome } from "~/components/os-chrome";
 import { Select } from "~/components/ui/floating";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { Pill } from "~/components/ui/Pill";
-import { timeAgo } from "~/components/infra/format";
+import { Pill, StatusTag } from "~/components/ui/Pill";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const handle = adminHandle("rooms");
 
@@ -167,34 +170,22 @@ export async function action({ request }: Route.ActionArgs) {
 
   switch (body.intent) {
     case "create-room": {
-      const room = await prisma.room.create({
-        data: { name: body.name, description: body.description, capacity: body.capacity },
-      });
-      await logAuditEvent({ action: "room.create", userId, targetId: room.id, request });
+      await createRoom({ name: body.name, description: body.description, capacity: body.capacity }, userId, request);
       return { ok: true };
     }
     case "update-room": {
-      await prisma.room.update({
-        where: { id: body.id },
-        data: { name: body.name, description: body.description, capacity: body.capacity },
-      });
-      await logAuditEvent({ action: "room.update", userId, targetId: body.id, request });
+      await updateRoom(
+        body.id,
+        { name: body.name, description: body.description, capacity: body.capacity },
+        userId,
+        request,
+      );
       return { ok: true };
     }
     case "archive-room":
     case "unarchive-room": {
       const archive = body.intent === "archive-room";
-      await prisma.room.update({
-        where: { id: body.id },
-        data: { archivedAt: archive ? new Date() : null },
-      });
-      await logAuditEvent({
-        action: "room.update",
-        userId,
-        targetId: body.id,
-        metadata: { archived: archive },
-        request,
-      });
+      await updateRoom(body.id, { archived: archive }, userId, request);
       return { ok: true };
     }
     case "add-display": {
@@ -288,12 +279,7 @@ export default function AdminRoomsPage() {
     <div className="flex flex-col gap-6">
       <AdminSectionHeader
         section="rooms"
-        actions={
-          <button type="button" className="os-add-btn" onClick={() => setEditing("new")}>
-            <Plus className="h-4 w-4" aria-hidden />
-            Add room
-          </button>
-        }
+        controls={[{ key: "add", label: "Add room", icon: Plus, primary: true, onClick: () => setEditing("new") }]}
       />
 
       {activeScan && <ActiveScanBanner scan={activeScan} />}
@@ -339,7 +325,7 @@ function ActiveScanBanner({ scan }: { scan: NonNullable<Awaited<ReturnType<typeo
 
   const stop = async () => {
     const ok = await dialog.confirm({
-      title: `Stop scanning for "${scan.title}"?`,
+      title: `Stop scanning for “${scan.title}”?`,
       description: "Check-in from the iPads ends for that event and every door display goes back to showing its room.",
       confirmLabel: "Stop scanning",
       tone: "destructive",
@@ -347,14 +333,14 @@ function ActiveScanBanner({ scan }: { scan: NonNullable<Awaited<ReturnType<typeo
     if (ok) fetcher.submit({ intent: "stop-display-scan" }, { method: "post" });
   };
 
-  const endsAt = new Date(scan.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const endsAt = formatTimeOnly(scan.expiresAt);
   return (
     <section className={`${chrome.panel} ${chrome.panelPad} flex flex-wrap items-center justify-between gap-4`}>
       <div className="flex min-w-0 items-start gap-3">
-        <Tablet className="mt-0.5 h-5 w-5 shrink-0 text-os-accent" aria-hidden />
+        <Tablet className="mt-0.5 size-icon-lg shrink-0 text-os-accent-ink" aria-hidden />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <Pill dot="success">Scanning on iPads</Pill>
+            <Pill dot="done">Scanning on iPads</Pill>
             <Link to={scan.href} className="truncate font-medium text-foreground underline">
               {scan.title}
             </Link>
@@ -364,7 +350,7 @@ function ActiveScanBanner({ scan }: { scan: NonNullable<Awaited<ReturnType<typeo
           </p>
         </div>
       </div>
-      <Button variant="destructive" className="shrink-0" onClick={stop} disabled={fetcher.state !== "idle"}>
+      <Button variant="secondary" tone="danger" className="shrink-0" onClick={stop} disabled={fetcher.state !== "idle"}>
         Stop scanning
       </Button>
     </section>
@@ -398,6 +384,7 @@ function RoomCard({
         title: `Archive ${room.name}?`,
         description: "It stops taking new bookings. Existing bookings and its history stay.",
         confirmLabel: "Archive",
+        tone: "destructive",
       });
       if (!ok) return;
     }
@@ -420,7 +407,7 @@ function RoomCard({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className={chrome.sectionTitle}>{room.name}</h2>
-            {room.archived && <Pill dot="neutral">Archived</Pill>}
+            {room.archived && <StatusTag word="Archived" />}
           </div>
           <p className={`mt-1 ${chrome.bodyText}`}>
             {[room.description, room.capacity ? `Seats ${room.capacity}` : null].filter(Boolean).join(" · ") ||
@@ -441,8 +428,8 @@ function RoomCard({
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="os-field-label">Door displays</span>
-            <button type="button" className="os-add-btn os-add-btn--sm" onClick={() => onEditDisplay(null)}>
-              <Plus className="h-3.5 w-3.5" aria-hidden />
+            <button type="button" className={buttonClasses("secondary", "sm")} onClick={() => onEditDisplay(null)}>
+              <Plus className="size-icon-sm" aria-hidden />
               Add display
             </button>
           </div>
@@ -493,12 +480,12 @@ function DisplayStatus({ display: d }: { display: LoaderDisplay }) {
             v{d.appVersion}
           </span>
         )}
-        <Pill dot="success">Seen {timeAgo(d.lastSeenAt)}</Pill>
+        <Pill dot="done">{d.lastSeenAt ? `Seen ${relativeTime(d.lastSeenAt)}` : "Never seen"}</Pill>
       </>
     );
   }
-  if (d.setupExpired) return <Pill dot="danger">Setup code expired</Pill>;
-  return <Pill dot="warning">Waiting for setup</Pill>;
+  if (d.setupExpired) return <Pill dot="stopped">Setup code expired</Pill>;
+  return <Pill dot="waiting">Waiting for setup</Pill>;
 }
 
 function RoomModal({ room, onClose }: { room: LoaderRoom | "new" | null; onClose: () => void }) {
@@ -523,12 +510,11 @@ function RoomModal({ room, onClose }: { room: LoaderRoom | "new" | null; onClose
         {existing && <input type="hidden" name="id" value={existing.id} />}
         <label className="os-field-group">
           <span>Name</span>
-          <input type="text" name="name" required maxLength={100} defaultValue={existing?.name ?? ""} />
+          <TextInput name="name" required maxLength={100} defaultValue={existing?.name ?? ""} />
         </label>
         <label className="os-field-group">
           <span>Where it is</span>
-          <input
-            type="text"
+          <TextInput
             name="description"
             maxLength={300}
             placeholder="Sudikoff, 1st floor"
@@ -537,12 +523,12 @@ function RoomModal({ room, onClose }: { room: LoaderRoom | "new" | null; onClose
         </label>
         <label className="os-field-group">
           <span>Seats</span>
-          <input type="number" name="capacity" min={1} max={1000} defaultValue={existing?.capacity ?? ""} />
+          <TextInput type="number" name="capacity" min={1} max={1000} defaultValue={existing?.capacity ?? ""} />
         </label>
         <ModalFooter onCancel={onClose}>
-          <button type="submit" className="os-btn-primary" disabled={busy}>
+          <Button variant="primary" type="submit" disabled={busy}>
             {existing ? "Save" : "Add room"}
-          </button>
+          </Button>
         </ModalFooter>
       </fetcher.Form>
     </Modal>
@@ -597,8 +583,7 @@ function DisplayModal({
         )}
         <label className="os-field-group">
           <span>Display name</span>
-          <input
-            type="text"
+          <TextInput
             name="label"
             required
             maxLength={100}
@@ -617,14 +602,14 @@ function DisplayModal({
               placeholder="Pick a room"
               options={others.map((r) => ({ value: r.id, label: r.name }))}
               ariaLabel="Other room"
-              buttonClassName={chrome.formTrigger}
+              buttonClassName="w-full"
             />
           )}
         </div>
         <ModalFooter onCancel={onClose}>
-          <button type="submit" className="os-btn-primary" disabled={busy || others.length === 0}>
+          <Button variant="primary" type="submit" disabled={busy || others.length === 0}>
             {display ? "Save" : "Get setup code"}
-          </button>
+          </Button>
         </ModalFooter>
       </fetcher.Form>
     </Modal>
@@ -637,17 +622,17 @@ function SetupCodeModal({ setup, onClose }: { setup: SetupResult | null; onClose
     <Modal open={setup !== null} onClose={onClose} labelledBy="setup-code-title">
       <ModalHeader titleId="setup-code-title" title={`Set up ${setup?.label ?? "display"}`} onClose={onClose} />
       <p className={chrome.bodyText}>On the iPad, open DALI OS and enter this code.</p>
-      <p className="my-6 text-center font-mono text-4xl font-semibold tracking-widest text-foreground">
+      <p className="my-6 text-center font-mono text-3xl font-semibold tracking-widest text-foreground">
         {setup?.code}
       </p>
       <p className={chrome.bodyText}>
         It works once and expires at{" "}
-        {setup ? new Date(setup.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}.
+        {setup ? formatTimeOnly(setup.expiresAt) : ""}.
       </p>
       <div className="os-modal-footer mt-6">
-        <button type="button" className="os-btn-primary" onClick={onClose}>
+        <Button variant="primary" type="button" onClick={onClose}>
           Done
-        </button>
+        </Button>
       </div>
     </Modal>
   );

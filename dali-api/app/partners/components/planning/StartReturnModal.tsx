@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
 import { Combobox, MultiSelect } from "~/components/ui/floating";
 import type { ReturnableProject } from "../../lib/partner-returns.server";
@@ -71,11 +71,9 @@ export function StartReturnModal({
         </label>
         {error && <p className="text-xs text-destructive">{error}</p>}
         <div className="flex items-center justify-end gap-2 pt-2">
-          <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button size="sm" onClick={submit} disabled={busy || !projectId || termIds.length === 0}>
-            {busy ? "Starting" : "Start return"}
+          <ModalCancel onCancel={onClose} disabled={busy} />
+          <Button onClick={submit} pending={busy} disabled={!projectId || termIds.length === 0}>
+            Start return
           </Button>
         </div>
       </div>

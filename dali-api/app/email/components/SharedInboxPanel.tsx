@@ -30,6 +30,7 @@ export function SharedInboxPanel<T extends SharedInboxThread>({
   subtitle,
   rowIcon,
   rowDetail,
+  action,
 }: {
   title: string;
   threads: T[];
@@ -42,10 +43,12 @@ export function SharedInboxPanel<T extends SharedInboxThread>({
   rowIcon?: (thread: T) => ReactNode;
   /** Replaces the default "N messages" after the date range. */
   rowDetail?: (thread: T) => string;
+  /** Rendered after the thread rows; keeps the panel visible with no threads. */
+  action?: ReactNode;
 }) {
   const tz = useUserTimeZone();
   const [openIndexId, setOpenIndexId] = useState<string | null>(null);
-  if (threads.length === 0) return null;
+  if (threads.length === 0 && !action) return null;
 
   const totals = threads.reduce(
     (acc, t) => ({ inbound: acc.inbound + t.inbound, outbound: acc.outbound + t.outbound }),
@@ -66,12 +69,12 @@ export function SharedInboxPanel<T extends SharedInboxThread>({
             {rowIcon ? (
               rowIcon(t)
             ) : dominant === "inbound" ? (
-              <ArrowDownLeft className="h-4 w-4 shrink-0 text-os-grey" />
+              <ArrowDownLeft className="size-icon shrink-0 text-muted-foreground" />
             ) : (
-              <ArrowUpRight className="h-4 w-4 shrink-0 text-os-grey" />
+              <ArrowUpRight className="size-icon shrink-0 text-muted-foreground" />
             )}
             <span className="text-sm font-medium text-foreground truncate">{t.subject || emptyLabel}</span>
-            <span className="ml-auto shrink-0 text-xs text-os-grey">
+            <span className="ml-auto shrink-0 text-xs text-muted-foreground">
               {formatDateShort(t.firstAt, tz)}
               {t.firstAt !== t.lastAt ? ` – ${formatDateShort(t.lastAt, tz)}` : ""} ·{" "}
               {rowDetail ? rowDetail(t) : `${count} message${count === 1 ? "" : "s"}`}
@@ -85,7 +88,7 @@ export function SharedInboxPanel<T extends SharedInboxThread>({
               <button
                 type="button"
                 onClick={() => setOpenIndexId(t.indexId)}
-                className={`${PANEL_ROW} flex w-full items-center gap-2 text-left transition-colors hover:bg-os-container`}
+                className={`${PANEL_ROW} flex w-full items-center gap-2 text-left transition-colors hover:bg-muted`}
               >
                 {content}
               </button>
@@ -95,6 +98,7 @@ export function SharedInboxPanel<T extends SharedInboxThread>({
           </li>
         );
       })}
+      {action && <li>{action}</li>}
       {openIndexId && (
         <SharedInboxThreadModal url={threadUrl(openIndexId)} onClose={() => setOpenIndexId(null)} />
       )}

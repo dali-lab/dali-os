@@ -27,7 +27,7 @@ const session = (id: string, over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   vi.resetAllMocks();
   db.educationSession.findMany.mockResolvedValue([] as never);
-  notifySessionReminder.mockResolvedValue(undefined);
+  notifySessionReminder.mockResolvedValue({ recipients: 3 });
 });
 
 describe("session-reminder-sweep", () => {
@@ -63,6 +63,7 @@ describe("session-reminder-sweep", () => {
     const order: string[] = [];
     notifySessionReminder.mockImplementation(async () => {
       order.push("notify");
+      return { recipients: 1 };
     });
     db.educationSession.update.mockImplementation((async () => {
       order.push("stamp");
@@ -74,19 +75,49 @@ describe("session-reminder-sweep", () => {
     expect(result.items).toBe(1);
   });
 
-  it("does not stamp a session whose notify throws, and still sends the rest", async () => {
+  it("does not stamp a session whose notify throws, counts it failed, and still sends the rest", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    notifySessionReminder.mockRejectedValueOnce(new Error("boom")).mockResolvedValue(undefined);
+    notifySessionReminder.mockRejectedValueOnce(new Error("boom")).mockResolvedValue({ recipients: 1 });
     db.educationSession.findMany.mockResolvedValue([session("bad"), session("good")] as never);
     const result = await runSessionReminderSweep(ctx());
     expect(db.educationSession.update).toHaveBeenCalledTimes(1);
     expect(db.educationSession.update).toHaveBeenCalledWith({ where: { id: "good" }, data: { reminderSentAt: NOW } });
     expect(result.items).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(result.errors).toEqual(["session bad: boom"]);
+  });
+
+  it("counts a failed stamp as failed rather than sent", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    db.educationSession.update.mockRejectedValue(new Error("db down") as never);
+    db.educationSession.findMany.mockResolvedValue([session("s1")] as never);
+    const result = await runSessionReminderSweep(ctx());
+    expect(result.items).toBe(0);
+    expect(result.failed).toBe(1);
+  });
+
+  it("stamps a session with no enrolled students without counting it as sent", async () => {
+    notifySessionReminder.mockResolvedValue({ recipients: 0 });
+    db.educationSession.findMany.mockResolvedValue([session("s1")] as never);
+    const result = await runSessionReminderSweep(ctx());
+    expect(db.educationSession.update).toHaveBeenCalledWith({ where: { id: "s1" }, data: { reminderSentAt: NOW } });
+    expect(result.items).toBe(0);
+    expect(result.failed).toBe(0);
+    expect(result.note).toBe("1 session(s) had no enrolled students");
+  });
+
+  it("notes when the batch cap cut the run short", async () => {
+    db.educationSession.findMany.mockResolvedValue(Array.from({ length: 50 }, (_, i) => session(`s${i}`)) as never);
+    const result = await runSessionReminderSweep(ctx());
+    expect(result.items).toBe(50);
+    expect(result.note).toBe("stopped at 50 sessions, the rest go next run");
   });
 
   it("sends nothing when the filter returns no sessions (already stamped)", async () => {
     const result = await runSessionReminderSweep(ctx());
     expect(notifySessionReminder).not.toHaveBeenCalled();
     expect(result.items).toBe(0);
+    expect(result.failed).toBe(0);
+    expect(result.note).toBeUndefined();
   });
 });

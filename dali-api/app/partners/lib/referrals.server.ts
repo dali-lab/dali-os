@@ -3,18 +3,11 @@
 // See referral-quiz.ts for the quiz content.
 
 import { prisma } from "~/lib/db.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { getUserRoles } from "~/lib/roles";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import type { PartnerReferralTier } from "~/generated/prisma/enums";
 import { notifyPartners } from "./partner-notify.server";
 import { REFERRAL_TIER_LABEL } from "./referral-quiz";
-
-export async function requireReferralsEnabled(userId: string, request: Request): Promise<void> {
-  const roles = await getUserRoles(userId, request);
-  if (!(await isFeatureEnabled("refer-a-partner", userId, roles, request))) {
-    throw new Response("Not found", { status: 404 });
-  }
-}
+import { referralStatus, type ReferralStatus } from "./referral-status";
 
 export async function hasPassedReferralQuiz(userId: string): Promise<boolean> {
   const row = await prisma.partnerReferralQuizPass.findUnique({
@@ -55,21 +48,30 @@ export type CreateReferralInput = {
 export async function createPartnerReferral(
   input: CreateReferralInput,
 ): Promise<{ id: string }> {
-  const referral = await prisma.partnerReferral.create({
-    data: {
-      referredByUserId: input.referredByUserId,
-      tier: input.tier,
-      partnerName: input.partnerName.trim(),
-      partnerEmail: input.partnerEmail?.trim() || null,
-      partnerAffiliation: input.partnerAffiliation?.trim() || null,
-      partnerOrgName: input.partnerOrgName?.trim() || null,
-      context: input.context.trim(),
-      // Pitch body only applies on the FullPitch tier; coerce others to null
-      // even if the client somehow posted one.
-      pitchBody:
-        input.tier === "FullPitch" ? (input.pitchBody?.trim() || null) : null,
-    },
-    select: { id: true },
+  const referral = await withEvents(async (tx) => {
+    const row = await tx.partnerReferral.create({
+      data: {
+        referredByUserId: input.referredByUserId,
+        tier: input.tier,
+        partnerName: input.partnerName.trim(),
+        partnerEmail: input.partnerEmail?.trim() || null,
+        partnerAffiliation: input.partnerAffiliation?.trim() || null,
+        partnerOrgName: input.partnerOrgName?.trim() || null,
+        context: input.context.trim(),
+        // Pitch body only applies on the FullPitch tier; coerce others to null
+        // even if the client somehow posted one.
+        pitchBody:
+          input.tier === "FullPitch" ? (input.pitchBody?.trim() || null) : null,
+      },
+      select: { id: true },
+    });
+    await emit(tx, {
+      type: "partner.referral.submitted",
+      entityId: row.id,
+      actor: memberActor(input.referredByUserId),
+      data: { tier: input.tier },
+    });
+    return row;
   });
 
   const referrer = await prisma.user.findUnique({
@@ -100,6 +102,7 @@ export type ReferralListRow = {
   partnerOrgName: string | null;
   referrerName: string;
   reachedOutAt: string | null;
+  status: ReferralStatus;
 };
 
 export async function listReferralsForCore(): Promise<ReferralListRow[]> {
@@ -113,11 +116,20 @@ export async function listReferralsForCore(): Promise<ReferralListRow[]> {
       partnerEmail: true,
       partnerOrgName: true,
       reachedOutAt: true,
+      partnerApplicationId: true,
       referredBy: {
         select: { firstName: true, lastName: true },
       },
     },
   });
+  const appIds = rows.flatMap((r) => (r.partnerApplicationId ? [r.partnerApplicationId] : []));
+  const apps = appIds.length
+    ? await prisma.partnerApplication.findMany({
+        where: { id: { in: appIds } },
+        select: { id: true, resultingProjectId: true },
+      })
+    : [];
+  const projectByApp = new Map(apps.map((a) => [a.id, a.resultingProjectId]));
   return rows.map((r) => ({
     id: r.id,
     createdAt: r.createdAt.toISOString(),
@@ -127,6 +139,11 @@ export async function listReferralsForCore(): Promise<ReferralListRow[]> {
     partnerOrgName: r.partnerOrgName,
     referrerName: `${r.referredBy.firstName} ${r.referredBy.lastName}`.trim(),
     reachedOutAt: r.reachedOutAt?.toISOString() ?? null,
+    status: referralStatus({
+      reachedOutAt: r.reachedOutAt,
+      partnerApplicationId: r.partnerApplicationId,
+      resultingProjectId: r.partnerApplicationId ? (projectByApp.get(r.partnerApplicationId) ?? null) : null,
+    }),
   }));
 }
 
@@ -142,6 +159,8 @@ export type ReferralDetail = {
   pitchBody: string | null;
   coreNotes: string | null;
   reachedOutAt: string | null;
+  partnerApplicationId: string | null;
+  status: ReferralStatus;
   referredBy: {
     id: string;
     firstName: string;
@@ -175,6 +194,12 @@ export async function getReferralForCore(
     },
   });
   if (!row) return null;
+  const linked = row.partnerApplicationId
+    ? await prisma.partnerApplication.findUnique({
+        where: { id: row.partnerApplicationId },
+        select: { resultingProjectId: true },
+      })
+    : null;
   return {
     id: row.id,
     createdAt: row.createdAt.toISOString(),
@@ -187,6 +212,12 @@ export async function getReferralForCore(
     pitchBody: row.pitchBody,
     coreNotes: row.coreNotes,
     reachedOutAt: row.reachedOutAt?.toISOString() ?? null,
+    partnerApplicationId: row.partnerApplicationId,
+    status: referralStatus({
+      reachedOutAt: row.reachedOutAt,
+      partnerApplicationId: row.partnerApplicationId,
+      resultingProjectId: linked?.resultingProjectId ?? null,
+    }),
     referredBy: row.referredBy,
     reachedOutBy: row.reachedOutBy,
   };
@@ -202,18 +233,49 @@ export async function updateReferralCoreNotes(opts: {
   });
 }
 
-// Toggle the "we've reached out" marker. Stamping clears when `reached` is
-// false so Core can undo a misclick; the actor id goes along for the audit.
 export async function setReferralReachedOut(opts: {
   id: string;
   reached: boolean;
   actorUserId: string;
 }): Promise<void> {
-  await prisma.partnerReferral.update({
-    where: { id: opts.id },
-    data: {
-      reachedOutAt: opts.reached ? new Date() : null,
-      reachedOutByUserId: opts.reached ? opts.actorUserId : null,
-    },
+  await withEvents(async (tx) => {
+    await tx.partnerReferral.update({
+      where: { id: opts.id },
+      data: {
+        reachedOutAt: opts.reached ? new Date() : null,
+        reachedOutByUserId: opts.reached ? opts.actorUserId : null,
+      },
+    });
+    await emit(tx, {
+      type: "partner.referral.updated",
+      entityId: opts.id,
+      actor: memberActor(opts.actorUserId),
+      data: { reachedOut: opts.reached },
+    });
+  });
+}
+
+export async function restoreReferralReachedOut(opts: {
+  id: string;
+  reachedOutAt: Date;
+  reachedOutByUserId: string | null;
+  actorUserId: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  return withEvents(async (tx) => {
+    const person = opts.reachedOutByUserId
+      ? await tx.user.findUnique({ where: { id: opts.reachedOutByUserId }, select: { id: true } })
+      : null;
+    const { count } = await tx.partnerReferral.updateMany({
+      where: { id: opts.id, reachedOutAt: null },
+      data: { reachedOutAt: opts.reachedOutAt, reachedOutByUserId: person?.id ?? null },
+    });
+    if (count === 0) return { ok: false, error: "This referral has changed since. Reload to see it." };
+    await emit(tx, {
+      type: "partner.referral.updated",
+      entityId: opts.id,
+      actor: memberActor(opts.actorUserId),
+      data: { reachedOut: true },
+    });
+    return { ok: true };
   });
 }

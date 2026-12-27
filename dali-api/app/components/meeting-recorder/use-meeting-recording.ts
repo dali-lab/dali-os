@@ -59,16 +59,6 @@ import type {
 // phase, same as a `?transcript=` deep link.
 const LIVE_STATUSES: ReadonlySet<RecordingStatus> = new Set(["Pending", "Recording", "Stopped", "Processing"]);
 
-/** "Oct 10, 2:14 PM" in the viewer's own locale/timezone — the "Enhanced …"
- *  banner doesn't need the year since it's always recent. */
-export function formatDateTime(iso: string): string {
-  try {
-    return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  } catch {
-    return iso;
-  }
-}
-
 /** Shallow equality on id+mark+type+text, in order — lets the subscription
  *  callback keep pendingMarks's array identity stable across an unrelated
  *  keystroke (specs/archive/meeting-recording-rail.md Step 2: "Memoize so the rail
@@ -282,9 +272,6 @@ export function useMeetingRecording({
   useEffect(() => {
     if (autoOpen) setOpen(true);
   }, [autoOpen]);
-  useEffect(() => {
-    if (phase === "processing") setOpen(false);
-  }, [phase]);
   // `?transcript=<id>` opens an existing recording's Done view read-only for
   // anyone who can view the note (the GET route widens for them), even a
   // viewer this component otherwise wouldn't render anything for.
@@ -479,7 +466,7 @@ export function useMeetingRecording({
     claimed.current = true;
     setRecordingId(saved.id);
     setLink(saved.link || null);
-    setAiEnabled(saved.aiEnabled);
+    setAiEnabled(data.aiEnabled ?? saved.aiEnabled);
     setChannelsActive(data.channels as Channel[]);
     setRecordedSeconds(data.recordedSeconds);
     setLines(data.lines);
@@ -683,6 +670,7 @@ export function useMeetingRecording({
       if (data.enhancedAt !== undefined) setEnhancedAt(data.enhancedAt ?? null);
       if (data.enhancedBy !== undefined) setEnhancedByName(data.enhancedBy ?? null);
       if (data.reviewedAt !== undefined) setReviewedAt(data.reviewedAt ?? null);
+      if (data.aiEnabled !== undefined) setAiEnabled(data.aiEnabled);
       setProgress(data.status === "Processing" ? (data.progress ?? null) : null);
       if (data.status === "Recording") {
         setAppUnreachable(false);
@@ -740,6 +728,7 @@ export function useMeetingRecording({
       if (data.enhancedAt !== undefined) setEnhancedAt(data.enhancedAt ?? null);
       if (data.enhancedBy !== undefined) setEnhancedByName(data.enhancedBy ?? null);
       if (data.reviewedAt !== undefined) setReviewedAt(data.reviewedAt ?? null);
+      if (data.aiEnabled !== undefined) setAiEnabled(data.aiEnabled);
       setProgress(data.status === "Processing" ? (data.progress ?? null) : null);
       if (data.status === "Done") {
         setLines(data.lines);
@@ -794,11 +783,24 @@ export function useMeetingRecording({
   // rail.md "When the rail opens on its own") — the top-bar button already
   // shows "Transcript"; a toast covers the case where nobody's watching.
   const notifiedDoneRef = useRef<string | null>(null);
+  const autoEnhanceEligible =
+    phase === "done" &&
+    Boolean(recordingId) &&
+    canEdit &&
+    aiEnabled &&
+    lines.length > 0 &&
+    (!remote || remote.ownerIsYou) &&
+    !transcriptParam &&
+    !(latestRecording && latestRecording.id === recordingId && !latestRecording.ownerIsYou) &&
+    !insertedAt &&
+    !enhancedAt &&
+    pendingMarks.length === 0 &&
+    !stalePreview;
   useEffect(() => {
     if (phase !== "done" || !recordingId) return;
     if (notifiedDoneRef.current === recordingId) return;
     notifiedDoneRef.current = recordingId;
-    if (!open) toast.info("Transcript ready.");
+    if (!open && !autoEnhanceEligible) toast.info("Transcript ready.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, recordingId]);
 
@@ -809,10 +811,8 @@ export function useMeetingRecording({
   }, [phase, highlightAt, lines.length]);
 
   // ─── Inline review: scan the document for Enhance marks on every change ──
-  // Cut: the owner-only background auto-preview (specs/meeting-recording-
-  // rail.md Step 2: "there is nothing to pre-compute when preview and apply
-  // are the same write, and a background write to a shared note is not
-  // acceptable"). Enhance now runs only on a click (enhanceNow, below).
+  // Enhance only ever starts from the owner's own open page (the auto-start
+  // effect below), never as a server-side or background write to the shared note.
   useEffect(() => {
     if (!subscribeDocumentChanges) return;
     let bump = 0;
@@ -1014,6 +1014,27 @@ export function useMeetingRecording({
     if (captureMode === "desktop") return;
     setPhase("review");
   }
+
+  // Stop in the dock and panel means "I'm done": stop capturing, then go
+  // straight to transcribing. Pause is the plain stop above, which leaves the
+  // recording resumable (the review phase).
+  const finishAfterStop = useRef(false);
+  async function stopAndTranscribe() {
+    if (phase === "review") return finishAndTranscribe();
+    finishAfterStop.current = true;
+    await stop();
+  }
+  useEffect(() => {
+    if (phase === "review" && finishAfterStop.current) {
+      finishAfterStop.current = false;
+      void finishAndTranscribe();
+    } else if (phase !== "stopping") {
+      finishAfterStop.current = false;
+    }
+    // finishAndTranscribe is recreated each render and reads current state;
+    // only the phase moving to review should trigger it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
 
   async function finishAndTranscribe() {
     if (!recordingId) return;
@@ -1237,6 +1258,16 @@ export function useMeetingRecording({
       if (live()) setEnhanceBusy(false);
     }
   }
+
+  const autoEnhancedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!autoEnhanceEligible || !recordingId || enhanceBusy) return;
+    if (autoEnhancedRef.current === recordingId) return;
+    if (!getNoteState?.()) return;
+    autoEnhancedRef.current = recordingId;
+    void enhanceNow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoEnhanceEligible, recordingId, enhanceBusy, noteVersion]);
 
   /** "Cancel" while generating: stops this run short of writing anything
    *  (the in-flight requests still finish; their results are ignored). */
@@ -1547,6 +1578,7 @@ export function useMeetingRecording({
     startDesktop,
     startBrowser,
     stop,
+    stopAndTranscribe,
     finishAndTranscribe,
     retryProcessing,
     resume,

@@ -32,6 +32,7 @@ describe("list_my_tasks", () => {
         epicId: null,
         epic: null,
         domain: { displayName: "Dev" },
+        dependencies: [],
         assignees: [{ userId: "u1" }, { userId: "u2" }],
       },
     ]);
@@ -43,6 +44,7 @@ describe("list_my_tasks", () => {
       domainName: "Dev",
       assigneeUserIds: ["u1", "u2"],
       dueAt: "2026-06-10T00:00:00.000Z",
+      epicArchived: false,
     });
     expect(mockPrisma.task.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -52,6 +54,28 @@ describe("list_my_tasks", () => {
         }),
       }),
     );
+  });
+
+  it("keeps the epic name of a task whose epic is archived and flags it", async () => {
+    mockPrisma.task.findMany.mockResolvedValue([
+      {
+        id: "t1",
+        title: "Wire up auth",
+        status: "Todo",
+        priority: "Normal",
+        dueAt: null,
+        createdAt: new Date("2026-06-01T00:00:00Z"),
+        projectId: "p1",
+        project: { name: "Alpha" },
+        epicId: "e1",
+        epic: { title: "Onboarding", archivedAt: new Date("2026-12-01") },
+        domain: null,
+        dependencies: [],
+        assignees: [],
+      },
+    ]);
+    const out = await runListMyTasks("u1", {});
+    expect(out.tasks[0]).toMatchObject({ epicId: "e1", epicTitle: "Onboarding", epicArchived: true });
   });
 
   it("honors explicit status + projectId filters", async () => {
@@ -80,6 +104,7 @@ describe("list_my_tasks", () => {
       epicId: null,
       epic: null,
       domain: null,
+      dependencies: [],
       assignees: [],
     });
     mockPrisma.task.findMany.mockResolvedValueOnce([row("a"), row("b")]);

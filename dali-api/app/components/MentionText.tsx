@@ -26,7 +26,7 @@ export function MentionText({ text }: { text: string }) {
     <>
       {splitMentions(text).map((p, i) =>
         p.handle ? (
-          <span key={i} className="font-semibold text-os-accent">
+          <span key={i} className="font-semibold text-os-accent-ink">
             {p.text}
           </span>
         ) : (

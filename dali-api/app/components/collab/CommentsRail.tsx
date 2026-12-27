@@ -1,3 +1,4 @@
+import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
@@ -17,7 +18,7 @@ export type Comment = {
   anchor: { kind: "blocknote" } | null;
   createdAt: string;
   // File comments: the ProjectFileVersion current when the comment was
-  // written. Null on doc/pagedoc comments and pre-pinning file comments.
+  // written. Null on doc comments and pre-pinning file comments.
   versionId?: string | null;
 };
 
@@ -31,10 +32,6 @@ export type ThreadActions = {
   reply: (parentId: string, body: string) => Promise<boolean>;
 };
 
-export function formatCommentDate(iso: string) {
-  return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-}
-
 // "V2" chip on file comments — which iteration the feedback was written on.
 function VersionChip({
   comment,
@@ -46,7 +43,7 @@ function VersionChip({
   const label = comment.versionId ? versionLabels?.[comment.versionId] : undefined;
   if (!label) return null;
   return (
-    <span className="mr-1.5 rounded bg-muted px-1 py-0.5 font-medium text-muted-foreground">
+    <span className="mr-1.5 rounded-md bg-muted px-1 py-0.5 font-medium text-muted-foreground">
       {label}
     </span>
   );
@@ -85,18 +82,14 @@ export function CommentsRail({
   // Inline-comment hooks. Provided only by the document editor.
   onFocusInlineThread,
   registerRefresh,
-  mentionPath,
   focusCommentId,
   versionLabels,
   versionId,
 }: {
-  targetType: "doc" | "file" | "pagedoc";
+  targetType: "doc" | "file";
   targetId: string;
   currentUserId: string;
   canComment: boolean;
-  // For page-doc FAQ comments: the current page path, sent so @-mention
-  // notifications can deep-link back to the guide (with ?doc=1).
-  mentionPath?: string;
   // Arriving from a comment-mention notification (?comment=<id>): scroll to and
   // flash this comment once threads load.
   focusCommentId?: string;
@@ -116,9 +109,12 @@ export function CommentsRail({
   registerRefresh?: (refresh: () => void, threads: () => Comment[], actions: ThreadActions) => void;
 }) {
   const [comments, setComments] = useState<Comment[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
+  const replyDraftRef = useRef(replyDraft);
+  replyDraftRef.current = replyDraft;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const dialog = useDialog();
@@ -135,6 +131,7 @@ export function CommentsRail({
     if (!res.ok) return;
     const b = (await res.json()) as { comments: Comment[] };
     setComments(b.comments);
+    setLoaded(true);
   }
 
   useEffect(() => {
@@ -196,7 +193,6 @@ export function CommentsRail({
           body: plainBody,
           ...(bodyJson !== undefined ? { bodyJson } : {}),
           parentId,
-          path: mentionPath,
           versionId,
         }),
       });
@@ -252,7 +248,7 @@ export function CommentsRail({
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-medium text-muted-foreground">Comments</h3>
         {threads.length > 0 && (
-          <span className="text-[11px] text-muted-foreground">{threads.length}</span>
+          <span className="text-xs text-muted-foreground">{threads.length}</span>
         )}
       </div>
 
@@ -266,11 +262,13 @@ export function CommentsRail({
             onChange={setDraft}
             busy={busy}
             onSubmit={async (segments) => {
-              if (await post(segments, null)) setDraft("");
+              if (await post(segments, null)) setDraft((now) => (now === draft ? "" : now));
             }}
           />
         </div>
       )}
+
+      {!canComment && loaded && threads.length === 0 && <p className="text-sm text-muted-foreground">No comments yet.</p>}
 
       {threads.length > 0 && (
         <ul className="flex flex-col">
@@ -280,7 +278,7 @@ export function CommentsRail({
               <li
                 key={t.root.id}
                 data-comment-id={t.root.id}
-                className="group border-b border-border/60 py-3 last:border-b-0"
+                className="group border-b border-border py-3 last:border-b-0"
               >
                 <button
                   type="button"
@@ -319,22 +317,20 @@ export function CommentsRail({
                       }}
                       onSubmit={async (segments) => {
                         const ok = await post(segments, t.root.id);
-                        if (ok) {
+                        if (ok && replyDraftRef.current === replyDraft) {
                           setReplyDraft("");
-                          setReplyTo(null);
+                          setReplyTo((now) => (now === t.root.id ? null : now));
                         }
                       }}
                     />
                   </div>
                 ) : (
-                  // Actions stay out of the way until the thread is hovered or
-                  // keyboard-focused, so the list reads as plain conversation.
-                  <div className="mt-1.5 flex items-center gap-3 pl-7 text-[11px] opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                  <div className="mt-1.5 flex items-center gap-3 pl-7 text-xs opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
                     {canComment && (
                       <button
                         type="button"
                         onClick={() => setReplyTo(t.root.id)}
-                        className="text-muted-foreground hover:text-foreground"
+                        className="text-muted-foreground hover:text-foreground touch:min-h-8 touch:px-2"
                       >
                         Reply
                       </button>
@@ -344,9 +340,9 @@ export function CommentsRail({
                         type="button"
                         disabled={busy}
                         onClick={() => remove(t.root.id)}
-                        className="flex items-center gap-0.5 text-muted-foreground hover:text-destructive"
+                        className="flex items-center gap-0.5 text-muted-foreground hover:text-destructive touch:min-h-8 touch:px-2"
                       >
-                        <Trash2 className="h-3 w-3" /> Delete
+                        <Trash2 className="size-icon-sm" /> Delete
                       </button>
                     )}
                   </div>
@@ -374,11 +370,11 @@ function CommentHead({
     <div className="flex items-center gap-2">
       <Avatar photoUrl={comment.authorPhotoUrl} name={comment.author} size="xs" className="shrink-0" />
       <span className="text-xs font-medium text-foreground">{comment.author}</span>
-      <span className="text-[11px] text-muted-foreground">
+      <span className="text-xs text-muted-foreground">
         <VersionChip comment={comment} versionLabels={versionLabels} />
-        {formatCommentDate(comment.createdAt)}
+        {relativeTime(comment.createdAt)}
       </span>
-      {inline && <span className="text-[11px] text-muted-foreground">· on selection</span>}
+      {inline && <span className="text-xs text-muted-foreground">· on selection</span>}
     </div>
   );
 }

@@ -48,12 +48,9 @@ export function normalizeCourseNumber(n: string): string {
   return n.trim().replace(/^0+(?=\d)/, "");
 }
 
-/** Autofill title from a picked timetable section, e.g.
- *  "COSC 52 — Full-Stack Web Development". Uses the em dash to match the
- *  manual-entry placeholder. */
 export function formatCourseTitle(c: { subject: string; number: string; title: string }): string {
   const head = [c.subject.trim(), normalizeCourseNumber(c.number)].filter(Boolean).join(" ");
-  return [head, c.title.trim()].filter(Boolean).join(" — ");
+  return [head, c.title.trim()].filter(Boolean).join(" ");
 }
 
 /** Autofill location from building + room, e.g. "Kemeny Hall 008". Empty string
@@ -62,12 +59,58 @@ export function formatCourseLocation(c: { building?: string | null; room?: strin
   return [c.building, c.room].map((s) => (s ?? "").trim()).filter(Boolean).join(" ");
 }
 
-/** "MWF 10:10 AM–11:15 AM · Th x-hr" summary for a class in the manager list. */
+/** Google event title for a class's X-hour, e.g. "COSC 52 · X-hour". */
+export function xHourEventTitle(c: { title: string; subject?: string | null; courseNumber?: string | null }): string {
+  const code = c.subject && c.courseNumber ? `${c.subject.trim()} ${normalizeCourseNumber(c.courseNumber)}` : c.title;
+  return `${code} · X-hour`;
+}
+
+/** "MWF 10:10 AM–11:15 AM · Th X-hour" summary for a class. */
 export function classScheduleSummary(meetings: ClassMeetingDTO[]): string {
   return meetings
     .map((m) => {
-      if (m.kind === "xhour") return `${weekdayLabel(m.days)} x-hr`;
+      if (m.kind === "xhour") return `${weekdayLabel(m.days)} X-hour`;
       return `${weekdayLabel(m.days)} ${formatMinuteOfDay(m.startMin)}–${formatMinuteOfDay(m.endMin)}`;
     })
     .join(" · ");
+}
+
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export function dayNames(days: number[]): string {
+  return [...days].sort((a, b) => a - b).map((d) => DAY_NAMES[d]).join(", ");
+}
+
+function clockParts(min: number): { text: string; half: "am" | "pm" } {
+  const h24 = Math.floor(min / 60);
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return { text: `${h12}:${String(min % 60).padStart(2, "0")}`, half: h24 >= 12 ? "pm" : "am" };
+}
+
+export function timeRange(startMin: number, endMin: number): string {
+  const a = clockParts(startMin);
+  const b = clockParts(endMin);
+  return a.half === b.half ? `${a.text} to ${b.text} ${b.half}` : `${a.text} ${a.half} to ${b.text} ${b.half}`;
+}
+
+export function meetingLine(m: { days: number[]; startMin: number; endMin: number }, location?: string | null): string {
+  const when = `${dayNames(m.days)} ${timeRange(m.startMin, m.endMin)}`;
+  return location ? `${when} · ${location}` : when;
+}
+
+export function classRowSummary(meetings: ClassMeetingDTO[]): string {
+  const main = meetings.filter((m) => m.kind === "main").map((m) => meetingLine(m));
+  const x = meetings.find((m) => m.kind === "xhour");
+  return [...main, ...(x ? [`X-hour ${dayNames(x.days)}`] : [])].join(", ");
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function shortDate(ymd: string): string {
+  const [, m, d] = ymd.slice(0, 10).split("-").map(Number);
+  return `${MONTHS[m - 1]} ${d}`;
+}
+
+export function dateRange(startYmd: string, endYmd: string): string {
+  return `${shortDate(startYmd)} to ${shortDate(endYmd)}`;
 }

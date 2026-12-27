@@ -56,7 +56,7 @@ describe("runFormsAction update-form-audience", () => {
     );
 
     expect(res).toEqual({ ok: true });
-    expect(setFormAudience).toHaveBeenCalledWith("form-1", "Public", [], "user-1");
+    expect(setFormAudience).toHaveBeenCalledWith("form-1", "Public", [], "user-1", { request: undefined });
     // No group validation needed off the Groups path.
     expect(mockPrisma.groupDefinition.findMany).not.toHaveBeenCalled();
   });
@@ -78,7 +78,7 @@ describe("runFormsAction update-form-audience", () => {
     );
 
     expect(res).toEqual({ ok: true });
-    expect(setFormAudience).toHaveBeenCalledWith("form-1", "Groups", ["g1", "g2"], "user-1");
+    expect(setFormAudience).toHaveBeenCalledWith("form-1", "Groups", ["g1", "g2"], "user-1", { request: undefined });
   });
 
   it("rejects Groups with no groups selected", async () => {

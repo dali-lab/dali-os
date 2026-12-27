@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Maximize2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
+import { IconButton } from "~/components/ui/IconButton";
 import { useDesktopVersion } from "~/lib/desktop";
 import { Button } from "~/components/ui/Button";
 import { movePosition, samePosition, type DeckPosition } from "~/components/slides/deck/builds";
@@ -24,12 +25,13 @@ export interface PresentStageProps {
   onExit?: () => void;
   navigable?: boolean;
   hasCustomCode?: boolean;
+  touchControls?: boolean;
   children?: React.ReactNode;
 }
 
 const ASPECT = 16 / 9;
 
-export function PresentStage({ slideIds, index, onIndexChange, step, stepsOf, isAuto, onPositionChange, renderSlide, transitions, onExit, navigable = true, hasCustomCode = false, children }: PresentStageProps) {
+export function PresentStage({ slideIds, index, onIndexChange, step, stepsOf, isAuto, onPositionChange, renderSlide, transitions, onExit, navigable = true, hasCustomCode = false, touchControls = false, children }: PresentStageProps) {
   const root = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const desktop = useDesktopVersion() != null;
@@ -80,7 +82,7 @@ export function PresentStage({ slideIds, index, onIndexChange, step, stepsOf, is
   };
 
   return (
-    <div ref={root} className="relative flex h-full w-full items-center justify-center bg-os-bg" data-testid="present-stage">
+    <div ref={root} className="relative flex h-full w-full items-center justify-center bg-background" data-testid="present-stage">
       <div
         className="cursor-pointer"
         style={{ width, aspectRatio: "16 / 9" }}
@@ -98,17 +100,24 @@ export function PresentStage({ slideIds, index, onIndexChange, step, stepsOf, is
       <div className="absolute right-3 top-3 flex items-center gap-2">
         {hasCustomCode && <PauseCustomCodeButton />}
         {desktop ? (
-          <span className="rounded-os-item bg-os-card px-2.5 py-1 text-xs text-os-grey">Press ⌃⌘F for full screen</span>
+          <span className="rounded-os-item bg-card px-2.5 py-1 text-xs text-muted-foreground">Press ⌃⌘F for full screen</span>
         ) : (
           typeof document !== "undefined" &&
           document.fullscreenEnabled && (
-            <Button variant="ghost" size="xs" onClick={fullscreen} aria-label="Full screen">
-              <Maximize2 className="h-3.5 w-3.5" aria-hidden />
+            <Button variant="ghost" size="sm" onClick={fullscreen} aria-label="Full screen">
+              <Maximize2 className="size-icon-sm" aria-hidden />
               Full screen
             </Button>
           )
         )}
       </div>
+      {touchControls && (
+        <div data-testid="present-touch-controls" className="absolute left-3 top-3 z-10 hidden items-center gap-1 rounded-os-item bg-popover p-1 shadow-lg touch:flex">
+          {navigable && <IconButton label="Previous slide" icon={ChevronLeft} onClick={() => go("prev")} className="min-h-10 min-w-10" />}
+          {navigable && <IconButton label="Next slide" icon={ChevronRight} onClick={() => go("next")} className="min-h-10 min-w-10" />}
+          {onExit && <IconButton label="End presentation" icon={X} onClick={() => go("exit")} className="min-h-10 min-w-10" />}
+        </div>
+      )}
       {children}
     </div>
   );

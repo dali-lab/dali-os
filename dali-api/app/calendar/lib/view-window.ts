@@ -88,3 +88,16 @@ export function fetchWindow(timezone: string, anchor?: Date): { start: Date; end
     end: new Date(end.getTime() + 7 * 86_400_000),
   };
 }
+
+/** Whether the range `?view=`/`?anchor=` asks for lies inside a window already loaded. */
+export function loadedWindowCovers(
+  loaded: { timezone: string; startIso: string; endIso: string },
+  params: URLSearchParams,
+): boolean {
+  const range = viewWindow(
+    loaded.timezone,
+    parseView(params.get("view")),
+    parseAnchor(params.get("anchor") ?? params.get("weekStart")),
+  );
+  return range.start >= new Date(loaded.startIso) && range.end <= new Date(loaded.endIso);
+}

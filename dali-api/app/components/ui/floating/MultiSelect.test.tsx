@@ -210,3 +210,20 @@ function ClearHarness(props: { options: SelectOption[] }) {
   latest = values;
   return createElement(MultiSelect, { values, onChange: setValues, options: props.options, clearLabel: "Clear all" });
 }
+
+describe("insideEditor", () => {
+  it("touches nothing outside the panel and still takes a pick", async () => {
+    const sibling = document.createElement("div");
+    document.body.appendChild(sibling);
+    let picked: string[] = [];
+    mount(createElement(MultiSelect, { values: [], options: makeOptions(2), onChange: (next: string[]) => (picked = next), ariaLabel: "People", insideEditor: true }));
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>("button")!.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(sibling.hasAttribute("data-floating-ui-inert")).toBe(false);
+    act(() => document.querySelector<HTMLButtonElement>("[role='option']")!.click());
+    expect(picked).toEqual(["v0"]);
+    sibling.remove();
+  });
+});

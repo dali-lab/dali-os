@@ -7,6 +7,29 @@ import type { Question } from "~/types";
 const noop = () => {};
 
 describe("FormField", () => {
+  it("renders a page break as its section heading instead of nothing", () => {
+    const pageBreak = {
+      key: "pb",
+      type: "pageBreak",
+      required: false,
+      data: { label: "About your team", description: "Who you work with" },
+    } as unknown as Question;
+    const html = renderToStaticMarkup(
+      createElement(FormField, { question: pageBreak, value: "", onChange: noop }),
+    );
+    expect(html).toContain("About your team");
+    expect(html).toContain("Who you work with");
+    expect(html).not.toContain("<input");
+  });
+
+  it("renders an untitled page break as nothing visible", () => {
+    const pageBreak = { key: "pb", type: "pageBreak", required: false, data: { label: "" } } as unknown as Question;
+    const html = renderToStaticMarkup(
+      createElement(FormField, { question: pageBreak, value: "", onChange: noop }),
+    );
+    expect(html).not.toContain("<h2");
+  });
+
   it("renders an info-type question as a muted prose block, not a text input", () => {
     const infoQ: Question = {
       key: "intro",
@@ -18,7 +41,7 @@ describe("FormField", () => {
       createElement(FormField, { question: infoQ, value: "", onChange: noop }),
     );
     expect(html).toContain("Read this before answering.");
-    expect(html).toContain("bg-muted/30");
+    expect(html).toContain("bg-os-well");
     expect(html).not.toMatch(/<input[^>]*type="text"/);
     // No label / required star on a prose block.
     expect(html).not.toContain("os-required-mark");

@@ -1,5 +1,5 @@
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { listMyHiringApplications } from "~/hiring/lib/applicant-history.server";
 import { peopleByNetId } from "~/lib/dartmouth-people";
 import {
   createOrPromoteMember,
@@ -12,9 +12,9 @@ import {
   AdminInvalidError as McpInvalidError,
 } from "./errors";
 import type { McpCtx } from "../../registry";
+import type { DomainApplicationStatus } from "~/types";
 
 const EMAIL_FIELDS = ["email", "daliEmail", "dartmouthEmail", "personalEmail"] as const;
-const IDENTITY_FIELDS = [...EMAIL_FIELDS, "netId"] as const;
 
 export const CREATE_MEMBER_TOOL = {
   name: "create_member",
@@ -25,6 +25,8 @@ export const CREATE_MEMBER_TOOL = {
     "@dartmouth.edu to dartmouthEmail, anything else to personalEmail; explicit identity fields override that routing. " +
     "With a NetID and no email, the email and class year come from the Dartmouth directory; a NetID " +
     "the directory doesn't know creates the member with no email. " +
+    "It never accepts a hiring application: when the person has an open one, the result's warnings say how to " +
+    "record the acceptance, so pass them on to the user. " +
     "Sends no email or notification. Intended for admin backfill. Core members only.",
   inputSchema: {
     type: "object" as const,
@@ -57,6 +59,32 @@ export const CREATE_MEMBER_TOOL = {
   requiredScope: "mcp:admin" as const,
 };
 
+const OPEN_STATUSES: DomainApplicationStatus[] = [
+  "Pending",
+  "InvitedToInterview",
+  "InterviewScheduled",
+  "PostInterviewPending",
+  "Waitlisted",
+];
+
+async function openApplicationWarnings(userId: string): Promise<string[]> {
+  const applications = await listMyHiringApplications(userId);
+  return applications.flatMap((a) =>
+    a.domains
+      .filter((d) => OPEN_STATUSES.includes(d.status))
+      .map((d) => {
+        const next =
+          d.status === "Waitlisted"
+            ? "accept them from Waitlists (/hiring/waitlists)"
+            : `move their application to Accepted (/hiring/applications/${d.id}), then finalize and release it`;
+        return (
+          `This person has an open ${d.domainName} application in ${a.cycleName}. Making them a member did not accept it, ` +
+          `so they won't show up in hiring onboarding. If they were hired from it, ${next}.`
+        );
+      }),
+  );
+}
+
 export async function runCreateMember(ctx: McpCtx, args: CreateMemberInput) {
   const callerId = ctx.user.id;
 
@@ -84,23 +112,12 @@ export async function runCreateMember(ctx: McpCtx, args: CreateMemberInput) {
 
   let result: { id: string; created: boolean };
   try {
-    result = await createOrPromoteMember(input, callerId, { allowMissingEmail });
+    result = await createOrPromoteMember(input, callerId, { allowMissingEmail, request: ctx.request });
   } catch (err) {
     if (err instanceof MemberInputError) throw new McpInvalidError(err.message);
     throw err;
   }
 
-  await logAuditEvent({
-    action: "member.create",
-    userId: callerId,
-    targetId: result.id,
-    metadata: {
-      created: result.created,
-      email: args.email,
-      identityFields: IDENTITY_FIELDS.filter((f) => args[f]?.trim()),
-    },
-    request: ctx.request,
-  });
-
-  return result;
+  const warnings = result.created ? [] : await openApplicationWarnings(result.id);
+  return warnings.length > 0 ? { ...result, warnings } : result;
 }

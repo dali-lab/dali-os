@@ -1,4 +1,8 @@
+import { isComposing } from "~/components/ui/composing";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Z } from "~/components/ui/z";
+import { submitLogout } from "~/lib/logout";
+import { paletteMatches } from "~/components/command-palette-match";
 import type { LucideIcon } from "lucide-react";
 import {
   Search,
@@ -14,10 +18,10 @@ import {
   GraduationCap,
   Settings,
   HelpCircle,
+  Code2,
   UserCircle,
   FileText,
   FileQuestion,
-  BookOpen,
   ClipboardCheck,
   Mail,
   FileSignature,
@@ -33,23 +37,33 @@ import {
   Loader2,
   Link as LinkIcon,
   AppWindow,
+  SquareArrowOutUpRight,
   Download,
   Sparkles,
+  Library,
+  Receipt,
+  Plus,
 } from "lucide-react";
+import { requestNewTask } from "~/projects/progress/new-task/events";
 import { Modal } from "~/components/Modal";
 import { Avatar } from "~/components/ui/Avatar";
-import { createSearchCache } from "~/lib/search-cache";
+import { createSearchCache, sameItems, type SearchCache } from "~/lib/search-cache";
+import { highlightParts, shortAge } from "~/lib/search-display";
 import { looksLikeQuestion } from "~/ask/thread";
 import { setFocusPreference } from "~/lib/focus-mode";
-import { COPY_PAGE_LINK_EVENT } from "~/drive/lib/page-link";
+import { renameItem } from "~/components/shell/PageBarTitleCrumb";
+import { usePageBarTitle, usePageMenu } from "~/components/shell/page-bar-slot";
+import { pageCommands, type PageMenuItems } from "~/components/shell/page-menu";
+import { COPY_LINK_SHORTCUT } from "~/lib/shortcuts";
 import type { SearchResult, SearchResultType } from "~/lib/search";
 import { iconForCategory } from "~/lib/file-icon";
 import { ADMIN_SECTIONS } from "~/admin/adminNav";
 import { CORE_CLUSTERS } from "~/core/coreNav";
 import type { NavCluster } from "~/lib/cluster-nav";
-import { HOME_NAV_ITEM, pinnedNavItems, ROOM_BOOKING_NAV_ITEM, visibleAreas, visibleSubtabs, type RoleFlags } from "~/lib/nav-areas";
+import { HOME_NAV_ITEM, pinnedNavItems, ROOMS_NAV_ITEM, visibleAreas, visibleSubtabs, type RoleFlags } from "~/lib/nav-areas";
 import type { PortalNavItem } from "~/lib/portal-nav";
 import type { FeatureFlagMap } from "~/lib/feature-flags";
+import { TextInput } from "~/components/ui/TextInput";
 
 export type CommandPaletteRoles = RoleFlags;
 
@@ -67,6 +81,9 @@ interface CommandPaletteProps {
    *  the member registry (areas, Core/Admin tools, workspace and tour commands)
    *  describes surfaces a student can't reach, so none of it is offered. */
   portalNav?: PortalNavItem[];
+  searchEndpoint?: string;
+  /** Adds Copy link to "On this page". */
+  onCopyLink?: () => void;
   /** Set only in a desktop browser with the app available; adds the open and download commands. */
   onOpenInDesktop?: () => void;
   /** Open a result. `toSide` = ⌘/Ctrl+Enter (side panel, background desktop tab, or a new browser tab). */
@@ -82,7 +99,12 @@ type PaletteAction =
 interface PaletteItem {
   id: string;
   title: string;
+  keywords?: string[];
   subtitle?: string;
+  /** Search results only: where the result lives, shown in place of the subtitle. */
+  context?: string;
+  changedAt?: string;
+  snippet?: string;
   icon: LucideIcon;
   /** Present for entity results; drives the avatar-vs-icon leading slot. */
   type?: SearchResultType;
@@ -90,6 +112,7 @@ interface PaletteItem {
   /** Custom emoji for entity results (project + page/document icons); shown
    *  instead of the type glyph when set. */
   iconEmoji?: string | null;
+  destructive?: boolean;
   action: PaletteAction;
 }
 
@@ -112,8 +135,9 @@ export const TYPE_META: Record<SearchResultType, { icon: LucideIcon; section: st
   confidentialityAgreement: { icon: FileSignature, section: "Hiring library" },
   cycle: { icon: CalendarRange, section: "Hiring cycles" },
   partnerApplication: { icon: Handshake, section: "Partner applications" },
-  guide: { icon: BookOpen, section: "Guides" },
   helpArticle: { icon: HelpCircle, section: "Help" },
+  devDoc: { icon: Code2, section: "Developer docs" },
+  resources: { icon: Library, section: "Resources" },
 };
 
 const PAGE_KIND_ICON = { Folder, Whiteboard: Shapes, Notebook: NotebookPen, Slides: Presentation } as const;
@@ -137,8 +161,9 @@ const SECTION_ORDER = [
   "Hiring library",
   "Hiring cycles",
   "Partner applications",
-  "Guides",
+  "Resources",
   "Help",
+  "Developer docs",
 ];
 
 const NO_ROLES: CommandPaletteRoles = {
@@ -152,25 +177,36 @@ const NO_ROLES: CommandPaletteRoles = {
   hasActiveHiringAccess: false,
   isLabMentor: false,
   isInstructor: false,
-  isAlumni: false,
+  hasAlumniView: false,
 };
 
-async function fetchPaletteResults(q: string): Promise<SearchResult[] | null> {
-  try {
-    const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { credentials: "include" });
-    if (!r.ok) return null;
-    return ((await r.json()) as { results?: SearchResult[] }).results ?? [];
-  } catch {
-    return null;
-  }
+function fetchPaletteResults(endpoint: string) {
+  return async (q: string): Promise<SearchResult[] | null> => {
+    try {
+      const r = await fetch(`${endpoint}?q=${encodeURIComponent(q)}`, { credentials: "include" });
+      if (!r.ok) return null;
+      return ((await r.json()) as { results?: SearchResult[] }).results ?? [];
+    } catch {
+      return null;
+    }
+  };
 }
 
-export const paletteSearchCache = createSearchCache<SearchResult>({
-  fetch: fetchPaletteResults,
-  debounceMs: 150,
-});
+const searchCaches = new Map<string, SearchCache<SearchResult>>();
 
-export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, flags = {}, portalNav, onOpen, onOpenInDesktop, onAsk }: CommandPaletteProps) {
+function searchCacheFor(endpoint: string): SearchCache<SearchResult> {
+  let cache = searchCaches.get(endpoint);
+  if (!cache) {
+    cache = createSearchCache<SearchResult>({ fetch: fetchPaletteResults(endpoint), debounceMs: 150 });
+    searchCaches.set(endpoint, cache);
+  }
+  return cache;
+}
+
+export const paletteSearchCache = searchCacheFor("/api/search");
+
+export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, flags = {}, portalNav, searchEndpoint = "/api/search", onOpen, onCopyLink, onOpenInDesktop, onAsk }: CommandPaletteProps) {
+  const searchCache = searchCacheFor(searchEndpoint);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   // The query `results` belong to. Compared against the live query during
@@ -203,20 +239,21 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
       return;
     }
     let live = true;
-    const hit = paletteSearchCache.peek(q);
+    const hit = searchCache.peek(q);
+    const show = (items: SearchResult[]) => setResults((prev) => (sameItems(prev, items) ? prev : items));
     if (hit) {
-      setResults(hit.items);
+      show(hit.items);
       setResultsQuery(q);
     }
-    void paletteSearchCache.loadDebounced(q).then((items) => {
+    void searchCache.loadDebounced(q).then((items) => {
       if (!live) return;
-      if (items) setResults(items);
+      if (items) show(items);
       setResultsQuery(q);
     });
     return () => {
       live = false;
     };
-  }, [open, query]);
+  }, [open, query, searchCache]);
 
   // Document/form search results live under one unified "Drive" section, and the
   // "Documents" + "Forms" section-order entries collapse into a single "Drive".
@@ -235,6 +272,30 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
     [],
   );
 
+  const pageMenu = usePageMenu();
+  const pageTitle = usePageBarTitle();
+  const onThisPage = useMemo((): PaletteItem[] => {
+    const shellItems: PageMenuItems = [
+      renameItem(pageTitle),
+      onCopyLink && { group: "link", key: "copy-link", label: "Copy link", icon: LinkIcon, keywords: ["copy link to this page", "url", "share"], shortcut: COPY_LINK_SHORTCUT, onSelect: onCopyLink },
+      onOpenInDesktop && { group: "link", key: "open-in-app", label: "Open in desktop app", icon: AppWindow, onSelect: onOpenInDesktop },
+    ];
+    const q = query.trim().toLowerCase();
+    return pageCommands([...shellItems, ...pageMenu.items])
+      .filter((c) => q !== "" || !c.nested)
+      .map((c): PaletteItem => ({
+        id: `page-${c.key}`,
+        title: c.label,
+        keywords: c.keywords,
+        subtitle: c.shortcut,
+        icon: c.icon ?? SquareArrowOutUpRight,
+        destructive: c.destructive,
+        // After the palette has closed, so a dialog the row opens keeps its focus.
+        action: "to" in c ? { kind: "navigate", url: c.to, label: c.label } : { kind: "run", run: () => window.setTimeout(c.onSelect, 0) },
+      }))
+      .filter((item) => paletteMatches(item, q));
+  }, [pageMenu.items, pageTitle, onCopyLink, onOpenInDesktop, query]);
+
   // Static "Go to" + "Commands" entries, built from role flags (no round-trip)
   // and filtered client-side by the current query.
   const staticSections = useMemo(() => {
@@ -244,7 +305,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
     // "Admin" section below, so here we emit only its hub.
     if (portalNav) {
       const q = query.trim().toLowerCase();
-      const match = (i: PaletteItem) => !q || i.title.toLowerCase().includes(q);
+      const match = (i: PaletteItem) => paletteMatches(i, q);
       return {
         nav: portalNav.map((i) => navItem(i.label, i.href, i.icon)).filter(match),
         core: [],
@@ -255,7 +316,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
             title: "Log out",
             subtitle: "Command",
             icon: LogOut,
-            action: { kind: "run" as const, run: () => window.location.assign("/logout") },
+            action: { kind: "run" as const, run: submitLogout },
           },
         ].filter(match),
       };
@@ -264,12 +325,13 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
     const home = HOME_NAV_ITEM;
     const nav: PaletteItem[] = [
       navItem(home.label, home.href, home.icon),
-      navItem("My Tasks", "/notifications", ListTodo),
-      navItem("Calendar", "/calendar", Calendar),
-      ...(roles.isAlumni ? [] : [navItem("Email", "/email", Mail)]),
+      navItem("My tasks", "/notifications", ListTodo),
+      ...(roles.hasAlumniView
+        ? []
+        : [navItem("Calendar", "/calendar", Calendar), navItem("Email", "/email", Mail)]),
       // The pinned tail (Drive) sits outside every area, so it reaches the
       // palette from the same registry the sidebar rail reads.
-      ...[...pinnedNavItems(roles, flags), ROOM_BOOKING_NAV_ITEM].map((i) => navItem(i.label, i.href, i.icon)),
+      ...[...pinnedNavItems(roles), ROOMS_NAV_ITEM].map((i) => navItem(i.label, i.href, i.icon)),
       ...visibleAreas(roles, flags).flatMap((area) => {
         const hub = navItem(area.label, area.hubPath, area.icon);
         if (area.key === "admin") return [hub];
@@ -304,22 +366,36 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
         icon: Compass,
         action: { kind: "run", run: () => window.dispatchEvent(new Event("dali:start-tour")) },
       },
-      {
-        id: "copy-page-link",
-        title: "Copy link to this page",
-        subtitle: "Command",
-        icon: LinkIcon,
-        action: { kind: "run", run: () => window.dispatchEvent(new CustomEvent(COPY_PAGE_LINK_EVENT)) },
-      },
-      ...(onOpenInDesktop
+      ...(!roles.hasAlumniView
         ? [
             {
-              id: "cmd-open-desktop",
-              title: "Open this page in the desktop app",
+              id: "cmd-new-task",
+              title: "New task",
+              keywords: ["create", "add", "todo"],
               subtitle: "Command",
-              icon: AppWindow,
-              action: { kind: "run", run: onOpenInDesktop },
+              icon: Plus,
+              action: { kind: "run", run: () => window.setTimeout(requestNewTask, 0) },
             } satisfies PaletteItem,
+            {
+              id: "cmd-add-receipt",
+              title: "New expense",
+              keywords: ["receipt", "reimburse"],
+              subtitle: "Command",
+              icon: Receipt,
+              action: { kind: "navigate", url: "/expenses", label: "Expenses" },
+            } satisfies PaletteItem,
+            {
+              id: "cmd-refer-partner",
+              title: "Refer a partner",
+              keywords: ["referral", "lead"],
+              subtitle: "Command",
+              icon: Handshake,
+              action: { kind: "navigate", url: "/refer", label: "Refer a partner" },
+            } satisfies PaletteItem,
+          ]
+        : []),
+      ...(onOpenInDesktop
+        ? [
             {
               id: "cmd-download-desktop",
               title: "Download the desktop app",
@@ -334,7 +410,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
         title: "Log out",
         subtitle: "Command",
         icon: LogOut,
-        action: { kind: "run", run: () => window.location.assign("/logout") },
+        action: { kind: "run", run: submitLogout },
       },
     ];
 
@@ -365,7 +441,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
       : [];
 
     const q = query.trim().toLowerCase();
-    const match = (i: PaletteItem) => !q || i.title.toLowerCase().includes(q);
+    const match = (i: PaletteItem) => paletteMatches(i, q);
     return {
       nav: nav.filter(match),
       core: core.filter(match),
@@ -376,11 +452,15 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
 
   const sections = useMemo(() => {
     const out: { key: string; label: string; items: PaletteItem[] }[] = [];
+    const here = { key: "page", label: "On this page", items: onThisPage };
+    const searching = query.trim() !== "";
+    if (here.items.length && !searching) out.push(here);
     if (staticSections.nav.length) out.push({ key: "nav", label: "Go to", items: staticSections.nav });
     if (staticSections.core.length)
       out.push({ key: "core", label: "Core", items: staticSections.core });
     if (staticSections.admin.length)
       out.push({ key: "admin", label: "Admin", items: staticSections.admin });
+    if (here.items.length && searching) out.push(here);
     if (staticSections.commands.length)
       out.push({ key: "cmd", label: "Commands", items: staticSections.commands });
     for (const section of effectiveSectionOrder) {
@@ -408,7 +488,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
       else out.push(ask);
     }
     return out;
-  }, [staticSections, results, effectiveMeta, effectiveSectionOrder, query, onAsk]);
+  }, [onThisPage, staticSections, results, effectiveMeta, effectiveSectionOrder, query, onAsk]);
 
   const flatItems = useMemo(() => sections.flatMap((s) => s.items), [sections]);
 
@@ -431,6 +511,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
+    if (isComposing(e)) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       // Wrap around: past the last item jumps back to the first, and vice versa.
@@ -453,32 +534,33 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
     <Modal
       open={open}
       onClose={onClose}
+      isDirty={false}
       labelledBy="command-palette-title"
       initialFocusRef={inputRef}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-os-overlay pb-4 pt-[12vh] px-[max(1rem,env(safe-area-inset-left))] overflow-y-auto"
-      containerClassName="rounded-os-card border border-os-container bg-os-card shadow-[0_24px_64px_var(--color-os-shadow)] max-w-xl w-full overflow-hidden"
+      className={`fixed inset-0 ${Z.modal} flex items-start justify-center bg-os-overlay pb-4 pt-[12vh] max-md:pt-[12dvh] px-[max(1rem,env(safe-area-inset-left))] overflow-y-auto`}
+      containerClassName="rounded-os-card border border-border bg-popover shadow-[0_24px_64px_var(--color-os-shadow)] max-w-xl w-full overflow-hidden"
     >
       <h2 id="command-palette-title" className="sr-only">
         Search and commands
       </h2>
 
-      <div className="flex items-center gap-2.5 border-b border-border px-4">
-        <Search className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden />
-        <input
+      <div className="flex items-center gap-2.5 border-b border-border px-4 py-3.5 text-sm text-foreground">
+        <Search className="size-icon text-muted-foreground shrink-0" aria-hidden />
+        <TextInput
           ref={inputRef}
-          type="text"
+          variant="bare"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
           placeholder="Search people, projects, docs… or run a command"
-          className="flex-1 bg-transparent py-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="flex-1"
           aria-label="Search and commands"
           autoComplete="off"
           spellCheck={false}
         />
       </div>
 
-      <div ref={listRef} className="max-h-[60vh] overflow-y-auto py-2">
+      <div ref={listRef} className="max-h-[60vh] overflow-y-auto py-2 max-md:max-h-[50dvh]">
         {flatItems.length === 0 ? (
           isSearching ? (
             <div
@@ -487,7 +569,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
               aria-live="polite"
             >
               <Loader2
-                className="h-5 w-5 animate-spin motion-reduce:animate-none text-os-accent"
+               className="size-icon-lg animate-spin motion-reduce:animate-none text-os-accent-ink"
                 aria-hidden
               />
               Searching…
@@ -501,7 +583,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
           <>
             {sections.map((section) => (
             <div key={section.key} className="mb-1 last:mb-0">
-              <p className="px-4 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className="px-4 pt-2 pb-1 text-xs font-semibold text-muted-foreground">
                 {section.label}
               </p>
               {section.items.map((item) => {
@@ -519,10 +601,12 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                     // and onMouseMove to sync the highlight to the pointer.
                     onMouseMove={() => setSelectedIndex(idx)}
                     onClick={(e) => select(item, e.metaKey || e.ctrlKey)}
-                    className={`flex w-full items-center gap-3 px-4 py-2 text-left text-sm transition-colors ${
-                      active ? "bg-os-accent/15 text-foreground" : "text-foreground/80 hover:bg-muted/50"
+                    className={`block w-full px-4 py-2 text-left text-sm transition-colors ${
+                      active ? "bg-os-accent-ink/15" : "hover:bg-muted/50"
+                    } ${item.destructive ? "text-destructive" : active ? "text-foreground" : "text-foreground/80"
                     }`}
                   >
+                    <span className="flex items-center gap-3">
                     {isPerson ? (
                       <Avatar photoUrl={item.photoUrl} name={item.title} size="xs" className="shrink-0" />
                     ) : item.iconEmoji ? (
@@ -534,18 +618,30 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                       </span>
                     ) : (
                       <Icon
-                        className={`w-4 h-4 shrink-0 ${active ? "text-os-accent" : "text-muted-foreground"}`}
+                        className={`size-icon shrink-0 ${active ? "text-os-accent-ink" : "text-muted-foreground"}`}
                         aria-hidden
                       />
                     )}
-                    <span className="truncate flex-1">{item.title}</span>
-                    {item.subtitle && (
-                      <span className="truncate text-xs text-muted-foreground max-w-[40%]">
-                        {item.subtitle}
+                    <span className="min-w-0 flex-1 truncate">
+                      {item.type ? <Highlighted text={item.title} query={trimmedQuery} /> : item.title}
+                    </span>
+                    {(item.context ?? item.subtitle) && (
+                      <span className="min-w-0 max-w-[45%] shrink-[4] truncate text-xs text-muted-foreground">
+                        {item.context ?? item.subtitle}
                       </span>
                     )}
-                    {active && (
-                      <CornerDownLeft className="w-3.5 h-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                      {shortAge(item.changedAt)}
+                    </span>
+                    <CornerDownLeft
+                      className={`size-icon-sm shrink-0 text-muted-foreground ${active ? "" : "invisible"}`}
+                      aria-hidden
+                    />
+                    </span>
+                    {item.snippet && (
+                      <span className="mt-0.5 block truncate pl-7 text-xs text-muted-foreground">
+                        <Highlighted text={item.snippet} query={trimmedQuery} />
+                      </span>
                     )}
                   </button>
                 );
@@ -559,7 +655,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                 aria-live="polite"
               >
                 <Loader2
-                  className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                 className="size-icon animate-spin motion-reduce:animate-none"
                   aria-hidden
                 />
                 Searching…
@@ -572,6 +668,22 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
   );
 }
 
+function Highlighted({ text, query }: { text: string; query: string }) {
+  return (
+    <>
+      {highlightParts(text, query).map((part, i) =>
+        part.match ? (
+          <span key={i} className="font-semibold text-foreground">
+            {part.text}
+          </span>
+        ) : (
+          part.text
+        ),
+      )}
+    </>
+  );
+}
+
 function navItem(title: string, url: string, icon: LucideIcon): PaletteItem {
   return { id: `nav-${url}`, title, subtitle: "Go to", icon, action: { kind: "navigate", url, label: title } };
 }
@@ -581,6 +693,9 @@ function resultItem(r: SearchResult): PaletteItem {
     id: `${r.type}-${r.id}`,
     title: r.title,
     subtitle: r.subtitle,
+    context: r.context,
+    changedAt: r.changedAt,
+    snippet: r.snippet,
     icon: resultIcon(r),
     type: r.type,
     photoUrl: r.photoUrl,

@@ -3,6 +3,7 @@ import { Avatar } from "~/components/ui/Avatar";
 import { useFetcher } from "react-router";
 import { ChevronDown } from "lucide-react";
 import { DateField } from "~/components/ui/DateField";
+import { TextArea } from "~/components/ui/TextArea";
 import { Popover, Select } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
@@ -243,13 +244,12 @@ function MeetingField({
               <label htmlFor={`${id}-notes`} className="text-xs text-os-grey">
                 Notes
               </label>
-              <textarea
+              <TextArea
                 id={`${id}-notes`}
                 rows={4}
                 value={localNotes}
                 onChange={(e) => setLocalNotes(e.target.value)}
                 placeholder="What was discussed?"
-                className="w-full resize-y rounded-os-item border border-os-container bg-transparent px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
               />
             </div>
             <div className="flex justify-end gap-2">

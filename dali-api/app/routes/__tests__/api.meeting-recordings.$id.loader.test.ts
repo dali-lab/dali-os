@@ -8,10 +8,12 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/collabAuth.server", () => ({ authorizeCollabDoc: vi.fn() }));
+vi.mock("~/lib/ai.server", () => ({ isAiEnabled: vi.fn(() => true) }));
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
+import { isAiEnabled } from "~/lib/ai.server";
 import { loader } from "~/routes/api.meeting-recordings.$id";
 
 function get(): Request {
@@ -76,6 +78,23 @@ describe("GET /api/meeting-recordings/:id", () => {
     expect(json.speakers).toEqual({ "mic:1": userId });
     expect(json.speakerNames).toEqual({ "mic:1": "Priya Shah" });
     expect(json.reviewedAt).toBeNull();
+  });
+
+  it("tells the owner whether AI notes are available", async () => {
+    vi.mocked(isAiEnabled).mockReturnValue(true);
+    expect((await (await run()).json()).aiEnabled).toBe(true);
+    vi.mocked(isAiEnabled).mockReturnValue(false);
+    expect((await (await run()).json()).aiEnabled).toBe(false);
+  });
+
+  it("leaves AI availability out of the viewer shape", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({
+      ok: true,
+      user: { sub: "u2", email: "u2@dali.edu", type: "member" },
+      sessionId: "s2",
+    } as never);
+    vi.mocked(authorizeCollabDoc).mockResolvedValue({ allowed: true, readOnly: true });
+    expect((await (await run()).json()).aiEnabled).toBeUndefined();
   });
 
   it("gives a non-owner viewer the read-only shape, also with speakerNames resolved", async () => {

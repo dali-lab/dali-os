@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { SaveBar } from "~/components/ui/SaveBar";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { ChevronDown } from "lucide-react";
 import {
@@ -10,12 +11,12 @@ import {
   type EventDef,
   type EventType,
 } from "~/lib/notification-events";
+import { useSaveError } from "~/hooks/useSaveError";
 import { cn } from "~/lib/cn";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Segmented } from "~/components/ui/Segmented";
 import { Select, Tooltip } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
-import { useOsChrome } from "~/components/os-chrome";
 import { ChannelPreview, type Channel } from "~/components/settings/ChannelPreview";
 import {
   WEEKDAY_NAMES,
@@ -34,13 +35,15 @@ const AREA_ORDER = [
   "Mentorship",
   "People",
   "Community",
+  "Expenses",
   "Announcements",
-  "Release notes",
   "Forms",
   "Hiring",
   "Education",
   "Onboarding",
   "Partners",
+  "Developer",
+  "Infrastructure",
 ] as const;
 
 export const DIGEST_VALUES = ["Instant", "Daily", "Weekly", "Off"] as const;
@@ -128,8 +131,18 @@ const CHANNEL_HEADERS: { channel: Channel; label: string }[] = [
   { channel: "email", label: "Email" },
 ];
 
-const MEMBER_COLS = "grid grid-cols-[minmax(0,1fr)_64px_64px_64px_160px] items-center gap-2";
-const OUTSIDE_COLS = "grid grid-cols-[minmax(0,1fr)_64px_160px] items-center gap-2";
+const MEMBER_COLS = "md:grid md:grid-cols-[minmax(0,1fr)_64px_64px_64px_160px] md:items-center md:gap-2";
+const OUTSIDE_COLS = "md:grid md:grid-cols-[minmax(0,1fr)_64px_160px] md:items-center md:gap-2";
+const ROW_STACK = "max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-5 max-md:gap-y-2.5";
+const CELL = "flex justify-center max-md:items-center max-md:gap-2";
+
+function PhoneLabel({ children }: { children: string }) {
+  return (
+    <span aria-hidden className="text-xs text-os-muted md:hidden">
+      {children}
+    </span>
+  );
+}
 
 export function NotificationsSettingsBlock({
   prefs,
@@ -146,10 +159,8 @@ export function NotificationsSettingsBlock({
   const headers = isMember
     ? CHANNEL_HEADERS
     : CHANNEL_HEADERS.filter((h) => h.channel === "inApp" || h.channel === "email");
-  const { compactField, actionBtn, actionBtnPrimary } = useOsChrome();
   const toast = useToast();
   const saveFetcher = useFetcher<{ ok: boolean; error: string | null }>();
-  const hourFetcher = useFetcher<{ ok: boolean; error: string | null }>();
   const areas = useMemo(
     () => visibleAreas({ isAdmin, isCore, audience }),
     [isAdmin, isCore, audience],
@@ -175,25 +186,43 @@ export function NotificationsSettingsBlock({
   }, [prefs, areas, audience]);
 
   const [draft, setDraft] = useState<Choices>(saved);
-  useEffect(() => setDraft(saved), [saved]);
+  const savedKey = JSON.stringify(saved);
+  const draftFrom = useRef(savedKey);
+  useEffect(() => {
+    if (draftFrom.current === savedKey) return;
+    draftFrom.current = savedKey;
+    setDraft(saved);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedKey]);
   const [open, setOpen] = useState<string[]>(() => areas.slice(0, 2).map((a) => a.area));
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  const defaultHour = digestSchedule.dailyHour;
+  const savedHour = digestHourEt ?? defaultHour;
+  const [hour, setHour] = useState(savedHour);
+  const hourFrom = useRef(savedHour);
+  useEffect(() => {
+    if (hourFrom.current === savedHour) return;
+    hourFrom.current = savedHour;
+    setHour(savedHour);
+  }, [savedHour]);
+  const hourChanged = hour !== savedHour;
+  const dirty = hourChanged || JSON.stringify(draft) !== savedKey;
+  const saving = saveFetcher.state !== "idle";
+  const [saveError, clearError] = useSaveError(
+    saveFetcher.data && !saveFetcher.data.ok ? (saveFetcher.data.error ?? "Your choices couldn't be saved. Try again.") : null,
+    saving,
+  );
+
+  const save = () => {
+    const form = choicesToFormData(draft);
+    if (hourChanged) form.set("hour", String(hour));
+    saveFetcher.submit(form, { method: "post", action });
+  };
 
   useEffect(() => {
     if (saveFetcher.state !== "idle" || !saveFetcher.data) return;
     if (saveFetcher.data.ok) toast.success("Notification preferences saved");
-    else toast.error(saveFetcher.data.error ?? "Couldn't save.");
   }, [saveFetcher.state, saveFetcher.data, toast]);
 
-  useEffect(() => {
-    if (hourFetcher.state !== "idle" || !hourFetcher.data) return;
-    if (hourFetcher.data.ok) toast.success("Digest time updated");
-    else toast.error(hourFetcher.data.error ?? "Couldn't save.");
-  }, [hourFetcher.state, hourFetcher.data, toast]);
-
-  const defaultHour = digestSchedule.dailyHour;
-  const pendingHour = hourFetcher.formData?.get("hour");
-  const hour = pendingHour != null ? Number(pendingHour) : (digestHourEt ?? defaultHour);
 
   function update(eventType: string, patch: Partial<Choice>) {
     setDraft((d) => {
@@ -219,7 +248,7 @@ export function NotificationsSettingsBlock({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex max-w-xl flex-col gap-1 text-sm text-os-grey">
+        <div className="flex max-w-xl flex-col gap-1 text-sm text-muted-foreground">
           <p>Choose where each notification reaches you. Locked ones are required.</p>
           {isMember && (
             <>
@@ -230,7 +259,7 @@ export function NotificationsSettingsBlock({
               {!slackConnected && (
                 <p className="text-os-muted">
                   Slack DMs need Slack connected.{" "}
-                  <Link to="/settings/connections" className="text-os-accent hover:text-os-accent-hover">
+                  <Link to="/settings/connections" className="text-os-accent-ink hover:text-os-accent-hover">
                     Connect it in Connections
                   </Link>
                   .
@@ -241,14 +270,11 @@ export function NotificationsSettingsBlock({
         </div>
         {isMember && (
           <div className="flex items-center gap-3">
-            <span className="text-sm text-os-grey">Digests arrive at</span>
+            <span className="text-sm text-muted-foreground">Digests arrive at</span>
             <Segmented
               ariaLabel="Digest time"
-              size="md"
               value={String(hour)}
-              onChange={(v) =>
-                hourFetcher.submit({ intent: "digest-hour", hour: v }, { method: "post", action })
-              }
+              onChange={(v) => setHour(Number(v))}
               options={digestHourOptions(defaultHour).map((h) => ({
                 value: String(h),
                 label: digestHourLabel(h),
@@ -258,9 +284,9 @@ export function NotificationsSettingsBlock({
         )}
       </div>
 
-      <div className="no-scrollbar overflow-x-auto">
-        <div className={cn("flex flex-col gap-3", isMember && "min-w-[700px]")}>
-          <div className={cn(COLS, "items-end px-6 text-xs font-semibold text-os-muted")}>
+      <div className="md:no-scrollbar md:overflow-x-auto">
+        <div className={cn("flex flex-col gap-3", isMember && "md:min-w-[700px]")}>
+          <div className={cn("hidden", COLS, "items-end px-6 text-xs font-semibold text-os-muted")}>
             <span>Notification</span>
             {headers.map(({ channel, label }) => (
               <span
@@ -277,7 +303,7 @@ export function NotificationsSettingsBlock({
             const expanded = open.includes(area);
             const groupId = `notif-${area.replace(/\W+/g, "-").toLowerCase()}`;
             return (
-              <section key={area} className="rounded-os-card bg-os-card" aria-labelledby={groupId}>
+              <section key={area} className="rounded-os-card bg-card border border-border" aria-labelledby={groupId}>
                 <button
                   type="button"
                   aria-expanded={expanded}
@@ -296,7 +322,7 @@ export function NotificationsSettingsBlock({
                   </span>
                   <ChevronDown
                     className={cn(
-                      "h-4 w-4 text-os-muted transition-transform duration-200 ease-out",
+                      "size-icon text-os-muted transition-transform duration-open",
                       expanded && "rotate-180",
                     )}
                     aria-hidden
@@ -311,13 +337,13 @@ export function NotificationsSettingsBlock({
                       return (
                         <li
                           key={eventType}
-                          className={cn(COLS, "border-t border-os-container/70 px-6 py-3.5")}
+                          className={cn(COLS, ROW_STACK, "border-t border-border px-6 py-3.5")}
                         >
-                          <div className="min-w-0">
+                          <div className="min-w-0 max-md:basis-full">
                             <p className="text-sm text-foreground">{def.label}</p>
                             <p className="text-xs text-os-muted">{def.description}</p>
                           </div>
-                          <span className="flex justify-center">
+                          <span className={CELL}>
                             <MaybeTip
                               tip={
                                 def.lockedInApp
@@ -335,18 +361,20 @@ export function NotificationsSettingsBlock({
                                 onChange={(e) => update(eventType, { inApp: e.target.checked })}
                               />
                             </MaybeTip>
+                            <PhoneLabel>In-app</PhoneLabel>
                           </span>
                           {isMember && (
                             <>
-                              <span className="flex justify-center">
+                              <span className={CELL}>
                                 <Checkbox
                                   tone="os"
                                   aria-label={`${def.label} desktop`}
                                   checked={c.desktop}
                                   onChange={(e) => update(eventType, { desktop: e.target.checked })}
                                 />
+                                <PhoneLabel>Desktop</PhoneLabel>
                               </span>
-                              <span className="flex justify-center">
+                              <span className={CELL}>
                                 <MaybeTip tip={slackConnected ? null : "Connect Slack first."}>
                                   <Checkbox
                                     tone="os"
@@ -356,9 +384,12 @@ export function NotificationsSettingsBlock({
                                     onChange={(e) => update(eventType, { slackDm: e.target.checked })}
                                   />
                                 </MaybeTip>
+                                <PhoneLabel>Slack DM</PhoneLabel>
                               </span>
                             </>
                           )}
+                          <div className="max-md:flex max-md:basis-full max-md:items-center max-md:gap-3 md:contents">
+                          <PhoneLabel>Email</PhoneLabel>
                           {def.externalEmail ? (
                             <Tooltip content="This email comes from its own pipeline, not your notification settings.">
                               <span className="pl-3 text-xs text-os-muted">Sent separately</span>
@@ -369,13 +400,11 @@ export function NotificationsSettingsBlock({
                               value={c.email}
                               onChange={(email) => update(eventType, { email })}
                               options={emailChoices(audience).map((v) => ({ value: v, label: EMAIL_LABEL[v] }))}
-                              buttonClassName={cn(
-                                compactField,
-                                "inline-flex w-full items-center justify-between gap-1 border border-os-container px-3 py-1.5 text-sm",
-                                c.email === "Off" && "text-os-muted",
-                              )}
+                              size="sm"
+                              buttonClassName={cn("w-full max-md:flex-1", c.email === "Off" && "text-os-muted")}
                             />
                           )}
+                          </div>
                         </li>
                       );
                     })}
@@ -387,32 +416,17 @@ export function NotificationsSettingsBlock({
         </div>
       </div>
 
-      {dirty && (
-        <div className="pointer-events-none sticky bottom-6 z-30 flex justify-center">
-          <div
-            role="status"
-            className="pointer-events-auto flex items-center gap-4 rounded-full border border-os-container bg-os-card py-2 pl-5 pr-2 shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
-          >
-            <span className="text-sm text-foreground">Unsaved changes</span>
-            <button type="button" className={actionBtn()} onClick={() => setDraft(saved)}>
-              Discard
-            </button>
-            <button
-              type="button"
-              className={actionBtnPrimary}
-              disabled={saveFetcher.state !== "idle"}
-              onClick={() =>
-                saveFetcher.submit(choicesToFormData(draft), {
-                  method: "post",
-                  action,
-                })
-              }
-            >
-              {saveFetcher.state !== "idle" ? "Saving…" : "Save"}
-            </button>
-          </div>
-        </div>
-      )}
+      <SaveBar
+        dirty={dirty}
+        saving={saving}
+        error={saveError}
+        onDiscard={() => {
+          clearError();
+          setDraft(saved);
+          setHour(savedHour);
+        }}
+        onSave={save}
+      />
     </div>
   );
 }

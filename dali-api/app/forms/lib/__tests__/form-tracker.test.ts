@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   buildTrackerPeople,
   defaultReminderMessage,
@@ -10,6 +10,8 @@ import {
   trackerCounts,
   trackerSubtitle,
 } from "~/forms/lib/form-tracker";
+
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
 const none = new Set<string>();
 const byId = (people: ReturnType<typeof buildTrackerPeople>) =>
@@ -190,17 +192,18 @@ describe("reminderBlock", () => {
     expect(reminderBlock({ ...base, remindable: 0 })).toBe("dismissed-only");
   });
 
-  it("explains each block", () => {
-    expect(reminderBlockMessage("unpublished", null, now)).toBe(
+  it("explains each block, in the reader's zone", () => {
+    const at = new Date("2026-11-02T21:00:00Z");
+    expect(reminderBlockMessage("unpublished", null, now, "UTC")).toBe(
       "This form isn't published, so a reminder would link to nothing.",
     );
-    expect(reminderBlockMessage("dismissed-only", null, now)).toBe(
+    expect(reminderBlockMessage("dismissed-only", null, now, "UTC")).toBe(
       "Everyone left dismissed the to-do, so there's nobody to remind.",
     );
-    expect(reminderBlockMessage("cooldown", new Date(2026, 10, 2, 15, 12), now)).toBe(
+    expect(reminderBlockMessage("cooldown", new Date("2026-11-02T20:12:00Z"), at, "America/New_York")).toBe(
       "Last reminder today at 3:12 PM. You can send another tomorrow.",
     );
-    expect(reminderBlockMessage("cooldown", new Date(2026, 10, 1, 21, 5), now)).toBe(
+    expect(reminderBlockMessage("cooldown", new Date("2026-11-02T02:05:00Z"), at, "America/New_York")).toBe(
       "Last reminder yesterday at 9:05 PM. You can send another today after 9:05 PM.",
     );
   });

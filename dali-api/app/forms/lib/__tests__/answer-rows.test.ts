@@ -2,9 +2,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("../reference-sources", () => ({
   resolveReferenceOptions: vi.fn(),
+  resolveReferenceLabelsById: vi.fn(),
 }));
 
-import { resolveReferenceOptions } from "../reference-sources";
+import { resolveReferenceLabelsById, resolveReferenceOptions } from "../reference-sources";
 import {
   buildResponseGrid,
   formAnswerRows,
@@ -16,6 +17,7 @@ import { rowsToCsv } from "~/lib/csv";
 import type { Question } from "~/types";
 
 const mockResolve = resolveReferenceOptions as any;
+const mockById = resolveReferenceLabelsById as any;
 
 function q(partial: Partial<Question> & { key: string }): Question {
   return {
@@ -55,7 +57,7 @@ describe("formAnswerRows", () => {
   });
 
   it("maps reference answers back to labels, falling back to the raw id", async () => {
-    mockResolve.mockResolvedValue([{ value: "p1", label: "Project One" }]);
+    mockById.mockResolvedValue(new Map([["p1", "Project One"]]));
     const questions = [
       q({
         key: "proj",
@@ -142,7 +144,7 @@ describe("buildResponseGrid", () => {
     });
 
   it("resolves a shared reference source once across versions and submissions", async () => {
-    mockResolve.mockResolvedValue([{ value: "p1", label: "Project One" }]);
+    mockById.mockResolvedValue(new Map([["p1", "Project One"]]));
     const v1 = { versionNumber: 1, questions: [refQ("proj")] };
     const v2 = {
       versionNumber: 2,
@@ -153,7 +155,8 @@ describe("buildResponseGrid", () => {
       { formVersion: v2, answers: { proj: "p9", extra: "hi" } },
       { formVersion: v1, answers: { proj: "p1" } },
     ]);
-    expect(mockResolve).toHaveBeenCalledTimes(1);
+    expect(mockById).toHaveBeenCalledTimes(1);
+    expect(mockById).toHaveBeenCalledWith("projects:active", expect.arrayContaining(["p1", "p9"]));
     expect(grid.rowsBySubmission[0]).toEqual([
       { key: "proj", label: "proj", value: "Project One" },
     ]);
@@ -163,20 +166,29 @@ describe("buildResponseGrid", () => {
     ]);
   });
 
-  it("resolves separately per referenceTermId", async () => {
-    mockResolve.mockResolvedValue([]);
-    await buildResponseGrid([
+  it("looks labels up by the ids the answers hold, not by the source's option list", async () => {
+    mockById.mockResolvedValue(new Map([["old", "Archived Project"]]));
+    const grid = await buildResponseGrid([
       {
-        formVersion: {
-          versionNumber: 1,
-          questions: [refQ("x", "t1"), refQ("y", "t2")],
-        },
-        answers: {},
+        formVersion: { versionNumber: 1, questions: [refQ("x", "t1")] },
+        answers: { x: "old" },
       },
     ]);
-    expect(mockResolve).toHaveBeenCalledTimes(2);
-    expect(mockResolve).toHaveBeenCalledWith("projects:active", { termId: "t1" });
-    expect(mockResolve).toHaveBeenCalledWith("projects:active", { termId: "t2" });
+    expect(mockResolve).not.toHaveBeenCalled();
+    expect(mockById).toHaveBeenCalledWith("projects:active", ["old"]);
+    expect(grid.rowsBySubmission[0][0].value).toBe("Archived Project");
+  });
+
+  it("resolves a member-scoped domain answer for a viewer who is not the filler", async () => {
+    mockById.mockResolvedValue(new Map([["d1", "Design"]]));
+    const question = q({
+      key: "dom",
+      type: "reference",
+      data: { label: "Domain", referenceSource: "domains:my-eligibility" },
+    });
+    const rows = await formAnswerRows([question], { dom: "d1" });
+    expect(mockById).toHaveBeenCalledWith("domains:my-eligibility", ["d1"]);
+    expect(rows[0].value).toBe("Design");
   });
 
   it("gives each submission only its own version's rows, with union columns", async () => {
@@ -192,7 +204,46 @@ describe("buildResponseGrid", () => {
     ]);
     expect(grid.rowsBySubmission[0]).toEqual([{ key: "a", label: "A", value: "one" }]);
     expect(grid.rowsBySubmission[1]).toEqual([{ key: "b", label: "B", value: "two" }]);
-    expect(mockResolve).not.toHaveBeenCalled();
+    expect(mockById).not.toHaveBeenCalled();
+  });
+});
+
+describe("row kinds and files", () => {
+  it("marks url and skills answers and lists one link entry per file, with names stripped of the uuid", async () => {
+    const rows = await formAnswerRows(
+      [
+        q({ key: "gh", type: "github_url", data: { label: "GitHub" } }),
+        q({ key: "sk", type: "skills_rating", data: { label: "Skills", options: ["React"] } }),
+        q({ key: "f", type: "file", data: { label: "Files" } }),
+        q({ key: "brk", type: "pageBreak", data: { label: "Page 2" } }),
+      ],
+      {
+        gh: "https://github.com/x",
+        sk: "React: 4",
+        f: ["uploads/u/11111111-1111-4111-8111-111111111111-cv.pdf", "uploads/u/22222222-2222-4222-8222-222222222222-cover.pdf"],
+      },
+    );
+    expect(rows.map((r) => [r.key, r.kind])).toEqual([
+      ["gh", "url"],
+      ["sk", "skills"],
+      ["f", undefined],
+    ]);
+    expect(rows[2].files?.map((f) => f.name)).toEqual(["cv.pdf", "cover.pdf"]);
+    expect(rows[2].value).toBe("cv.pdf, cover.pdf");
+  });
+
+  it("drops rule-hidden questions", async () => {
+    const rows = await formAnswerRows(
+      [
+        q({ key: "a", data: { label: "A" } }),
+        q({
+          key: "b",
+          data: { label: "B", showIf: { questionKey: "a", op: "is", value: "yes" } },
+        }),
+      ],
+      { a: "no", b: "stale" },
+    );
+    expect(rows.map((r) => r.key)).toEqual(["a"]);
   });
 });
 

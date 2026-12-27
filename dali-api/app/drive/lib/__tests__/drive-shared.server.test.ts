@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+vi.mock("~/lib/space-access.server", async () => (await import("~/lib/__tests__/space-access.mock")).openSpaceMock());
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     pageShare: { findMany: vi.fn() },
@@ -12,7 +13,8 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   isProjectMember: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
+  getUserRoles: vi.fn().mockResolvedValue({ hasAlumniView: false }),
 }));
 vi.mock("~/partners/lib/partner-access", () => ({
   partnerHasProjectAccess: vi.fn().mockResolvedValue(false),
@@ -23,7 +25,7 @@ vi.mock("~/lib/groups.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMember, getUserRoles } from "~/lib/roles";
 import { listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import { loadSharedWithMe } from "~/drive/lib/drive-shared.server";
 
@@ -92,7 +94,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(false);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+  vi.mocked(isLabMember).mockResolvedValue(false);
+  vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
   vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([]);
   m.user.findMany.mockResolvedValue([{ id: "alice", firstName: "Alice", lastName: "Ng" }]);
   m.instructorAssignment.findFirst.mockResolvedValue(null);
@@ -142,7 +145,7 @@ describe("loadSharedWithMe", () => {
   });
 
   it("omits a page the viewer already sees through workspace membership", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const projectPage = page("proj-doc", { workspaceType: "Project", workspaceId: "p1", createdById: "alice" });
     seed({
       received: [
@@ -321,7 +324,7 @@ describe("loadSharedWithMe", () => {
     });
 
     it("skips a file the viewer already reaches through where it lives", async () => {
-      vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+      vi.mocked(isLabMember).mockResolvedValue(true);
       fileShares([
         {
           fileId: "f1",
@@ -334,7 +337,7 @@ describe("loadSharedWithMe", () => {
     });
 
     it("lists a file the viewer shared out, flagged sharedByMe", async () => {
-      vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+      vi.mocked(isLabMember).mockResolvedValue(true);
       fileShares(
         [],
         [{ fileId: "f2", createdAt: new Date("2026-03-01T00:00:00Z"), file: file("f2", { workspaceType: "Lab", workspaceId: null }) }],

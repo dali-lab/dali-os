@@ -289,13 +289,20 @@ describe("CommunityMap", () => {
     expect(pinFor("NOV").options).toMatchObject({ anchor: "top-left", offset: [-22, -66] });
   });
 
-  it("labels a shared place with the first name and a count, as text not markup", async () => {
-    const people = [person("a", { name: "<b>Bold</b>" }), person("b"), person("c"), person("d")];
+  it("labels a shared place with the place and a count, not one person's name", async () => {
+    const people = [person("a", { name: "Ada" }), person("b"), person("c"), person("d")];
     await mount({ places: [place("nyc", -74, 40.7, people)], events: [] });
     const pin = live()[0].element;
-    expect(pin.textContent).toContain("<b>Bold</b> +3");
-    expect(pin.querySelector("b")).toBeNull();
+    expect(pin.textContent).toContain("Place nyc · 4");
+    expect(pin.textContent).not.toContain("Ada");
     expect(pin.querySelectorAll("span, img").length).toBe(4);
+  });
+
+  it("labels a one-person place with their name, as text not markup", async () => {
+    await mount({ places: [place("nyc", -74, 40.7, [person("a", { name: "<b>Bold</b>" })])], events: [] });
+    const pin = live()[0].element;
+    expect(pin.textContent).toContain("<b>Bold</b>");
+    expect(pin.querySelector("b")).toBeNull();
   });
 
   it("selecting a place rebuilds only that pin", async () => {
@@ -414,7 +421,7 @@ describe("CommunityMap", () => {
       await mount({ places: [CAMBRIDGE, BOSTON], events: [] });
       expect(live()).toHaveLength(1);
       await zoomTo(12.4);
-      expect(live().map((m) => m.element.firstElementChild!.lastElementChild!.textContent)).toEqual(["Ada b1 +2", "Ada c1"]);
+      expect(live().map((m) => m.element.firstElementChild!.lastElementChild!.textContent)).toEqual(["Place boston · 3", "Ada c1"]);
       await zoomTo(3);
       expect(live()).toHaveLength(1);
     });

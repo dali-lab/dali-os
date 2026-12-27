@@ -3,6 +3,7 @@ import {
   applyMoveConstraint,
   buildPickerRows,
   keepWritable,
+  onlyEditable,
   pickDrives,
   searchRows,
   type PickerRows,
@@ -190,14 +191,48 @@ describe("applyMoveConstraint", () => {
   it("keeps the Lab-workspace drives for a system folder in the Lab", () => {
     expect(ids(applyMoveConstraint(rows, { rootFolderIds: [], workspaces: [{ type: "Lab", id: null }] }))[0]).toEqual([
       "lab",
-      "core",
       "mentorship",
     ]);
+  });
+
+  it("keeps only the Core drive for a system folder in Core", () => {
+    expect(ids(applyMoveConstraint(rows, { rootFolderIds: [], workspaces: [{ type: "Core", id: null }] }))[0]).toEqual(["core"]);
   });
 
   it("keeps only the owning project's folders for a project system folder", () => {
     expect(
       ids(applyMoveConstraint(rows, { rootFolderIds: [], workspaces: [{ type: "Project", id: "p1" }] })),
     ).toEqual([["projects"], ["p1", "p1-docs"]]);
+  });
+});
+
+describe("onlyEditable", () => {
+  const FULL = { edit: true, organize: true, delete: true, share: true };
+  const VIEW = { edit: false, organize: false, delete: false, share: false };
+  const scopes: PickerScope[] = [
+    { ...lab, items: [item("open", null, { can: FULL }), item("locked", null, { can: VIEW }), item("legacy", null)] },
+    {
+      id: "projects",
+      label: "Projects",
+      iconEmoji: null,
+      items: [item("mine-proj", null, { can: { ...VIEW, edit: true } }), item("other-proj", null, { can: VIEW }), item("mine-sub", "mine-proj", { can: FULL })],
+    },
+  ];
+  const rows = buildPickerRows(scopes);
+
+  it("drops folders the viewer cannot add to and keeps those with no capability data", () => {
+    const kept = onlyEditable(rows, scopes).folders.map((f) => f.id);
+    expect(kept).toEqual(expect.arrayContaining(["open", "legacy"]));
+    expect(kept).not.toContain("locked");
+  });
+
+  it("offers only the projects the viewer is on", () => {
+    const kept = onlyEditable(rows, scopes).folders.filter((f) => f.driveId === "projects").map((f) => f.id);
+    expect(kept).toEqual(["mine-proj", "mine-sub"]);
+  });
+
+  it("drops the Projects drive when none of its projects is the viewer's", () => {
+    const none = scopes.map((s) => (s.id === "projects" ? { ...s, items: s.items.map((i) => ({ ...i, can: VIEW })) } : s));
+    expect(onlyEditable(buildPickerRows(none), none).drives.map((d) => d.id)).toEqual(["lab"]);
   });
 });

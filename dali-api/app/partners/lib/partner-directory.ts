@@ -14,13 +14,14 @@ import {
   type FilterCells,
 } from "~/projects/lib/submission-filters";
 import type { PartnerRelationshipStatus } from "./partner-org";
+import { firstLetter } from "~/lib/first-letter";
 import { readSortParams, writeSortParams } from "~/lib/sort-params";
 
 // The row's link stretches over it, so the row must contain that overlay. macOS
 // WKWebView (the desktop app) ignores `relative` on a <tr>: without the
 // transform every overlay escapes the row and the last row takes all clicks.
 export const DIRECTORY_ROW_CLASS =
-  "group relative [transform:translate(0)] border-t border-os-container/70 transition-colors hover:bg-os-card-hover";
+  "group relative [transform:translate(0)] border-t border-border transition-colors hover:bg-os-card-hover";
 
 // Source shapes the server listers return; buildDirectoryRows merges them.
 
@@ -272,6 +273,6 @@ export function sortDirectoryRows<T extends Sortable>(rows: T[], sort: Directory
 export function orgInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return "?";
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return (words[0][0] + words[1][0]).toUpperCase();
+  const first = firstLetter(words[0]);
+  return first + firstLetter(words[1] ?? words[0].slice(first.length));
 }

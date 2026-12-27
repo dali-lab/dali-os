@@ -1,10 +1,10 @@
 // MCP room tools — see, book, and cancel DALI rooms. Mirrors the web room routes
-// (any lab member; cancelling is the booker or Core) over the same conflict
+// (any lab member except alumni; cancelling is the booker or Core) over the same conflict
 // checks in ~/lib/rooms.server.
 
 import { prisma } from "~/lib/db.server";
 import { buildRule } from "~/calendar/lib/meeting-occurrences";
-import { isLabMemberOrAlum } from "~/lib/roles";
+import { canUseRooms } from "~/rooms/lib/access.server";
 import {
   cancelRoomBookingAsMember,
   createRoomBooking,
@@ -39,7 +39,7 @@ function parseScheduleWindow(start: string, end: string) {
 }
 
 async function requireLabMember(userId: string) {
-  if (!(await isLabMemberOrAlum(userId))) throw new McpForbiddenError();
+  if (!(await canUseRooms(userId))) throw new McpForbiddenError();
 }
 
 function unwrap<T>(result: RoomWriteResult<T>): T {

@@ -40,9 +40,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.application = {
     findFirst: vi.fn().mockResolvedValue({ id: "app-1", applicationCycleId: "cycle-1" }),
+    findUnique: vi.fn().mockResolvedValue(null),
     update: vi.fn().mockResolvedValue({}),
   };
   db.domainApplication = {
+    findFirst: vi.fn().mockResolvedValue({ domainId: "dom-1", closureReason: null, domain: { name: "Design" } }),
     findMany: vi.fn().mockResolvedValue([]),
     updateMany: vi.fn().mockResolvedValue({}),
   };
@@ -54,13 +56,13 @@ beforeEach(() => {
 describe("portal apply dispatch", () => {
   it("registers each intent", () => {
     expect(Object.keys(PORTAL_APPLY_ACTIONS).sort()).toEqual(
-      ["create-draft", "save-draft", "stop-using-waitlisted", "submit", "update-domains", "use-waitlisted"].sort(),
+      ["create-draft", "reopen", "save-draft", "stop-using-waitlisted", "submit", "update-domains", "use-waitlisted"].sort(),
     );
   });
 
   it("splits the intents into those that start an application and those that act on one", () => {
     expect(Object.keys(NEW_APPLICATION_ACTIONS).sort()).toEqual(["create-draft", "use-waitlisted"]);
-    expect(Object.keys(OWNED_APPLICATION_ACTIONS).sort()).toEqual(["save-draft", "stop-using-waitlisted", "submit", "update-domains"]);
+    expect(Object.keys(OWNED_APPLICATION_ACTIONS).sort()).toEqual(["reopen", "save-draft", "stop-using-waitlisted", "submit", "update-domains"]);
   });
 
   it("answers an unknown intent on an owned open application", async () => {
@@ -81,9 +83,13 @@ describe("resolveApplyTarget", () => {
     const t = await resolveApplyTarget("save-draft", new URLSearchParams({ applicationId: "app-1" }) as never as FormData, "user-1");
     expect(db.application.findFirst).toHaveBeenCalledWith({
       where: { id: "app-1", userId: "user-1" },
-      select: { id: true, applicationCycleId: true },
+      select: {
+        id: true,
+        applicationCycleId: true,
+        statusUpdates: { orderBy: { createdAt: "desc" }, take: 1, select: { newStatus: true } },
+      },
     });
-    expect(t).toEqual({ cycle: OPEN, applicationId: "app-1" });
+    expect(t).toEqual({ cycle: OPEN, applicationId: "app-1", withdrawn: false });
   });
 
   it("returns null for someone else's application", async () => {
@@ -96,11 +102,16 @@ describe("resolveApplyTarget", () => {
   it("uses the posted cycle for the intents that start an application", async () => {
     const fd = new FormData();
     fd.set("cycleId", "cycle-1");
+    db.application.findFirst.mockResolvedValue(null);
     expect(await resolveApplyTarget("use-waitlisted", fd, "user-1")).toEqual({
       cycle: OPEN,
       applicationId: null,
+      withdrawn: false,
     });
-    expect(db.application.findFirst).not.toHaveBeenCalled();
+    expect(db.application.findFirst).toHaveBeenCalledWith({
+      where: { userId: "user-1", applicationCycleId: "cycle-1" },
+      select: { statusUpdates: { orderBy: { createdAt: "desc" }, take: 1, select: { newStatus: true } } },
+    });
   });
 });
 
@@ -134,6 +145,39 @@ describe("save-draft", () => {
       data: { answers: { q: "a" } },
     });
   });
+
+  it("drops a file that wasn't uploaded to its question and keeps the rest of the draft", async () => {
+    const cv = { key: "cv", type: "file", required: false, data: { label: "CV" } };
+    const portfolio = { key: "portfolio", type: "file", required: false, data: { label: "Portfolio", maxFiles: 3 } };
+    db.application.findUnique.mockResolvedValue({
+      answers: { portfolio: ["uploads/older/kept.pdf"] },
+      applicationFormVersion: { questions: [cv, portfolio] },
+      domainApplications: [
+        { id: "da-1", answers: {}, continuedInterestAnswers: null, challengeFormVersion: { questions: [{ ...cv, key: "deck" }] } },
+      ],
+    });
+    const own = "uploads/applications/portfolio/0b4c-new.pdf";
+    await runPortalApplyAction(
+      post({
+        intent: "save-draft",
+        applicationId: "app-1",
+        answers: JSON.stringify({
+          name: "Ada",
+          cv: "uploads/drive-files/someone-else.pdf",
+          portfolio: JSON.stringify(["uploads/older/kept.pdf", own, "uploads/applications/cv/wrong-question.pdf"]),
+        }),
+        domainAnswers: JSON.stringify([{ domainApplicationId: "da-1", answers: { deck: "uploads/lab-files/x.pdf" } }]),
+      }),
+    );
+    expect(db.application.update).toHaveBeenCalledWith({
+      where: { id: "app-1" },
+      data: { answers: { name: "Ada", cv: "", portfolio: JSON.stringify(["uploads/older/kept.pdf", own]) } },
+    });
+    expect(db.domainApplication.updateMany).toHaveBeenCalledWith({
+      where: { id: "da-1", applicationId: "app-1" },
+      data: { answers: { deck: "" } },
+    });
+  });
 });
 
 describe("use-waitlisted and stop-using-waitlisted", () => {
@@ -149,11 +193,32 @@ describe("use-waitlisted and stop-using-waitlisted", () => {
   });
 
   it("reports a waitlisted application that cannot be reused", async () => {
-    vi.mocked(reuseWaitlistedApplication).mockResolvedValue({ error: "x" } as never);
+    vi.mocked(reuseWaitlistedApplication).mockResolvedValue("not-found");
     const res = await runPortalApplyAction(
       post({ intent: "use-waitlisted", cycleId: "cycle-1", waitlistedDomainApplicationId: "da-w" }),
     );
     expect(res).toEqual({ error: "That application can't be used for this cycle." });
+  });
+
+  it("says which domain has closed when it can't be reused", async () => {
+    vi.mocked(reuseWaitlistedApplication).mockResolvedValue({ closedDomain: "Design" });
+    db.domainApplicationCycle.findMany.mockResolvedValue([{ domainId: "dom-1", closeDate: new Date("2000-01-01") }]);
+    const res = await runPortalApplyAction(
+      post({ intent: "use-waitlisted", cycleId: "cycle-1", waitlistedDomainApplicationId: "da-w" }),
+    );
+    expect(res).toEqual({ error: "Design is closed on your application, so it can't be changed." });
+    expect(vi.mocked(reuseWaitlistedApplication).mock.calls[0][0].closedDomainIds).toEqual(new Set(["dom-1"]));
+  });
+
+  it.each([
+    ["its window has closed", new Date("2000-01-01"), null],
+    ["the applicant withdrew from it", null, "WithdrawnByApplicant"],
+  ])("won't start over on a domain when %s", async (_, closeDate, closureReason) => {
+    db.domainApplicationCycle.findMany.mockResolvedValue([{ domainId: "dom-1", closeDate }]);
+    db.domainApplication.findFirst.mockResolvedValue({ domainId: "dom-1", closureReason, domain: { name: "Design" } });
+    const res = await runPortalApplyAction(post({ intent: "stop-using-waitlisted", applicationId: "app-1", domainId: "dom-1" }));
+    expect(res).toEqual({ error: "Design is closed on your application, so it can't be changed." });
+    expect(stopUsingWaitlistedApplication).not.toHaveBeenCalled();
   });
 
   it("stops using it only on an owned application", async () => {
@@ -162,6 +227,8 @@ describe("use-waitlisted and stop-using-waitlisted", () => {
     );
     expect(res).toEqual({ reused: false });
     expect(stopUsingWaitlistedApplication).toHaveBeenCalledWith({
+      actorId: "user-1",
+      request: expect.any(Request),
       applicationId: "app-1",
       domainId: "dom-1",
       cycle: OPEN,
@@ -188,9 +255,9 @@ describe("loadPortalApply", () => {
     expect(data.choose.map((c: any) => c.id)).toEqual(["c1", "c2"]);
   });
 
-  it("redirects to the portal when no cycle is open", async () => {
+  it("shows an empty chooser rather than redirecting when no cycle is open", async () => {
     vi.mocked(getOpenCycles).mockResolvedValue([] as never);
-    const res = (await loadPortalApply(new Request("http://localhost/portal/apply"), undefined)) as Response;
-    expect(res.headers.get("Location")).toBe("/portal");
+    const data = (await loadPortalApply(new Request("http://localhost/portal/apply"), undefined)) as any;
+    expect(data).toMatchObject({ kind: "choose", requested: null, choose: [] });
   });
 });

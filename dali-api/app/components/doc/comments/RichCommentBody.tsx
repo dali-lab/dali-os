@@ -5,7 +5,7 @@
 // renders body as plain text — preserving full backward-compatibility.
 //
 // Mention chips are styled like the doc-editor's coral mention chips:
-//   rounded bg-os-accent/15 px-1 py-0.5 font-medium text-os-accent
+//   rounded bg-os-accent-ink/15 px-1 py-0.5 font-medium text-os-accent-ink
 // They are not clickable (no profile page exists to navigate to from here).
 
 import type { BodySegment } from "~/lib/comment-body";
@@ -22,18 +22,18 @@ export function RichCommentBody({ bodyJson, body, className = "" }: RichCommentB
   if (!bodyJson || bodyJson.length === 0) {
     // Legacy comment: render plain text preserving line breaks.
     return (
-      <p className={`whitespace-pre-wrap text-[15px] text-foreground ${className}`}>{body}</p>
+      <p className={`whitespace-pre-wrap text-base text-foreground ${className}`}>{body}</p>
     );
   }
 
   return (
-    <p className={`whitespace-pre-wrap text-[15px] text-foreground ${className}`}>
+    <p className={`whitespace-pre-wrap text-base text-foreground ${className}`}>
       {bodyJson.map((segment, i) => {
         if (segment.type === "mention") {
           return (
             <span
               key={i}
-              className="rounded bg-os-accent/15 px-1 py-0.5 font-medium text-os-accent"
+              className="rounded-md bg-os-accent-ink/15 px-1 py-0.5 font-medium text-os-accent-ink"
               aria-label={`Mention: @${segment.label}`}
             >
               @{segment.label}

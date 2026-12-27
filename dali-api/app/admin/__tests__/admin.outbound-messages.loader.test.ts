@@ -81,3 +81,36 @@ describe("admin.outbound-messages loader paging", () => {
     expect(data.hasNext).toBe(false);
   });
 });
+
+describe("admin.outbound-messages loader and sign-in mail subjects", () => {
+  const codeRow = { ...row("otp"), subject: "Your DALI OS verification code: 123456", eventType: "auth.email_otp" };
+
+  it("hides the subject of sign-in mail from a Core member who is not an Admin", async () => {
+    findMany.mockResolvedValue([codeRow, row("plain")] as never);
+    const data = await load("");
+    expect(data.messages.map((m: { subject: string | null }) => m.subject)).toEqual([null, "Hi"]);
+  });
+
+  it("shows it to an Admin", async () => {
+    vi.mocked(isAdmin).mockResolvedValue(true);
+    findMany.mockResolvedValue([codeRow] as never);
+    expect((await load("")).messages[0].subject).toBe(codeRow.subject);
+  });
+
+  it("does not match sign-in mail by subject for a non-Admin search", async () => {
+    await load("?q=123456");
+    const where = findMany.mock.calls[0][0]!.where as { OR: Record<string, unknown>[] };
+    const subjectClause = where.OR.find((c) => "subject" in c)!;
+    expect(subjectClause.OR).toEqual([
+      { eventType: null },
+      { eventType: { notIn: expect.arrayContaining(["auth.email_otp", "auth.magic_link", "booking.code"]) } },
+    ]);
+  });
+
+  it("searches every subject for an Admin", async () => {
+    vi.mocked(isAdmin).mockResolvedValue(true);
+    await load("?q=123456");
+    const where = findMany.mock.calls[0][0]!.where as { OR: Record<string, unknown>[] };
+    expect(where.OR.find((c) => "subject" in c)).toEqual({ subject: { contains: "123456", mode: "insensitive" } });
+  });
+});

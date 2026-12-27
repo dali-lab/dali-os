@@ -1,3 +1,4 @@
+import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw, Trash2, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
@@ -18,8 +19,8 @@ function Head({ comment }: { comment: SlideComment }) {
     <div className="flex items-center gap-2">
       <Avatar photoUrl={comment.authorPhotoUrl} name={comment.author} size="xs" className="shrink-0" />
       <span className="text-xs font-medium text-foreground">{comment.author}</span>
-      <time dateTime={comment.createdAt} className="text-[11px] text-muted-foreground">
-        {new Date(comment.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+      <time dateTime={comment.createdAt} className="text-xs text-muted-foreground">
+        {relativeTime(comment.createdAt)}
       </time>
     </div>
   );
@@ -54,6 +55,8 @@ function ThreadCard({
   const ref = useRef<HTMLLIElement>(null);
   const [replying, setReplying] = useState(false);
   const [draft, setDraft] = useState("");
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (focused) ref.current?.scrollIntoView?.({ block: "nearest" });
@@ -64,17 +67,17 @@ function ThreadCard({
     setBusy(true);
     const ok = await onPost({ body: segmentsToPlainText(segments), bodyJson: segments, parentId: thread.root.id, anchor: null });
     setBusy(false);
-    if (ok) (setDraft(""), setReplying(false));
+    if (ok && draftRef.current === draft) (setDraft(""), setReplying(false));
   };
   return (
     <li
       ref={ref}
       data-thread-id={thread.root.id}
       data-focused={focused ? "true" : undefined}
-      className={`group rounded-lg border px-3 py-2.5 text-sm ${focused ? "border-os-accent" : "border-border/60"}`}
+      className={`group rounded-lg border px-3 py-2.5 text-sm ${focused ? "border-os-accent-ink" : "border-border"}`}
     >
       <button type="button" onClick={onOpen} className="block w-full text-left" aria-label={`Open comment by ${thread.root.author}`}>
-        {label && <span className="mb-1 block text-[11px] text-muted-foreground">{capitalize(label)}</span>}
+        {label && <span className="mb-1 block text-xs text-muted-foreground">{capitalize(label)}</span>}
         <Head comment={thread.root} />
         <div className="mt-1 pl-7"><RichCommentBody bodyJson={thread.root.bodyJson} body={thread.root.body} /></div>
       </button>
@@ -83,8 +86,8 @@ function ThreadCard({
           <Head comment={r} />
           <div className="mt-1 pl-7"><RichCommentBody bodyJson={r.bodyJson} body={r.body} /></div>
           {canDelete(r) && (
-            <button type="button" onClick={() => onDelete(r.id)} className="mt-1 flex items-center gap-0.5 pl-7 text-[11px] text-muted-foreground hover:text-destructive">
-              <Trash2 className="h-3 w-3" aria-hidden /> Delete reply
+            <button type="button" onClick={() => onDelete(r.id)} className="mt-1 flex items-center gap-0.5 pl-7 text-xs text-muted-foreground hover:text-destructive">
+              <Trash2 className="size-icon-sm" aria-hidden /> Delete reply
             </button>
           )}
         </div>
@@ -104,7 +107,7 @@ function ThreadCard({
           />
         </div>
       ) : (
-        <div className="mt-1.5 flex items-center gap-3 pl-7 text-[11px]">
+        <div className="mt-1.5 flex items-center gap-3 pl-7 text-xs">
           {canComment && (
             <button type="button" onClick={() => setReplying(true)} className="text-muted-foreground hover:text-foreground">
               Reply
@@ -112,7 +115,7 @@ function ThreadCard({
           )}
           {canDelete(thread.root) && (
             <button type="button" onClick={() => onDelete(thread.root.id)} className="flex items-center gap-0.5 text-muted-foreground hover:text-destructive">
-              <Trash2 className="h-3 w-3" aria-hidden /> Delete
+              <Trash2 className="size-icon-sm" aria-hidden /> Delete
             </button>
           )}
         </div>
@@ -160,6 +163,8 @@ export function SlideCommentsPanel({
 }) {
   const dialog = useDialog();
   const [draft, setDraft] = useState("");
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const [busy, setBusy] = useState(false);
   const groups = groupSlideThreads(comments, slideIds);
   const total = groups.reduce((n, g) => n + g.threads.length, 0);
@@ -172,7 +177,7 @@ export function SlideCommentsPanel({
     const anchor = composeSlideId && composeIndex >= 0 ? { kind: "slide", ...(target ?? { slideId: composeSlideId }), slideId: composeSlideId } : null;
     const ok = await onPost({ body: segmentsToPlainText(segments), bodyJson: segments, parentId: null, anchor });
     setBusy(false);
-    if (ok) (setDraft(""), onClearTarget());
+    if (ok && draftRef.current === draft) (setDraft(""), onClearTarget());
   };
 
   const confirmDelete = async (id: string) => {
@@ -186,7 +191,7 @@ export function SlideCommentsPanel({
   };
 
   return (
-    <aside aria-label="Comments" className="flex min-h-0 w-80 shrink-0 flex-col border-l border-os-container">
+    <aside aria-label="Comments" className="flex min-h-0 w-80 shrink-0 flex-col border-l border-border max-md:absolute max-md:inset-0 max-md:z-40 max-md:w-full max-md:border-l-0 max-md:bg-card">
       <div className="flex shrink-0 items-center justify-between px-3 py-2">
         <h2 className="text-xs font-medium text-muted-foreground">
           Comments{total > 0 && <span className="ml-1.5">{total}</span>}
@@ -196,7 +201,7 @@ export function SlideCommentsPanel({
       {error && <p className="px-3 pb-1 text-xs text-destructive">{error}</p>}
       {canComment && (
         <div className="shrink-0 px-3 pb-2">
-          <p className="flex items-center justify-between text-[11px] text-muted-foreground">
+          <p className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Comment on {composeLabel}</span>
             {target && (
               <button type="button" onClick={onClearTarget} className="hover:text-foreground">
@@ -218,11 +223,11 @@ export function SlideCommentsPanel({
         {total === 0 && <p className="py-4 text-sm text-muted-foreground">No comments on this deck yet.</p>}
         {groups.map((group) => (
           <section key={group.slideId ?? "deck"} aria-label={group.deleted ? "Deleted slide" : group.number ? `Slide ${group.number}` : "Deck"} className="mt-3">
-            <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
               <span>{group.deleted ? "Deleted slide" : group.number ? `Slide ${group.number}` : "Deck"}</span>
               {group.deleted && canRestore && group.slideId && deletedIds.includes(group.slideId) && (
                 <button type="button" onClick={() => onRestoreSlide(group.slideId!)} className="flex items-center gap-1 hover:text-foreground">
-                  <RotateCcw className="h-3 w-3" aria-hidden /> Restore
+                  <RotateCcw className="size-icon-sm" aria-hidden /> Restore
                 </button>
               )}
             </div>

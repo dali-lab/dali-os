@@ -1,21 +1,27 @@
 import { redirect } from "react-router";
+import { reconcileAfterResponse } from "~/calendar/lib/google-reconcile.server";
 import { prisma } from "~/lib/db.server";
+import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { cachedExternalRead } from "~/calendar/lib/external-cache.server";
-import { isImpersonating, redirectNonMemberToPortal, requireAuth } from "~/lib/auth";
+import { isImpersonating, redirectToPortalUnlessLabMember, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { canViewForms, currentTerm, getUserRoleInstances, isCore, isLabMemberOrAlum } from "~/lib/roles";
+import { readOnlyRoles } from "~/lib/read-only-roles.server";
+import { canViewForms, currentTerm, getUserRoleInstances, isCore, isLabMember } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
-import { buildClassDestinations, toMemberClassDTO } from "~/lib/member-class.server";
+import { buildClassDestinations, loadPendingChanges, toMemberClassDTO } from "~/lib/member-class.server";
 import { type CalendarEvent, fetchCalendarEvents, getValidAccessTokenForLink } from "~/calendar/lib/google-calendar.server";
-import { generalCalendarState, isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
+import { generalCalendarName, generalCalendarState, isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
 import { noteForOccurrence } from "~/calendar/lib/meeting-occurrences";
 import { resolveUserTimeZone } from "~/lib/timezone";
 import { meetingLinkRedirect } from "~/calendar/lib/meeting-link.server";
 import { fetchWindow, parseView, viewWindow, weekWindow } from "~/calendar/lib/view-window";
 import type { ClassDestinationDTO, ExternalEventDTO, LoaderData, MemberClassDTO } from "~/calendar/lib/types";
 import { DEFAULT_BUFFER_MIN, DEFAULT_EVENT_DURATION_MIN, EVENT_DURATION_OPTIONS, assembleWorkingHours } from "~/calendar/lib/calendar-defaults";
+import { eventPeopleEmails, loadAttendeePeople, organizerDisplayName } from "~/calendar/lib/attendee-people.server";
 import { GOOGLE_RSVP_LABEL, externalAttendees, externalLinks, fetchCachedCalendarList, meetingsForExternalEvents, viewerOnEvent } from "~/calendar/lib/calendar-external.server";
 import { buildCalendarLinkDTO } from "~/calendar/lib/calendar-participants.server";
+import { loadSidebarBookingLinks } from "~/calendar/lib/booking-links-sidebar.server";
+import { loadDaliScheduleEvents, withoutInvitedCopies } from "~/lib/dali-schedule-events.server";
 
 /** Read a single cookie value from the request's Cookie header. */
 function readCookie(request: Request, name: string): string | null {
@@ -116,8 +122,9 @@ export async function loadCalendarData(
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
   if (!opts.portal) {
-    const portalRedirect = await redirectNonMemberToPortal(auth, request);
+    const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
     if (portalRedirect) return portalRedirect;
+    if ((await readOnlyRoles(auth.user.sub, request)).hasAlumniView) return redirect("/community");
     const meetingPage = await meetingLinkRedirect(new URL(request.url));
     if (meetingPage) return meetingPage;
   }
@@ -129,13 +136,14 @@ export async function loadCalendarData(
   // as a "member" account and still belongs on the portal copy. On the portal
   // mount nothing else starts until this answers, so a redirected member never
   // triggers the Google token reads below.
-  const labMemberP = isLabMemberOrAlum(userId, request);
+  const labMemberP = isLabMember(userId, request);
   if (opts.portal && (await labMemberP)) return redirect("/calendar");
 
   // Every read starts here, before any Google call, so the Postgres round-trips
   // overlap each other and the Google chain instead of queuing behind it.
   // Prisma queries are lazy, so Promise.resolve is what actually starts them.
   const termP = currentTerm(request);
+  const repeatTermsP = repeatTermOptions();
   const settingsP = Promise.resolve(
     prisma.userAvailabilitySettings.findUnique({
       where: { userId },
@@ -168,6 +176,7 @@ export async function loadCalendarData(
       orderBy: { linkedAt: "asc" },
     }),
   );
+  const bookingLinksP = opts.portal ? Promise.resolve(undefined) : loadSidebarBookingLinks(userId, request).catch(() => undefined);
   const myRolesP = termP.then((term) => getUserRoleInstances(userId, term?.id, request));
   // Same gate as Forms: Core, Admin, or Instructor.
   const canSetSelfCheckInP = canViewForms(userId, request);
@@ -191,6 +200,9 @@ export async function loadCalendarData(
   const windowsP = userRowP.then((userRow) => calendarWindows(request, resolveUserTimeZone(userRow)));
   const timeEntryRowsP = windowsP.then(({ weekStart, weekEnd }) =>
     prisma.timeEntry.findMany(timeEntryQueryFor(userId, weekStart, weekEnd)),
+  );
+  const scheduleP = windowsP.then(({ fetchStart, fetchEnd }) =>
+    loadDaliScheduleEvents(userId, { start: fetchStart, end: fetchEnd }, { portal: Boolean(opts.portal) }),
   );
 
   // An admin impersonating this member sees the lab-native layers (meetings,
@@ -252,13 +264,11 @@ export async function loadCalendarData(
       const crudEvents = externalRaw.filter(
         (e) => !timesheetCalendarId || e.calendarId !== timesheetCalendarId,
       );
-      const eventMeetings = await meetingsForExternalEvents(
-        crudEvents,
-        userId,
-        canMarkCoreMeeting,
-        labMember,
-      );
-      return { crudEvents, eventMeetings };
+      const [eventMeetings, attendeePeople] = await Promise.all([
+        meetingsForExternalEvents(crudEvents, userId, canMarkCoreMeeting, labMember),
+        loadAttendeePeople(eventPeopleEmails(crudEvents)),
+      ]);
+      return { crudEvents, eventMeetings, attendeePeople };
     },
   );
 
@@ -272,9 +282,10 @@ export async function loadCalendarData(
     canMarkCoreMeeting,
     termFilter,
     timeEntryRows,
-    { weekStart, weekEnd, rangeStart, rangeEnd, view },
+    { weekStart, weekEnd, rangeStart, rangeEnd, fetchStart, fetchEnd, view },
     { calendarLinks },
-    { crudEvents, eventMeetings },
+    { crudEvents, eventMeetings, attendeePeople },
+    schedule,
   ] = await Promise.all([
     labMemberP,
     termP,
@@ -288,21 +299,21 @@ export async function loadCalendarData(
     windowsP,
     googleP,
     externalP,
+    scheduleP,
   ]);
   const userRow = await userRowP;
+  const bookingLinks = await bookingLinksP;
   const timezone = resolveUserTimeZone(userRow);
   const bufferMin = settings?.defaultEventBufferMin ?? DEFAULT_BUFFER_MIN;
 
   // Group persisted rows by day-of-week (multiple segments allowed per day).
   const { workingHours, hasPersisted: hasAnyPersisted } = assembleWorkingHours(whRows);
 
-  // Derived from the calendar lists already fetched above — no extra Google
-  // round-trip.
-  const generalCalendar = generalCalendarState(calendarLinks);
+  const generalCalendar = labMember ? generalCalendarState(calendarLinks) : "not-configured";
 
   // Map the external read to display DTOs, with edit identity
   // (eventId/linkId/writable/allDay).
-  const externalEvents: ExternalEventDTO[] = crudEvents.map((e) => ({
+  const googleEvents: ExternalEventDTO[] = crudEvents.map((e) => ({
     startIso: e.startIso,
     endIso: e.endIso,
     title: e.title || "Busy",
@@ -313,10 +324,11 @@ export async function loadCalendarData(
     allDay: e.allDay,
     writable: e.writable,
     recurringEventId: e.recurringEventId ?? null,
+    iCalUID: e.iCalUID ?? null,
     description: e.description,
     location: e.location,
-    organizerName: e.organizerName,
-    attendees: externalAttendees(e.attendees),
+    organizerName: organizerDisplayName(e, attendeePeople),
+    attendees: externalAttendees(e.attendees, attendeePeople),
     links: externalLinks(e.meetingUrl, e.htmlLink),
     rsvp: e.responseStatus ? GOOGLE_RSVP_LABEL[e.responseStatus] : undefined,
     meeting: e.eventId ? eventMeetings.get(e.eventId) : undefined,
@@ -330,18 +342,27 @@ export async function loadCalendarData(
       ((canMarkCoreMeeting && isGeneralCalendarEvent(e.calendarId)) ||
         (labMember && viewerOnEvent(e))),
   }));
+  const externalEvents = [...googleEvents, ...withoutInvitedCopies(schedule, crudEvents)];
 
   // Classes: load all current+upcoming terms for the modal picker.
   let memberClasses: MemberClassDTO[] = [];
   let classDestinations: ClassDestinationDTO[] = [];
+  let notTakingClassTermIds: string[] = [];
   const selectableTermIds = termFilter.termIds;
   const classTerms = termFilter.terms
     .filter((t) => selectableTermIds.includes(t.id))
     .map((t) => ({ id: t.id, code: t.code }));
 
   if (selectableTermIds.length > 0) {
-    memberClasses = termFilter.classRows.map((r) => toMemberClassDTO(r, calendarLinks));
+    const changes = await loadPendingChanges(termFilter.classRows);
+    memberClasses = termFilter.classRows.map((r) => toMemberClassDTO(r, calendarLinks, changes.get(r.id)));
     classDestinations = buildClassDestinations(calendarLinks);
+    notTakingClassTermIds = (
+      await prisma.memberClassTermOptOut.findMany({
+        where: { userId, termId: { in: selectableTermIds } },
+        select: { termId: true },
+      })
+    ).map((o) => o.termId);
   }
 
   const data: LoaderData = {
@@ -351,11 +372,14 @@ export async function loadCalendarData(
     hasPersistedWorkingHours: hasAnyPersisted,
     calendarLinks,
     generalCalendar,
+    generalCalendarName: generalCalendarName(),
     weekStartIso: weekStart.toISOString(),
     weekEndIso: weekEnd.toISOString(),
     view,
     rangeStartIso: rangeStart.toISOString(),
     rangeEndIso: rangeEnd.toISOString(),
+    fetchStartIso: fetchStart.toISOString(),
+    fetchEndIso: fetchEnd.toISOString(),
     externalEvents,
     ingestionError,
     googleHidden: hideGoogle,
@@ -384,13 +408,18 @@ export async function loadCalendarData(
       startTime: t.startTime ? t.startTime.toISOString() : null,
       endTime: t.endTime ? t.endTime.toISOString() : null,
     })),
+    repeatTerms: await repeatTermsP,
     classTerm: term ? { id: term.id, code: term.code } : null,
     classTerms,
     memberClasses,
+    notTakingClassTermIds,
+    notTakingClasses: term ? notTakingClassTermIds.includes(term.id) : false,
     classDestinations,
     timesheetGoogleSync: settings?.timesheetGoogleSync ?? false,
     defaultEventDest: readCookie(request, "dali_event_dest"),
     defaultEventDurationMin: parseDurationCookie(readCookie(request, "dali_event_duration")),
+    ...(bookingLinks ? { bookingLinks } : {}),
   };
+  reconcileAfterResponse([...eventMeetings.values()].map((m) => m.meetingId));
   return data;
 }

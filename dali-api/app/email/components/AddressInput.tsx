@@ -14,6 +14,8 @@ import {
 } from "@floating-ui/react";
 import { usePanelClass } from "~/components/ui/floating/os-styles";
 import { cn } from "~/lib/cn";
+import { isComposing } from "~/components/ui/composing";
+import { TextInput } from "~/components/ui/TextInput";
 
 export type KnownAddress = { name: string; address: string };
 
@@ -184,12 +186,11 @@ export function AddressInput({
 
   return (
     <>
-      <input
+      <TextInput
         ref={(node) => {
           inputRef.current = node;
           refs.setReference(node);
         }}
-        type="text"
         role="combobox"
         autoComplete="off"
         aria-label={ariaLabel}
@@ -212,7 +213,7 @@ export function AddressInput({
             setActiveIndex(0);
           },
           onKeyDown: (e) => {
-            if (!open) return;
+            if (!open || isComposing(e)) return;
             const pick = activeIndex !== null ? suggestions[activeIndex] : undefined;
             if ((e.key === "Enter" || e.key === "Tab") && pick) {
               e.preventDefault();
@@ -246,7 +247,7 @@ export function AddressInput({
                   }}
                   className={cn(
                     "flex w-full flex-col rounded-lg px-3 py-1.5 text-left text-sm transition-colors",
-                    i === activeIndex ? "bg-os-container" : "hover:bg-os-container",
+                    i === activeIndex ? "bg-muted" : "hover:bg-muted",
                   )}
                   {...getItemProps({
                     onMouseDown: (e) => e.preventDefault(),

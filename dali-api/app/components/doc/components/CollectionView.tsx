@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { Skeleton } from "~/components/ui/Skeleton";
+import { buttonClasses } from "~/components/ui/Button";
+import { useEffect, useId, useState } from "react";
 import {
   BookOpen,
   ChevronDown,
@@ -14,10 +16,10 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import { modalCardClass } from "~/components/os-chrome";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { parseVideoEmbed } from "~/lib/video-embed";
 import { collectionCategories, filterCollection, safeHref, type ComponentData } from "./kinds";
-import { Z } from "~/components/ui/z";
 
 export const COLLECTION_ICONS: Record<string, { label: string; Icon: LucideIcon }> = {
   link: { label: "Link", Icon: Link2 },
@@ -44,7 +46,7 @@ export function CollectionTileBody({ item, categories }: { item: Record<string, 
   return (
     <>
       <span className={`dali-cmp-coll__icon dali-cmp-tone--${categoryTone(categories, item.category)}`} aria-hidden>
-        <Icon size={16} strokeWidth={1.75} />
+        <Icon size={16} />
       </span>
       <span className="dali-cmp-coll__text">
         <span className="dali-cmp-coll__name">{item.title || "Untitled resource"}</span>
@@ -86,6 +88,7 @@ export function CollectionFilters({
 type Preview = { image: string | null; title: string | null; description: string | null };
 
 function ResourceOverlay({ item, onClose }: { item: Record<string, string>; onClose: () => void }) {
+  const titleId = useId();
   const href = safeHref(item.href) ?? "";
   const internal = href.startsWith("/");
   const video = internal ? null : parseVideoEmbed(href);
@@ -118,25 +121,24 @@ function ResourceOverlay({ item, onClose }: { item: Record<string, string>; onCl
     <Modal
       open
       onClose={onClose}
-      labelledBy="coll-overlay-title"
-      className={`fixed inset-0 ${Z.top} flex overflow-y-auto bg-black/40 p-3 sm:p-6`}
-      containerClassName="m-auto w-full max-w-4xl rounded-os-card bg-os-card p-4 shadow-xl sm:p-6"
+      labelledBy={titleId}
+      containerClassName={modalCardClass("wide")}
     >
       <ModalHeader
-        titleId="coll-overlay-title"
+        titleId={titleId}
         title={item.title || "Resource"}
         subtitle={item.description || undefined}
         onClose={onClose}
-        className="!mb-4"
+       
         actions={
           <a
             href={href}
             target={internal ? undefined : "_blank"}
             rel={internal ? undefined : "noopener noreferrer"}
-            className="os-btn-ghost inline-flex items-center gap-1.5 text-sm"
+            className={buttonClasses("ghost")}
           >
             Open original
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            <ExternalLink className="size-icon-sm" aria-hidden />
           </a>
         }
       />
@@ -145,10 +147,10 @@ function ResourceOverlay({ item, onClose }: { item: Record<string, string>; onCl
           title={item.title || "Resource"}
           src={href}
           sandbox="allow-same-origin allow-scripts allow-forms allow-popups"
-          className="h-[65vh] w-full rounded-xl border border-os-container bg-os-card"
+          className="h-[65vh] w-full rounded-xl border border-border bg-card"
         />
       ) : video ? (
-        <div className="aspect-video w-full overflow-hidden rounded-xl border border-os-container bg-black">
+        <div className="aspect-video w-full overflow-hidden rounded-xl border border-border bg-os-well">
           <iframe
             title={item.title || "Video"}
             src={video.embedUrl}
@@ -159,9 +161,9 @@ function ResourceOverlay({ item, onClose }: { item: Record<string, string>; onCl
           />
         </div>
       ) : (
-        <div className="flex flex-col gap-4 rounded-xl border border-os-container bg-os-bg p-4 sm:flex-row">
+        <div className="flex flex-col gap-4 rounded-xl border border-border bg-popover p-4 sm:flex-row">
           {preview === "loading" ? (
-            <div className="aspect-video w-full animate-pulse rounded-lg bg-os-hover sm:w-64" aria-hidden />
+            <Skeleton className="aspect-video w-full sm:w-64" />
           ) : preview && preview.image ? (
             <img src={preview.image} alt="" referrerPolicy="no-referrer" className="aspect-video w-full rounded-lg object-cover sm:w-64" />
           ) : null}
@@ -188,11 +190,14 @@ export function CollectionView({ fields, items }: ComponentData) {
     <div className={`dali-cmp-coll${open ? " dali-cmp-coll--open" : ""}`}>
       <button type="button" className="dali-cmp-coll__head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="dali-cmp-title">{fields.title}</span>
-        <ChevronDown className="dali-cmp-coll__chev" size={18} strokeWidth={1.75} aria-hidden />
+        <ChevronDown className="dali-cmp-coll__chev" size={18} aria-hidden />
       </button>
       <div className="dali-cmp-coll__body" inert={!open}>
         <div className="dali-cmp-coll__inner">
           <CollectionFilters categories={categories} active={category} onChange={setCategory} />
+          {shown.length === 0 && (
+            <p className="text-sm text-muted-foreground">{category ? "Nothing in this category yet." : "Nothing here yet."}</p>
+          )}
           <div className="dali-cmp-coll__grid">
             {shown.map((it, i) => {
               const href = safeHref(it.href);
@@ -203,6 +208,7 @@ export function CollectionView({ fields, items }: ComponentData) {
                   className="dali-cmp-coll__tile"
                   onClick={(e) => {
                     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                    if (!/^https?:/i.test(href) && !href.startsWith("/")) return;
                     e.preventDefault();
                     setActive(it);
                   }}

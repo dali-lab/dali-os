@@ -8,10 +8,10 @@ import {
 import { interpretIntentForm } from "../app/projects/lib/intent-form-interpreter.js";
 import { replaceIntentSet } from "../app/projects/lib/intent-validation.js";
 import { syncDefaultGroups } from "../app/lib/groups.server.js";
-import { ensureAllRoots } from "../app/drive/lib/drive-roots.server.js";
+import { ensureAllRoots, ensureHiringFolder } from "../app/drive/lib/drive-roots.server.js";
 import { parseChartString } from "../app/lib/chart-string.js";
 import { seedEducationDemo } from "./seeds/education-demo.js";
-import { seedResourcesDemo } from "./seeds/resources-demo.js";
+import { seedStoriesDemo } from "./seeds/stories-demo.js";
 import { seedJourneysDemo } from "./seeds/journeys-demo.js";
 import { seedPartnerCrmDemo } from "./seeds/partner-crm-demo.js";
 import {
@@ -207,7 +207,7 @@ async function main() {
       type: "github_url",
       required: false,
       data: {
-        label: "Submit a Github link to your AR/VR Developer Challenge here!",
+        label: "Submit a Github link to your Game Dev Challenge here!",
         description: "Please double check that the repository is publicly viewable and that you have an in-depth README that explains your code.",
       },
     },
@@ -810,6 +810,7 @@ async function main() {
         create: [
           {
             id: "da-alice-eng",
+            submittedAt: ts(-1000),
             challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
             answers: {
@@ -859,6 +860,7 @@ async function main() {
         create: [
           {
             id: "da-bob-design",
+            submittedAt: ts(-1000),
             challengeFormVersionId: designCv.id,
             domainId: designDomain.id,
             answers: {
@@ -869,6 +871,7 @@ async function main() {
           },
           {
             id: "da-bob-pm",
+            submittedAt: ts(-1000),
             challengeFormVersionId: pmCv.id,
             domainId: pmDomain.id,
             answers: {
@@ -1043,6 +1046,7 @@ async function main() {
         create: [
           {
             id: "da-diego-eng",
+            submittedAt: ts(-1000),
             challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
             answers: {
@@ -1094,6 +1098,7 @@ async function main() {
         create: [
           {
             id: "da-eve-design",
+            submittedAt: ts(-1000),
             challengeFormVersionId: designCv.id,
             domainId: designDomain.id,
             answers: {
@@ -1143,6 +1148,7 @@ async function main() {
         create: [
           {
             id: "da-felix-pm",
+            submittedAt: ts(-1000),
             challengeFormVersionId: pmCv.id,
             domainId: pmDomain.id,
             answers: {
@@ -1189,6 +1195,7 @@ async function main() {
         create: [
           {
             id: "da-grace-eng",
+            submittedAt: ts(-1000),
             challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
             answers: {
@@ -1236,6 +1243,7 @@ async function main() {
         create: [
           {
             id: "da-harper-design",
+            submittedAt: ts(-1000),
             challengeFormVersionId: designCv.id,
             domainId: designDomain.id,
             answers: {
@@ -1285,6 +1293,7 @@ async function main() {
         create: [
           {
             id: "da-ivan-eng",
+            submittedAt: ts(-1000),
             challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
             answers: {
@@ -1337,6 +1346,7 @@ async function main() {
         create: [
           {
             id: "da-jade-design",
+            submittedAt: ts(-1000),
             challengeFormVersionId: designCv.id,
             domainId: designDomain.id,
             answers: {
@@ -1386,6 +1396,7 @@ async function main() {
         create: [
           {
             id: "da-kenji-eng",
+            submittedAt: ts(-1000),
             challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
             answers: {
@@ -1438,6 +1449,7 @@ async function main() {
         create: [
           {
             id: "da-leo-eng",
+            submittedAt: ts(-1000),
             challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
             answers: {
@@ -1529,6 +1541,7 @@ async function main() {
       domainApplications: {
         create: [
           {
+            submittedAt: ts(-1000),
             challengeFormVersionId: engCv2.id,
             domainId: engDomain.id,
             answers: {
@@ -1676,6 +1689,7 @@ async function main() {
       ] },
       domainApplications: { create: [{
         id: "da-emma-eng",
+        submittedAt: ts(-3000),
         challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
         answers: {
@@ -1721,6 +1735,7 @@ async function main() {
       domainApplications: { create: [
         {
           id: "da-liam-eng",
+          submittedAt: ts(-2800),
           challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
           answers: {
@@ -1732,6 +1747,7 @@ async function main() {
         },
         {
           id: "da-liam-design",
+          submittedAt: ts(-2800),
           challengeFormVersionId: designCv.id,
             domainId: designDomain.id,
           answers: {
@@ -1776,6 +1792,7 @@ async function main() {
       ] },
       domainApplications: { create: [{
         id: "da-sofia-design",
+        submittedAt: ts(-2700),
         challengeFormVersionId: designCv.id,
             domainId: designDomain.id,
         answers: {
@@ -1819,6 +1836,7 @@ async function main() {
       ] },
       domainApplications: { create: [{
         id: "da-noah-pm",
+        submittedAt: ts(-2600),
         challengeFormVersionId: pmCv.id,
             domainId: pmDomain.id,
         answers: {
@@ -1861,6 +1879,7 @@ async function main() {
       ] },
       domainApplications: { create: [{
         id: "da-olivia-eng",
+        submittedAt: ts(-2500),
         challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
         answers: {
@@ -1906,6 +1925,7 @@ async function main() {
       domainApplications: { create: [
         {
           id: "da-ethan-pm",
+          submittedAt: ts(-2400),
           challengeFormVersionId: pmCv.id,
             domainId: pmDomain.id,
           answers: {
@@ -1914,6 +1934,7 @@ async function main() {
         },
         {
           id: "da-ethan-eng",
+          submittedAt: ts(-2400),
           challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
           answers: {
@@ -1961,6 +1982,7 @@ async function main() {
       domainApplications: { create: [
         {
           id: "da-ava-design",
+          submittedAt: ts(-2300),
           challengeFormVersionId: designCv.id,
             domainId: designDomain.id,
           answers: {
@@ -1971,6 +1993,7 @@ async function main() {
         },
         {
           id: "da-ava-pm",
+          submittedAt: ts(-2300),
           challengeFormVersionId: pmCv.id,
             domainId: pmDomain.id,
           answers: {
@@ -2028,10 +2051,7 @@ async function main() {
     create: { userId: engLead.id },
   });
 
-  const currentTermForSeed = await prisma.term.findFirst({
-    orderBy: { sortKey: "desc" },
-  });
-  const termIdForSeed = currentTermForSeed?.id;
+  const termIdForSeed = seedTerm.id;
 
   await prisma.domainLeadAssignment.upsert({
     where: { id: "dla-eng-lead" },
@@ -2222,10 +2242,11 @@ async function main() {
   ] as [string, string][]) {
     await prisma.signingSignature.upsert({
       where: {
-        bindingId_signerUserId_roleKey: {
+        bindingId_signerUserId_roleKey_versionId: {
           bindingId: "sb-fall-2026",
           signerUserId: userId,
           roleKey: "member",
+          versionId: "cav-fall-2026-v1",
         },
       },
       update: {},
@@ -2365,10 +2386,11 @@ async function main() {
     if (r.signed) {
       await prisma.signingSignature.upsert({
         where: {
-          bindingId_signerUserId_roleKey: {
+          bindingId_signerUserId_roleKey_versionId: {
             bindingId: "sb-fall-2026",
             signerUserId: user.id,
             roleKey: "member",
+            versionId: "cav-fall-2026-v1",
           },
         },
         update: {},
@@ -4320,7 +4342,6 @@ async function main() {
           key: string;
           title: string;
           notes: string;
-          status: "Todo" | "InProgress" | "Done";
           priority: "Must" | "Should" | "Could" | "Wont";
           category: string;
           successMetric: string;
@@ -4332,7 +4353,6 @@ async function main() {
         };
         type EpicSeed = {
           title: string;
-          status: "Backlog" | "Open" | "InProgress" | "Done" | "Cancelled";
           start: number | null;
           end: number | null;
           stories: StorySeed[];
@@ -4341,7 +4361,6 @@ async function main() {
         const plan: EpicSeed[] = [
           {
             title: "Staffing board v1",
-            status: "Done",
             start: -35,
             end: -7,
             stories: [
@@ -4349,7 +4368,6 @@ async function main() {
                 key: "board-dnd",
                 title: "Drag-and-drop columns",
                 notes: "Reorder domains and cards on the staffing board with drag-and-drop.",
-                status: "Done",
                 priority: "Must",
                 category: "Frontend",
                 successMetric: "A PM reorders a board in under 5s with no page reload.",
@@ -4365,7 +4383,6 @@ async function main() {
                 key: "two-phase-lock",
                 title: "Two-phase staffing lock",
                 notes: "Lock Core placements first, then open member matching.",
-                status: "Done",
                 priority: "Should",
                 category: "Backend",
                 successMetric: "No member is double-booked after a cycle closes.",
@@ -4381,7 +4398,6 @@ async function main() {
           },
           {
             title: "Project timeline & workspace",
-            status: "InProgress",
             start: -10,
             end: 18,
             stories: [
@@ -4389,7 +4405,6 @@ async function main() {
                 key: "gantt-grid",
                 title: "Gantt grid + today marker",
                 notes: "A grid that is always there, with a marker for today.",
-                status: "Done",
                 priority: "Must",
                 category: "Frontend",
                 successMetric: "The grid renders with zero epics without collapsing.",
@@ -4405,7 +4420,6 @@ async function main() {
                 key: "nested-bars",
                 title: "Epic → story → task bars",
                 notes: "Nested containment: a story bar inside its epic, a task bar inside its story.",
-                status: "InProgress",
                 priority: "Must",
                 category: "Frontend",
                 successMetric: "Every dated story and task draws a bar under its parent.",
@@ -4422,7 +4436,6 @@ async function main() {
                 key: "project-calendar",
                 title: "Project calendar",
                 notes: "A month calendar of meetings and epic/story deadlines.",
-                status: "Todo",
                 priority: "Should",
                 category: "Frontend",
                 successMetric: "Deadlines and meetings show on the correct day in the viewer's zone.",
@@ -4439,7 +4452,6 @@ async function main() {
           },
           {
             title: "Wallet check-in",
-            status: "Open",
             start: 14,
             end: 40,
             stories: [
@@ -4447,7 +4459,6 @@ async function main() {
                 key: "wallet-pass",
                 title: "Apple / Google wallet pass",
                 notes: "Issue a signed wallet pass per member for meeting check-in.",
-                status: "Todo",
                 priority: "Must",
                 category: "Backend",
                 successMetric: "A member adds a working pass to their wallet in one tap.",
@@ -4463,7 +4474,6 @@ async function main() {
                 key: "scan-checkin",
                 title: "Scan-to-check-in",
                 notes: "Scan a member's pass to check them into a scheduled meeting.",
-                status: "Todo",
                 priority: "Should",
                 category: "Fullstack",
                 successMetric: "A scan marks attendance in under 2s.",
@@ -4480,7 +4490,6 @@ async function main() {
           },
           {
             title: "Mentorship notes",
-            status: "Backlog",
             start: 35,
             end: 56,
             stories: [
@@ -4488,7 +4497,6 @@ async function main() {
                 key: "mentor-notes",
                 title: "Weekly mentor notes",
                 notes: "Mentors log a weekly note per mentee, visible to mentors and Core.",
-                status: "Todo",
                 priority: "Could",
                 category: "Backend",
                 successMetric: "Each pair has a note for every active week.",
@@ -4512,7 +4520,6 @@ async function main() {
             data: {
               projectId: dali.id,
               title: e.title,
-              status: e.status,
               position: ei,
               startsAt: e.start != null ? at(e.start) : null,
               endsAt: e.end != null ? at(e.end) : null,
@@ -4524,7 +4531,6 @@ async function main() {
                 epicId: epic.id,
                 title: s.title,
                 notes: s.notes,
-                status: s.status,
                 priority: s.priority,
                 category: s.category,
                 successMetric: s.successMetric,
@@ -4871,7 +4877,6 @@ async function main() {
             projectId: tuckProject.id,
             title: "Mentor matching",
             description: "Match alumni mentors to current Tuck students.",
-            status: "InProgress",
             startsAt: new Date(Date.now() - 7 * 86_400_000),
             endsAt: new Date(Date.now() + 21 * 86_400_000),
           },
@@ -4880,7 +4885,6 @@ async function main() {
           data: {
             epicId: tuckEpic.id,
             title: "An alumnus can be matched to a student",
-            status: "InProgress",
             position: 0,
             startsAt: new Date(Date.now() - 7 * 86_400_000),
             endsAt: new Date(Date.now() + 7 * 86_400_000),
@@ -4890,7 +4894,6 @@ async function main() {
           data: {
             epicId: tuckEpic.id,
             title: "Mentors get a weekly digest",
-            status: "Todo",
             position: 1,
             startsAt: new Date(Date.now() + 7 * 86_400_000),
             endsAt: new Date(Date.now() + 21 * 86_400_000),
@@ -5026,6 +5029,7 @@ async function main() {
           offeringId: "offering-react-miniseries",
           sequence: 1,
           datetime: new Date("2027-05-04T18:00:00Z"),
+          endsAt: new Date("2027-05-04T19:30:00Z"),
           location: "DALI Space",
         },
       });
@@ -5069,6 +5073,7 @@ async function main() {
           offeringId: workshop.id,
           sequence: 1,
           datetime: new Date("2027-06-02T18:00:00Z"),
+          endsAt: new Date("2027-06-02T19:30:00Z"),
           location: "Sudikoff 007",
         },
       });
@@ -5096,9 +5101,9 @@ async function main() {
         termId: term26S.id,
       });
 
-      // Blog posts on The Scoop and two bookmark pages. See
-      // prisma/seeds/resources-demo.ts.
-      await seedResourcesDemo(prisma, { adminId: admin.id });
+      // Blog posts on The Scoop. See
+      // prisma/seeds/stories-demo.ts.
+      await seedStoriesDemo(prisma, { adminId: admin.id });
 
       // Sample onboarding journeys. See prisma/seeds/journeys-demo.ts.
       await seedJourneysDemo(prisma, { ownerId: admin.id });
@@ -5247,6 +5252,7 @@ async function main() {
   await syncDefaultGroups();
 
   await ensureAllRoots(admin.id);
+  await ensureHiringFolder(admin.id);
 
   // Re-run now that the Core group exists (and thus the Core drive can be
   // provisioned): converges the education templates into the managed

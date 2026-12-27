@@ -3,6 +3,7 @@
 
 import type { OnboardingLabSubmissionStatus } from "~/generated/prisma/enums";
 import { prisma, Prisma } from "~/lib/db.server";
+import { afterCommit, emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { fullName } from "~/lib/display";
 import { notify } from "~/lib/notify.server";
 import { decodeCursor, keysetAfter, keysetPage } from "~/lib/pagination";
@@ -76,13 +77,21 @@ export async function loadMySubmission(viewer: JourneyViewer, journeyId: string,
 }
 
 /** The published studio lab for a module, with what notifications need to describe it. */
-async function publishedStudio(journeyId: string, moduleId: string) {
+async function publishedStudio(journeyId: string, moduleId: string, forUserId?: string) {
   const row = await prisma.onboardingJourney.findUnique({
     where: { id: journeyId },
-    select: { published: true, domain: { select: { code: true, displayName: true } }, collaborators: { select: { userId: true, role: true } } },
+    select: {
+      published: true,
+      domain: { select: { code: true, displayName: true } },
+      collaborators: { select: { userId: true, role: true } },
+      // A learner pinned to a snapshot keeps working against it.
+      progress: { where: { userId: forUserId ?? "" }, select: { version: { select: { content: true } } } },
+    },
   });
-  if (!row?.published) return null;
-  const journey = row.published as unknown as JourneyContent;
+  if (!row) return null;
+  const effective = row.progress?.[0]?.version?.content ?? row.published;
+  if (!effective) return null;
+  const journey = effective as unknown as JourneyContent;
   const mod = getModule(journey, moduleId);
   if (!mod?.studio) return null;
   return { journey, mod, studio: mod.studio, domain: toDomain(row.domain), collaborators: row.collaborators };
@@ -97,7 +106,7 @@ export async function saveMyWork(
   moduleId: string,
   patch: { work?: StudioWork; selfChecks?: Record<string, boolean> },
 ): Promise<JourneyResult<{ submission: LabSubmission }>> {
-  if (!(await publishedStudio(journeyId, moduleId))) return fail(404, "Lab not found.");
+  if (!(await publishedStudio(journeyId, moduleId, viewer.id))) return fail(404, "Lab not found.");
   const existing = await prisma.onboardingLabSubmission.findUnique({ where: key(viewer, journeyId, moduleId), select: { status: true } });
   if (existing && LOCKED.includes(existing.status)) return fail(409, "This work is locked while it's reviewed.");
   const data = {
@@ -121,8 +130,14 @@ export async function resetMyWork(viewer: JourneyViewer, journeyId: string, modu
 }
 
 /** Sends the work to the journey's mentors. The server re-runs the checks, so a learner can't skip them. */
-export async function submitMyWork(viewer: JourneyViewer, journeyId: string, moduleId: string): Promise<JourneyResult> {
-  const lab = await publishedStudio(journeyId, moduleId);
+export async function submitMyWork(
+  viewer: JourneyViewer,
+  journeyId: string,
+  moduleId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<JourneyResult> {
+  const lab = await publishedStudio(journeyId, moduleId, viewer.id);
   if (!lab) return fail(404, "Lab not found.");
   if (!needsMentor(lab.studio)) return fail(400, "This lab doesn't need a review.");
   const row = await prisma.onboardingLabSubmission.findUnique({ where: key(viewer, journeyId, moduleId), select: SUBMISSION_SELECT });
@@ -132,24 +147,33 @@ export async function submitMyWork(viewer: JourneyViewer, journeyId: string, mod
   if (!readyForReview(evaluateCriteria(lab.studio, mine.work, mine.selfChecks, {}, "in-progress"))) {
     return fail(400, "Finish the automatic checks and self-checks first.");
   }
-  await prisma.onboardingLabSubmission.update({
-    where: { id: row.id },
-    data: { status: "Submitted", submittedAt: new Date(), reviewerId: null, reviewedAt: null },
-  });
-
   const learner = await prisma.user.findUnique({ where: { id: viewer.id }, select: { firstName: true, lastName: true } });
   const mentors = lab.collaborators.map((c) => c.userId).filter((id) => id !== viewer.id);
-  if (mentors.length) {
-    await notify({
-      eventType: "journey.lab_submitted",
-      createdByUserId: viewer.id,
-      message: {
-        vars: { personName: learner ? fullName(learner) : "A learner", itemDetail: `${lab.studio.title} · ${journeyTitle(lab.journey)}` },
-        link: `/journeys/reviews?submission=${row.id}`,
-      },
-      recipients: mentors.map((userId) => ({ userId })),
+  await withEventsTx(tx, async (db) => {
+    await db.onboardingLabSubmission.update({
+      where: { id: row.id },
+      data: { status: "Submitted", submittedAt: new Date(), reviewerId: null, reviewedAt: null },
     });
-  }
+    await emit(db, {
+      type: "journey.lab.submitted",
+      entityId: row.id,
+      actor: memberActor(viewer.id),
+      data: { journeyId, moduleId },
+      request,
+    });
+    afterCommit(() => {
+      if (!mentors.length) return;
+      void notify({
+        eventType: "journey.lab_submitted",
+        createdByUserId: viewer.id,
+        message: {
+          vars: { personName: learner ? fullName(learner) : "A learner", itemDetail: `${lab.studio.title} · ${journeyTitle(lab.journey)}` },
+          link: `/journeys/reviews?submission=${row.id}`,
+        },
+        recipients: mentors.map((userId) => ({ userId })),
+      }).catch((err) => console.error(`lab submission ${row.id}: notify failed`, err));
+    });
+  });
   return { ok: true };
 }
 
@@ -197,8 +221,30 @@ const REVIEW_SELECT = {
 
 type ReviewRow = Prisma.OnboardingLabSubmissionGetPayload<{ select: typeof REVIEW_SELECT }>;
 
-async function toReviewEntry(row: ReviewRow): Promise<ReviewEntry | null> {
-  const journey = row.journey.published as unknown as JourneyContent | null;
+type Submitter = { journeyId: string; userId: string };
+const submitterKey = (s: Submitter) => `${s.journeyId}:${s.userId}`;
+
+/** The version each learner is on, for those kept on an older one than what is live. */
+async function pinnedContent(rows: Submitter[]): Promise<Map<string, JourneyContent>> {
+  if (rows.length === 0) return new Map();
+  const pins = await prisma.onboardingJourneyProgress.findMany({
+    where: {
+      journeyId: { in: [...new Set(rows.map((r) => r.journeyId))] },
+      userId: { in: [...new Set(rows.map((r) => r.userId))] },
+      versionId: { not: null },
+    },
+    select: { journeyId: true, userId: true, versionId: true },
+  });
+  const versions = await prisma.onboardingJourneyVersion.findMany({
+    where: { id: { in: [...new Set(pins.map((p) => p.versionId!))] } },
+    select: { id: true, content: true },
+  });
+  const byId = new Map(versions.map((v) => [v.id, v.content as unknown as JourneyContent]));
+  return new Map(pins.flatMap((p) => (byId.has(p.versionId!) ? [[submitterKey(p), byId.get(p.versionId!)!] as const] : [])));
+}
+
+async function toReviewEntry(row: ReviewRow, pinned: Map<string, JourneyContent>): Promise<ReviewEntry | null> {
+  const journey = pinned.get(submitterKey({ journeyId: row.journeyId, userId: row.user.id })) ?? (row.journey.published as unknown as JourneyContent | null);
   const mod = journey ? getModule(journey, row.moduleId) : undefined;
   if (!journey || !mod?.studio) return null;
   return {
@@ -213,26 +259,28 @@ async function toReviewEntry(row: ReviewRow): Promise<ReviewEntry | null> {
 
 async function toEntries(rows: ReviewRow[]): Promise<ReviewEntry[]> {
   const entries: ReviewEntry[] = [];
+  const pinned = await pinnedContent(rows.map((r) => ({ journeyId: r.journeyId, userId: r.user.id })));
   for (const row of rows) {
-    const entry = await toReviewEntry(row);
+    const entry = await toReviewEntry(row, pinned);
     if (entry) entries.push(entry);
   }
   return entries;
 }
 
-/** Ids of every reviewable submission, newest first, without loading their work. Rows whose module no longer has a published lab are left out. */
+/** Ids of every reviewable submission, newest first, without loading their work. Rows whose module no longer has a lab in the learner's version are left out. */
 export async function listReviewIds(viewer: JourneyViewer, status?: ReviewStatusFilter): Promise<string[]> {
   const rows = await prisma.onboardingLabSubmission.findMany({
     where: reviewWhere(viewer, status),
-    select: { id: true, moduleId: true, journeyId: true },
+    select: { id: true, moduleId: true, journeyId: true, userId: true },
     orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
   });
   const journeyIds = [...new Set(rows.map((r) => r.journeyId))];
   const journeys = await prisma.onboardingJourney.findMany({ where: { id: { in: journeyIds } }, select: { id: true, published: true } });
   const published = new Map(journeys.map((j) => [j.id, j.published as unknown as JourneyContent | null]));
+  const pinned = await pinnedContent(rows);
   return rows
     .filter((r) => {
-      const journey = published.get(r.journeyId);
+      const journey = pinned.get(submitterKey(r)) ?? published.get(r.journeyId);
       return journey && getModule(journey, r.moduleId)?.studio;
     })
     .map((r) => r.id);
@@ -246,13 +294,7 @@ export async function loadReviewEntries(viewer: JourneyViewer, ids: string[]): P
     select: REVIEW_SELECT,
   });
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const entries: ReviewEntry[] = [];
-  for (const id of ids) {
-    const row = byId.get(id);
-    const entry = row ? await toReviewEntry(row) : null;
-    if (entry) entries.push(entry);
-  }
-  return entries;
+  return toEntries(ids.flatMap((id) => byId.get(id) ?? []));
 }
 
 /** Every submission still waiting on a mentor, newest first. The queue drains, so it is never capped. */
@@ -293,10 +335,10 @@ export async function loadReviewEntry(viewer: JourneyViewer, submissionId: strin
 
 export async function countReviews(viewer: JourneyViewer): Promise<{ waiting: number; reviewed: number }> {
   const [waiting, reviewed] = await Promise.all([
-    prisma.onboardingLabSubmission.count({ where: reviewWhere(viewer, "waiting") }),
-    prisma.onboardingLabSubmission.count({ where: reviewWhere(viewer, "reviewed") }),
+    listReviewIds(viewer, "waiting"),
+    listReviewIds(viewer, "reviewed"),
   ]);
-  return { waiting, reviewed };
+  return { waiting: waiting.length, reviewed: reviewed.length };
 }
 
 /** Whether the viewer mentors anything: Core, or an owner or editor of some journey. */
@@ -306,19 +348,15 @@ export async function isJourneyMentor(viewer: JourneyViewer): Promise<boolean> {
 }
 
 export async function countWaitingReviews(viewer: JourneyViewer): Promise<number> {
-  return prisma.onboardingLabSubmission.count({
-    where: {
-      status: "Submitted",
-      userId: { not: viewer.id },
-      journey: viewer.isCore ? {} : { collaborators: { some: { userId: viewer.id } } },
-    },
-  });
+  return (await listReviewIds(viewer, "waiting")).length;
 }
 
 export async function reviewSubmission(
   viewer: JourneyViewer,
   submissionId: string,
   review: { mentorChecks: Record<string, boolean>; note: string; decision: "approved" | "changes-requested" },
+  request?: Request,
+  tx?: EventTx,
 ): Promise<JourneyResult> {
   const row = await prisma.onboardingLabSubmission.findUnique({
     where: { id: submissionId },
@@ -332,7 +370,7 @@ export async function reviewSubmission(
   });
   if (!row || !roleOn(viewer, row.journey.collaborators) || row.userId === viewer.id) return fail(404, "Submission not found.");
   if (row.status !== "Submitted") return fail(409, "This work has already been reviewed.");
-  const lab = await publishedStudio(row.journeyId, row.moduleId);
+  const lab = await publishedStudio(row.journeyId, row.moduleId, row.userId);
   if (!lab) return fail(404, "Lab not found.");
   const note = review.note.trim();
   const mentorIds = lab.studio.criteria.filter((c) => c.mode === "mentor").map((c) => c.id);
@@ -340,27 +378,37 @@ export async function reviewSubmission(
   if (review.decision === "approved" && !mentorIds.every((id) => mentorChecks[id])) return fail(400, "Tick every review item to approve.");
   if (review.decision === "changes-requested" && !note) return fail(400, "Say what to change in the feedback.");
 
-  await prisma.onboardingLabSubmission.update({
-    where: { id: submissionId },
-    data: {
-      status: review.decision === "approved" ? "Approved" : "ChangesRequested",
-      mentorChecks: asJson(mentorChecks),
-      mentorNote: note || null,
-      reviewerId: viewer.id,
-      reviewedAt: new Date(),
-    },
-  });
-
   const reviewer = await prisma.user.findUnique({ where: { id: viewer.id }, select: { firstName: true, lastName: true } });
-  await notify({
-    eventType: "journey.lab_reviewed",
-    createdByUserId: viewer.id,
-    message: {
-      copyKey: review.decision === "approved" ? "journey.lab_approved" : "journey.lab_changes",
-      vars: { personName: reviewer ? fullName(reviewer) : "A mentor", itemDetail: note || lab.studio.title },
-      link: `${modulePath(lab.domain.slug, row.journeyId, row.moduleId)}?view=lab`,
-    },
-    recipients: [{ userId: row.userId }],
+  await withEventsTx(tx, async (db) => {
+    await db.onboardingLabSubmission.update({
+      where: { id: submissionId },
+      data: {
+        status: review.decision === "approved" ? "Approved" : "ChangesRequested",
+        mentorChecks: asJson(mentorChecks),
+        mentorNote: note || null,
+        reviewerId: viewer.id,
+        reviewedAt: new Date(),
+      },
+    });
+    await emit(db, {
+      type: "journey.lab.reviewed",
+      entityId: submissionId,
+      actor: memberActor(viewer.id),
+      data: { journeyId: row.journeyId, moduleId: row.moduleId, learnerId: row.userId, decision: review.decision },
+      request,
+    });
+    afterCommit(() => {
+      void notify({
+        eventType: "journey.lab_reviewed",
+        createdByUserId: viewer.id,
+        message: {
+          copyKey: review.decision === "approved" ? "journey.lab_approved" : "journey.lab_changes",
+          vars: { personName: reviewer ? fullName(reviewer) : "A mentor", itemDetail: note || lab.studio.title },
+          link: `${modulePath(lab.domain.slug, row.journeyId, row.moduleId)}?view=lab`,
+        },
+        recipients: [{ userId: row.userId }],
+      }).catch((err) => console.error(`lab submission ${submissionId}: notify failed`, err));
+    });
   });
   return { ok: true };
 }

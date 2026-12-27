@@ -1,7 +1,12 @@
-import { useState } from "react";
-import { Eye, Maximize2, Plus, Presentation, Trash2 } from "lucide-react";
-import { buttonClasses } from "~/components/ui/Button";
+import { quoted } from "~/lib/confirm-copy";
+import { useCallback, useState } from "react";
+import { ExternalLink, Eye, FilePlus2, FileUp, FolderOpen, Link2, Maximize2, Plus, Presentation, Trash2, Unlink } from "lucide-react";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { Menu } from "~/components/ui/floating";
+import { useSlideImport } from "~/components/slides/useSlideImport";
+import type { SlideImage } from "~/components/slides/types";
 import { useDialog } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
 import type { JourneyModule, Slide } from "~/journeys/lib/types";
 import { createSlide } from "~/journeys/lib/journey-edit";
 import { moduleTitle } from "~/journeys/lib/journey";
@@ -9,8 +14,11 @@ import { SlideCanvas } from "~/components/slides/SlideCanvas";
 import { SlideViewer } from "~/components/slides/SlideViewer";
 import { FullscreenEditor } from "./FullscreenEditor";
 import { SlideEditorWorkspace } from "~/components/slides/editor/SlideEditorWorkspace";
+import { DeckPicker } from "./DeckPicker";
 
 const PREVIEW_COUNT = 6;
+export const NEW_DECK_URL = "/api/notes";
+const deckHref = (pageId: string) => `/slides/${pageId}`;
 
 export function SlidesTab({
   module: mod,
@@ -20,6 +28,9 @@ export function SlidesTab({
   onChange: (fn: (m: JourneyModule) => JourneyModule) => void;
 }) {
   const dialog = useDialog();
+  const toast = useToast();
+  const [picking, setPicking] = useState(false);
+  const [creating, setCreating] = useState(false);
   // undefined = closed; null = open with nothing selected.
   const [openAt, setOpenAt] = useState<string | null | undefined>(undefined);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
@@ -31,6 +42,149 @@ export function SlidesTab({
       const next = fn(m.slides ?? []);
       return { ...m, slides: next.length ? next : undefined };
     });
+
+  const addImages = useCallback(
+    (images: SlideImage[]) =>
+      onChange((m) => ({ ...m, slides: [...(m.slides ?? []), ...images.map((image) => ({ ...createSlide("image"), image }))] })),
+    [onChange],
+  );
+  const importer = useSlideImport(addImages);
+
+  const startFromScratch = () => {
+    if (slides.length === 0) {
+      const first = createSlide("title", mod.title);
+      setSlides(() => [first, createSlide("content")]);
+      setOpenAt(first.id);
+      return;
+    }
+    const blank = createSlide("content");
+    setSlides((ss) => [...ss, blank]);
+    setOpenAt(blank.id);
+  };
+
+  const linkDeck = (deck: { id: string; title: string }) => {
+    onChange((m) => ({ ...m, slides: undefined, deck: { pageId: deck.id, title: deck.title } }));
+    setPicking(false);
+  };
+
+  const confirmReplacingSlides = async () =>
+    slides.length === 0 ||
+    (await dialog.confirm({
+      title: "Use a Drive deck instead?",
+      description: `The ${slides.length} ${slides.length === 1 ? "slide" : "slides"} built here are removed from this module.`,
+      confirmLabel: "Use a Drive deck",
+      tone: "destructive",
+    }));
+
+  const pickDeck = async () => {
+    if (await confirmReplacingSlides()) setPicking(true);
+  };
+
+  const newDeck = async () => {
+    if (!(await confirmReplacingSlides())) return;
+    const tab = window.open("", "_blank");
+    const title = `${name} slides`;
+    setCreating(true);
+    try {
+      const form = new FormData();
+      form.set("intent", "create");
+      form.set("kind", "Slides");
+      form.set("isFolder", "false");
+      form.set("title", title);
+      const res = await fetch(NEW_DECK_URL, { method: "POST", body: form, credentials: "include" });
+      const body = res.ok ? ((await res.json()) as { id?: string }) : {};
+      if (!body.id) throw new Error("Deck not created");
+      linkDeck({ id: body.id, title });
+      if (tab) tab.location.href = deckHref(body.id);
+      toast.success("Deck created in your Drive. Build it there, then publish the journey.");
+    } catch {
+      tab?.close();
+      toast.error("Couldn't create the deck. Try again.");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const unlinkDeck = async () => {
+    const ok = await dialog.confirm({
+      title: `Unlink ${quoted(mod.deck?.title, "this deck")}?`,
+      description: "The deck stays in Drive. Learners stop seeing it once you publish again.",
+      confirmLabel: "Unlink",
+      tone: "destructive",
+    });
+    if (ok) onChange((m) => ({ ...m, deck: undefined }));
+  };
+
+  const picker = <DeckPicker open={picking} onClose={() => setPicking(false)} onPick={linkDeck} />;
+
+  if (mod.deck) {
+    const deck = mod.deck;
+    return (
+      <div className="space-y-5">
+        <div className="flex items-start gap-3 rounded-os-card bg-os-hover p-4">
+          <Presentation className="mt-0.5 size-icon-lg shrink-0 text-os-muted" aria-hidden />
+          <div className="min-w-0">
+            <p className="truncate font-medium text-foreground">{deck.title || "Untitled deck"}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Learners see this deck as it is when you publish. Edits in Drive show up after you publish again.
+            </p>
+          </div>
+        </div>
+        <div className="grid gap-2">
+          <a href={deckHref(deck.pageId)} target="_blank" rel="noreferrer" className={buttonClasses("primary", "md", "w-full")}>
+            <ExternalLink className="size-icon" aria-hidden />
+            Open in Drive
+          </a>
+          <button type="button" onClick={() => setPicking(true)} className={buttonClasses("secondary", "md", "w-full")}>
+            <FolderOpen className="size-icon" aria-hidden />
+            Change deck
+          </button>
+        </div>
+        <section className="border-t border-border pt-5">
+          <button type="button" onClick={() => void unlinkDeck()} className={buttonClasses("ghost", "md")}>
+            <Unlink className="size-icon-sm" aria-hidden />
+            Unlink deck
+          </button>
+        </section>
+        {picker}
+      </div>
+    );
+  }
+
+  const addMenu = (primary: boolean) => (
+    <>
+      <Menu
+        ariaLabel="Add slides"
+        trigger={
+          <Button
+            variant={primary ? "primary" : "secondary"}
+            pending={importer.busy || creating}
+            className={primary ? "mt-5" : "w-full"}
+          >
+            <Plus className="size-icon" aria-hidden />
+            Add slides
+          </Button>
+        }
+      >
+        <Menu.Item icon={<Plus className="size-icon-sm" />} onSelect={startFromScratch}>
+          {slides.length === 0 ? "Start from scratch" : "Blank slide"}
+        </Menu.Item>
+        <Menu.Item icon={<FileUp className="size-icon-sm" />} onSelect={importer.pickFiles}>
+          Upload a PDF or images
+        </Menu.Item>
+        <Menu.Item icon={<Link2 className="size-icon-sm" />} onSelect={() => void importer.importLink()}>
+          From a Google Slides or image link
+        </Menu.Item>
+        <Menu.Item icon={<FolderOpen className="size-icon-sm" />} onSelect={() => void pickDeck()}>
+          {slides.length === 0 ? "Use a Drive deck" : "Use a Drive deck instead"}
+        </Menu.Item>
+        <Menu.Item icon={<FilePlus2 className="size-icon-sm" />} onSelect={() => void newDeck()}>
+          New deck in Drive
+        </Menu.Item>
+      </Menu>
+      <input {...importer.inputProps} type="file" aria-label="Upload a PDF or images" />
+    </>
+  );
 
   const removeAll = async () => {
     const ok = await dialog.confirm({
@@ -49,10 +203,10 @@ export function SlidesTab({
       subtitle="Changes save to your draft as you type"
       onClose={() => setOpenAt(undefined)}
       actions={
-        <button type="button" onClick={() => setPreviewIndex(0)} disabled={slides.length === 0} className={buttonClasses("primary", "sm")}>
-          <Eye className="h-3.5 w-3.5" aria-hidden />
+        <Button onClick={() => setPreviewIndex(0)} disabledReason={slides.length === 0 && "Add a slide first."}>
+          <Eye className="size-icon-sm" aria-hidden />
           Preview
-        </button>
+        </Button>
       }
     >
       <SlideEditorWorkspace slides={slides} initialSlideId={openAt ?? null} onChangeSlides={setSlides} />
@@ -79,24 +233,14 @@ export function SlidesTab({
   if (slides.length === 0) {
     return (
       <div className="py-8 text-center">
-        <Presentation className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
-        <h4 className="mt-3 font-medium">No slides in this module</h4>
-        <p className="mx-auto mt-1 max-w-xs text-sm text-os-grey">
-          Add a short deck learners can click through or present. It sits next to the lesson pages.
+        <Presentation className="mx-auto size-icon-xl text-os-muted" aria-hidden />
+        <h3 className="mt-3 font-medium">No slides in this module</h3>
+        <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">
+          Add a short deck learners can click through or present. Build it here, use a deck from Drive, upload a PDF or images, or bring in a Google Slides deck.
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            const first = createSlide("title", mod.title);
-            setSlides(() => [first, createSlide("content")]);
-            setOpenAt(first.id);
-          }}
-          className={buttonClasses("primary", "md", "mt-5")}
-        >
-          <Plus className="h-4 w-4" aria-hidden />
-          Add slides
-        </button>
+        {addMenu(true)}
         {editor}
+        {picker}
       </div>
     );
   }
@@ -105,19 +249,20 @@ export function SlidesTab({
     <div className="space-y-5">
       <div className="grid gap-2">
         <button type="button" onClick={() => setOpenAt(slides[0]?.id ?? null)} className={buttonClasses("primary", "md", "w-full")}>
-          <Maximize2 className="h-4 w-4" aria-hidden />
+          <Maximize2 className="size-icon" aria-hidden />
           Open slide editor
         </button>
         <button type="button" onClick={() => setPreviewIndex(0)} className={buttonClasses("secondary", "md", "w-full")}>
-          <Eye className="h-4 w-4" aria-hidden />
+          <Eye className="size-icon" aria-hidden />
           Preview as a learner
         </button>
+        {addMenu(false)}
       </div>
 
       <section>
-        <h4 className="text-xs font-medium text-os-grey">
+        <h3 className="text-xs font-medium text-muted-foreground">
           {slides.length} {slides.length === 1 ? "slide" : "slides"}
-        </h4>
+        </h3>
         <ol className="mt-2 grid grid-cols-2 gap-3">
           {slides.slice(0, PREVIEW_COUNT).map((s, i) => (
             <li key={s.id}>
@@ -125,7 +270,7 @@ export function SlidesTab({
                 type="button"
                 onClick={() => setOpenAt(s.id)}
                 aria-label={`Edit slide ${i + 1}${s.title.trim() ? `: ${s.title}` : ""}`}
-                className="w-full overflow-hidden rounded-lg ring-1 ring-os-container transition-shadow hover:ring-2 hover:ring-os-accent"
+                className="w-full overflow-hidden rounded-lg ring-1 ring-border transition-shadow hover:ring-2 hover:ring-os-accent-ink"
               >
                 <SlideCanvas slide={s} className="pointer-events-none" />
               </button>
@@ -135,15 +280,16 @@ export function SlidesTab({
         {slides.length > PREVIEW_COUNT && <p className="mt-2 text-xs text-os-muted">+{slides.length - PREVIEW_COUNT} more</p>}
       </section>
 
-      <section className="border-t border-os-container pt-5">
-        <button type="button" onClick={() => void removeAll()} className={buttonClasses("ghost", "sm", "hover:text-destructive")}>
-          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+      <section className="border-t border-border pt-5">
+        <button type="button" onClick={() => void removeAll()} className={buttonClasses("ghost", "md")}>
+          <Trash2 className="size-icon-sm" aria-hidden />
           Remove slides
         </button>
       </section>
 
       {editor}
       {preview}
+      {picker}
     </div>
   );
 }

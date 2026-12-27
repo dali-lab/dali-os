@@ -18,12 +18,15 @@ import {
   spaceChoiceOf,
   placeLine,
   spaceOfGroup,
+  withAudience,
   withDefault,
   withEnabled,
   withNewFolder,
+  withNewForMeeting,
   withNewNotebook,
   withPickedNotebook,
   withPrefilledTitle,
+  withSimpleDefault,
   withTemplate,
   withTitle,
   type DefaultNotebookResult,
@@ -195,6 +198,39 @@ describe("invite helpers", () => {
   it("names Core for the Core group", () => {
     expect(inviteSpaceOf([{ projectId: null, systemKey: "core", name: "Core" }])).toEqual(CORE_SPACE);
     expect(CORE_SPACE.core).toBe(true);
+  });
+
+  it("falls back to General when the viewer cannot file in Core", () => {
+    expect(inviteSpaceOf([{ projectId: null, systemKey: "core", name: "Core", canFile: false }])).toEqual(GENERAL_SPACE);
+    expect(
+      inviteSpaceOf([
+        { projectId: null, systemKey: "core", name: "Core", canFile: false },
+        { projectId: null, systemKey: null, name: "Everyone" },
+      ]),
+    ).toEqual(GENERAL_SPACE);
+  });
+
+  it("still names Core when another invited group is the one that is blocked", () => {
+    expect(
+      inviteSpaceOf([
+        { projectId: null, systemKey: "core", name: "Core" },
+        { projectId: "p2", systemKey: null, name: "Beta", canFile: false },
+      ]),
+    ).toEqual(CORE_SPACE);
+  });
+
+  it("falls back to General for a project the viewer is not on", () => {
+    expect(inviteSpaceOf([{ projectId: "p1", systemKey: null, name: "Atlas", canFile: false }])).toEqual(GENERAL_SPACE);
+  });
+
+  it("does not offer a blocked project as the invite's project", () => {
+    expect(inviteOf([{ projectId: "p1", systemKey: null, canFile: false }]).projectId).toBeNull();
+    expect(inviteOf([{ projectId: "p1", systemKey: null, canFile: true }]).projectId).toBe("p1");
+  });
+
+  it("gives no space for a group the viewer cannot file in", () => {
+    expect(spaceOfGroup({ projectId: "p1", systemKey: null, name: "Atlas", canFile: false })).toBeNull();
+    expect(spaceOfGroup({ projectId: null, systemKey: "core", name: "Core", canFile: false })).toBeNull();
   });
 
   it("names General otherwise, never Lab", () => {
@@ -489,5 +525,68 @@ describe("filing a new notebook in a folder", () => {
 
   it("omits the folder from the payload until one is picked", () => {
     expect(notebookChoiceOf(fresh())).not.toHaveProperty("folderPageId");
+  });
+});
+
+describe("simple filing", () => {
+  const nbRef = { id: "nb7", title: "Weekly", path: "General ▸ Meetings" };
+  const series: DefaultNotebookResult = { kind: "series", notebook: nbRef, newPath: "General ▸ Meetings" };
+  const none: DefaultNotebookResult = { kind: "new", notebook: null, newPath: "General ▸ Meetings" };
+
+  it("starts on the series notebook when the meeting has one", () => {
+    expect(withSimpleDefault(on(), series, lab, "Sync")).toMatchObject({
+      place: { kind: "existing", notebook: { id: "nb7" } },
+      auto: true,
+      audience: "invitees",
+      newPath: "General ▸ Meetings",
+    });
+  });
+
+  it("starts on a new notebook named for the meeting in the invite space", () => {
+    const s = withSimpleDefault(on(), none, atlas, "Sync");
+    expect(s.place).toMatchObject({ kind: "new", title: "Sync", space: atlas });
+    expect(s).toMatchObject({ auto: true, audience: "invitees", newPath: "General ▸ Meetings" });
+  });
+
+  it("follows the invite to another space and keeps a title the organizer typed", () => {
+    const first = withTitle(withSimpleDefault(on(), none, lab, "Sync"), "My name");
+    const next = withSimpleDefault({ ...first, auto: true }, none, atlas, "Sync");
+    expect(next.place).toMatchObject({ title: "My name", space: atlas });
+  });
+
+  it("keeps a template only within the same space", () => {
+    const first = withTemplate(withSimpleDefault(on(), none, atlas, "Sync"), "tpl");
+    expect(withSimpleDefault({ ...first, auto: true }, none, atlas, "Sync").place).toMatchObject({ templatePageId: "tpl" });
+    expect(withSimpleDefault({ ...first, auto: true }, none, lab, "Sync").place).toMatchObject({ templatePageId: null });
+  });
+
+  it("leaves a notebook the organizer picked, and a dismissed one, alone", () => {
+    const picked = withPickedNotebook(on(), projectNb);
+    expect(withSimpleDefault(picked, series, lab, "Sync")).toBe(picked);
+    const dismissed = clearPlace(on());
+    expect(withSimpleDefault(dismissed, series, lab, "Sync")).toBe(dismissed);
+  });
+
+  it("ignores the series notebook once the organizer asked for a new one", () => {
+    const chosen = withNewForMeeting(existing(labNb, { auto: true }), lab, "Sync");
+    expect(chosen).toMatchObject({ auto: true, fresh: true, audience: "invitees" });
+    expect(withSimpleDefault(chosen, series, lab, "Sync").place).toMatchObject({ kind: "new" });
+  });
+
+  it("remembers who can open a new General notebook", () => {
+    expect(withAudience(on(), "lab").audience).toBe("lab");
+    expect(withNewForMeeting(withAudience(on(), "lab"), lab, "Sync").audience).toBe("lab");
+  });
+
+  it("sends the audience for a General notebook only", () => {
+    const general = withAudience(withNewForMeeting(on(), lab, "Sync"), "lab");
+    expect(notebookChoiceOf(general)).toMatchObject({ title: "Sync", audience: "lab" });
+    expect(notebookChoiceOf(withNewForMeeting(on(), atlas, "Sync"))).not.toHaveProperty("audience");
+    expect(notebookChoiceOf(withNewForMeeting(on(), CORE_SPACE, "Core"))).not.toHaveProperty("audience");
+    expect(notebookChoiceOf(existing(labNb, { audience: "lab" }))).toEqual({ existingId: "nb1" });
+  });
+
+  it("sends no audience until simple filing sets one", () => {
+    expect(notebookChoiceOf(fresh())).not.toHaveProperty("audience");
   });
 });

@@ -10,26 +10,30 @@ import { LEGACY_REDIRECTS, resolveLegacyRedirect } from "~/lib/legacy-redirects"
 
 const accounts = sectionByKey("accounts")!;
 const platform = sectionByKey("platform")!;
-const payroll = sectionByKey("payroll")!;
+const reconcile = sectionByKey("reconcile")!;
 
 describe("visibleTabs", () => {
   it("hides admin-only tabs from Core members", () => {
     expect(visibleTabs(accounts, false).map((t) => t.key)).toEqual(["security"]);
-    expect(visibleTabs(accounts, true).map((t) => t.key)).toEqual(["users", "security"]);
+    expect(visibleTabs(accounts, true).map((t) => t.key)).toEqual(["users", "security", "service-accounts"]);
   });
 
   it("hides every tab of an admin-only section from Core members", () => {
-    expect(visibleTabs(payroll, false)).toEqual([]);
-    expect(visibleTabs(payroll, true).map((t) => t.key)).toEqual(["hire-setup", "reconcile"]);
+    for (const key of ["hire-setup", "reconcile"]) {
+      expect(visibleTabs(sectionByKey(key)!, false)).toEqual([]);
+      expect(visibleTabs(sectionByKey(key)!, true).map((t) => t.key)).toEqual([key]);
+    }
   });
 
-  it("hides a flagged tab until its flag is on for the viewer", () => {
+  it("lists the Platform tabs for admins", () => {
     expect(visibleTabs(platform, true).map((t) => t.key)).toEqual(["jobs", "flags"]);
-    expect(visibleTabs(platform, true, { "infra-dashboard": true }).map((t) => t.key)).toEqual([
-      "jobs",
-      "infrastructure",
-      "flags",
-    ]);
+  });
+
+  it("gives Infrastructure its own section with its own count", () => {
+    const infrastructure = sectionByKey("infrastructure")!;
+    expect(infrastructure.path).toBe("/admin/infrastructure");
+    expect(infrastructure.alert).toBe("infrastructure");
+    expect(sectionLanding(infrastructure, false)).toBe("/admin/infrastructure");
   });
 });
 
@@ -39,17 +43,22 @@ describe("sectionLanding", () => {
     expect(sectionLanding(accounts, false)).toBe("/admin/accounts/security");
   });
 
-  it("has nowhere to land a Core member in Payroll", () => {
-    expect(sectionLanding(payroll, false)).toBeNull();
+  it("has nowhere to land a Core member in payroll", () => {
+    expect(sectionLanding(reconcile, false)).toBeNull();
   });
 });
 
 describe("adminTrail", () => {
-  const labels = (active: string, isAdmin = true) => adminTrail(active, isAdmin).map((c) => c.label);
+  const labels = (active: string) => adminTrail(active).map((c) => c.label);
 
   it("reads Admin › Section › Tab on a tab page", () => {
     expect(labels("outbox")).toEqual(["Admin", "Messaging", "Outbox"]);
-    expect(labels("reconcile")).toEqual(["Admin", "Payroll", "Reconcile"]);
+  });
+
+  it("puts the two payroll pages under Payroll, which opens the first", () => {
+    const payroll = [{ label: "Admin", to: "/admin" }, { label: "Payroll", to: "/admin/payroll/hire-setup" }];
+    expect(adminTrail("reconcile")).toEqual([...payroll, { label: "Reconcile", to: "/admin/payroll/reconcile" }]);
+    expect(adminTrail("hire-setup")).toEqual([...payroll, { label: "Hire setup", to: "/admin/payroll/hire-setup" }]);
   });
 
   it("stops at the section for a single-tab section", () => {
@@ -57,15 +66,12 @@ describe("adminTrail", () => {
     expect(labels("rooms")).toEqual(["Admin", "Rooms"]);
   });
 
-  it("keeps Payroll and admin-only tabs out of a Core member's switchers", () => {
-    const [, section, tab] = adminTrail("security", false);
-    expect(section!.siblings!.map((s) => s.label)).not.toContain("Payroll");
-    expect(tab!.siblings!.map((s) => s.label)).toEqual(["Security"]);
-  });
-
-  it("gives every section switcher entry a real URL", () => {
-    const [, section] = adminTrail("jobs", true);
-    for (const s of section!.siblings!) expect(s.to).toMatch(/^\/admin\/[a-z-]+$/);
+  it("links every crumb, with no menus", () => {
+    expect(adminTrail("jobs")).toEqual([
+      { label: "Admin", to: "/admin" },
+      { label: "Platform", to: "/admin/platform" },
+      { label: "Jobs", to: "/admin/platform/jobs" },
+    ]);
   });
 
   it("yields a lone root crumb for an unknown key, which the shell hides", () => {

@@ -75,11 +75,13 @@ function pinnedFirst(tabs: DesktopTab[]): DesktopTab[] {
   return pinned.length === 0 ? tabs : [...pinned, ...tabs.filter((t) => !t.pinned)];
 }
 
-function evictOverCap(tabs: DesktopTab[], keepId: string): DesktopTab[] {
+type HasEdits = (id: string) => boolean;
+
+function evictOverCap(tabs: DesktopTab[], keepId: string, hasEdits: HasEdits): DesktopTab[] {
   if (tabs.length <= MAX_TABS) return tabs;
   let victim: DesktopTab | null = null;
   for (const t of tabs) {
-    if (t.id === keepId || t.pinned) continue;
+    if (t.id === keepId || t.pinned || hasEdits(t.id)) continue;
     if (!victim || t.lastActivatedAt < victim.lastActivatedAt) victim = t;
   }
   return victim ? tabs.filter((t) => t !== victim) : tabs;
@@ -114,14 +116,15 @@ export function activateTab(state: DesktopTabsState, id: string, now: number): D
 export function openTab(
   state: DesktopTabsState,
   req: OpenTabRequest,
-  opts: { id: string; now: number; ephemeral?: boolean; background?: boolean },
+  opts: { id: string; now: number; ephemeral?: boolean; background?: boolean; hasEdits?: HasEdits },
 ): DesktopTabsState {
   const existing = state.tabs.find((t) => sameUrl(t.url, req.url));
   if (existing) return opts.background ? state : activateTab(state, existing.id, opts.now);
 
+  const hasEdits = opts.hasEdits ?? (() => false);
   const ephemeral = opts.ephemeral === true && !opts.background;
   const tab = newTab(req, opts.id, opts.now, ephemeral);
-  const preview = ephemeral ? state.tabs.find((t) => t.ephemeral) : undefined;
+  const preview = ephemeral ? state.tabs.find((t) => t.ephemeral && !hasEdits(t.id)) : undefined;
   let tabs: DesktopTab[];
   if (preview) {
     tabs = state.tabs.map((t) => (t.id === preview.id ? tab : t));
@@ -129,7 +132,7 @@ export function openTab(
     const at = state.tabs.findIndex((t) => t.id === state.activeId);
     tabs = at < 0 ? [...state.tabs, tab] : [...state.tabs.slice(0, at + 1), tab, ...state.tabs.slice(at + 1)];
   }
-  tabs = evictOverCap(pinnedFirst(tabs), tab.id);
+  tabs = evictOverCap(pinnedFirst(tabs), tab.id, hasEdits);
   return {
     ...state,
     tabs,
@@ -219,7 +222,7 @@ export function closeOtherTabs(state: DesktopTabsState, keepId: string): Desktop
 
 export function reopenClosedTab(
   state: DesktopTabsState,
-  opts: { id: string; now: number },
+  opts: { id: string; now: number; hasEdits?: HasEdits },
 ): DesktopTabsState {
   const last = state.closed[state.closed.length - 1];
   if (!last) return state;

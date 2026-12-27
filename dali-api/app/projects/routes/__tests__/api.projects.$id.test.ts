@@ -1,3 +1,4 @@
+import { emit } from "~/lib/events/emit.server";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireCore: vi.fn() }));
@@ -6,7 +7,10 @@ vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
 }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { requireCore } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
@@ -131,6 +135,32 @@ describe("DELETE /api/projects/:id", () => {
     expect(mockPrisma.page.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ["page-overview", "f-team", "f-receiver"] } },
     });
+  });
+
+  it("emits project.deleted in the delete transaction, carrying the name for the audit row", async () => {
+    livePages(folder("f-team"));
+    expect((await call()).status).toBe(200);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "project.deleted",
+      entityId: expect.any(String),
+      actor: { kind: "member", userId: expect.any(String) },
+      data: {},
+      auditMetadata: { name: expect.any(String), systemPagesDeleted: 2 },
+      request: expect.any(Request),
+    });
+  });
+
+  it("emits nothing when the project is blocked from deletion", async () => {
+    livePages(doc("d-1"));
+    expect((await call()).status).toBe(409);
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the delete throws", async () => {
+    livePages();
+    mockPrisma.project.delete.mockRejectedValueOnce(new Error("fk"));
+    await expect(call()).rejects.toThrow("fk");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("does not consult the retired essentiality tables", async () => {

@@ -9,11 +9,14 @@
 
 import { createReactBlockSpec } from "@blocknote/react";
 import { calloutConfig } from "./configs";
+import { parseCallout, parseCalloutContent } from "./html-parse";
 
 export const CALLOUT_EMOJI_CYCLE = ["💡", "🚨", "✅", "📌"] as const;
 
 // 0.52.x: createReactBlockSpec returns a factory — call it to get the spec.
 const createCalloutBlock = createReactBlockSpec(calloutConfig, {
+  parse: parseCallout,
+  parseContent: parseCalloutContent,
   render: (props) => {
     const emoji = props.block.props.emoji;
     return (

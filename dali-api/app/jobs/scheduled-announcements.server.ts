@@ -8,7 +8,9 @@
 import { logError } from "~/lib/log.server";
 import { prisma } from "~/lib/db.server";
 import { sendAnnouncement } from "~/lib/announcements.server";
+import { recordAnnouncementSent } from "~/lib/announcement-records.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { jobFailures } from "~/lib/job-failures.server";
 
 const BATCH = 20;
 
@@ -19,6 +21,7 @@ export async function runScheduledAnnouncements({ now }: JobContext): Promise<Jo
     take: BATCH,
   });
 
+  const failures = jobFailures("scheduled-announcements");
   let fired = 0;
   for (const row of due) {
     const claimed = await prisma.scheduledAnnouncement.updateMany({
@@ -28,7 +31,7 @@ export async function runScheduledAnnouncements({ now }: JobContext): Promise<Jo
     if (claimed.count === 0) continue; // raced with another machine or a cancel
 
     try {
-      const result = await sendAnnouncement({
+      const input = {
         createdByUserId: row.createdByUserId,
         title: row.title,
         body: row.body,
@@ -42,28 +45,26 @@ export async function runScheduledAnnouncements({ now }: JobContext): Promise<Jo
         allMembers: row.allMembers,
         groupIds: row.groupIds,
         userIds: row.userIds,
-        announcementId: row.id,
-      });
+      };
+      const result = await sendAnnouncement({ ...input, announcementId: row.id });
       if (result.ok) {
-        await prisma.scheduledAnnouncement.update({
-          where: { id: row.id },
-          data: { sentCount: result.count, lastError: null },
-        });
+        await recordAnnouncementSent(row.id, result.count, input, null);
         fired += 1;
       } else {
         await prisma.scheduledAnnouncement.update({
           where: { id: row.id },
           data: { lastError: result.error },
         });
+        failures.record(`announcement ${row.id}`, result.error);
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       await prisma.scheduledAnnouncement
         .update({ where: { id: row.id }, data: { lastError: message.slice(0, 1000) } })
         .catch((e) => logError("jobs.scheduled-announcement.record-error", e, { id: row.id }));
-      console.error(`[jobs] scheduled announcement ${row.id} failed:`, err);
+      failures.record(`announcement ${row.id}`, err);
     }
   }
 
-  return { items: fired };
+  return { items: fired, ...failures.result() };
 }

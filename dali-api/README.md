@@ -25,13 +25,13 @@ Migrations run as the Fly release command (`npx prisma migrate deploy`). Detail 
 | Group | Variables |
 |---|---|
 | Core | `DATABASE_URL`, `DIRECT_URL` (optional), `BETTER_AUTH_SECRET`, `FRONTEND_URL`, `API_BASE_URL` |
-| Auth | `GOOGLE_CLIENT_*`, `GOOGLE_REDIRECT_URI`, `CAS_BASE_URL`, `DARTMOUTH_API_KEY` |
-| Google Workspace | `GMAIL_USER`, `GOOGLE_WORKSPACE_*`, `CALENDAR_TOKEN_KEY`, `DALI_GENERAL_CALENDAR_*` |
+| Dartmouth | `DARTMOUTH_API_KEY` (People API, membership status sync) |
+| Google Workspace | `GOOGLE_CLIENT_*` (Gmail and calendar OAuth), `GMAIL_USER`, `GOOGLE_WORKSPACE_*`, `CALENDAR_TOKEN_KEY`, `DALI_GENERAL_CALENDAR_*` |
 | Integrations | `SLACK_*`, `GITHUB_*`, `ZOOM_*`, `AWS_*` |
 | AI | `ANTHROPIC_API_KEY` or `DARTMOUTH_CHAT_API_KEY` |
 | Jobs | `JOBS_TICK_SECRET`, `NOTIFY_SLACK_DM_OVERRIDE` |
 | Wallet | `WALLET_PASS_SECRET`, `APPLE_PASS_*`, `GOOGLE_WALLET_*` (see `app/wallet/SETUP.md`) |
-| Transcription | `DIARIZE_URL`, `DIARIZE_SECRET` (see `../asr/README.md`) |
+| Transcription | `DIARIZE_URL`, `DIARIZE_SECRET` (see `../inference/README.md`) |
 | Collab | `REDIS_URL` (optional, multi-machine fan-out), `COLLAB_PORT` |
 
 ## Rate limits
@@ -40,15 +40,15 @@ Migrations run as the Fly release command (`npx prisma migrate deploy`). Detail 
 
 | Endpoint | Key | Limit |
 |---|---|---|
-| `/login` (CAS/OAuth start, code send) | IP | 5 / min |
+| Sign-in codes and magic links (`/api/auth/*`) | email, then IP | 3 / 10 min, 5 / hour and 10 / day per email; 10 / 10 min and 30 / day per IP (50 / 10 min and no daily cap on trusted networks). Counted in Postgres, not in memory (`app/lib/betterauth-otp-throttle.server.ts`) |
 | `/oauth/authorize` | IP | 10 / min |
 | `/oauth/register` | IP | 5 / hour |
 | `/auth/pair/poll` | IP, then device code | 60 / min, 1 / 3s |
-| `/partner/login` and magic links | IP, then email | 5 / min; 5 / 10 min and 3 / 15 min |
+| Partner magic links | IP, then email | 5 / 10 min, then 3 / 15 min |
 | `/api/room-display/activate` | IP | 10 / 10 min |
 | `/mcp` | OAuth grant | 120 / min |
 | `/api/check-url` | user | 20 / min |
-| `/api/upload/presign` | user | 20 / min |
+| `/api/upload/presign` | user | 30 / min |
 | `/api/email/send` | user | 100 / min |
 | `/api/ai/doc`, `/api/ai/email` | user | 10 / min burst, plus a daily token quota on `AiUsage` |
 | `/api/analytics/error` | session | 20 / min |

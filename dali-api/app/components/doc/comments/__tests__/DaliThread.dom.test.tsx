@@ -6,6 +6,7 @@ import type { CommentData, ThreadData } from "@blocknote/core/comments";
 import { DaliThreadStoreAuth } from "../DaliThreadStore";
 
 const confirm = vi.hoisted(() => vi.fn());
+const toast = vi.hoisted(() => ({ error: vi.fn() }));
 const store = vi.hoisted(() => ({
   viewerId: "me",
   auth: null as unknown as DaliThreadStoreAuth,
@@ -19,6 +20,7 @@ const store = vi.hoisted(() => ({
 
 const editor = vi.hoisted(() => ({ document: [], focus: vi.fn(), replaceBlocks: vi.fn(), removeBlocks: vi.fn() }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
+vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 vi.mock("@blocknote/react", () => {
   const Box = ({ children, className }: { children?: ReactNode; className?: string }) => (
     <div className={className}>{children}</div>
@@ -69,12 +71,12 @@ const thread = (comments: CommentData[]): ThreadData => ({
 let container: HTMLDivElement;
 let root: Root;
 
-function render(t: ThreadData, role: "comment" | "editor" = "comment") {
+function render(t: ThreadData, role: "comment" | "editor" = "comment", selected = false) {
   store.auth = new DaliThreadStoreAuth("me", role);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  act(() => root.render(<DaliThread thread={t} />));
+  act(() => root.render(<DaliThread thread={t} selected={selected} />));
 }
 
 const commentEl = (id: string) => container.querySelector(`[data-comment-id="${id}"]`)!;
@@ -82,7 +84,7 @@ const button = (el: Element, name: string) =>
   [...el.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === name);
 
 async function openMenuAndPick(id: string, item: string) {
-  await act(async () => button(commentEl(id), "More actions")!.click());
+  await act(async () => button(commentEl(id), "Actions for this comment")!.click());
   const row = [...document.querySelectorAll('[role="menuitem"]')].find((r) => r.textContent === item) as HTMLElement;
   await act(async () => row.click());
 }
@@ -99,13 +101,13 @@ afterEach(() => {
 describe("DaliThread", () => {
   it("offers edit and delete on the viewer's own comment only", () => {
     render(thread([comment("root", "other"), comment("mine", "me")]));
-    expect(button(commentEl("mine"), "More actions")).toBeDefined();
-    expect(button(commentEl("root"), "More actions")).toBeUndefined();
+    expect(button(commentEl("mine"), "Actions for this comment")).toBeDefined();
+    expect(button(commentEl("root"), "Actions for this comment")).toBeUndefined();
   });
 
   it("lets a moderator delete someone else's comment but not edit it", async () => {
     render(thread([comment("root", "other")]), "editor");
-    await act(async () => button(commentEl("root"), "More actions")!.click());
+    await act(async () => button(commentEl("root"), "Actions for this comment")!.click());
     const items = [...document.querySelectorAll('[role="menuitem"]')].map((r) => r.textContent);
     expect(items).toEqual(["Delete"]);
   });
@@ -140,6 +142,44 @@ describe("DaliThread", () => {
     await openMenuAndPick("mine", "Edit");
     expect(commentEl("mine").querySelector("[data-editable]")!.getAttribute("data-editable")).toBe("true");
     expect(editor.focus).toHaveBeenCalled();
+  });
+
+  const save = async () => {
+    const el = [...container.querySelectorAll("button")].find((b) => b.textContent === "Save")!;
+    await act(async () => el.click());
+  };
+
+  it("closes the edit box once the edit saves", async () => {
+    render(thread([comment("mine", "me")]));
+    await openMenuAndPick("mine", "Edit");
+    await save();
+    expect(store.updateComment).toHaveBeenCalled();
+    expect(commentEl("mine").querySelector("[data-editable]")!.getAttribute("data-editable")).toBe("false");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("keeps the edit open and says so when the edit fails", async () => {
+    store.updateComment.mockRejectedValueOnce(new Error("400"));
+    render(thread([comment("mine", "me")]));
+    await openMenuAndPick("mine", "Edit");
+    await save();
+    expect(commentEl("mine").querySelector("[data-editable]")!.getAttribute("data-editable")).toBe("true");
+    expect(toast.error).toHaveBeenCalledWith("Couldn't save your comment. Try again.");
+  });
+
+  it("clears the reply box once the reply saves", async () => {
+    render(thread([comment("root", "other")]), "comment", true);
+    await save();
+    expect(store.addComment).toHaveBeenCalled();
+    expect(editor.removeBlocks).toHaveBeenCalled();
+  });
+
+  it("keeps the reply draft and says so when the reply fails", async () => {
+    store.addComment.mockRejectedValueOnce(new Error("400"));
+    render(thread([comment("root", "other")]), "comment", true);
+    await save();
+    expect(editor.removeBlocks).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("Couldn't save your comment. Try again.");
   });
 
   it("shows reactions as chips and toggles the viewer's own off", async () => {

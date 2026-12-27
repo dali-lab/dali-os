@@ -1,5 +1,7 @@
+import { Skeleton } from "~/components/ui/Skeleton";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 import { initialsFromName } from "~/lib/display";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 
@@ -17,8 +19,8 @@ type CardMember = { id: string; name: string; handle: string | null; photoUrl: s
 const cache = new Map<string, CardMember | null>();
 const inflight = new Map<string, Promise<CardMember | null>>();
 
-async function loadMember(id: string): Promise<CardMember | null> {
-  if (cache.has(id)) return cache.get(id)!;
+function loadMember(id: string): Promise<CardMember | null> {
+  if (cache.has(id)) return Promise.resolve(cache.get(id)!);
   const existing = inflight.get(id);
   if (existing) return existing;
 
@@ -27,9 +29,11 @@ async function loadMember(id: string): Promise<CardMember | null> {
       const res = await fetch(`/api/mentions/card?id=${encodeURIComponent(id)}`, {
         credentials: "include",
       });
+      if (res.status === 404) cache.set(id, null);
       if (!res.ok) return null;
-      const data = (await res.json()) as { member?: CardMember };
-      return data.member ?? null;
+      const { member = null } = (await res.json()) as { member?: CardMember };
+      cache.set(id, member);
+      return member;
     } catch {
       return null;
     } finally {
@@ -37,9 +41,7 @@ async function loadMember(id: string): Promise<CardMember | null> {
     }
   })();
   inflight.set(id, p);
-  const member = await p;
-  cache.set(id, member);
-  return member;
+  return p;
 }
 
 /** Small delay so passing the cursor over a chip on the way elsewhere doesn't
@@ -48,16 +50,19 @@ const OPEN_DELAY_MS = 250;
 
 export function MentionHoverCard({
   userId,
+  label,
   children,
   className,
   ...rest
 }: {
   userId: string;
+  label: string;
   children: React.ReactNode;
   className?: string;
 } & React.HTMLAttributes<HTMLSpanElement>) {
   const [open, setOpen] = useState(false);
   const [member, setMember] = useState<CardMember | null>(null);
+  const [failed, setFailed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -70,7 +75,12 @@ export function MentionHoverCard({
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       setOpen(true);
-      if (!member && userId) void loadMember(userId).then(setMember);
+      if (member) return;
+      if (!userId) return setFailed(true);
+      void loadMember(userId).then((found) => {
+        setMember(found);
+        setFailed(found === null);
+      });
     }, OPEN_DELAY_MS);
   }
 
@@ -78,6 +88,8 @@ export function MentionHoverCard({
     if (timer.current) clearTimeout(timer.current);
     setOpen(false);
   }
+
+  const name = member?.name ?? (failed ? label : null);
 
   return (
     <span
@@ -96,7 +108,7 @@ export function MentionHoverCard({
           // content — without it the editor treats this markup as text and the
           // caret can land inside the popup.
           contentEditable={false}
-          className={cn("absolute left-0 top-full z-40 mt-1 flex w-max max-w-[260px] items-center gap-2.5 p-2.5", OS_SURFACE_CLASS)}
+          className={cn("absolute left-0 top-full mt-1 flex w-max max-w-[260px] items-center gap-2.5 p-2.5", Z.chromeTop, OS_SURFACE_CLASS)}
         >
           {member?.photoUrl ? (
             <img
@@ -105,16 +117,16 @@ export function MentionHoverCard({
               className="h-9 w-9 flex-shrink-0 rounded-full object-cover"
             />
           ) : (
-            <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-os-accent/15 text-xs font-semibold text-os-accent">
-              {member?.name?.trim() ? initialsFromName(member.name) : "·"}
+            <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-os-accent-ink/15 text-xs font-semibold text-os-accent-ink">
+              {name?.trim() ? initialsFromName(name) : "·"}
             </span>
           )}
           <span className="flex min-w-0 flex-col leading-tight">
             <span className="truncate text-sm font-medium text-foreground">
-              {member?.name ?? "Loading…"}
+              {name ?? <Skeleton className="h-3 w-24" />}
             </span>
             {member?.handle && (
-              <span className="truncate text-xs text-os-accent">@{member.handle}</span>
+              <span className="truncate text-xs text-os-accent-ink">@{member.handle}</span>
             )}
           </span>
         </span>

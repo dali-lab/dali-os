@@ -15,6 +15,10 @@ export function isMultiSession(type: OfferingType): boolean {
   return type !== "Workshop";
 }
 
+export function issuesCertificates(type: OfferingType): boolean {
+  return type !== "Workshop";
+}
+
 // What each type is, without its own name in front: callers that show the
 // name (the type badge, the picker's list) would otherwise repeat it.
 export const OFFERING_TYPE_DESCRIPTIONS: Record<OfferingType, string> = {
@@ -24,7 +28,7 @@ export const OFFERING_TYPE_DESCRIPTIONS: Record<OfferingType, string> = {
 };
 
 export const OFFERING_TYPE_TINT: Record<OfferingType, string> = {
-  Workshop: "bg-accent-coral/10 text-accent-coral",
+  Workshop: "bg-accent-coral/10 text-os-accent-ink",
   Miniseries: "bg-accent-teal/10 text-accent-teal",
   Fellowship: "bg-accent-yellow/25 text-foreground",
 };

@@ -63,6 +63,11 @@ async function loadData(ids: string[]): Promise<Map<string, FoldMeetingData>> {
       userId: a.userId,
       key: a.occurrenceStart,
       present: a.present,
+      status: a.status,
+      checkedInAt: a.checkedInAt,
+      arrivedAt: a.arrivedAt,
+      late: a.late,
+      source: a.source,
       markedAt: a.markedAt,
       markedByUserId: a.markedByUserId,
       absenceNote: a.absenceNote,
@@ -134,7 +139,7 @@ async function apply(p: PairPlan): Promise<void> {
         ...(p.participantUserIds ? { participantUserIds: p.participantUserIds } : {}),
       },
     });
-    await tx.scheduledMeeting.update({ where: { id: p.splitId }, data: { status: "Cancelled" } });
+    await tx.scheduledMeeting.update({ where: { id: p.splitId }, data: { status: "Cancelled", cancelReason: "Folded" } });
   });
 }
 

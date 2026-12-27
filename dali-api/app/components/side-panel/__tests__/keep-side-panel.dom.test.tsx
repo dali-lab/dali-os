@@ -4,7 +4,7 @@ import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { useKeepSidePanel, useSidePanel } from "~/components/side-panel/use-side-panel";
-import { ASK_PANEL, setKeptSidePanel } from "~/lib/side-panel";
+import { ASK_PANEL, getKeptSidePanel, setKeptSidePanel } from "~/lib/side-panel";
 
 vi.mock("~/components/FeatureFlags", () => ({ useFeatureFlag: () => true }));
 
@@ -225,5 +225,53 @@ describe("keeping the side panel across navigation", () => {
     });
     expect(at()).toBe("/one");
     expect(shown()).toBeNull();
+  });
+});
+
+describe("record panels beside the global ones", () => {
+  it("is never carried onto another page, and never written to the kept store", () => {
+    mount("/board?side=task:t1");
+    expect(shown()).toBeNull();
+    act(() => {
+      void api.navigate("/other");
+    });
+    expect(decodeURIComponent(at()!)).toBe("/other");
+    expect(window.location.search).toBe("");
+    expect(getKeptSidePanel()).toBeNull();
+  });
+
+  it("is replaced by Ask, and closing Ask brings the record back", () => {
+    mount("/board?view=list&side=task:t1");
+    act(() => api.openAsk());
+    expect(decodeURIComponent(at()!)).toBe("/board?view=list&side=ask:dali");
+    expect(shown()).toBe("dali");
+    act(() => api.close());
+    expect(decodeURIComponent(at()!)).toBe("/board?view=list&side=task:t1");
+    expect(shown()).toBeNull();
+  });
+
+  it("brings the record back only on the path it was replaced on", () => {
+    mount("/board?side=task:t1");
+    act(() => api.openAsk());
+    act(() => {
+      void api.navigate("/elsewhere?side=ask:dali", { replace: true });
+    });
+    act(() => api.close());
+    expect(decodeURIComponent(at()!)).toBe("/elsewhere");
+  });
+
+  it("closes Ask plainly when it did not replace a record", () => {
+    mount("/board");
+    act(() => api.openAsk());
+    act(() => api.close());
+    expect(decodeURIComponent(at()!)).toBe("/board");
+  });
+
+  it("is replaced by a document, which the next close removes entirely", () => {
+    mount("/board?side=task:t1");
+    act(() => api.open("d1"));
+    expect(decodeURIComponent(at()!)).toBe("/board?side=doc:d1");
+    act(() => api.close());
+    expect(decodeURIComponent(at()!)).toBe("/board");
   });
 });

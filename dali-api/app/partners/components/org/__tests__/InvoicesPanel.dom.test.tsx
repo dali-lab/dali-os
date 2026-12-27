@@ -35,11 +35,11 @@ const invoice = {
 let container: HTMLDivElement;
 let root: Root;
 
-async function mount(canEdit: boolean, action: (args: { request: Request }) => unknown) {
+async function mount(canEdit: boolean, action: (args: { request: Request }) => unknown, over: Record<string, unknown> = {}) {
   const Stub = createRoutesStub([
     {
       path: "/",
-      Component: () => <InvoicesPanel orgId="org1" invoices={[invoice]} canEdit={canEdit} />,
+      Component: () => <InvoicesPanel orgId="org1" invoices={[{ ...invoice, ...over }]} canEdit={canEdit} />,
       loader: () => null,
       action: action as never,
     },
@@ -94,6 +94,50 @@ describe("InvoicesPanel status change", () => {
   it("renders the status as text when the viewer cannot edit", async () => {
     await mount(false, async () => ({ ok: true }));
     expect(container.querySelector("select")).toBeNull();
-    expect(container.textContent).toContain("Issued");
+    expect(container.textContent).toContain("Unpaid");
+  });
+});
+
+describe("InvoicesPanel add invoice", () => {
+  it("adds an invoice in a dialog with every field, and shows what the server refuses there", async () => {
+    const seen: Record<string, unknown>[] = [];
+    await mount(true, async ({ request }) => {
+      seen.push(Object.fromEntries(await request.formData()));
+      return { error: "Enter a valid invoice amount." };
+    });
+    await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Add invoice")!.click());
+    const dialog = document.querySelector<HTMLElement>("[role=dialog]")!;
+    const amount = dialog.querySelector<HTMLInputElement>("input[name=amount]")!;
+    expect(amount.required).toBe(true);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(amount, "12.50");
+      amount.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => [...dialog.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save invoice")!.click());
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(seen).toEqual([{ intent: "invoice-save", amount: "12.50", reference: "", issuedAt: "", dueAt: "", note: "" }]);
+    expect(dialog.textContent).toContain("Enter a valid invoice amount.");
+  });
+
+  it("offers nothing to a reader", async () => {
+    await mount(false, async () => ({ ok: true }));
+    expect(container.textContent).not.toContain("Add invoice");
+  });
+});
+
+describe("invoice dates", () => {
+  const shown = async (over: Record<string, unknown>) => {
+    await mount(false, () => null, over);
+    return container.querySelector("li")!.textContent!;
+  };
+
+  it("shows the due and issued days that were picked", async () => {
+    expect(await shown({ dueAt: "2026-10-01T00:00:00.000Z" })).toContain("Due Oct 1");
+    act(() => root.unmount());
+    expect(await shown({ issuedAt: "2026-10-01T00:00:00.000Z" })).toContain("Issued Oct 1");
+  });
+
+  it("shows the Eastern day an invoice was marked issued", async () => {
+    expect(await shown({ issuedAt: "2026-10-02T01:30:00.000Z" })).toContain("Issued Oct 1");
   });
 });

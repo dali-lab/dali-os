@@ -2,6 +2,7 @@
 title: How staffing works
 summary: How members get placed on projects each term, including the intent to work form, project bids, level up requests, and when you hear about your placement.
 keywords: [staffing, placement, term, intent to work, bids, project bids, level up, assignment, P1, P2, P3, level, off term, leave]
+questions: ["How do I tell DALI which projects I want?","When do I hear about my placement?","What can I do if I disagree with a placement?"]
 ---
 
 Every term, DALI places members onto projects. You tell staffing leads what you plan to do through a few forms, and Core members place people on the staffing board. This article covers what you fill out and what happens next. If you are on Core and run the process, see [Running staffing](/help/articles/running-staffing).

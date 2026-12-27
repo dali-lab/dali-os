@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalFooter, ModalClose } from "~/components/Modal";
 import { useFetcher } from "react-router";
-import { Shapes, X } from "lucide-react";
+import { Shapes } from "lucide-react";
 import { Z } from "~/components/ui/z";
+import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Post-hoc counterpart to the create modal's whiteboard toggle: adds a whiteboard
 // to a meeting that doesn't have one, posting the `add-meeting-whiteboard`
@@ -28,7 +30,7 @@ export function AddMeetingWhiteboardButton({
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>
-        <Shapes className="h-3.5 w-3.5 text-os-grey" /> Add whiteboard
+        <Shapes className="size-icon-sm text-muted-foreground" /> Add whiteboard
       </button>
       {open && (
         <AddMeetingWhiteboardModal
@@ -96,18 +98,11 @@ function AddMeetingWhiteboardModal({
       onClose={onClose}
       labelledBy={titleId}
       layer={Z.popover}
-      containerClassName="relative z-10 flex w-full max-w-md flex-col overflow-hidden rounded-xl cal-surface max-h-[90vh]"
+      containerClassName="relative flex w-full max-w-[480px] flex-col overflow-hidden os-surface max-h-[90vh]"
     >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <h2 id={titleId} className="font-heading text-base font-semibold text-foreground">Add whiteboard</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <h2 id={titleId} className="text-base font-semibold text-foreground">Add whiteboard</h2>
+          <ModalClose onClose={onClose} />
         </div>
 
         <div className="flex flex-col gap-4 overflow-y-auto p-5">
@@ -119,23 +114,15 @@ function AddMeetingWhiteboardModal({
           {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-border px-5 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-          >
-            Cancel
-          </button>
-          <button
+        <ModalFooter onCancel={onClose} className="px-5 pb-5">
+          <Button variant="primary"
             type="button"
             onClick={submit}
-            disabled={submitting}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-os-accent px-4 py-2 text-sm font-semibold text-os-bg hover:bg-os-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+            pending={submitting}
           >
-            {submitting ? "Creating…" : "Create whiteboard"}
-          </button>
-        </div>
+            Create whiteboard
+          </Button>
+        </ModalFooter>
     </Modal>
   );
 }

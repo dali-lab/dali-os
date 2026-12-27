@@ -1,10 +1,5 @@
 import { fullName } from "~/lib/display";
-import type {
-  EpicStatus,
-  TimelineEpic,
-  TimelineStory,
-  TimelineTask,
-} from "../components/EpicsTimeline";
+import type { TimelineEpic, TimelineStory, TimelineTask } from "./timeline-types";
 
 // The rows the builder reads, written structurally so a Prisma select that
 // carries at least these fields satisfies them.
@@ -13,16 +8,18 @@ export type TimelineEpicRow = {
   id: string;
   title: string;
   description: string | null;
-  status: string;
   startsAt: Date | null;
   endsAt: Date | null;
+  archivedAt?: Date | null;
+  dependsOn?: string[];
   stories: {
     id: string;
     title: string;
     notes: string | null;
-    status: string;
     startsAt: Date | null;
     endsAt: Date | null;
+    archivedAt?: Date | null;
+    dependsOn?: string[];
   }[];
 };
 
@@ -48,6 +45,10 @@ export type TimelineTaskRow = {
   commentCount?: number;
   fileCount?: number;
 };
+
+function deps(row: { dependsOn?: string[] }): { dependsOn?: string[] } {
+  return row.dependsOn ? { dependsOn: row.dependsOn } : {};
+}
 
 /**
  * Resolve every epic, story and task onto the day grid the timeline draws.
@@ -90,12 +91,13 @@ export function buildTimelineEpics({
     }
   }
 
-  return epics.map((e) => {
+  return epics.filter((e) => !e.archivedAt).map((e) => {
     let startMs = e.startsAt?.getTime() ?? null;
     let endMs = e.endsAt?.getTime() ?? null;
 
     const stories: TimelineStory[] = [];
     for (const st of e.stories) {
+      if (st.archivedAt) continue;
       const storyTasks = tasksByStoryId.get(st.id) ?? [];
 
       // A task is "self-dated" only when it carries enough to place itself.
@@ -119,8 +121,19 @@ export function buildTimelineEpics({
       }
       storyStartMs ??= startMs;
       storyEndMs ??= endMs;
-      // Nothing anywhere up the chain has a date — the story can't be placed.
-      if (storyStartMs == null || storyEndMs == null) continue;
+      if (storyStartMs == null || storyEndMs == null) {
+        stories.push({
+          id: st.id,
+          title: st.title,
+          description: st.notes,
+          incomplete: !st.notes,
+          ...deps(st),
+          startsAt: null,
+          endsAt: null,
+          tasks: [],
+        });
+        continue;
+      }
       if (storyEndMs < storyStartMs) storyEndMs = storyStartMs;
 
       const sStart = storyStartMs;
@@ -129,9 +142,8 @@ export function buildTimelineEpics({
         id: st.id,
         title: st.title,
         description: st.notes,
-        // Mirrors isStoryIncomplete in EpicSprintManager: title only.
         incomplete: !st.notes && !st.startsAt && !st.endsAt,
-        status: st.status as TimelineStory["status"],
+        ...deps(st),
         startsAt: new Date(sStart).toISOString(),
         endsAt: new Date(sEnd).toISOString(),
         tasks: includeTasks
@@ -158,6 +170,7 @@ export function buildTimelineEpics({
 
     // Widen the epic bar to contain every story bar drawn inside it.
     for (const st of stories) {
+      if (st.startsAt == null || st.endsAt == null) continue;
       const ss = Date.parse(st.startsAt);
       const se = Date.parse(st.endsAt);
       startMs = startMs == null ? ss : Math.min(startMs, ss);
@@ -199,7 +212,7 @@ export function buildTimelineEpics({
       id: e.id,
       title: e.title,
       description: e.description,
-      status: e.status as EpicStatus,
+      ...deps(e),
       startsAt: startMs != null ? new Date(startMs).toISOString() : null,
       endsAt: endMs != null ? new Date(endMs).toISOString() : null,
       stories,

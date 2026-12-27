@@ -1,14 +1,15 @@
 import type { Route } from "./+types/api.domain-applications.$id.resend-invite";
+import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
-import { renderForSlot, notificationSlot } from "~/hiring/lib/email-variables";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
+import { notificationSlot } from "~/hiring/lib/email-variables";
 import { logAuditEvent } from "~/lib/audit";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { applicantCancelledInterview } from "~/hiring/lib/domain-application-status";
-import { isWithdrawn } from "~/hiring/lib/application-pipeline-filter";
+import { isReopenedDraft, isWithdrawn } from "~/hiring/lib/application-pipeline-filter";
 import { FIRST_INTERVIEW_ROUND_ID } from "~/hiring/lib/cycle-timeline";
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -17,13 +18,6 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   if (request.method !== "POST") {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
-  }
-
-  if (!(await isCore(auth.user.sub))) {
-    return Response.json(
-      { error: "Only hiring leads can resend invites" },
-      { status: 403 },
-    );
   }
 
   const domainApp = await prisma.domainApplication.findUnique({
@@ -39,7 +33,7 @@ export async function action({ request, params }: Route.ActionArgs) {
               netId: true,
             },
           },
-          statusUpdates: { select: { newStatus: true } },
+          statusUpdates: { select: { newStatus: true, createdAt: true } },
         },
       },
       decisions: {
@@ -60,6 +54,8 @@ export async function action({ request, params }: Route.ActionArgs) {
       { status: 404 },
     );
   }
+  const denied = await requireCycleAccess(request, auth.user.sub, domainApp.application.applicationCycleId);
+  if (denied) return denied;
 
   // Only meaningful when the applicant is currently sitting at "invited but
   // not booked". Latest released decision must be InvitedToInterview, and
@@ -83,6 +79,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   ) {
     return Response.json(
       { error: "This applicant withdrew and can't book until a lead lets them rebook." },
+      { status: 409 },
+    );
+  }
+
+  if (isReopenedDraft(domainApp.application.statusUpdates)) {
+    return Response.json(
+      { error: "This applicant reopened their application and hasn't sent it again yet." },
       { status: 409 },
     );
   }
@@ -123,9 +126,9 @@ export async function action({ request, params }: Route.ActionArgs) {
     );
   }
 
-  const domainName = targetDomain.displayName ?? targetDomain.name ?? "";
+  const domainName = targetDomain.name ?? targetDomain.displayName ?? "";
 
-  const { subject, html } = renderForSlot(
+  const { subject, html, text } = renderSlotMail(
     notificationSlot("InterviewInviteReminder"),
     binding,
     {
@@ -145,13 +148,14 @@ export async function action({ request, params }: Route.ActionArgs) {
       recipientUserId: domainApp.application.userId,
       subject,
       bodyHtml: html,
+      bodyText: text,
       eventType: "hiring.interview.invite",
     });
     enqueueId = id;
   } catch (err) {
     console.error("Failed to send invite reminder:", err);
     return Response.json(
-      { error: "Failed to send email — try again." },
+      { error: "Couldn't send the email. Try again." },
       { status: 502 },
     );
   }

@@ -1,0 +1,51 @@
+/* The game's cream button at native art size, without loading all of alumni-game.css. */
+.pixel-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  font-family: var(--font-arcade);
+  font-size: 8px;
+  white-space: nowrap;
+  color: #0c2d48;
+  border-style: solid;
+  border-width: 4px 4px 12px;
+  border-image: url("../../assets/alumni-lab/ui/frame-btn-cream.png") 4 4 12 fill / 4px 4px 12px;
+  image-rendering: pixelated;
+  position: relative;
+  transition: transform 80ms steps(2), filter 80ms steps(2);
+}
+
+/* Keeps the pointer over the button while it lifts, so hover does not flicker. */
+.pixel-link::after {
+  content: "";
+  position: absolute;
+  inset: -4px -4px -15px;
+}
+
+.pixel-link:hover {
+  border-image-source: url("../../assets/alumni-lab/ui/frame-btn-cream-hover.png");
+  filter: brightness(1.06) drop-shadow(0 3px 0 rgba(12, 45, 72, 0.25));
+  transform: translateY(-3px);
+}
+
+.pixel-link:active {
+  border-image-source: url("../../assets/alumni-lab/ui/frame-btn-cream-down.png");
+  filter: none;
+  transform: translateY(3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pixel-link,
+  .pixel-link:is(:hover, :active) {
+    transform: none;
+    transition: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .pixel-link {
+    min-height: 40px;
+    font-size: 9px;
+  }
+}

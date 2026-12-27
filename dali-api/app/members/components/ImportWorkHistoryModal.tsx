@@ -1,3 +1,5 @@
+import { ProgressBar } from "~/components/ui/ProgressBar";
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { useFetcher, useRevalidator } from "react-router";
 import { FileText } from "lucide-react";
@@ -30,11 +32,63 @@ type UploadResponse = {
 type Row = { job: ImportedJob; checked: boolean; editing: boolean };
 
 const EXTRACT_ERROR_COPY: Record<ExtractError, string> = {
-  quota: "You've used today's AI limit. Your resume is saved; add jobs by hand or try again tomorrow.",
-  rate: "Too many imports in a row. Your resume is saved; try again in a few minutes.",
-  ai_unavailable: "Saved as your resume. We couldn't read the jobs from it.",
-  failed: "Saved as your resume. We couldn't read the jobs from it.",
+  quota: "You've used today's AI limit. Your resume is saved. Add jobs by hand or try again tomorrow.",
+  rate: "Too many imports in a row. Your resume is saved. Try again in a few minutes.",
+  ai_unavailable: "No jobs could be read from it. It is saved as your resume.",
+  failed: "No jobs could be read from it. It is saved as your resume.",
 };
+
+export const READING_BAR_CAP = 90;
+export const READING_BAR_MS = 12_000;
+export const READING_LONG_WAIT_MS = 20_000;
+export const UPLOADING_MS = 1_500;
+export const JOB_FADE_STEP_MS = 80;
+
+export function readingBarPercent(elapsedMs: number, done: boolean): number {
+  if (done) return 100;
+  return Math.min(READING_BAR_CAP, Math.round((elapsedMs / READING_BAR_MS) * READING_BAR_CAP));
+}
+
+export function fileSizeLabel(bytes: number): string {
+  return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function ReadingState({ file }: { file: { name: string; size: number } }) {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = setInterval(() => setElapsed(Date.now() - started), 200);
+    return () => clearInterval(timer);
+  }, []);
+  const percent = readingBarPercent(elapsed, false);
+  return (
+    <div className="flex flex-col items-center gap-4 py-8" role="status" aria-live="polite">
+      <div
+        aria-hidden
+        className="relative h-24 w-[72px] overflow-hidden rounded-md border border-os-container-hi bg-card motion-safe:animate-[reading-page-in_240ms_ease-out]"
+      >
+        <div className="mx-2 mt-3 flex flex-col gap-2">
+          <span className="h-1 rounded-full bg-os-container-hi" />
+          <span className="h-1 w-3/4 rounded-full bg-os-container-hi" />
+          <span className="h-1 rounded-full bg-os-container-hi" />
+          <span className="h-1 w-1/2 rounded-full bg-os-container-hi" />
+          <span className="h-1 rounded-full bg-os-container-hi" />
+        </div>
+        <span className="absolute inset-x-0 top-0 h-0.5 bg-os-accent motion-safe:animate-[reading-sweep_1.6s_linear_infinite]" />
+      </div>
+      <div className="flex flex-col items-center gap-0.5 text-center">
+        <p className="text-sm font-semibold text-foreground">{elapsed < UPLOADING_MS ? "Uploading" : "Reading jobs"}</p>
+        <p className="text-sm text-muted-foreground">
+          {file.name}, {fileSizeLabel(file.size)}
+        </p>
+      </div>
+      <ProgressBar pct={percent} label="Reading jobs" className="w-56" />
+      {elapsed > READING_LONG_WAIT_MS ? (
+        <p className="text-sm text-muted-foreground">Longer resumes take a little more time.</p>
+      ) : null}
+    </div>
+  );
+}
 
 const plural = (n: number) => `${n} ${n === 1 ? "job" : "jobs"}`;
 
@@ -91,6 +145,7 @@ export function ImportWorkHistoryModal({
   const [notice, setNotice] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [readingFile, setReadingFile] = useState<{ name: string; size: number } | null>(null);
 
   const saving = saveFetcher.state !== "idle";
   const busy = phase === "reading" || saving;
@@ -124,17 +179,18 @@ export function ImportWorkHistoryModal({
     try {
       const jobs = await parseLinkedInPositionsCsv(await file.text());
       if (jobs.length === 0) {
-        setNotice("We couldn't find any jobs in this file.");
+        setNotice("No jobs could be found in this file.");
         setPhase("notice");
         return;
       }
       startReview(jobs);
     } catch (e) {
-      setError(e instanceof NotPositionsFileError ? e.message : "We couldn't read that file.");
+      setError(e instanceof NotPositionsFileError ? e.message : "That file couldn't be read.");
     }
   }
 
   async function readPdf(file: File) {
+    setReadingFile({ name: file.name, size: file.size });
     setPhase("reading");
     const body = new FormData();
     body.set("file", file);
@@ -144,12 +200,12 @@ export function ImportWorkHistoryModal({
       const res = await fetch(`/api/members/${memberId}/resume`, { method: "POST", body });
       data = (await res.json()) as UploadResponse;
       if (!res.ok) {
-        setError(data.error ?? "We couldn't upload that file.");
+        setError(data.error ?? "That file couldn't be uploaded.");
         setPhase("choose");
         return;
       }
     } catch {
-      setError("We couldn't upload that file.");
+      setError("That file couldn't be uploaded.");
       setPhase("choose");
       return;
     }
@@ -158,7 +214,7 @@ export function ImportWorkHistoryModal({
       setNotice(EXTRACT_ERROR_COPY[data.extractError]);
       setPhase("notice");
     } else if (!data.jobs || data.jobs.length === 0) {
-      setNotice("We couldn't find any jobs in this file. Saved as your resume.");
+      setNotice("No jobs could be found in this file. It is saved as your resume.");
       setPhase("notice");
     } else {
       startReview(data.jobs);
@@ -169,10 +225,10 @@ export function ImportWorkHistoryModal({
     if (!file) return;
     setError(null);
     const name = file.name.toLowerCase();
-    if (name.endsWith(".zip")) setError("Unzip it first and upload Positions.csv.");
+    if (name.endsWith(".zip")) setError("Unzip it first, then upload the file inside.");
     else if (name.endsWith(".csv")) await readCsv(file);
     else if (name.endsWith(".pdf")) await readPdf(file);
-    else setError("Upload a PDF or Positions.csv.");
+    else setError("Upload a PDF.");
   }
 
   function onDrop(e: DragEvent<HTMLDivElement>) {
@@ -200,7 +256,7 @@ export function ImportWorkHistoryModal({
       onClose={onClose}
       labelledBy="import-work-history-title"
       disableEscape={busy}
-      containerClassName={modalCardClass("max-w-xl")}
+      containerClassName={modalCardClass("large")}
     >
       <ModalHeader
         titleId="import-work-history-title"
@@ -220,13 +276,13 @@ export function ImportWorkHistoryModal({
             onDrop={onDrop}
             className={cn(
               "flex flex-col items-center gap-3 rounded-os-card border border-dashed px-5 py-8 text-center transition-colors",
-              dragging ? "border-os-accent bg-os-container" : "border-os-container-hi",
+              dragging ? "border-os-accent-ink bg-muted" : "border-os-container-hi",
             )}
           >
-            <FileText className="h-6 w-6 text-os-grey" aria-hidden />
+            <FileText className="size-icon-xl text-muted-foreground" aria-hidden />
             <p className="text-sm text-foreground">
-              Upload your resume or LinkedIn profile as a PDF. We&apos;ll save it as your resume. Only you and DALI
-              admins can see it.
+              Jobs can be read from a resume or a LinkedIn profile saved as a PDF. The file is also added to your
+              profile as your resume, where it can be replaced or removed at any time.
             </p>
             <Button variant="secondary" onClick={() => inputRef.current?.click()}>
               Choose a file
@@ -243,20 +299,16 @@ export function ImportWorkHistoryModal({
               }}
             />
           </div>
-          <p className="text-[13px] text-os-grey">
-            Or, from LinkedIn: Settings, Data privacy, Get a copy of your data, Positions. Unzip the email attachment
-            and upload Positions.csv.
-          </p>
           {error && (
-            <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <Notice tone="danger">
               {error}
-            </p>
+            </Notice>
           )}
           <ModalFooter onCancel={onClose}>{null}</ModalFooter>
         </div>
       )}
 
-      {phase === "reading" && <p className="py-8 text-center text-sm text-os-grey">Reading your resume…</p>}
+      {phase === "reading" && readingFile && <ReadingState file={readingFile} />}
 
       {phase === "notice" && (
         <div className="flex flex-col gap-4">
@@ -268,16 +320,20 @@ export function ImportWorkHistoryModal({
       {phase === "review" && (
         <div className={cn("flex flex-col gap-3", formClass)}>
           {saveFetcher.data && "error" in saveFetcher.data && saveFetcher.data.error && (
-            <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <Notice tone="danger">
               {saveFetcher.data.error}
-            </p>
+            </Notice>
           )}
           <ul className="flex max-h-[60vh] flex-col overflow-y-auto os-scroll-fade overscroll-contain">
-            {rows.map(({ job, checked, editing }) => {
+            {rows.map(({ job, checked, editing }, index) => {
               const issue = jobIssue(job);
               const duplicate = isDuplicate(job, existing);
               return (
-                <li key={job.key} className="flex flex-col gap-3 border-b border-os-container py-3 last:border-0">
+                <li
+                  key={job.key}
+                  style={{ animationDelay: `${index * JOB_FADE_STEP_MS}ms` }}
+                  className="flex flex-col gap-3 border-b border-border py-3 last:border-0 motion-safe:animate-[reading-job-in_240ms_ease-out_both]"
+                >
                   <div className="flex items-start gap-3">
                     <Checkbox
                       tone="os"
@@ -289,16 +345,16 @@ export function ImportWorkHistoryModal({
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-foreground">
                         {job.position}
-                        <span className="font-normal text-os-grey"> at {job.company}</span>
+                        <span className="font-normal text-muted-foreground"> at {job.company}</span>
                       </p>
-                      <p className="mt-0.5 text-[13px] text-os-grey">{rangeLabel(job)}</p>
-                      {issue && <p className="mt-0.5 text-[13px] text-destructive">{issue}</p>}
-                      {duplicate && <p className="mt-0.5 text-[13px] text-os-muted">Already on your profile</p>}
+                      <p className="mt-0.5 text-sm text-muted-foreground">{rangeLabel(job)}</p>
+                      {issue && <p className="mt-0.5 text-sm text-destructive">{issue}</p>}
+                      {duplicate && <p className="mt-0.5 text-sm text-os-muted">Already on your profile</p>}
                     </div>
                     <button
                       type="button"
                       onClick={() => updateRow(job.key, { editing: !editing })}
-                      className="shrink-0 text-[12px] font-semibold text-os-grey hover:text-foreground"
+                      className="shrink-0 text-xs font-semibold text-muted-foreground hover:text-foreground"
                     >
                       {editing ? "Done" : "Edit"}
                     </button>

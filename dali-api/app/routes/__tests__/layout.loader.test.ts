@@ -6,9 +6,8 @@ vi.mock("~/lib/auth", () => ({
   redirectPartnerToPortal: vi.fn(),
   impersonationAllowsWrites: vi.fn(() => false),
   isImpersonating: vi.fn(() => false),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
 }));
-vi.mock("~/lib/betterauth-upgrade.server", () => ({ maybeUpgradeLegacyToBetterAuth: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({
   redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })),
 }));
@@ -20,7 +19,6 @@ vi.mock("~/lib/layout-reads.server", () => ({
   layoutFavorites: vi.fn(),
   layoutFormGate: vi.fn(),
   layoutHasLiveCycleRole: vi.fn(),
-  layoutHasUnseenReleaseNotes: vi.fn(),
   layoutIsAnyCycleReviewer: vi.fn(),
   layoutIsLabMentor: vi.fn(),
   layoutIsLiveInterviewer: vi.fn(),
@@ -29,14 +27,14 @@ vi.mock("~/lib/layout-reads.server", () => ({
 }));
 vi.mock("~/lib/feature-flags.server", () => ({ resolveFeatureFlags: vi.fn() }));
 vi.mock("~/lib/activities.server", () => ({ resolveActiveActivitiesForUser: vi.fn() }));
+vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn(async () => false) }));
 vi.mock("~/lib/server-timing", () => ({
   timed: (_request: Request, _name: string, run: () => unknown) => run(),
 }));
 vi.mock("~/lib/public-doc.server", () => ({ publicDocRedirectForPath: vi.fn() }));
 vi.mock("~/lib/impersonation-restore.server", () => ({ redirectRestoringAdmin: vi.fn() }));
 
-import { isNonMember, redirectPartnerToPortal, requireAuth } from "~/lib/auth";
-import { maybeUpgradeLegacyToBetterAuth } from "~/lib/betterauth-upgrade.server";
+import { isLabMemberSession, redirectPartnerToPortal, requireAuth } from "~/lib/auth";
 import { getActiveCycles } from "~/hiring/lib/cycles";
 import { layoutAppGate, layoutFavorites, layoutFormGate, layoutRoles } from "~/lib/layout-reads.server";
 import { loadShellUser } from "~/lib/shell-user.server";
@@ -46,6 +44,7 @@ import { publicDocRedirectForPath } from "~/lib/public-doc.server";
 import { redirectToLogin } from "~/lib/login-next";
 import { redirectRestoringAdmin } from "~/lib/impersonation-restore.server";
 import { isImpersonating } from "~/lib/auth";
+import { isOfferingManager } from "~/lib/offering-manager.server";
 import { encodeTabsSnapshot } from "~/lib/desktop-tabs-pref";
 import { loader } from "~/routes/layout";
 
@@ -63,16 +62,16 @@ const location = (response: Response) => response.headers.get("Location");
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue(auth as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
+  vi.mocked(isOfferingManager).mockResolvedValue(false);
   vi.mocked(redirectPartnerToPortal).mockResolvedValue(null as never);
-  vi.mocked(maybeUpgradeLegacyToBetterAuth).mockResolvedValue(null as never);
   vi.mocked(publicDocRedirectForPath).mockResolvedValue(null as never);
   vi.mocked(redirectRestoringAdmin).mockResolvedValue(null);
   vi.mocked(isImpersonating).mockReturnValue(false);
   vi.mocked(getActiveCycles).mockResolvedValue([] as never);
   vi.mocked(layoutFavorites).mockResolvedValue({} as never);
   vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null } as never);
-  vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: true, isLabMember: true } as never);
+  vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: true, isCurrentMember: true } as never);
   vi.mocked(layoutFormGate).mockResolvedValue(null as never);
   vi.mocked(layoutAppGate).mockResolvedValue({ bindingId: "b1" } as never);
 });
@@ -100,52 +99,37 @@ describe("layout loader gate order", () => {
     const { result } = run();
     expect(location(await result)).toBe("/login");
     expect(redirectToLogin).toHaveBeenCalledOnce();
-    expect(isNonMember).not.toHaveBeenCalled();
+    expect(isLabMemberSession).not.toHaveBeenCalled();
     expect(layoutRoles).not.toHaveBeenCalled();
   });
 
   it("runs the non-member check in the shell wave instead of waiting for it", async () => {
     let finish!: (nonMember: boolean) => void;
-    vi.mocked(isNonMember).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    vi.mocked(isLabMemberSession).mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const { request, result } = run();
-    await vi.waitFor(() => expect(isNonMember).toHaveBeenCalledWith(auth, request));
+    await vi.waitFor(() => expect(isLabMemberSession).toHaveBeenCalledWith(auth, request));
     await vi.waitFor(() => expect(layoutRoles).toHaveBeenCalledWith("ada", request));
     expect(layoutFavorites).toHaveBeenCalled();
     expect(loadShellUser).toHaveBeenCalled();
-    finish(true);
+    finish(false);
     expect(location(await result)).toBe("/portal");
   });
 
   it("sends a non-member to /portal", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     expect(location(await run().result)).toBe("/portal");
   });
 
   it("sends a non-member to a public doc over /portal", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     vi.mocked(publicDocRedirectForPath).mockResolvedValue(to("/d/public") as never);
     expect(location(await run("/documents/p1").result)).toBe("/d/public");
   });
 
-  it("never gives a non-member the session upgrade", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
-    vi.mocked(maybeUpgradeLegacyToBetterAuth).mockResolvedValue(new Headers({ "Set-Cookie": "s=1" }) as never);
-    expect(location(await run().result)).toBe("/portal");
-    expect(maybeUpgradeLegacyToBetterAuth).not.toHaveBeenCalled();
-  });
-
   it("applies the non-member redirect ahead of the partner redirect", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     vi.mocked(redirectPartnerToPortal).mockResolvedValue(to("/partner") as never);
     expect(location(await run().result)).toBe("/portal");
-  });
-
-  it("reloads the same URL with the upgrade cookie, ahead of the partner redirect", async () => {
-    vi.mocked(maybeUpgradeLegacyToBetterAuth).mockResolvedValue(new Headers({ "Set-Cookie": "s=1" }) as never);
-    vi.mocked(redirectPartnerToPortal).mockResolvedValue(to("/partner") as never);
-    const response = await run().result;
-    expect(location(response)).toBe("/projects?view=grid");
-    expect(response.headers.get("Set-Cookie")).toBe("s=1");
   });
 
   it("sends a partner to the partner portal", async () => {
@@ -165,7 +149,7 @@ describe("layout loader gate order", () => {
   });
 
   it("never sends an alum to the signing or form gates", async () => {
-    vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: true, isLabMember: false, isAlumni: true } as never);
+    vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: true, isCurrentMember: false, hasAlumniView: true } as never);
     vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [] } as never);
     vi.mocked(resolveFeatureFlags).mockResolvedValue({} as never);
     vi.mocked(resolveActiveActivitiesForUser).mockResolvedValue([] as never);
@@ -175,10 +159,55 @@ describe("layout loader gate order", () => {
     expect(layoutFormGate).not.toHaveBeenCalled();
   });
 
+  it("tells the shell whether the member has a pixel avatar, for coin badges", async () => {
+    vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: true, isCurrentMember: false, hasAlumniView: true } as never);
+    vi.mocked(resolveFeatureFlags).mockResolvedValue({} as never);
+    vi.mocked(resolveActiveActivitiesForUser).mockResolvedValue([] as never);
+    vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [], pixelAvatar: { userId: "ada" } } as never);
+    expect(await run().result).toMatchObject({ hasPixelAvatar: true });
+    vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [], pixelAvatar: null } as never);
+    expect(await run().result).toMatchObject({ hasPixelAvatar: false });
+  });
+
+  describe("alumni", () => {
+    it("returns no invite popup data and does no onboarding lookup", async () => {
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: true, isCurrentMember: false, hasAlumniView: true } as never);
+      vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [] } as never);
+      vi.mocked(resolveFeatureFlags).mockResolvedValue({} as never);
+      vi.mocked(resolveActiveActivitiesForUser).mockResolvedValue([] as never);
+      const result = (await run().result) as unknown as Record<string, unknown>;
+      expect(result).not.toHaveProperty("alumniInvite");
+    });
+  });
+
+  describe("CE credit nav", () => {
+    const owes = async (roles: object, membershipStatus: string) => {
+      vi.mocked(layoutAppGate).mockResolvedValue(null as never);
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: true, isCurrentMember: true, ...roles } as never);
+      vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [], membershipStatus } as never);
+      vi.mocked(resolveFeatureFlags).mockResolvedValue({} as never);
+      vi.mocked(resolveActiveActivitiesForUser).mockResolvedValue([] as never);
+      const data = (await run("/education").result) as unknown as { owesCeCredit: boolean };
+      expect(data).not.toBeInstanceOf(Response);
+      return data.owesCeCredit;
+    };
+
+    it("holds members and Core to CE", async () => {
+      expect(await owes({}, "Active")).toBe(true);
+      expect(await owes({ isCore: true }, "Active")).toBe(true);
+    });
+
+    it("exempts staff, the alumni view and Core alumni", async () => {
+      expect(await owes({ isCore: true, isAdmin: true, isStaff: true }, "Active")).toBe(false);
+      expect(await owes({ isCurrentMember: false, hasAlumniView: true }, "Alumni")).toBe(false);
+      expect(await owes({ isCore: true }, "Alumni")).toBe(false);
+    });
+  });
+
   describe("external instructors", () => {
     beforeEach(() => {
-      vi.mocked(isNonMember).mockResolvedValue(true);
-      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: false, isInstructor: true } as never);
+      vi.mocked(isLabMemberSession).mockResolvedValue(false);
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: false, isInstructor: true } as never);
       vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [] } as never);
       vi.mocked(resolveFeatureFlags).mockResolvedValue({} as never);
       vi.mocked(resolveActiveActivitiesForUser).mockResolvedValue([] as never);
@@ -192,6 +221,24 @@ describe("layout loader gate order", () => {
         expect(data.instructorChrome).toBe(true);
       },
     );
+
+    it("reach the material and assignments of a course they run, and of no other", async () => {
+      vi.mocked(isOfferingManager).mockImplementation(async (_user, offering) => offering === "o1");
+      for (const path of ["/education/o1/page/p1", "/education/o1/assignments/a1"]) {
+        expect((await run(path).result) as unknown).toMatchObject({ instructorChrome: true });
+      }
+      expect(location(await run("/education/o2/page/p1").result)).toBe("/portal/education/o2/page/p1");
+    });
+
+    it("reach the page of a course they run, but not its sign-up or another course", async () => {
+      vi.mocked(isOfferingManager).mockImplementation(async (_user, offering) => offering === "o1");
+      const data = (await run("/education/o1?tab=applications").result) as unknown as { instructorChrome: boolean };
+      expect(data.instructorChrome).toBe(true);
+      expect(isOfferingManager).toHaveBeenCalledWith("ada", "o1");
+      expect(location(await run("/education/o2").result)).toBe("/portal/education/o2");
+      expect(location(await run("/education/o1/apply").result)).toBe("/portal/education/o1/apply");
+      expect(location(await run("/education/compliance").result)).toBe("/portal");
+    });
 
     describe("tab strip snapshot", () => {
       const cookie = `dali_tabstrip=1; dali_tabs=${encodeTabsSnapshot({
@@ -233,8 +280,8 @@ describe("layout loader gate order", () => {
   it.each(["/education/manage/o1", "/education/offerings"])(
     "keeps a non-member who isn't an instructor out of %s",
     async (path) => {
-      vi.mocked(isNonMember).mockResolvedValue(true);
-      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: false, isInstructor: false } as never);
+      vi.mocked(isLabMemberSession).mockResolvedValue(false);
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: false, isInstructor: false } as never);
       expect(location(await run(path).result)).toBe("/portal");
     },
   );
@@ -244,8 +291,8 @@ describe("layout loader gate order", () => {
 
     beforeEach(() => {
       vi.mocked(requireAuth).mockResolvedValue(student as never);
-      vi.mocked(isNonMember).mockResolvedValue(true);
-      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: false, isInstructor: false } as never);
+      vi.mocked(isLabMemberSession).mockResolvedValue(false);
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: false, isInstructor: false } as never);
     });
 
     it.each([
@@ -261,7 +308,7 @@ describe("layout loader gate order", () => {
     });
 
     it("sends an external instructor's student links to the portal too", async () => {
-      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: false, isInstructor: true } as never);
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: false, isInstructor: true } as never);
       expect(location(await run("/education/o1").result)).toBe("/portal/education/o1");
     });
 
@@ -275,14 +322,14 @@ describe("layout loader gate order", () => {
       expect(location(await run("/education/o1").result)).toBe("/partner");
     });
 
-    it("doesn't send a member-type account with no member row to the twin, which would loop", async () => {
+    it("sends a DALI-email account with no member row to the twin, since the portal keys on the member row too", async () => {
       vi.mocked(requireAuth).mockResolvedValue({ ...student, user: { ...student.user, type: "member" } } as never);
-      expect(location(await run("/education/o1").result)).toBe("/portal");
+      expect(location(await run("/education/o1").result)).toBe("/portal/education/o1");
     });
   });
 
   it("propagates a failed shell read instead of redirecting", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     vi.mocked(loadShellUser).mockRejectedValue(new Error("db down"));
     await expect(run().result).rejects.toThrow("db down");
   });

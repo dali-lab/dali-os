@@ -63,6 +63,17 @@ describe("CanvasBoard", () => {
     expect(latest.items[0]).toMatchObject({ type: "sticky", color: "yellow" });
   });
 
+  it("marks the tool in use, whether it was clicked or typed", () => {
+    render({ mode: "editor", initial: [] });
+    const pressed = () => [...container.querySelectorAll('[aria-label="Board tools"] [aria-pressed="true"]')].map((b) => b.getAttribute("aria-label"));
+    press("s");
+    const sticky = pressed();
+    expect(sticky).toHaveLength(1);
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Board tools"] [aria-pressed="false"]')!.click());
+    expect(pressed()).toHaveLength(1);
+    expect(pressed()).not.toEqual(sticky);
+  });
+
   it("hides editor-only tools from learners", () => {
     render({ mode: "learner", initial: [] });
     expect(container.querySelector('[aria-label="Image (I)"]')).toBeNull();
@@ -111,6 +122,23 @@ describe("CanvasBoard", () => {
     expect(latest.items[0].locked).toBe(true);
   });
 
+  it("opens text editing from the toolbar's Edit text button, shown only on touch", () => {
+    render({ mode: "learner", initial: [sticky()] });
+    pointerDown(node("s1"));
+    const edit = container.querySelector<HTMLButtonElement>('button[aria-label="Edit text"]')!;
+    expect(edit.parentElement!.className).toBe("hidden touch:inline-flex");
+    expect(node("s1").querySelector("textarea")).toBeNull();
+    act(() => edit.click());
+    expect(node("s1").querySelector("textarea")).not.toBeNull();
+  });
+
+  it("offers no Edit text button for an image", () => {
+    render({ mode: "learner", initial: [{ id: "i1", type: "image", x: 0, y: 0, width: 100, height: 100, src: "/x.png" } as CanvasItem] });
+    pointerDown(node("i1"));
+    expect(container.querySelector('button[aria-label="Delete"]')).not.toBeNull();
+    expect(container.querySelector('button[aria-label="Edit text"]')).toBeNull();
+  });
+
   it("shows hotspots only when asked, marking found ones", () => {
     const h: Hotspot = { id: "h1", label: "Low contrast", x: 0, y: 0, width: 50, height: 50 };
     render({ mode: "learner", readOnly: true, initial: [], initialHotspots: [h] });
@@ -128,5 +156,15 @@ describe("CanvasBoard", () => {
   it("treats inputs and textareas as typing", () => {
     expect(isTyping(document.createElement("textarea"))).toBe(true);
     expect(isTyping(document.createElement("div"))).toBe(false);
+  });
+
+  it("keeps the zoom buttons above the tools on a phone, and above the panel a tool opens", () => {
+    render({ mode: "learner", initial: [] });
+    const zoom = () => container.querySelector('[aria-label="Zoom out"]')!.closest("[data-board-controls]")!.className;
+    expect(zoom()).toContain("max-sm:bottom-20");
+    press("s");
+    expect(zoom()).toContain("max-sm:bottom-36");
+    render({ mode: "learner", initial: [], readOnly: true });
+    expect(zoom()).not.toContain("max-sm:");
   });
 });

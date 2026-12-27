@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from "vitest";
+import { act } from "react";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { createRoutesStub } from "react-router";
 import { renderDom } from "~/test-utils/render";
 import { ToastProvider } from "~/components/ui/toast";
@@ -20,12 +21,16 @@ const cycleReviewers: CycleReviewerRow[] = [
   },
 ];
 
-function mount(editable: boolean) {
+type Reviews = Parameters<typeof ReviewerAssignmentCell>[0]["reviews"];
+
+afterEach(() => vi.unstubAllGlobals());
+
+function mount(editable: boolean, reviews: Reviews = []) {
   const Stub = createRoutesStub([
     {
       path: "/",
       Component: () => (
-        <ReviewerAssignmentCell domainApplicationId="da1" reviews={[]} cycleReviewers={cycleReviewers} editable={editable} />
+        <ReviewerAssignmentCell domainApplicationId="da1" reviews={reviews} cycleReviewers={cycleReviewers} editable={editable} />
       ),
     },
   ]);
@@ -47,5 +52,38 @@ describe("ReviewerAssignmentCell", () => {
   it("has no controls when read-only", () => {
     const { container } = mount(false);
     expect(container.querySelectorAll("button").length).toBe(0);
+    expect(container.textContent).toBe("No reviewers");
+  });
+
+  const assigned = [
+    { id: "r1", cycleReviewerId: "cr1", isActive: true, submittedAt: null, cycleReviewer: cycleReviewers[0] },
+  ] as unknown as Reviews;
+  const press = (el: Element, key: string) => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+    act(() => void el.dispatchEvent(event));
+    return event.defaultPrevented;
+  };
+
+  it("leaves Enter on the remove button to the button", () => {
+    const { container } = mount(true, assigned);
+    const remove = container.querySelector('[aria-label="Remove reviewer"]')!;
+    expect(press(remove, "Enter")).toBe(false);
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    expect(press(container.querySelector("[role=button]")!, "Enter")).toBe(true);
+  });
+
+  it("says so when adding a reviewer can't reach the server", async () => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { container } = mount(true);
+    const click = (el: HTMLElement) => act(async () => el.click());
+    const button = (label: string) =>
+      [...container.querySelectorAll<HTMLElement>("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent)?.includes(label))!;
+    await click(container.querySelector("button")!);
+    await click(button("Select"));
+    await click([...document.querySelectorAll<HTMLElement>("[role=option]")].find((o) => o.textContent?.includes("Grace"))!);
+    await click([...container.querySelectorAll<HTMLElement>("button")].find((b) => ["Add", "Save"].includes(b.textContent ?? ""))!);
+    expect(document.body.textContent).toContain("Couldn't reach the server.");
   });
 });

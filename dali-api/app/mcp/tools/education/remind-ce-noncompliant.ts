@@ -18,7 +18,7 @@ import { prisma } from "~/lib/db.server";
 export const REMIND_CE_NONCOMPLIANT_TOOL = {
   name: "remind_ce_noncompliant",
   description:
-    "Send an in-app (and email per preference) reminder to every lab member who hasn't yet earned a CE credit for the specified term. Returns the number of members reminded. Core only.",
+    "Send an in-app (and email per preference) reminder to every lab member who hasn't finished CE credit for the specified term, naming the step each one is missing (attend a session or write a reflection). Returns the number of members reminded. Core only.",
   inputSchema: {
     type: "object" as const,
     properties: {

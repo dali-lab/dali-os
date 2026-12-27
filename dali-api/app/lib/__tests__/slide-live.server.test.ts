@@ -5,14 +5,12 @@ vi.mock("~/lib/db.server", () => ({
 }));
 vi.mock("~/lib/realtime-bus.server", () => ({ publish: vi.fn() }));
 vi.mock("~/lib/slide-decks.server", () => ({ deckAccess: vi.fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(async () => ({})) }));
 
 import { prisma } from "~/lib/db.server";
 import { publish } from "~/lib/realtime-bus.server";
 import { deckAccess } from "~/lib/slide-decks.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { applyLive, liveIntentSchema, readLive, slideLiveTopic, slidesLiveEnabled } from "../slide-live.server";
+import { applyLive, liveIntentSchema, readLive, slideLiveTopic } from "../slide-live.server";
 
 const db = prisma.slidePresentation as unknown as Record<"findUnique" | "update" | "upsert", ReturnType<typeof vi.fn>>;
 const access = vi.mocked(deckAccess);
@@ -177,13 +175,5 @@ describe("liveIntentSchema", () => {
     expect(liveIntentSchema.safeParse({ intent: "go", slideId: "" }).success).toBe(false);
     expect(liveIntentSchema.safeParse({ intent: "go", slideId: "s1", build: -1 }).success).toBe(false);
     expect(liveIntentSchema.safeParse({ intent: "nope" }).success).toBe(false);
-  });
-});
-
-describe("slidesLiveEnabled", () => {
-  it("follows the slides-live flag", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
-    expect(await slidesLiveEnabled("u1")).toBe(true);
-    expect(isFeatureEnabled).toHaveBeenCalledWith("slides-live", "u1", {}, undefined);
   });
 });

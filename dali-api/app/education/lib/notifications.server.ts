@@ -6,6 +6,7 @@ import { sendEducationEmail } from "./portal-email.server";
 import { renderFramedEmail } from "~/email/lib/layout.server";
 import { getEducationEmail } from "~/education/lib/education-emails.server";
 import { decisionSlot } from "~/education/lib/education-emails";
+import { manageCoursePath } from "~/education/lib/studio-model";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { getFrontendUrl } from "~/lib/app-env";
 import { APPLICATION_TZ } from "~/lib/timezone";
@@ -111,6 +112,35 @@ export async function notifyApplicationStatus(
   });
 }
 
+export async function notifyApplicationReceived(applicationId: string): Promise<void> {
+  const application = await prisma.educationApplication.findUnique({
+    where: { id: applicationId },
+    select: {
+      status: true,
+      applicant: { select: { id: true, daliEmail: true } },
+      offering: { select: { id: true, title: true } },
+    },
+  });
+  if (application?.status !== "Submitted") return;
+  const { applicant, offering } = application;
+  try {
+    await notify({
+      eventType: "education.application_received",
+      message: {
+        copyKey: "education.application_received",
+        vars: { itemTitle: offering.title },
+        link: educationLink(applicant, offering.id),
+      },
+      recipients: [{ userId: applicant.id }],
+    });
+  } catch (err) {
+    console.error("application receipt notification failed", {
+      applicationId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
 /**
  * Tell every approved enrollee a new assignment exists, deep-linked to the
  * assignment on their surface. Best-effort.
@@ -135,8 +165,8 @@ export async function notifyNewAssignment(args: {
   // Pinned to the lab zone: the server runs UTC on Fly, so an 11:59 PM ET
   // deadline would otherwise print the following day.
   const body = args.dueAt
-    ? `Due ${args.dueAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: APPLICATION_TZ })}. Open the course hub to submit.`
-    : "Open the course hub to submit.";
+    ? `Due ${args.dueAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: APPLICATION_TZ })}. Open the course to submit.`
+    : "Open the course to submit.";
 
   try {
     await notify({
@@ -204,12 +234,12 @@ export async function notifySessionReminder(args: {
   sessionTitle: string | null;
   datetime: Date;
   location: string | null;
-}): Promise<void> {
+}): Promise<{ recipients: number }> {
   const enrollees = await prisma.educationApplication.findMany({
     where: { offeringId: args.offeringId, status: "Approved" },
     select: { applicant: { select: { id: true, daliEmail: true } } },
   });
-  if (enrollees.length === 0) return;
+  if (enrollees.length === 0) return { recipients: 0 };
 
   const label = args.sessionTitle ?? `Session ${args.sequence}`;
   const when = args.datetime.toLocaleString("en-US", {
@@ -221,31 +251,24 @@ export async function notifySessionReminder(args: {
     minute: "2-digit",
   });
 
-  try {
-    await notify({
-      eventType: "education.session_reminder",
-      message: {
-        vars: {
-          itemTitle: label,
-          contextName: args.offeringTitle,
-          // A course session happens in a room in Hanover, so the lab zone is right.
-          when: `${when} (ET)`,
-          itemDetail: args.location ? ` · ${args.location}` : "",
-        },
-        linkLabel: "Open the course hub",
-        dedupKey: `education.session_reminder:${args.sessionId}`,
+  await notify({
+    eventType: "education.session_reminder",
+    message: {
+      vars: {
+        itemTitle: label,
+        contextName: args.offeringTitle,
+        when: `${when} (ET)`,
+        itemDetail: args.location ? ` · ${args.location}` : "",
       },
-      recipients: enrollees.map(({ applicant }) => ({
-        userId: applicant.id,
-        link: `${educationLink(applicant, args.offeringId)}/hub`,
-      })),
-    });
-  } catch (err) {
-    console.error("session reminder notification failed", {
-      offeringId: args.offeringId,
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
+      linkLabel: "Open the course",
+      dedupKey: `education.session_reminder:${args.sessionId}`,
+    },
+    recipients: enrollees.map(({ applicant }) => ({
+      userId: applicant.id,
+      link: `${educationLink(applicant, args.offeringId)}`,
+    })),
+  });
+  return { recipients: enrollees.length };
 }
 
 /**
@@ -288,7 +311,7 @@ async function sendDecisionEmail(args: {
         text: htmlToPlainText(html),
         preheader: subject,
       },
-      { footer: "transactional" },
+      { footer: "transactional", blocksSeed: "education.decision" },
     );
 
     const userRef = args.applicant.id.toLowerCase();
@@ -320,9 +343,8 @@ async function sendDecisionEmail(args: {
 }
 
 /**
- * Email a newly-invited external (non-DALI) instructor. They authenticate with
- * Dartmouth SSO; the link deep-links into the management surface and login-next
- * returns them there after CAS. Transactional (outside the notification
+ * Email a newly-invited external (non-DALI) instructor. The link deep-links into
+ * the management surface and login-next returns them there after sign-in. Transactional (outside the notification
  * preference layer), like the other applicant/portal education email.
  */
 export async function notifyExternalInstructorInvite(args: {
@@ -347,8 +369,8 @@ export async function notifyExternalInstructorInvite(args: {
         "Sign in with Dartmouth to get started.",
       ],
       cta: {
-        path: `/education/manage/${args.offeringId}`,
-        label: "Open your teaching dashboard",
+        path: manageCoursePath(args.offeringId),
+        label: "Open your course",
       },
     });
   } catch (err) {

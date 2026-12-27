@@ -1,7 +1,13 @@
 import { redirect } from "react-router";
+import { updateCycle } from "~/hiring/lib/cycle-update.server";
+import { addCycleDomains, removeCycleDomains, setCycleDomain } from "~/hiring/lib/cycle-domain.server";
 import { setDomainRubric } from "~/hiring/lib/domain-rubric.server";
 import { addMentorsToCycleDomain } from "~/hiring/lib/domain-mentors.server";
 import { prisma } from "~/lib/db.server";
+import { afterCommit, withEvents, type EventTx } from "~/lib/events/emit.server";
+import { recordCycleStatus } from "~/hiring/lib/cycle-status.server";
+import { logAuditEvent } from "~/lib/audit";
+import { bindVersion, unbindVersion } from "~/signing/lib/activate.server";
 import { isAdmin } from "~/lib/roles";
 import { sendDomainAddedNotice } from "~/hiring/lib/domain-added-notice";
 import { changeApplicants } from "~/hiring/lib/cycle-applicants.server";
@@ -14,6 +20,7 @@ import { endOfDayInAppTz, startOfDayInAppTz } from "~/hiring/lib/cycle-setup.ser
 import { defaultApplicationWindow } from "~/hiring/lib/cycle-phases";
 import { openTimelineChange, parseTimeline, validateTimeline, type Timeline } from "~/hiring/lib/cycle-timeline";
 import { roundsWithBoards, saveCycleTimeline } from "~/hiring/lib/cycle-timeline.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { addDomainChallenge, createCycleApplicationForm, createCycleContinuedInterestForm, removeDomainChallenge } from "~/hiring/lib/application-form.server";
 import { resendExtensionNotice } from "~/hiring/lib/extension-notice";
 import { zonedDayStartUtc, zonedDayEndUtc, getZonedYMD, APPLICATION_TZ } from "~/lib/timezone";
@@ -47,7 +54,7 @@ export function cycleRedirect(
  * (cycle was never opened — bumping the date is enough on its own).
  */
 export async function reopenIfNeeded(
-  tx: Prisma.TransactionClient,
+  tx: EventTx,
   cycleId: string,
   cycleSnapshot: { statusUpdates: { newStatus: string }[] } | null,
   newCloseDate: Date | null,
@@ -57,15 +64,15 @@ export async function reopenIfNeeded(
   if (newCloseDate.getTime() <= Date.now()) return false;
   const latestStatus = cycleSnapshot?.statusUpdates[0]?.newStatus;
   if (latestStatus !== "UnderReview") return false;
-  await tx.applicationCycleStatusUpdate.create({
-    data: { applicationCycleId: cycleId, newStatus: "Open", userId },
-  });
-  invalidateActiveCycles();
+  await recordCycleStatus(tx, { cycleId, newStatus: "Open", userId });
+  afterCommit(invalidateActiveCycles);
   return true;
 }
 
 
-async function applyTerm(cycleId: string, termId: string | null, fillDefaultWindow: boolean): Promise<Response | null> {
+type By = { actorId: string; request?: Request };
+
+async function applyTerm(cycleId: string, termId: string | null, fillDefaultWindow: boolean, by: By): Promise<Response | null> {
   const term = termId
     ? await prisma.term.findUnique({ where: { id: termId }, select: { startDate: true } })
     : null;
@@ -80,8 +87,8 @@ async function applyTerm(cycleId: string, termId: string | null, fillDefaultWind
     fillDefaultWindow && term && !dates?.openDate && !dates?.closeDate
       ? defaultApplicationWindow(term.startDate)
       : null;
-  await prisma.applicationCycle.update({
-    where: { id: cycleId },
+  await updateCycle({
+    cycleId,
     data: {
       termId,
       ...(window && {
@@ -89,26 +96,32 @@ async function applyTerm(cycleId: string, termId: string | null, fillDefaultWind
         closeDate: endOfDayInAppTz(window.closeDay),
       }),
     },
+    ...by,
   });
   // Moving the cycle's term can push offered start terms below the new floor
   // (and invalidate picks made against them). Re-floored here, in the single
   // writer of termId, so no caller can move the term and skip it.
-  await reflowStartTermsForTermChange(cycleId);
+  await reflowStartTermsForTermChange(cycleId, by);
   return null;
 }
 
-async function applyOpenDate(cycleId: string, raw: string | null): Promise<Date | null> {
+async function applyOpenDate(cycleId: string, raw: string | null, by: By): Promise<Date | null> {
   let openDate: Date | null = null;
   if (raw) {
     const [y, m, d] = raw.split("-").map(Number);
     openDate = zonedDayStartUtc(y, m, d, APPLICATION_TZ);
   }
-  await prisma.applicationCycle.update({ where: { id: cycleId }, data: { openDate } });
+  await updateCycle({ cycleId, data: { openDate }, ...by });
   return openDate;
 }
 
-/** Returns the notice to show. */
-async function applyCloseDate(cycleId: string, actorId: string, raw: string | null): Promise<string> {
+type CloseDateSnapshot = {
+  closeDate: Date | null;
+  originalCloseDate: Date | null;
+  statusUpdates: { newStatus: string }[];
+};
+
+function closeDateChange(cycle: CloseDateSnapshot | null, raw: string | null) {
   let parsedClose: Date | null = null;
   if (raw) {
     // Deadline is 11:59:59 PM Eastern on the selected date so applicants get
@@ -116,39 +129,38 @@ async function applyCloseDate(cycleId: string, actorId: string, raw: string | nu
     const [y, m, d] = raw.split("-").map(Number);
     parsedClose = zonedDayEndUtc(y, m, d, APPLICATION_TZ);
   }
-  const cycle = await prisma.applicationCycle.findUnique({
-    where: { id: cycleId },
-    include: { statusUpdates: { orderBy: { createdAt: "desc" }, take: 1 } },
-  });
   // The picker represents the lead's intended/original close date. If an
   // extension is currently active, preserve the extension delta so the
   // effective close moves with the picker. If not, the picker just becomes
   // the close date.
-  let nextClose: Date | null = parsedClose;
-  let nextOriginal: Date | null = null;
+  let closeDate: Date | null = parsedClose;
+  let originalCloseDate: Date | null = null;
   if (parsedClose && cycle?.originalCloseDate && cycle?.closeDate) {
     const deltaMs = cycle.closeDate.getTime() - cycle.originalCloseDate.getTime();
-    nextClose = new Date(parsedClose.getTime() + deltaMs);
-    nextOriginal = parsedClose;
+    closeDate = new Date(parsedClose.getTime() + deltaMs);
+    originalCloseDate = parsedClose;
   }
   // A past close on an Open cycle would flip it to UnderReview on the next
   // loader hit (autoCloseIfExpired). That's almost never what a lead means
   // when editing a live cycle; closing early is the status control's job.
-  if (
-    nextClose &&
-    nextClose.getTime() < Date.now() &&
-    cycle?.statusUpdates[0]?.newStatus === "Open"
-  ) {
-    return "deadline-past";
-  }
-  const reopened = await prisma.$transaction(async (tx) => {
-    await tx.applicationCycle.update({
-      where: { id: cycleId },
-      data: { closeDate: nextClose, originalCloseDate: nextOriginal },
-    });
-    return await reopenIfNeeded(tx, cycleId, cycle, nextClose, actorId);
+  const past =
+    !!closeDate && closeDate.getTime() < Date.now() && cycle?.statusUpdates[0]?.newStatus === "Open";
+  return { closeDate, originalCloseDate, past };
+}
+
+/** Returns the notice to show. */
+async function applyCloseDate(cycleId: string, by: By, raw: string | null): Promise<string> {
+  const cycle = await prisma.applicationCycle.findUnique({
+    where: { id: cycleId },
+    include: { statusUpdates: { orderBy: { createdAt: "desc" }, take: 1 } },
   });
-  return parsedClose ? (reopened ? "deadline-set-reopened" : "deadline-set") : "deadline-cleared";
+  const { closeDate, originalCloseDate, past } = closeDateChange(cycle, raw);
+  if (past) return "deadline-past";
+  const reopened = await withEvents(async (tx) => {
+    await updateCycle({ cycleId, data: { closeDate, originalCloseDate }, ...by }, tx);
+    return await reopenIfNeeded(tx, cycleId, cycle, closeDate, by.actorId);
+  });
+  return closeDate ? (reopened ? "deadline-set-reopened" : "deadline-set") : "deadline-cleared";
 }
 
 
@@ -163,7 +175,7 @@ export interface LeadCycleActionContext {
 
 export type LeadCycleActionHandler = (ctx: LeadCycleActionContext) => Promise<Response | { ok: true }>;
 
-const setStagesAction: LeadCycleActionHandler = async ({ formData, cycleId }) => {
+const setStagesAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId }) => {
   const stage = formData.get("stage") as string;
   // Delib rounds and Interviews live on the timeline now (set-timeline).
   if (stage !== "hasChallenges") {
@@ -177,10 +189,7 @@ const setStagesAction: LeadCycleActionHandler = async ({ formData, cycleId }) =>
   if ((latest?.newStatus ?? "Draft") !== "Draft") {
     return Response.json({ error: "Stages lock once the cycle opens." }, { status: 409 });
   }
-  await prisma.applicationCycle.update({
-    where: { id: cycleId },
-    data: { [stage]: formData.get("value") === "true" },
-  });
+  await updateCycle({ cycleId, data: { hasChallenges: formData.get("value") === "true" }, actorId, request });
   return { ok: true as const };
 };
 
@@ -203,9 +212,18 @@ const saveTermDatesAction: LeadCycleActionHandler = async ({ request, formData, 
     const { year, month, day } = getZonedYMD(d, APPLICATION_TZ);
     return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   };
+  const closeChanged =
+    closeRaw !== ymd(before.originalCloseDate ?? before.closeDate) && !!(openRaw || closeRaw || before.closeDate);
+  if (closeChanged && closeDateChange(before, closeRaw).past) {
+    return Response.json(
+      { error: "That close date has passed. Pick a future date, or use Close applications at the top." },
+      { status: 400 },
+    );
+  }
   // A fresh term with no dates picked yet gets the default window; dates
   // entered in the same save win over it.
-  const bad = await applyTerm(cycleId, termId, !openRaw && !closeRaw);
+  const by = { actorId, request };
+  const bad = await applyTerm(cycleId, termId, !openRaw && !closeRaw, by);
   if (bad) return bad;
   // After applyTerm, so the start terms in this same save are floored at the
   // term this save just set rather than the one it replaced. Absent field =
@@ -213,12 +231,12 @@ const saveTermDatesAction: LeadCycleActionHandler = async ({ request, formData, 
   // must leave the stored set alone rather than clear it.
   const startTermsRaw = formData.get("startTermIds");
   if (typeof startTermsRaw === "string") {
-    await setCycleStartTerms(cycleId, parseStartTermIds(startTermsRaw));
+    await setCycleStartTerms(cycleId, parseStartTermIds(startTermsRaw), by);
   }
   // Only touch a date that actually changed, so saving the term alone never
   // disturbs an active extension. The open date is fixed once applications open.
   if (openRaw !== ymd(before.openDate) && (before.statusUpdates[0]?.newStatus ?? "Draft") === "Draft") {
-    await applyOpenDate(cycleId, openRaw);
+    await applyOpenDate(cycleId, openRaw, by);
   }
   // Absent fields = a card rendered without them (in-app decision cycles).
   const respondBy: { offerRespondBy?: Date | null; waitlistRespondBy?: Date | null } = {};
@@ -229,13 +247,12 @@ const saveTermDatesAction: LeadCycleActionHandler = async ({ request, formData, 
     respondBy[key] = raw ? zonedDayEndUtc(y, m, d, APPLICATION_TZ) : null;
   }
   if (Object.keys(respondBy).length > 0) {
-    await prisma.applicationCycle.update({ where: { id: cycleId }, data: respondBy });
+    await updateCycle({ cycleId, data: respondBy, ...by });
   }
-  if (closeRaw !== ymd(before.originalCloseDate ?? before.closeDate) && (openRaw || closeRaw || before.closeDate)) {
-    const notice = await applyCloseDate(cycleId, actorId, closeRaw);
-    if (notice === "deadline-past") return cycleRedirect(request, cycleId, { notice });
-  }
-  return cycleRedirect(request, cycleId, { notice: "term-dates-saved" });
+  const closeNotice = closeChanged ? await applyCloseDate(cycleId, by, closeRaw) : null;
+  return cycleRedirect(request, cycleId, {
+    notice: closeNotice === "deadline-set-reopened" ? closeNotice : "term-dates-saved",
+  });
 };
 
 const setApplicantsAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId, applicants }) => {
@@ -243,7 +260,7 @@ const setApplicantsAction: LeadCycleActionHandler = async ({ request, formData, 
   if (!APPLICANT_GROUPS.includes(next)) {
     return Response.json({ error: "Unknown applicant group" }, { status: 400 });
   }
-  const error = await changeApplicants(cycleId, next, await isAdmin(actorId));
+  const error = await changeApplicants(cycleId, next, await isAdmin(actorId), { userId: actorId, request });
   if (error === "not-draft") {
     return Response.json({ error: "Applicants lock once the cycle opens." }, { status: 409 });
   }
@@ -253,7 +270,7 @@ const setApplicantsAction: LeadCycleActionHandler = async ({ request, formData, 
   return cycleRedirect(request, cycleId, { notice: "applicants-changed" });
 };
 
-const setTimelineAction: LeadCycleActionHandler = async ({ request, formData, cycleId, applicants }) => {
+const setTimelineAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId, applicants }) => {
   const reset = !!formData.get("reset");
   let next: Timeline;
   try {
@@ -279,7 +296,7 @@ const setTimelineAction: LeadCycleActionHandler = async ({ request, formData, cy
     const refused = openTimelineChange(parseTimeline(stored?.timeline), next, withBoards);
     if (refused) return Response.json({ error: refused }, { status: 409 });
   }
-  const error = await saveCycleTimeline(cycleId, next);
+  const error = await saveCycleTimeline(cycleId, next, { actorId, request });
   if (error) return Response.json({ error }, { status: 400 });
   return cycleRedirect(request, cycleId, { notice: reset ? "timeline-reset" : "timeline-saved" });
 };
@@ -293,6 +310,7 @@ const challengeFormAction: LeadCycleActionHandler = async ({ request, formData, 
           actorId,
           (formData.get("formId") as string) || null,
           request,
+          formData.get("allowMove") === "1",
         )
       : await removeDomainChallenge(formData.get("cdfId") as string, cycleId, {
           actorId: actorId,
@@ -304,22 +322,23 @@ const challengeFormAction: LeadCycleActionHandler = async ({ request, formData, 
   if (refused === "in-use") {
     return Response.json({ error: "An applicant already picked this challenge." }, { status: 409 });
   }
-  if (refused === "not-found") return Response.json({ error: "Not found" }, { status: 404 });
+  if (refused === "not-found") return Response.json({ error: "That form no longer exists." }, { status: 404 });
+  if (refused) return bindRefused(refused);
   return cycleRedirect(request, cycleId);
 };
 
-const setTermAction: LeadCycleActionHandler = async ({ request, formData, cycleId }) => {
-  const bad = await applyTerm(cycleId, (formData.get("termId") as string) || null, true);
+const setTermAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId }) => {
+  const bad = await applyTerm(cycleId, (formData.get("termId") as string) || null, true, { actorId, request });
   return bad ?? cycleRedirect(request, cycleId);
 };
 
-const setOpenDateAction: LeadCycleActionHandler = async ({ request, formData, cycleId }) => {
-  const openDate = await applyOpenDate(cycleId, (formData.get("openDate") as string) || null);
+const setOpenDateAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId }) => {
+  const openDate = await applyOpenDate(cycleId, (formData.get("openDate") as string) || null, { actorId, request });
   return cycleRedirect(request, cycleId, { notice: openDate ? "open-date-set" : "open-date-cleared" });
 };
 
 const setCloseDateAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId }) => {
-  const notice = await applyCloseDate(cycleId, actorId, (formData.get("closeDate") as string) || null);
+  const notice = await applyCloseDate(cycleId, { actorId, request }, (formData.get("closeDate") as string) || null);
   return cycleRedirect(request, cycleId, { notice });
 };
 
@@ -347,18 +366,15 @@ const extendCloseDateAction: LeadCycleActionHandler = async ({ request, formData
   const anchor = cycle.originalCloseDate ?? cycle.closeDate;
   const ms = unit === "hours" ? amount * 3_600_000 : amount * 86_400_000;
   const nextClose = new Date(anchor.getTime() + ms);
-  const reopened = await prisma.$transaction(async (tx) => {
-    await tx.applicationCycle.update({
-      where: { id: cycleId },
-      data: { closeDate: nextClose, originalCloseDate: anchor },
-    });
+  const reopened = await withEvents(async (tx) => {
+    await updateCycle({ cycleId, data: { closeDate: nextClose, originalCloseDate: anchor }, actorId, request }, tx);
     return await reopenIfNeeded(tx, cycleId, cycle, nextClose, actorId);
   });
   const notice = reopened ? "extended-reopened" : "extended";
   return cycleRedirect(request, cycleId, { notice });
 };
 
-const removeExtensionAction: LeadCycleActionHandler = async ({ request, cycleId }) => {
+const removeExtensionAction: LeadCycleActionHandler = async ({ request, cycleId, actorId }) => {
   const cycle = await prisma.applicationCycle.findUnique({
     where: { id: cycleId },
   });
@@ -366,16 +382,11 @@ const removeExtensionAction: LeadCycleActionHandler = async ({ request, cycleId 
     // No extension to remove — just no-op.
     return cycleRedirect(request, cycleId);
   }
-  await prisma.applicationCycle.update({
-    where: { id: cycleId },
-    // Snap back to the original deadline; clear the extension marker.
-    // extensionNoticeSentAt is also cleared so a future re-extension can
-    // re-trigger the notice blast.
-    data: {
-      closeDate: cycle.originalCloseDate,
-      originalCloseDate: null,
-      extensionNoticeSentAt: null,
-    },
+  await updateCycle({
+    cycleId,
+    data: { closeDate: cycle.originalCloseDate, originalCloseDate: null, extensionNoticeSentAt: null },
+    actorId,
+    request,
   });
   return cycleRedirect(request, cycleId, { notice: "extension-removed" });
 };
@@ -404,7 +415,7 @@ const resendExtensionNoticeAction: LeadCycleActionHandler = async ({ request, cy
   });
 };
 
-const setGeneralRubricAction: LeadCycleActionHandler = async ({ request, formData, cycleId }) => {
+const setGeneralRubricAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId }) => {
   const rubricVersionId = (formData.get("rubricVersionId") as string) || null;
   const hasAssignedReviews = await prisma.applicationReview.count({
     where: {
@@ -416,55 +427,57 @@ const setGeneralRubricAction: LeadCycleActionHandler = async ({ request, formDat
   if (hasAssignedReviews > 0) {
     return cycleRedirect(request, cycleId);
   }
-  await prisma.applicationCycle.update({
-    where: { id: cycleId },
-    data: { generalRubricVersionId: rubricVersionId },
-  });
+  await updateCycle({ cycleId, data: { generalRubricVersionId: rubricVersionId }, actorId, request });
   return cycleRedirect(request, cycleId);
 };
 
-const setAnonymizeReviewAction: LeadCycleActionHandler = async ({ request, formData, cycleId }) => {
+const setAnonymizeReviewAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId }) => {
   // Blind review toggle. Unchecked checkboxes are omitted from the form body,
   // so absence means "off".
   const anonymizeReview = formData.get("anonymizeReview") === "on";
-  await prisma.applicationCycle.update({
-    where: { id: cycleId },
-    data: { anonymizeReview },
-  });
+  await updateCycle({ cycleId, data: { anonymizeReview }, actorId, request });
   return cycleRedirect(request, cycleId);
 };
 
-const setConfidentialityAgreementAction: LeadCycleActionHandler = async ({ request, formData, cycleId }) => {
+const setConfidentialityAgreementAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId }) => {
   const versionId =
     (formData.get("confidentialityAgreementVersionId") as string) || null;
   const scopeKey = `cycle:${cycleId}`;
   const existing = await prisma.signingBinding.findFirst({
     where: { cycleId, document: { gateScope: "HiringCycle" } },
-    select: { id: true },
+    select: { id: true, documentId: true, _count: { select: { signatures: true } } },
   });
   if (versionId) {
-    const version = await prisma.signingDocumentVersion.findUnique({
-      where: { id: versionId },
+    const version = await prisma.signingDocumentVersion.findFirst({
+      where: {
+        id: versionId,
+        publishedAt: { not: null },
+        document: { gateScope: "HiringCycle", archivedAt: null },
+      },
       select: { documentId: true },
     });
-    if (version) {
-      if (existing) {
-        // Update in place so existing signatures survive the version bump
-        // (they no longer match the new version → members re-sign).
-        await prisma.signingBinding.update({
-          where: { id: existing.id },
-          data: { versionId, documentId: version.documentId, scopeKey },
-        });
-      } else {
-        await prisma.signingBinding.create({
-          data: { documentId: version.documentId, versionId, scopeKey, cycleId },
-        });
-      }
-    }
+    if (!version) return cycleRedirect(request, cycleId);
+    // Updated in place so earlier signatures stay on record; members re-sign the new version.
+    await bindVersion({
+      documentId: version.documentId,
+      versionId,
+      scopeKey,
+      cycleId,
+      bindingId: existing?.id,
+      userId: actorId,
+      request,
+    });
   } else if (existing) {
-    // Unbind: removing the binding returns the cycle to the no_agreement
-    // state (cascades away its signatures).
-    await prisma.signingBinding.delete({ where: { id: existing.id } });
+    if (existing._count.signatures > 0) {
+      return cycleRedirect(request, cycleId, { notice: "confidentiality-signed" });
+    }
+    await unbindVersion({
+      bindingId: existing.id,
+      documentId: existing.documentId,
+      scopeKey,
+      userId: actorId,
+      request,
+    });
   }
   return cycleRedirect(request, cycleId);
 };
@@ -490,31 +503,63 @@ const addDomainMentorsAction: LeadCycleActionHandler = async ({ request, formDat
 const createApplicationFormAction: LeadCycleActionHandler = async ({ request, cycleId, actorId }) => {
   // Auto-create + bind a Drive Form as this cycle's general application form
   // (no-op if already bound). Takes precedence over any legacy general-form link.
-  await createCycleApplicationForm(cycleId, actorId);
+  await createCycleApplicationForm(cycleId, actorId, request);
   return cycleRedirect(request, cycleId);
 };
 
-const setApplicationFormAction: LeadCycleActionHandler = async ({ request, formData, cycleId }) => {
+function bindRefused(claimed: { error: string; status: number; needsMove?: boolean }) {
+  return Response.json({ error: claimed.error, needsMove: claimed.needsMove ?? false }, { status: claimed.status });
+}
+
+const setApplicationFormAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId }) => {
   const formId = (formData.get("formId") as string) || null;
-  await prisma.applicationCycle.update({
-    where: { id: cycleId },
-    data: { applicationFormId: formId },
+  const latest = await prisma.applicationCycleStatusUpdate.findFirst({
+    where: { applicationCycleId: cycleId },
+    orderBy: { createdAt: "desc" },
+    select: { newStatus: true },
   });
-  return cycleRedirect(request, cycleId);
+  if ((latest?.newStatus ?? "Draft") !== "Draft") {
+    return Response.json({ error: "The application form can only change while the cycle is a draft." }, { status: 409 });
+  }
+  const bind = async () => {
+    if (formId) {
+      const claimed = await claimForm({
+        formId,
+        selfKey: `hiring-application:${cycleId}`,
+        allowMove: formData.get("allowMove") === "1",
+        actorId,
+        request,
+      });
+      if (!claimed.ok) return bindRefused(claimed);
+    }
+    await updateCycle({ cycleId, data: { applicationFormId: formId }, actorId, request });
+    return cycleRedirect(request, cycleId);
+  };
+  return formId ? withFormLock(formId, bind) : bind();
 };
 
 const createContinuedInterestFormAction: LeadCycleActionHandler = async ({ request, cycleId, actorId }) => {
-  await createCycleContinuedInterestForm(cycleId, actorId);
+  await createCycleContinuedInterestForm(cycleId, actorId, request);
   return cycleRedirect(request, cycleId);
 };
 
-const setContinuedInterestFormAction: LeadCycleActionHandler = async ({ request, formData, cycleId }) => {
+const setContinuedInterestFormAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId }) => {
   const formId = (formData.get("formId") as string) || null;
-  await prisma.applicationCycle.update({
-    where: { id: cycleId },
-    data: { continuedInterestFormId: formId },
-  });
-  return cycleRedirect(request, cycleId);
+  const bind = async () => {
+    if (formId) {
+      const claimed = await claimForm({
+        formId,
+        selfKey: `hiring-continued-interest:${cycleId}`,
+        allowMove: formData.get("allowMove") === "1",
+        actorId,
+        request,
+      });
+      if (!claimed.ok) return bindRefused(claimed);
+    }
+    await updateCycle({ cycleId, data: { continuedInterestFormId: formId }, actorId, request });
+    return cycleRedirect(request, cycleId);
+  };
+  return formId ? withFormLock(formId, bind) : bind();
 };
 
 const NOT_IN_CYCLE = "This domain isn't part of this cycle";
@@ -550,7 +595,7 @@ const forceReadyAction: LeadCycleActionHandler = async ({ request, formData, int
   return cycleRedirect(request, cycleId);
 };
 
-const domainMembershipAction: LeadCycleActionHandler = async ({ request, formData, intent, cycleId, applicants }) => {
+const domainMembershipAction: LeadCycleActionHandler = async ({ request, formData, intent, cycleId, actorId }) => {
   const domainId = formData.get("domainId") as string;
   const latestUpdate = await prisma.applicationCycleStatusUpdate.findFirst({
     where: { applicationCycleId: cycleId },
@@ -567,18 +612,14 @@ const domainMembershipAction: LeadCycleActionHandler = async ({ request, formDat
     return new Response(JSON.stringify({ error: "Domains can only be modified in Draft, or staged while Open" }), { status: 409, headers: { "Content-Type": "application/json" } });
   }
   if (intent === "remove-domain") {
-    await prisma.domainApplicationCycle.delete({
-      where: { domainId_applicationCycleId: { domainId, applicationCycleId: cycleId } },
-    });
+    await removeCycleDomains({ cycleId, where: { domainId }, actorId, request });
   } else {
-    await prisma.domainApplicationCycle.create({
-      data: { domainId, applicationCycleId: cycleId },
-    });
+    await addCycleDomains({ cycleId, domainIds: [domainId], actorId, request });
   }
   return cycleRedirect(request, cycleId);
 };
 
-const setDomainCloseDateAction: LeadCycleActionHandler = async ({ formData, cycleId }) => {
+const setDomainCloseDateAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId }) => {
   const domainId = formData.get("domainId") as string;
   if (!domainId) return Response.json({ error: "Missing domain" }, { status: 400 });
   const latestUpdate = await prisma.applicationCycleStatusUpdate.findFirst({
@@ -602,10 +643,12 @@ const setDomainCloseDateAction: LeadCycleActionHandler = async ({ formData, cycl
       return Response.json({ error: "Pick a date that hasn't passed" }, { status: 400 });
     }
   }
-  await prisma.domainApplicationCycle.update({
+  const linked = await prisma.domainApplicationCycle.findUnique({
     where: { domainId_applicationCycleId: { domainId, applicationCycleId: cycleId } },
-    data: { closeDate },
+    select: { domainId: true },
   });
+  if (!linked) return Response.json({ error: NOT_IN_CYCLE }, { status: 409 });
+  await setCycleDomain({ cycleId, domainId, data: { closeDate }, actorId, request });
   invalidateActiveCycles();
   return { ok: true as const };
 };

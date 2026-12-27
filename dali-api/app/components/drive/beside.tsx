@@ -13,16 +13,18 @@ import { createContext, useContext } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { PanelRight } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
-import { Menu, Tooltip } from "~/components/ui/floating";
+import { Menu } from "~/components/ui/floating";
+import { IconButton } from "~/components/ui/IconButton";
 import { sidePanelForUrl } from "~/lib/side-panel";
 import { isGroupScope } from "./item-icons";
+import { SHARED_SPACE_KEY } from "~/drive/lib/drive-spaces";
 
-/** A drive as a drop target: dropping items on it re-scopes them. Shared by the columns, the list and the grid. */
+/** A drive as a drop target: dropping items on it re-scopes them, and on Favorites stars them. My Drive and Shared take no drops. Shared by the columns, the list and the grid. */
 export function useScopeDrop(scopeId: string, dragging: boolean) {
   return useDroppable({
     id: `scopedrop::${scopeId}`,
     data: { destScopeId: scopeId },
-    disabled: !dragging || isGroupScope(scopeId),
+    disabled: !dragging || isGroupScope(scopeId) || scopeId === "mine" || scopeId === SHARED_SPACE_KEY,
   });
 }
 
@@ -41,31 +43,25 @@ export function useBeside(item: DriveItem) {
   return { openBeside: target && open ? () => open(item) : null, active: !!target && activeId === target.id };
 }
 
-export function BesideMark({ item }: { item: DriveItem }) {
-  const { active } = useBeside(item);
-  if (!active) return null;
-  return <span className="shrink-0 rounded-full bg-os-container px-2 py-0.5 text-xs font-medium text-os-accent">Open beside</span>;
-}
+/** A row's action shows on hover, on focus, and always on touch. */
+export const ROW_ACTION_REVEAL = "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 touch:opacity-100";
 
 export function OpenBesideButton({ item }: { item: DriveItem }) {
   const { openBeside } = useBeside(item);
   if (!openBeside) return null;
   return (
-    <Tooltip content="Open to the side · ⌥ click">
-      <button
-        type="button"
-        aria-label="Open to the side"
-        data-testid={`drive-item-beside-${item.id}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          openBeside();
-        }}
-        onPointerDown={(e) => e.stopPropagation()}
-        className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted/60 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
-      >
-        <PanelRight className="h-4 w-4" />
-      </button>
-    </Tooltip>
+    <IconButton
+      label="Open to the side"
+      shortcut="⌥ click"
+      icon={PanelRight}
+      data-testid={`drive-item-beside-${item.id}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        openBeside();
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      className={`${ROW_ACTION_REVEAL} max-md:touch:hidden`}
+    />
   );
 }
 
@@ -73,7 +69,7 @@ export function OpenBesideMenuItem({ item }: { item: DriveItem }) {
   const { openBeside } = useBeside(item);
   if (!openBeside) return null;
   return (
-    <Menu.Item icon={<PanelRight className="h-3.5 w-3.5" />} shortcut="⌥ click" onSelect={openBeside}>
+    <Menu.Item icon={<PanelRight className="size-icon-sm" />} shortcut="⌥ click" onSelect={openBeside}>
       Open to the side
     </Menu.Item>
   );

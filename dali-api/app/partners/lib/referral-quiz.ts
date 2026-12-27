@@ -29,14 +29,14 @@ export const REFERRAL_QUIZ: QuizQuestion[] = [
     id: "tier-cold",
     prompt: "Which tier is this?",
     context:
-      "A family friend runs a nonprofit. They haven't heard of DALI. You have no specific project idea for them — just the opportunity. You want to pass their name along.",
+      "A family friend runs a nonprofit. They haven't heard of DALI. You have no specific project idea for them, only the opportunity. You want to pass their name along.",
     choices: [
       { id: "a", label: "Cold referral" },
       {
         id: "b",
         label: "Warm referral",
         explanation:
-          "Warm means they're already filling out the partner application themselves. This one isn't — you're passing along a lead.",
+          "Warm means they're already filling out the partner application themselves. This one isn't, so you're passing along a lead.",
       },
       {
         id: "c",
@@ -57,7 +57,7 @@ export const REFERRAL_QUIZ: QuizQuestion[] = [
         id: "a",
         label: "Cold referral",
         explanation:
-          "Cold means you're handing Core a lead to reach out to. Here the partner is already applying — further along than Cold.",
+          "Cold means you're handing Core a lead to reach out to. Here the partner is already applying, which is further along than Cold.",
       },
       { id: "b", label: "Warm referral" },
       {
@@ -98,14 +98,14 @@ export const REFERRAL_QUIZ: QuizQuestion[] = [
     choices: [
       {
         id: "a",
-        label: "Send it — worst case they ignore it.",
+        label: "Send it, since the worst case is that they ignore it.",
         explanation:
           "When you reach out, you're representing DALI. A cold pitch that misses can burn a real relationship the lab hasn't built yet.",
       },
       { id: "b", label: "Ask Partner Relations first." },
       {
         id: "c",
-        label: "Skip it — they're probably too busy.",
+        label: "Skip it, since they're probably too busy.",
         explanation:
           "Skipping is fine, but the better move is to check with Partner Relations. They may already know the person or want to coordinate.",
       },

@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Cake,
   Calendar,
   Clock,
@@ -22,7 +23,8 @@ import {
  * moving.
  */
 export const ROW_ICON = {
-  major: GraduationCap,
+  majors: GraduationCap,
+  minors: BookOpen,
   classYear: Calendar,
   currentLocation: MapPin,
   timeZone: Clock,
@@ -40,14 +42,15 @@ export const ROW_ICON = {
 export type RowField = keyof typeof ROW_ICON;
 
 /** Always-visible lines, top to bottom. */
-export const MAIN_ROWS = ["major", "classYear", "currentLocation", "timeZone", "email"] as const satisfies readonly RowField[];
+export const MAIN_ROWS = ["majors", "classYear", "currentLocation", "timeZone", "email"] as const satisfies readonly RowField[];
 /** Behind "Show more" when reading. */
-export const MORE_ROWS = ["netId", "hometown", "birthday", "dietaryRestrictions"] as const satisfies readonly RowField[];
+export const MORE_ROWS = ["minors", "netId", "hometown", "birthday", "dietaryRestrictions"] as const satisfies readonly RowField[];
 /** The footer's link buttons when reading; fields at the end of the card when editing. */
 export const LINK_ROWS = ["githubUsername", "linkedinUrl", "personalSite", "phoneNumber"] as const satisfies readonly RowField[];
 
 export const ROW_LABEL: Record<RowField, string> = {
-  major: "Major",
+  majors: "Majors",
+  minors: "Minors",
   classYear: "Class year",
   currentLocation: "Based in",
   timeZone: "Time zone",

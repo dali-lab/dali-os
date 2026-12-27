@@ -2,6 +2,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireProjectEditAccess: vi.fn() }));
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
@@ -9,12 +13,14 @@ vi.mock("~/lib/cors", () => ({
 
 import { requireProjectEditAccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { action } from "~/projects/routes/api.tasks.$id.files";
 
 const TASK_ID = "task-1";
 const CALLER = "user-1";
 
 const mockPrisma = prisma as unknown as {
+  $transaction: ReturnType<typeof vi.fn>;
   task: { findUnique: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
   projectFile: { findUnique: ReturnType<typeof vi.fn> };
   taskFileLink: {
@@ -38,6 +44,7 @@ beforeEach(() => {
     ok: true,
     auth: { user: { sub: CALLER } },
   } as any);
+  mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   mockPrisma.task.findUnique.mockResolvedValue({ id: TASK_ID, projectId: "p1" });
   mockPrisma.taskFileLink.createMany.mockResolvedValue({ count: 1 });
   mockPrisma.taskFileLink.deleteMany.mockResolvedValue({ count: 1 });
@@ -60,6 +67,20 @@ describe("POST /api/tasks/:id/files", () => {
       data: [{ taskId: TASK_ID, fileId: "f1" }],
       skipDuplicates: true,
     });
+  });
+
+  it("emits task.file.linked as the caller", async () => {
+    await send("POST", { fileId: "f1" });
+    expect(emit).toHaveBeenCalledWith(
+      mockPrisma,
+      expect.objectContaining({
+        type: "task.file.linked",
+        entityId: TASK_ID,
+        actor: { kind: "member", userId: CALLER },
+        data: { projectId: "p1", fileId: "f1" },
+        request: expect.any(Request),
+      }),
+    );
   });
 
   it("stamps activityAt so the board flags the task as updated", async () => {

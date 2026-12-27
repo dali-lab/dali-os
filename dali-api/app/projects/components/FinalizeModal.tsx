@@ -1,17 +1,48 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useState } from "react";
 import { useRevalidator } from "react-router";
+import { Check, X } from "lucide-react";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
-import { useDialog } from "~/components/ui/dialog";
+import { TextInput } from "~/components/ui/TextInput";
+import { Segmented } from "~/components/ui/Segmented";
 import { PairingReviewPanel } from "~/mentorship/components/PairingReviewPanel";
 import { buttonClasses } from "~/components/ui/Button";
+import { PromoteMentorsNotice, useNonP3Mentors } from "./PromoteMentorsNotice";
+import { PiPicker, type PiPerson } from "./PiPicker";
 
 type Automation = "assignments" | "slack" | "gmail" | "github";
 
 type StepResult = { status: "ok" | "skipped" | "error"; message: string };
+
+type SlackWelcomeMode = "edit" | "new";
+type SlackWelcomeState = { postedAt: string | null; editable: boolean } | null;
+
+function useSlackWelcome(open: boolean, cycleId: string, projectId: string, version: number) {
+  const [welcome, setWelcome] = useState<SlackWelcomeState>(null);
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    const params = new URLSearchParams({ cycleId, projectId });
+    (async () => {
+      try {
+        const res = await fetch(`/api/staffing/finalize?${params}`, { credentials: "include" });
+        if (!res.ok) return;
+        const d = (await res.json()) as { slackWelcome: SlackWelcomeState };
+        if (!cancelled) setWelcome(d.slackWelcome);
+      } catch {
+        // Without it the choice is hidden and a re-run leaves the earlier post alone.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, cycleId, projectId, version]);
+  return welcome;
+}
 
 const AUTOMATIONS: {
   id: Automation;
@@ -61,6 +92,8 @@ export function FinalizeModal({
   projectName,
   defaultSlackChannel,
   defaultGithubSlug,
+  pi,
+  coreMembers,
 }: {
   open: boolean;
   onClose: () => void;
@@ -72,8 +105,9 @@ export function FinalizeModal({
   // project-name-derived channel; GitHub to the project's stored slug (or "").
   defaultSlackChannel?: string;
   defaultGithubSlug?: string;
+  pi: PiPerson | null;
+  coreMembers: PiPerson[];
 }) {
-  const dialog = useDialog();
   const revalidator = useRevalidator();
   const [selected, setSelected] = useState<Set<Automation>>(
     () => new Set(AUTOMATIONS.filter((a) => a.configured).map((a) => a.id)),
@@ -89,38 +123,18 @@ export function FinalizeModal({
   const [githubSlug, setGithubSlug] = useState(initialGithub);
   const [savingFields, setSavingFields] = useState(false);
   const [savedNote, setSavedNote] = useState<string | null>(null);
-  const fieldsDirty = slackChannel !== initialSlack || githubSlug !== initialGithub;
+  const [saved, setSaved] = useState({ slack: initialSlack, github: initialGithub });
+  const fieldsDirty = slackChannel !== saved.slack || githubSlug !== saved.github;
 
-  // Mentors designated via the board's role badge who aren't P3 yet — finalize
-  // can promote them. Loaded when the modal opens; drives the promote notice +
-  // toggle below. Defaults to promoting (the common intent).
-  const [nonP3Mentors, setNonP3Mentors] = useState<{ name: string }[]>([]);
+  const [piUserId, setPiUserId] = useState<string | null>(pi?.userId ?? null);
+  const [savingPi, setSavingPi] = useState(false);
+
+  const nonP3Mentors = useNonP3Mentors(open, cycleId, projectId);
+  const [runCount, setRunCount] = useState(0);
+  const slackWelcome = useSlackWelcome(open, cycleId, projectId, runCount);
+  const [welcomeMode, setWelcomeMode] = useState<SlackWelcomeMode>("edit");
+  const effectiveWelcomeMode: SlackWelcomeMode = slackWelcome?.editable ? welcomeMode : "new";
   const [promoteMentors, setPromoteMentors] = useState(true);
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`/api/staffing/mentor-role?cycleId=${encodeURIComponent(cycleId)}`, {
-          credentials: "include",
-        });
-        if (!res.ok) return;
-        const d = (await res.json()) as {
-          nonP3Mentors: { userId: string; firstName: string; lastName: string }[];
-        };
-        if (!cancelled) {
-          setNonP3Mentors(
-            d.nonP3Mentors.map((m) => ({ name: `${m.firstName} ${m.lastName}`.trim() })),
-          );
-        }
-      } catch {
-        /* best-effort — the promote notice just won't show */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [open, cycleId]);
 
   // Persist the channel name + GitHub slug to the Project WITHOUT running
   // automations (keeps the project details page in sync). Cancel reverts edits.
@@ -147,6 +161,7 @@ export function FinalizeModal({
         setError(json.error ?? `Save failed: ${res.status}`);
         return;
       }
+      setSaved({ slack: slackChannel, github: githubSlug });
       setSavedNote("Saved.");
       // Reflect the new values on the project details page if it's open.
       revalidator.revalidate();
@@ -157,9 +172,42 @@ export function FinalizeModal({
     }
   }
 
+  async function savePi(next: string | null) {
+    const previous = piUserId;
+    setPiUserId(next);
+    setSavingPi(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/staffing/finalize", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cycleId,
+          projectId,
+          automations: [],
+          saveFieldsOnly: true,
+          piUserId: next,
+        }),
+      });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        setPiUserId(previous);
+        setError(json.error ?? `Save failed: ${res.status}`);
+        return;
+      }
+      revalidator.revalidate();
+    } catch (err) {
+      setPiUserId(previous);
+      setError(err instanceof Error ? err.message : "Network error");
+    } finally {
+      setSavingPi(false);
+    }
+  }
+
   function cancelFields() {
-    setSlackChannel(initialSlack);
-    setGithubSlug(initialGithub);
+    setSlackChannel(saved.slack);
+    setGithubSlug(saved.github);
     setSavedNote(null);
     setError(null);
   }
@@ -181,24 +229,6 @@ export function FinalizeModal({
     setSelected(new Set());
   }
 
-  async function handleFinalize(ids: Automation[]) {
-    if (ids.length === 0) {
-      setError("Select at least one automation.");
-      return;
-    }
-    const stepLabels = ids
-      .map((id) => AUTOMATIONS.find((a) => a.id === id)?.label ?? id)
-      .join(", ");
-    const confirmed = await dialog.confirm({
-      title: `Finalize ${projectName}?`,
-      description: `This will run: ${stepLabels}. External systems (Slack, GitHub, Google Group) will be updated immediately.`,
-      confirmLabel: "Finalize",
-      tone: "destructive",
-    });
-    if (!confirmed) return;
-    return run(ids);
-  }
-
   async function run(ids: Automation[]) {
     if (ids.length === 0) {
       setError("Select at least one automation.");
@@ -218,7 +248,8 @@ export function FinalizeModal({
           automations: ids,
           slackChannel: slackChannel.trim() || undefined,
           githubTeamSlug: githubSlug.trim() || undefined,
-          promoteMentors,
+          promoteMentors: promoteMentors && nonP3Mentors.length > 0,
+          slackWelcome: slackWelcome ? effectiveWelcomeMode : undefined,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -230,6 +261,11 @@ export function FinalizeModal({
         return;
       }
       setResults(json.results ?? {});
+      setSaved((was) => ({
+        slack: slackChannel.trim() && json.results?.slack?.status === "ok" ? slackChannel : was.slack,
+        github: githubSlug.trim() && json.results?.github?.status === "ok" ? githubSlug : was.github,
+      }));
+      setRunCount((n) => n + 1);
       // Assignments may have changed the board's confirmed state.
       revalidator.revalidate();
     } catch (err) {
@@ -244,8 +280,9 @@ export function FinalizeModal({
       open={open}
       onClose={onClose}
       labelledBy="finalize-modal-title"
-      containerClassName={modalCardClass("max-w-lg")}
+      containerClassName={modalCardClass("medium")}
       disableEscape={running}
+      isDirty={fieldsDirty}
     >
       <ModalHeader
         titleId="finalize-modal-title"
@@ -256,23 +293,30 @@ export function FinalizeModal({
       />
 
       {error && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2 mb-3">
+        <Notice tone="danger" className="mb-3">
           {error}
-        </div>
+        </Notice>
       )}
 
-      {nonP3Mentors.length > 0 && (
-        <div className="mb-3 rounded-md border border-os-amber/40 bg-os-amber/10 px-3 py-2.5">
-          <Checkbox
-            checked={promoteMentors}
-            disabled={running}
-            onChange={(e) => setPromoteMentors(e.target.checked)}
-            label={`Promote ${nonP3Mentors.length} mentor${nonP3Mentors.length === 1 ? "" : "s"} to P3`}
-            description={`${nonP3Mentors.map((m) => m.name).join(", ")} ${nonP3Mentors.length === 1 ? "is" : "are"} staged to mentor but not yet P3. Finalizing promotes ${nonP3Mentors.length === 1 ? "them" : "them"} (assignment + eligibility) so the pairing is valid. Uncheck to pair without promoting.`}
-            className="text-sm"
+      <div className="mb-3 flex items-center gap-3 rounded-os-item bg-popover p-3 border border-border">
+        <span className="text-sm font-medium text-foreground">PI</span>
+        <div className="min-w-0 flex-1">
+          <PiPicker
+            value={piUserId}
+            pi={pi}
+            coreMembers={coreMembers}
+            disabled={running || savingPi}
+            onChange={(v) => void savePi(v)}
           />
         </div>
-      )}
+      </div>
+
+      <PromoteMentorsNotice
+        mentors={nonP3Mentors}
+        checked={promoteMentors}
+        disabled={running}
+        onChange={setPromoteMentors}
+      />
 
       <div className="flex items-center justify-end gap-3 mb-2">
         <button
@@ -314,7 +358,7 @@ export function FinalizeModal({
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium text-foreground">{a.label}</span>
                   {!a.configured && (
-                    <span className="text-[10px] uppercase tracking-wide text-muted-foreground border border-border rounded px-1.5 py-0.5">
+                    <span className="text-xs text-muted-foreground border border-border rounded-md px-1.5 py-0.5">
                       Not configured
                     </span>
                   )}
@@ -324,43 +368,66 @@ export function FinalizeModal({
                   <div className="mt-2">
                     <label
                       htmlFor="finalize-slack-channel"
-                      className="block text-[11px] font-medium text-foreground"
+                      className="block text-xs font-medium text-foreground"
                     >
                       Channel name
                     </label>
-                    <input
+                    <TextInput
+                      size="sm"
                       id="finalize-slack-channel"
-                      type="text"
                       value={slackChannel}
                       disabled={running || savingFields}
                       onChange={(e) => setSlackChannel(e.target.value)}
                       placeholder="project-name"
-                      className="mt-1 w-full px-2 py-1 text-xs border border-border rounded-md bg-background text-foreground disabled:opacity-60"
+                      className="mt-1"
                     />
-                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Lowercase + hyphens. Shared with the project page. Save to sync; the
                       channel is get-or-created when this automation runs.
                     </p>
+                    {slackWelcome && (
+                      <div className="mt-2">
+                        <p className="text-xs font-medium text-foreground">
+                          A welcome was already posted
+                        </p>
+                        <Segmented<SlackWelcomeMode>
+                          className="mt-1"
+                          ariaLabel="Earlier welcome post"
+                          value={effectiveWelcomeMode}
+                          onChange={setWelcomeMode}
+                          disabled={running}
+                          options={[
+                            { value: "edit", label: "Edit that post", disabled: !slackWelcome.editable },
+                            { value: "new", label: "Post a new one" },
+                          ]}
+                        />
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {slackWelcome.editable
+                            ? "Editing updates the earlier post with the current team, so a fix doesn't add a second message."
+                            : "The earlier post can't be edited, so finalizing posts a new one."}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
                 {a.id === "github" && (
                   <div className="mt-2">
                     <label
                       htmlFor="finalize-github-slug"
-                      className="block text-[11px] font-medium text-foreground"
+                      className="block text-xs font-medium text-foreground"
                     >
                       Team slug
                     </label>
-                    <input
+                    <TextInput
+                      size="sm"
                       id="finalize-github-slug"
-                      type="text"
                       value={githubSlug}
                       disabled={running || savingFields}
                       onChange={(e) => setGithubSlug(e.target.value)}
                       placeholder="project-team"
-                      className="mt-1 w-full px-2 py-1 text-xs border border-border rounded-md bg-background text-foreground disabled:opacity-60"
+                      className="mt-1"
                     />
-                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Shared with the project page. Save to sync; the team is get-or-created
                       when this automation runs.
                     </p>
@@ -368,16 +435,14 @@ export function FinalizeModal({
                 )}
                 {r && (
                   <p
-                    className={`text-xs mt-1.5 ${
-                      r.status === "ok"
-                        ? "text-os-green"
-                        : r.status === "error"
-                          ? "text-destructive"
-                          : "text-muted-foreground"
-                    }`}
+                    className={cn(
+                      "mt-1.5 flex items-start gap-1.5 text-xs",
+                      r.status === "error" ? "text-destructive" : "text-muted-foreground",
+                    )}
                   >
-                    {r.status === "ok" ? "✓ " : r.status === "error" ? "✗ " : "– "}
-                    {r.message}
+                    {r.status === "ok" && <Check className="size-icon-sm shrink-0 text-os-green" aria-label="Went through" />}
+                    {r.status === "error" && <X className="size-icon-sm shrink-0" aria-label="Failed" />}
+                    <span>{r.message}</span>
                   </p>
                 )}
               </div>
@@ -404,39 +469,38 @@ export function FinalizeModal({
         <div className="flex items-center gap-2 min-h-[1.75rem]">
           {fieldsDirty && (
             <>
-              <button
-                type="button"
-                disabled={savingFields || running}
+              <Button
+                pending={savingFields} disabled={running}
                 onClick={saveFields}
-                className={buttonClasses("primary", "sm")}
+                
               >
-                {savingFields ? "Saving…" : "Save fields"}
-              </button>
+                Save fields
+              </Button>
               <button
                 type="button"
                 disabled={savingFields || running}
                 onClick={cancelFields}
-                className="px-3 py-1.5 text-sm font-medium rounded-md border border-border hover:bg-muted disabled:opacity-60 transition-colors"
+                className={buttonClasses("ghost")}
               >
                 Cancel
               </button>
             </>
           )}
           {savedNote && !fieldsDirty && (
-            <span className="text-xs text-os-green">{savedNote}</span>
+            <span role="status" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Check className="size-icon-sm text-os-green" aria-hidden />
+              {savedNote}
+            </span>
           )}
         </div>
 
         <div className="flex gap-2">
           <Button
             variant="primary"
-            size="sm"
-            disabled={running || savingFields || selected.size === 0}
-            onClick={() => void handleFinalize([...selected])}
+            pending={running} disabled={savingFields || selected.size === 0}
+            onClick={() => void run([...selected])}
           >
-            {running
-              ? "Running…"
-              : selected.size === AUTOMATIONS.filter((a) => a.configured).length
+            {selected.size === AUTOMATIONS.filter((a) => a.configured).length
                 ? "Finalize"
                 : `Finalize (${selected.size})`}
           </Button>

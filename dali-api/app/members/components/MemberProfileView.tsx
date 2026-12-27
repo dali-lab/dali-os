@@ -1,51 +1,33 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Form,
   Link,
   useFetcher,
   useLocation,
   useRevalidator,
   useSearchParams,
-  useSubmit,
 } from "react-router";
-import { Combobox, Menu, Select } from "~/components/ui/floating";
+import { Combobox, Menu, Select, Tooltip } from "~/components/ui/floating";
 import {
+  Activity,
   ArrowRight,
-  AtSign,
   ChevronDown,
-  Cake,
-  Calendar,
-  Clock,
   FileText,
-  Fingerprint,
-  Github,
-  Globe,
-  GraduationCap,
-  Linkedin,
+  Heart,
   Lock,
-  Mail,
-  MapPin,
-  MapPinned,
   MessageSquare,
   MoreHorizontal,
-  Pencil,
-  Phone,
-  Plus,
-  Trash2,
   Upload,
-  User as UserIcon,
-  Utensils,
+  User as ProfileTabIcon,
   Wallet,
-  X,
 } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { PresenceBar } from "~/components/collab/PresenceBar";
-import {
-  DetailEditRow,
-  OS_DETAIL_ICON,
-  PageTabRow,
-} from "~/components/os-page";
+import { PageTabRow } from "~/components/os-page";
+import { useTabHref } from "~/hooks/useTabHref";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateShort } from "~/lib/display";
+import { birthdayInputValue } from "~/lib/birthday";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { BasedInField } from "./BasedInField";
@@ -57,12 +39,22 @@ import { CARD_PRESSABLE, TEXT_ACTION, TOUCH_TARGET } from "./profile-styles";
 import { ProfileMentorshipTab } from "./ProfileMentorship";
 import { AchievementsBlock } from "./AchievementsBlock";
 import { HistoryTimeline, StandingCard } from "./ProfileActivity";
-import { DateField } from "~/components/ui/DateField";
+import { AlumniDetailsCard } from "./AlumniDetailsCard";
+import { PixelBoardLink } from "./PixelBoardLink";
+import { PixelCharacter } from "./PixelCharacter";
+import { PixelLinks } from "./PixelLinks";
+import { CardHeader, NoneYet, PROFILE_CARD } from "./profile-card";
+import { ReportCorrection, RolesSection } from "~/components/alumni-onboarding/RolesSection";
+import { BirthdayField } from "~/components/ui/BirthdayField";
+import { Notice } from "~/components/ui/Notice";
+import { Radio } from "~/components/ui/Radio";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
+import { levelChangeBlock } from "~/projects/lib/level-rules";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { Button } from "~/components/ui/Button";
-import { IconButton } from "~/components/ui/IconButton";
+import { iconButtonClass } from "~/components/ui/IconButton";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { ImportWorkHistoryModal } from "./ImportWorkHistoryModal";
 import { WorkExperienceFields, type WorkExperienceFieldValues } from "./WorkExperienceFields";
@@ -92,6 +84,8 @@ const TAB_LABELS: Record<Tab, string> = {
   mentorship: "Mentorship",
 };
 
+const TAB_ICONS = { profile: ProfileTabIcon, activity: Activity, mentorship: Heart } as const;
+
 function isTab(x: string | null): x is Tab {
   return (TABS as readonly string[]).includes(x ?? "");
 }
@@ -107,12 +101,12 @@ export function MemberProfileView({
     member,
     roleLabels,
     isStaff,
-    isAlumni,
+    hasAlumniView,
+    rolesView,
     pendingReviews,
     isSelf,
     resume,
-    coffeeChatSent,
-    resumeReviewSent,
+    requests,
     openTo,
     canEdit,
     canEditWork,
@@ -120,6 +114,8 @@ export function MemberProfileView({
     allDomains,
     photoUrlResolved,
     collabToken,
+    hasPixelBoard,
+    pixelCharacter,
     currentUserId,
     presenceUserName,
     presencePhotoUrl,
@@ -141,16 +137,7 @@ export function MemberProfileView({
   const wantTab = isTab(tabParam) ? tabParam : "profile";
   const tab: Tab =
     wantTab === "mentorship" && !mentorship ? "profile" : wantTab;
-  const setTab = (next: Tab) => {
-    if (next === tab) return;
-    setSearchParams(
-      (prev) => {
-        prev.set("tab", next);
-        return prev;
-      },
-      { replace: true, preventScrollReset: true },
-    );
-  };
+  const { tabHref } = useTabHref();
 
   // The project hub deep-links to a member's assignments (#project-assignments)
   // to change a level, and those now live under Activity. Done in an effect
@@ -158,7 +145,15 @@ export function MemberProfileView({
   // hash — reading it during render would mismatch on hydration.
   const location = useLocation();
   useEffect(() => {
-    if (location.hash === "#project-assignments") setTab("activity");
+    if (location.hash === "#project-assignments" && tab !== "activity") {
+      setSearchParams(
+        (prev) => {
+          prev.set("tab", "activity");
+          return prev;
+        },
+        { replace: true, preventScrollReset: true },
+      );
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.hash]);
 
@@ -173,6 +168,7 @@ export function MemberProfileView({
         ? formatLastActive(new Date(presence.lastActiveAt), new Date())
         : null;
   const [editingAbout, setEditingAbout] = useState(false);
+  const savingAbout = useFetcher({ key: ABOUT_FORM_ID }).state !== "idle";
   const editableAssignments = new Map(data.editableAssignments.map((a) => [a.id, a]));
   const openWarnings = data.warningCase?.warnings.filter((w) => w.status === "open").length ?? 0;
 
@@ -187,7 +183,7 @@ export function MemberProfileView({
         canEdit={canEdit}
         isSelf={isSelf}
         isStaff={isStaff}
-        isAlumni={isAlumni}
+        isAlumni={hasAlumniView}
         groups={canSeeGroups ? groups : []}
         presenceState={presence?.state ?? null}
         presenceLabel={presenceLabel}
@@ -212,21 +208,36 @@ export function MemberProfileView({
             <button
               type="submit"
               form={ABOUT_FORM_ID}
-              className={cn("rounded-os-item bg-os-id-ink px-5 py-2.5 text-sm font-semibold text-os-id-card hover:opacity-90", ID_CARD_PRESSABLE)}
+              disabled={savingAbout}
+              className={cn("rounded-os-item bg-os-id-ink px-5 py-2.5 text-sm font-semibold text-os-id-card hover:opacity-90 disabled:opacity-70", ID_CARD_PRESSABLE)}
             >
               Save
             </button>
           </>
         }
         more={moreAboutRows(member)}
+        pixelSelf={
+          pixelCharacter ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <PixelCharacter config={pixelCharacter} name={member.firstName} />
+              {isSelf && <PixelLinks />}
+            </div>
+          ) : undefined
+        }
         cta={
           isSelf ? undefined : (
-            <ProfileRequestCta
-              openTo={openTo}
-              firstName={member.firstName}
-              coffeeChatSent={coffeeChatSent}
-              resumeReviewSent={resumeReviewSent}
-            />
+            <div className="flex flex-col gap-2 empty:hidden">
+              <ProfileRequestCta openTo={openTo} firstName={member.firstName} requests={requests} />
+              <PixelBoardLink
+                memberId={member.id}
+                hasPixelBoard={hasPixelBoard}
+                isSelf={isSelf}
+                className={cn(
+                  "flex w-full items-center justify-center rounded-os-item bg-os-id-chip/80 px-4 py-2.5 text-sm font-semibold text-os-id-chip-ink hover:bg-os-id-chip",
+                  ID_CARD_PRESSABLE,
+                )}
+              />
+            </div>
           )
         }
       />
@@ -237,28 +248,27 @@ export function MemberProfileView({
         label="Profile sections"
         tabs={TABS.filter((t) => t !== "mentorship" || mentorship).map((t) => ({
           label: TAB_LABELS[t],
-          id: `profile-tab-${t}`,
-          controls: "profile-tabpanel",
+          icon: TAB_ICONS[t],
           count: t === "activity" && openWarnings > 0 ? openWarnings : undefined,
           active: tab === t,
-          onClick: () => setTab(t),
+          href: tabHref(t),
         }))}
       />
       </div>
 
       {actionError && (
-        <div className="mt-3 rounded-os-item bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <Notice tone="danger" className="mt-3">
           {actionError}
-        </div>
+        </Notice>
       )}
 
       {/* One well for every tab, with a floor under it so a short tab doesn't
           collapse the page under your scroll offset — same as the project
           page's tab body. */}
       <div
-        role="tabpanel"
+        role="region"
         id="profile-tabpanel"
-        aria-labelledby={`profile-tab-${tab}`}
+        aria-label={TAB_LABELS[tab]}
         className="flex min-h-[25vh] flex-col gap-4 pt-4 no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
       >
         {tab === "profile" && (
@@ -276,6 +286,7 @@ export function MemberProfileView({
                 !showsWorkCard(member.workExperiences, canEditWork, resume) && "xl:col-span-2",
               )}
             >
+              {hasAlumniView && <AlumniDetailsCard member={member} openTo={openTo} canEdit={canEdit} />}
               <DomainsCard
                 memberName={`${member.firstName} ${member.lastName}`}
                 levelUpRequest={data.levelUpRequest}
@@ -297,6 +308,16 @@ export function MemberProfileView({
           <>
             {data.warningCase && (
               <WarningCaseSection warnings={data.warningCase.warnings} people={data.warningCase.people} />
+            )}
+
+            {rolesView && (
+              <section id="alumni-roles" className={PROFILE_CARD}>
+                <CardHeader title="Roles at DALI" />
+                <div className="flex flex-col gap-3 px-5 pb-5 pt-2">
+                  <RolesSection roles={rolesView} />
+                  <ReportCorrection />
+                </div>
+              </section>
             )}
 
             {isSelf && pendingReviews > 0 && (
@@ -363,23 +384,6 @@ export function MemberProfileView({
 
 // ─── Profile card helpers ────────────────────────────────────────────────────
 
-const PROFILE_CARD = "overflow-hidden rounded-os-card bg-os-card";
-
-/** The one line a profile card shows when it has nothing in it. */
-function NoneYet() {
-  return <p className="py-2 text-sm text-os-grey">None yet</p>;
-}
-
-function CardHeader({ title, trailing }: { title: string; trailing?: ReactNode }) {
-  const { sectionTitle } = useOsChrome();
-  return (
-    <div className="flex min-h-7 items-center gap-3 px-5 pt-5 pb-1">
-      <h3 className={cn(sectionTitle, "flex-1")}>{title}</h3>
-      {trailing && <div className="shrink-0">{trailing}</div>}
-    </div>
-  );
-}
-
 // Hidden inputs for all personal text fields NOT owned by the current card.
 // Required so the `profile` action doesn't clear fields it doesn't receive.
 function PersonalHiddenFields({
@@ -393,7 +397,8 @@ function PersonalHiddenFields({
     ["firstName", member.firstName],
     ["lastName", member.lastName],
     ["pronouns", member.pronouns ?? ""],
-    ["major", member.major ?? ""],
+    ["majors", member.majors.join(", ")],
+    ["minors", member.minors.join(", ")],
     ["classYear", member.classYear?.toString() ?? ""],
     ["hometown", member.hometown ?? ""],
     ["currentLocation", member.currentLocation ?? ""],
@@ -401,6 +406,7 @@ function PersonalHiddenFields({
     ["dietaryRestrictions", member.dietaryRestrictions ?? ""],
     ["phoneNumber", member.phoneNumber ?? ""],
     ["personalEmail", member.personalEmail ?? ""],
+    ["preferredEmail", member.preferredEmail ?? ""],
     ["githubUsername", member.githubUsername ?? ""],
     ["linkedinUrl", member.linkedinUrl ?? ""],
     ["personalSite", member.personalSite ?? ""],
@@ -425,7 +431,8 @@ const ABOUT_FIELDS = new Set([
   "pronouns",
   "handle",
   "netId",
-  "major",
+  "majors",
+  "minors",
   "classYear",
   "hometown",
   "currentLocation",
@@ -465,7 +472,7 @@ export function SublineEditor({ member }: { member: ProfileMember }) {
       <label htmlFor={`${fid}-pronouns`} className="sr-only">
         Pronouns
       </label>
-      <input
+      <TextInput
         id={`${fid}-pronouns`}
         form={ABOUT_FORM_ID}
         name="pronouns"
@@ -480,7 +487,7 @@ export function SublineEditor({ member }: { member: ProfileMember }) {
         <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-os-id-sub">
           @
         </span>
-        <input
+        <TextInput
           id={`${fid}-handle`}
           form={ABOUT_FORM_ID}
           name="handle"
@@ -498,9 +505,22 @@ export function SublineEditor({ member }: { member: ProfileMember }) {
 export function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () => void }) {
   const { formClass } = useOsChrome();
   const fid = useId();
+  const fetcher = useFetcher<{ error?: string } | null>({ key: ABOUT_FORM_ID });
+  // Closes once the server takes it, so a refused save keeps what was typed.
+  const submitted = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (fetcher.state !== "idle") {
+      submitted.current = true;
+    } else if (submitted.current) {
+      submitted.current = false;
+      if (fetcher.data?.error) setError(fetcher.data.error);
+      else onClose();
+    }
+  }, [fetcher.state, fetcher.data, onClose]);
 
   const text = (name: string, label: string, value: string | null | undefined, extra?: { type?: string; inputMode?: "tel" }) => (
-    <input
+    <TextInput
       id={`${fid}-${name}`}
       name={name}
       type={extra?.type ?? "text"}
@@ -514,7 +534,8 @@ export function AboutEditor({ member, onClose }: { member: ProfileMember; onClos
   // Every field, keyed by the row it replaces. The order comes from MAIN_ROWS /
   // MORE_ROWS / LINK_ROWS, the same lists the read-only card walks.
   const fields: Record<RowField, ReactNode> = {
-    major: text("major", "Major", member.major),
+    majors: text("majors", "Majors, separated by commas", member.majors.join(", ")),
+    minors: text("minors", "Minors, separated by commas", member.minors.join(", ")),
     classYear: text("classYear", "Class year", member.classYear?.toString(), { type: "number" }),
     currentLocation: <BasedInField value={member} />,
     timeZone: <TimeZoneField name="timeZone" defaultValue={member.timeZone ?? ""} />,
@@ -523,19 +544,21 @@ export function AboutEditor({ member, onClose }: { member: ProfileMember; onClos
         daliEmail={member.daliEmail}
         dartmouthEmail={member.dartmouthEmail}
         personalEmail={member.personalEmail}
+        preferredEmail={member.preferredEmail}
       />
     ),
     netId: text("netId", "NetID", member.netId),
     hometown: text("hometown", "Hometown", member.hometown),
-    birthday: <DateField mode="date" name="birthday" defaultValue={birthdayInputValue(member.birthday)} ariaLabel="Birthday" className="w-full" />,
+    birthday: <BirthdayField name="birthday" defaultValue={birthdayInputValue(member.birthday)} className="w-full" />,
     dietaryRestrictions: (
-      <textarea
+      <TextArea
         id={`${fid}-dietaryRestrictions`}
         name="dietaryRestrictions"
         rows={1}
+        autosize
         defaultValue={member.dietaryRestrictions ?? ""}
         placeholder="Dietary restrictions"
-        className="w-full resize-none [field-sizing:content]"
+        className="w-full"
       />
     ),
     githubUsername: text("githubUsername", "GitHub username", member.githubUsername),
@@ -550,7 +573,8 @@ export function AboutEditor({ member, onClose }: { member: ProfileMember; onClos
   );
 
   return (
-    <Form method="post" id={ABOUT_FORM_ID} onSubmit={() => onClose()} className="flex shrink-0 flex-col gap-4">
+    <fetcher.Form method="post" preventScrollReset id={ABOUT_FORM_ID} onSubmit={() => setError(null)} className="flex shrink-0 flex-col gap-4">
+      {error && <Notice tone="danger">{error}</Notice>}
       <input type="hidden" name="intent" value="profile" />
       <PersonalHiddenFields member={member} exclude={EDITOR_FIELDS} />
       <div data-testid="edit-profile-fields" className={cn(formClass, "os-profile-form flex flex-col gap-4")}>
@@ -565,13 +589,14 @@ export function AboutEditor({ member, onClose }: { member: ProfileMember; onClos
         </div>
         <div className="flex flex-col gap-3">{LINK_ROWS.map(row)}</div>
       </div>
-    </Form>
+    </fetcher.Form>
   );
 }
 
 const CONTACT_FIELDS = new Set([
   "phoneNumber",
   "personalEmail",
+  "preferredEmail",
   "githubUsername",
   "linkedinUrl",
   "personalSite",
@@ -584,6 +609,7 @@ const EDITOR_FIELDS = new Set([...ABOUT_FIELDS, ...CONTACT_FIELDS]);
 
 export function moreAboutRows(member: ProfileMember) {
   return [
+    { field: "minors", label: "Minors", value: member.minors.join(", ") },
     { field: "netId", label: "NetID", value: member.netId },
     { field: "hometown", label: "Hometown", value: member.hometown },
     { field: "birthday", label: "Birthday", value: formatBirthday(member.birthday) },
@@ -687,10 +713,8 @@ export function WorkExperienceCard({
   // null = closed, "new" = adding, an item = editing it.
   const [editing, setEditing] = useState<WorkExperienceItem | "new" | null>(null);
   const [importing, setImporting] = useState(false);
-  const importEnabled = useFeatureFlag("work-history-import");
   const remove = useFetcher();
   const { confirm } = useDialog();
-  const { iconBtn } = useOsChrome();
 
   async function onDelete(w: WorkExperienceItem) {
     const ok = await confirm({
@@ -711,9 +735,9 @@ export function WorkExperienceCard({
         trailing={
           canEdit && (
             <div className="flex items-center gap-1.5">
-              {importEnabled && isSelf && (
+              {isSelf && (
                 <button type="button" onClick={() => setImporting(true)} className={CARD_PILL_CLASS}>
-                  <Upload className="w-3 h-3" />
+                  <Upload className="size-icon-sm" />
                   Import
                 </button>
               )}
@@ -724,10 +748,10 @@ export function WorkExperienceCard({
           )
         }
       />
-      {importEnabled && resume && (
+      {resume && (
         <ResumeLine memberId={memberId} resume={resume} isSelf={isSelf} />
       )}
-      {experiences.length === 0 && !(importEnabled && resume) && (
+      {experiences.length === 0 && !resume && (
         <div className="px-5 pb-5">
           <NoneYet />
         </div>
@@ -754,7 +778,7 @@ export function WorkExperienceCard({
                     align="right"
                     ariaLabel={`${w.position} actions`}
                     trigger={
-                      <button type="button" aria-label={`Change ${w.position}`} className={cn(iconBtn, ICON_TAP_AREA, "-my-1")}>
+                      <button type="button" aria-label={`Change ${w.position}`} className={iconButtonClass("sm", cn(ICON_TAP_AREA, "-my-1"))}>
                         <MoreHorizontal className="size-4" aria-hidden />
                       </button>
                     }
@@ -819,6 +843,7 @@ function ResumeLine({
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const endpoint = `/api/members/${memberId}/resume`;
+  const timeZone = useUserTimeZone();
 
   async function send(init: RequestInit): Promise<void> {
     setBusy(true);
@@ -859,7 +884,7 @@ function ResumeLine({
         <span className="min-w-0 truncate text-foreground" title={resume.fileName}>{resume.fileName}</span>
       </span>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span>Uploaded {formatUploadedAt(resume.uploadedAt)}</span>
+        <span>Uploaded {formatDateShort(resume.uploadedAt, timeZone)}</span>
         <a href={endpoint} target="_blank" rel="noreferrer" className={RESUME_ACTION_CLASS}>
           View
         </a>
@@ -887,10 +912,6 @@ function ResumeLine({
       </span>
     </div>
   );
-}
-
-function formatUploadedAt(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 function WorkExperienceModal({
@@ -931,7 +952,7 @@ function WorkExperienceModal({
       onClose={onClose}
       labelledBy="work-experience-title"
       disableEscape={busy}
-      containerClassName={modalCardClass("max-w-lg")}
+      containerClassName={modalCardClass("medium")}
     >
       <ModalHeader
         titleId="work-experience-title"
@@ -942,9 +963,7 @@ function WorkExperienceModal({
         <input type="hidden" name="intent" value="save-experience" />
         {experience && <input type="hidden" name="experienceId" value={experience.id} />}
         {fetcher.data?.error && (
-          <p className="rounded-os-item bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {fetcher.data.error}
-          </p>
+          <Notice tone="danger">{fetcher.data.error}</Notice>
         )}
 
         <WorkExperienceFields
@@ -953,7 +972,7 @@ function WorkExperienceModal({
         />
 
         <ModalFooter onCancel={onClose} cancelDisabled={busy}>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" pending={busy}>
             Save
           </Button>
         </ModalFooter>
@@ -1062,7 +1081,6 @@ export function WalletPassRow({
 // resource route the project hub used to call; the guards (eligibility ceiling,
 // mentee-blocked demotion) are enforced server-side and previewed here.
 const LEVEL_OPTIONS: ("P1" | "P2" | "P3")[] = ["P1", "P2", "P3"];
-const LEVEL_RANK: Record<"P1" | "P2" | "P3", number> = { P1: 1, P2: 2, P3: 3 };
 
 function ProfileLevelEditor({
   assignment,
@@ -1070,25 +1088,24 @@ function ProfileLevelEditor({
   assignment: ProfileProjectAssignment;
 }) {
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
-  const ceilingRank = assignment.eligibilityLevel
-    ? LEVEL_RANK[assignment.eligibilityLevel as "P1" | "P2" | "P3"]
-    : 0;
-  const currentRank = LEVEL_RANK[assignment.level as "P1" | "P2" | "P3"];
-  const blockedByMentees = assignment.activeMenteeCount > 0;
-
   const value =
     (fetcher.formData?.get("level") as string | null) ?? assignment.level;
   const busy = fetcher.state !== "idle";
   const error = fetcher.data?.error;
 
   function disabledReason(opt: "P1" | "P2" | "P3"): string | null {
-    if (opt === assignment.level) return null;
-    if (LEVEL_RANK[opt] > ceilingRank) {
+    const block = levelChangeBlock({
+      from: assignment.level as Level,
+      to: opt,
+      ceiling: assignment.eligibilityLevel as Level | null,
+      activeMenteeCount: assignment.activeMenteeCount,
+    });
+    if (block === "ceiling") {
       return assignment.eligibilityLevel
         ? `Eligible only up to ${assignment.eligibilityLevel} in ${assignment.domain.name}. Promote first.`
         : `No ${assignment.domain.name} eligibility. Promote first.`;
     }
-    if (blockedByMentees && LEVEL_RANK[opt] < currentRank) {
+    if (block === "mentees") {
       return `Mentoring ${assignment.activeMenteeCount} mentee${assignment.activeMenteeCount === 1 ? "" : "s"}. Reassign first.`;
     }
     return null;
@@ -1126,7 +1143,7 @@ function ProfileLevelEditor({
         )}
       />
       {error && (
-        <span className="text-[10px] leading-tight text-destructive" role="alert">
+        <span className="text-xs leading-tight text-destructive" role="alert">
           {error}
         </span>
       )}
@@ -1156,7 +1173,6 @@ export function EligibilityRow({
   const setFetcher = useFetcher();
   const removeFetcher = useFetcher();
   const { confirm } = useDialog();
-  const { iconBtn } = useOsChrome();
   const domain = eligibility.domain.displayName;
   const levelIndex = allowedLevels.indexOf(eligibility.level as Level);
   const up = levelIndex >= 0 && levelIndex < allowedLevels.length - 1 ? allowedLevels[levelIndex + 1] : undefined;
@@ -1210,7 +1226,7 @@ export function EligibilityRow({
             align="right"
             ariaLabel={`${domain} role`}
             trigger={
-              <button type="button" aria-label={`Change ${domain} role`} disabled={busy} className={cn(iconBtn, ICON_TAP_AREA)}>
+              <button type="button" aria-label={`Change ${domain} role`} disabled={busy} className={iconButtonClass("sm", ICON_TAP_AREA)}>
                 <MoreHorizontal className="size-4" aria-hidden />
               </button>
             }
@@ -1280,7 +1296,7 @@ function LevelUpModal({
 }) {
   const submitted = new Date(request.submittedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   return (
-    <Modal open onClose={onClose} labelledBy="level-up-title" containerClassName={modalCardClass("max-w-[480px]")}>
+    <Modal open onClose={onClose} labelledBy="level-up-title" containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId="level-up-title" title="Level-up request" onClose={onClose} />
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
@@ -1406,35 +1422,66 @@ function AddEligibility({
 
 // ─── Email list edit ─────────────────────────────────────────────────────────
 
-// The school addresses are fixed; the member keeps one personal address.
+// The school addresses are fixed; the member keeps one personal address and
+// marks which address is primary.
 export function EmailListEdit({
   daliEmail,
   dartmouthEmail,
   personalEmail,
+  preferredEmail,
 }: {
   daliEmail: string | null;
   dartmouthEmail: string | null;
   personalEmail: string | null;
+  preferredEmail: string | null;
 }) {
   const locked = [daliEmail, dartmouthEmail].filter(Boolean) as string[];
+  const [personal, setPersonal] = useState(personalEmail ?? "");
+  // The pick is a row, not an address, so it follows the personal email as it is typed.
+  const [primary, setPrimary] = useState<number | "personal" | null>(() => {
+    const wanted = preferredEmail?.toLowerCase();
+    if (!wanted) return null;
+    const i = locked.findIndex((e) => e.toLowerCase() === wanted);
+    if (i >= 0) return i;
+    return personalEmail?.toLowerCase() === wanted ? "personal" : null;
+  });
+  const primaryValue = primary === "personal" ? personal : primary === null ? "" : locked[primary];
+  const primaryRadio = (key: number | "personal", email: string) => (
+    <Tooltip content="Primary email">
+      <Radio
+        aria-label={`Make ${email || "personal email"} primary`}
+        checked={primary === key}
+        onChange={() => setPrimary(key)}
+        className="shrink-0"
+      />
+    </Tooltip>
+  );
 
   return (
     <div className="flex flex-col gap-3">
-      {locked.map((email) => (
+      <input type="hidden" name="preferredEmail" value={primaryValue} />
+      {locked.map((email, i) => (
         <div key={email} className="flex min-h-9 items-center gap-2 pl-2 text-sm leading-[18px] text-os-id-ink/70">
           <span className="truncate">{email}</span>
-          <Lock aria-label="Verified, can't be changed" role="img" className="ml-auto size-3.5 shrink-0 opacity-70" />
+          <span className="ml-auto flex shrink-0 items-center gap-2">
+            <Lock aria-label="Verified, can't be changed" role="img" className="size-3.5 opacity-70" />
+            {primaryRadio(i, email)}
+          </span>
         </div>
       ))}
       {/* One personal email: edit it, or empty it to remove it. */}
-      <input
-        name="personalEmail"
-        type="email"
-        aria-label="Personal email"
-        placeholder="Personal email"
-        defaultValue={personalEmail ?? ""}
-        className="w-full"
-      />
+      <div className="flex items-center gap-2">
+        <TextInput
+          name="personalEmail"
+          type="email"
+          aria-label="Personal email"
+          placeholder="Personal email"
+          value={personal}
+          onChange={(e) => setPersonal(e.target.value)}
+          className="w-full min-w-0 flex-1"
+        />
+        {primaryRadio("personal", personal)}
+      </div>
     </div>
   );
 }
@@ -1532,14 +1579,4 @@ function formatBirthday(value: string | null): string | null {
     day: "numeric",
     year: "numeric",
   });
-}
-
-function birthdayInputValue(value: string | null): string {
-  if (!value) return "";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "";
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(d.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
 }

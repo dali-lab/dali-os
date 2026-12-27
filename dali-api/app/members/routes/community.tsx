@@ -1,18 +1,19 @@
 import { data, useLoaderData } from "react-router";
 import type { Route } from "./+types/community";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { resolveUserTimeZone } from "~/lib/timezone";
 import { CommunityView } from "~/members/components/CommunityView";
+import { updateProfileFields } from "~/members/lib/profile-update.server";
 import { loadCommunity } from "~/members/lib/community.server";
 import { cancelEvent, createEvent, setRsvp, updateEvent } from "~/members/lib/community-events.server";
 import { eventInputFromForm } from "~/members/lib/community-view";
 
-export const meta: Route.MetaFunction = () => [{ title: "Community · DALI OS" }];
+export const meta: Route.MetaFunction = () => [{ title: "Map · DALI OS" }];
 
 export const handle = {
-  breadcrumb: () => "Community",
+  breadcrumb: () => "Map",
   fitViewport: true,
   bleedPane: true,
 };
@@ -20,7 +21,7 @@ export const handle = {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
 
   const [community, me] = await Promise.all([
@@ -33,7 +34,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { viewer } = community;
   return {
     ...community,
-    events: viewer.isAlumni ? community.events : community.events.filter((e) => e.source !== "dali"),
+    events: viewer.isAlum ? community.events : community.events.filter((e) => e.source !== "dali"),
     tz: resolveUserTimeZone(me),
     openTo: { coffeeChats: me?.openToCoffeeChats ?? false, resumeReviews: me?.openToResumeReviews ?? false },
   };
@@ -59,9 +60,9 @@ export async function action({ request }: Route.ActionArgs) {
 
   switch (intent) {
     case "open-to": {
-      const field = OPEN_TO_FIELDS[String(form.get("field")) as keyof typeof OPEN_TO_FIELDS];
-      if (!field) throw new Response("Bad request", { status: 400 });
-      await prisma.user.update({ where: { id: userId }, data: { [field]: form.get("value") === "on" } });
+      const key = String(form.get("field")) as keyof typeof OPEN_TO_FIELDS;
+      if (!Object.hasOwn(OPEN_TO_FIELDS, key)) throw new Response("Bad request", { status: 400 });
+      await updateProfileFields(userId, { openTo: { [key]: form.get("value") === "on" } }, { allowNetId: false, request });
       return { ok: true as const };
     }
     case "create-event":

@@ -3,7 +3,8 @@ import { z } from "zod";
 import { parseJson } from "~/lib/validate";
 import { walletTokensConfigured } from "~/wallet/lib/wallet-token.server";
 import { resolveScannedMember } from "~/wallet/lib/wallet-scan.server";
-import { markMeetingAttendance } from "~/calendar/lib/meeting-roster.server";
+import { setAttendanceStatus } from "~/calendar/lib/attendance-write.server";
+import { attendanceResultResponse } from "~/calendar/lib/attendance-response.server";
 import { displayRoom, displayUnauthorized, requireRoomDisplay } from "~/rooms/lib/room-display.server";
 import { currentEvent, getRoomSchedule } from "~/rooms/lib/rooms.server";
 import { getActiveDisplayScan } from "~/lib/display-scan.server";
@@ -61,10 +62,16 @@ export async function action({ request }: Route.ActionArgs) {
   const alreadyCheckedIn = await isCheckedIn(event.id, event.occurrence, member.id);
   // Marked by the member themselves, as with self check-in: the display is
   // just the member's proof of presence, not an operator.
-  const result = await markMeetingAttendance(event.id, member.id, true, member.id, event.occurrence, {
+  const result = await setAttendanceStatus({
+    meetingId: event.id,
+    occurrenceStart: event.occurrence,
+    userId: member.id,
+    status: "Here",
+    actorId: member.id,
+    source: "Scan",
     addIfMissing: event.isEvent && member.isDaliMember,
   });
-  if (!result.ok) return Response.json({ error: result.error }, { status: result.status });
+  if (result.kind !== "ok") return attendanceResultResponse(result, { viewerId: member.id, canSeeTimes: false });
 
   return Response.json({ ok: true, member, alreadyCheckedIn, event: { id: event.id, title: event.title } });
 }

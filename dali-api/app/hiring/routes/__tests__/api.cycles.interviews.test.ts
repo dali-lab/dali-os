@@ -7,8 +7,14 @@ vi.mock("~/lib/cors", () => ({ handlePreflight: () => null, withCors: (_req: Req
 vi.mock("~/hiring/lib/confidentiality", () => ({ requireApiSignedOrForbidden: vi.fn().mockResolvedValue(null) }));
 vi.mock("~/hiring/lib/scheduling", () => ({ availabilityByInterview: vi.fn() }));
 
+vi.mock("~/hiring/lib/blind-review.server", () => ({
+  applicationBlindLabelsForViewer: vi.fn(async () => new Map()),
+}));
+vi.mock("~/hiring/lib/cycle-access.server", () => ({ seesAllCycleDomains: vi.fn() }));
+
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
+import { seesAllCycleDomains } from "~/hiring/lib/cycle-access.server";
 import { availabilityByInterview } from "~/hiring/lib/scheduling";
 import { loader } from "~/hiring/routes/api.cycles.$cycleId.interviews";
 
@@ -36,6 +42,7 @@ const candidate = (
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "me" } } as any);
+  vi.mocked(seesAllCycleDomains).mockResolvedValue(true);
   mockPrisma.interview = { findMany: vi.fn().mockResolvedValue([]) };
   mockPrisma.domainApplication = { findMany: vi.fn().mockResolvedValue([]) };
 });
@@ -81,19 +88,20 @@ describe("GET cycle interviews", () => {
 
   it("leaves out applicants who withdrew their whole application", async () => {
     await get();
-    expect(mockPrisma.domainApplication.findMany.mock.calls[0][0].where.application.statusUpdates).toEqual({
-      none: { newStatus: "Withdrawn" },
+    expect(mockPrisma.domainApplication.findMany.mock.calls[0][0].where.application).toMatchObject({
+      statusUpdates: { some: { newStatus: "Submitted" } },
+      NOT: { statusUpdates: { some: { newStatus: "Withdrawn" } } },
     });
   });
 
   it("reports who is free only for upcoming scheduled interviews", async () => {
     const future = new Date(Date.now() + 60 * 60_000);
     const past = new Date(Date.now() - 60 * 60_000);
-    const upcoming = { id: "upcoming", status: "Scheduled", startTime: future };
+    const upcoming = { id: "upcoming", status: "Scheduled", startTime: future, domainApplication: candidate("a", { type: "InvitedToInterview", interviewRoundId: "iv2" }) };
     mockPrisma.interview.findMany.mockResolvedValue([
       upcoming,
-      { id: "cancelled", status: "CancelledByApplicant", startTime: future },
-      { id: "past", status: "Scheduled", startTime: past },
+      { ...upcoming, id: "cancelled", status: "CancelledByApplicant" },
+      { ...upcoming, id: "past", startTime: past },
     ]);
     vi.mocked(availabilityByInterview).mockResolvedValue(new Map([["upcoming", { u1: "free", u2: "busy" }]]));
 

@@ -49,7 +49,7 @@ describe("AddMemberFlow person search", () => {
       />,
     );
     click(Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("Add member"))!);
-    const input = document.querySelector<HTMLInputElement>("input[role='combobox']")!;
+    const input = document.querySelector<HTMLInputElement>("input[aria-label='Search members']")!;
     typeInto(input, "a");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300);

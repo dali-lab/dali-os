@@ -7,12 +7,14 @@ vi.mock("~/lib/auth", () => ({
 }));
 vi.mock("~/lib/roles");
 vi.mock("~/partners/lib/partner-email.server");
+vi.mock("~/partners/lib/partner-application-intent.server", () => ({ runPartnerApplicationIntent: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore, getActiveCoreCycleTermIds } from "~/lib/roles";
+import { isCore, getCoreAccessTermIds } from "~/lib/roles";
 import { getPartnerContactEmailThreads } from "~/partners/lib/partner-email.server";
-import { loader } from "~/partners/routes/api.partner-applications.$id";
+import { runPartnerApplicationIntent } from "~/partners/lib/partner-application-intent.server";
+import { action, loader } from "~/partners/routes/api.partner-applications.$id";
 
 const db = prisma as unknown as Record<string, any>;
 const APP_ID = "app-1";
@@ -60,7 +62,7 @@ beforeEach(() => {
     user: { sub: "core-1", type: "member", email: "c@dali" },
   });
   (isCore as any).mockResolvedValue(true);
-  (getActiveCoreCycleTermIds as any).mockResolvedValue([]);
+  (getCoreAccessTermIds as any).mockResolvedValue([]);
   (getPartnerContactEmailThreads as any).mockResolvedValue([]);
   db.partnerApplication.findUnique.mockResolvedValue(baseApplication);
   db.partnerActivity.findMany.mockResolvedValue([]);
@@ -97,7 +99,7 @@ describe("GET /api/partner-applications/:id — payload", () => {
   });
 
   it("returns the active cycle's Core members, name-sorted, for the manual log form", async () => {
-    (getActiveCoreCycleTermIds as any).mockResolvedValue(["term-1"]);
+    (getCoreAccessTermIds as any).mockResolvedValue(["term-1"]);
     db.coreAssignment.findMany.mockResolvedValue([
       { userId: "u-2", user: { firstName: "Zoe", lastName: "Zhang", daliEmail: "zoe@dali" } },
       { userId: "u-1", user: { firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@dali" } },
@@ -105,8 +107,8 @@ describe("GET /api/partner-applications/:id — payload", () => {
     const res = (await callLoader()) as Response;
     const body = await res.json();
     expect(body.coreMembers).toEqual([
-      { userId: "u-1", name: "Ada Lovelace" },
-      { userId: "u-2", name: "Zoe Zhang" },
+      { userId: "u-1", name: "Ada Lovelace", photoUrl: null },
+      { userId: "u-2", name: "Zoe Zhang", photoUrl: null },
     ]);
   });
 
@@ -146,5 +148,42 @@ describe("GET /api/partner-applications/:id — payload", () => {
       startTime: "2026-02-01T15:00:00.000Z",
       meetingUrl: "https://meet.example/abc",
     });
+  });
+});
+
+describe("POST /api/partner-applications/:id", () => {
+  const post = async () => {
+    const body = new FormData();
+    body.set("intent", "note");
+    const request = new Request(`http://localhost/api/partner-applications/${APP_ID}`, { method: "POST", body });
+    const res = (await action({ request, params: { id: APP_ID }, context: {} } as any)) as Response;
+    return { status: res.status, body: await res.json() };
+  };
+
+  it("answers a refused action with its reason and an error status", async () => {
+    vi.mocked(runPartnerApplicationIntent).mockResolvedValue({ error: "Note can't be empty." });
+    expect(await post()).toEqual({ status: 400, body: { error: "Note can't be empty." } });
+  });
+
+  it("answers a saved action with the application's page", async () => {
+    vi.mocked(runPartnerApplicationIntent).mockResolvedValue({ ok: true });
+    expect(await post()).toEqual({ status: 200, body: { ok: true, url: `/core/partners/applications/${APP_ID}` } });
+    const [form, context] = vi.mocked(runPartnerApplicationIntent).mock.calls[0]!;
+    expect(form.get("intent")).toBe("note");
+    expect(context).toMatchObject({ applicationId: APP_ID, actorUserId: "core-1" });
+  });
+
+  it("says where the action leads", async () => {
+    vi.mocked(runPartnerApplicationIntent).mockResolvedValue({ ok: true, redirectTo: "/projects/p1" });
+    expect((await post()).body).toEqual({ ok: true, url: "/projects/p1" });
+  });
+
+  it("does nothing for someone signed out, or not in Core", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: false, response: Response.json({ error: "Unauthorized" }, { status: 401 }) } as never);
+    expect((await post()).status).toBe(401);
+    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "m1" } } as never);
+    vi.mocked(isCore).mockResolvedValue(false);
+    expect((await post()).status).toBe(403);
+    expect(runPartnerApplicationIntent).not.toHaveBeenCalled();
   });
 });

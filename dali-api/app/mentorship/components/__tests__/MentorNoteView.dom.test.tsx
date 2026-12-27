@@ -1,82 +1,103 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, createElement } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { createRoutesStub } from "react-router";
+import { act } from "react";
+import { MemoryRouter } from "react-router";
+import { beforeEach, expect, it, vi } from "vitest";
+import { click, getButton, renderDom } from "~/test-utils/render";
 
 vi.mock("~/components/doc", () => ({ DocEditor: () => null }));
-vi.mock("../SubmitWarningModal", () => ({
-  SubmitWarningModal: ({ member }: { member: { name: string } }) =>
-    createElement("div", { "data-testid": "warning-modal" }, member.name),
-}));
 
+import { PageBarSlotProvider, usePageBarTargetSetters } from "~/components/shell/page-bar-slot";
 import { MentorNoteView, type MentorNoteData } from "../MentorNoteView";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const Bar = () => <div id="bar" ref={usePageBarTargetSetters().statusRef} />;
+const save = vi.fn();
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
-const base: MentorNoteData = {
-  id: "n1",
-  pageId: "p1",
-  weekOfIso: "2026-11-02T00:00:00Z",
-  weekNumber: 6,
-  contentJson: null,
-  vibe: null,
-  mentor: { id: "m1", firstName: "Admin", lastName: "User" },
-  mentee: { id: "u1", firstName: "Mira", lastName: "Chen" },
-  projectName: "Proj",
-  termCode: "26F",
-  domainDisplay: "Eng",
-  canEdit: true,
-  canWarn: true,
-  collabToken: null,
-  userName: "Admin User",
-};
-
-let container: HTMLDivElement;
-let root: Root;
-
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-});
-
-async function mount(data: MentorNoteData) {
-  const Stub = createRoutesStub([{ path: "/", Component: () => createElement(MentorNoteView, { data }) }]);
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
-  await act(async () => {
-    root.render(createElement(Stub, { initialEntries: ["/"] }));
-  });
+async function mount(variant: "page" | "overlay", over: Partial<MentorNoteData> = {}) {
+  const data = {
+    id: "n1", vibe: null, canEdit: true, pageId: "p1", collabToken: null, userName: "Ada", contentJson: null,
+    mentor: { firstName: "Ada", lastName: "L", photoUrl: null }, mentee: { firstName: "Bo", lastName: "M", photoUrl: null },
+    weekOfIso: "2026-04-06", weekNumber: 2, projectName: "Hood", termCode: "26S", domainDisplay: "Design", ...over,
+  } as unknown as MentorNoteData;
+  const { container } = renderDom(
+    <MemoryRouter><PageBarSlotProvider><Bar /><MentorNoteView data={data} variant={variant} /></PageBarSlotProvider></MemoryRouter>,
+  );
+  await settle();
+  return container;
 }
 
-const button = (label: string) =>
-  [...container.querySelectorAll("button")].find((b) => b.textContent?.includes(label)) as HTMLButtonElement | undefined;
+beforeEach(() => {
+  save.mockReset().mockResolvedValue({ ok: true });
+  vi.stubGlobal("fetch", save);
+});
 
-describe("MentorNoteView warnings", () => {
-  it("offers a warning button that opens the submit dialog for the mentee", async () => {
-    await mount(base);
-    await act(async () => button("Submit a warning")!.click());
-    expect(container.querySelector("[data-testid=warning-modal]")?.textContent).toBe("Mira Chen");
-  });
+it("says a rating is saved in the page bar, not beside the note", async () => {
+  const c = await mount("page");
+  click(getButton(c, "Concerning"));
+  await settle();
+  expect(c.querySelector("#bar [data-save-state]")!.getAttribute("data-save-state")).toBe("saved");
+  expect(c.querySelectorAll("[data-save-state]")).toHaveLength(1);
+});
 
-  it("hides the warning button when the viewer cannot warn", async () => {
-    await mount({ ...base, canWarn: false });
-    expect(button("Submit a warning")).toBeUndefined();
-  });
+it("says it beside the ratings, not in the page bar, when the note opens over the grid", async () => {
+  const c = await mount("overlay");
+  click(getButton(c, "Concerning"));
+  await settle();
+  expect(c.querySelector("#bar")!.textContent).toBe("");
+  expect(c.textContent).toContain("Saved");
+});
 
-  it("prompts for a warning when the week is marked concerning", async () => {
-    await mount({ ...base, vibe: "Bad" });
-    expect(container.textContent).toContain("marked concerning");
-  });
+it("saves a failed rating again when it is picked again over the grid", async () => {
+  save.mockResolvedValueOnce({ ok: false, status: 500 });
+  const c = await mount("overlay");
+  click(getButton(c, "Concerning"));
+  await settle();
+  expect(c.textContent).toContain("Save failed, try again");
+  click(getButton(c, "Concerning"));
+  await settle();
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(c.textContent).toContain("Saved");
+});
 
-  it("shows no concerning prompt for other vibes", async () => {
-    await mount({ ...base, vibe: "Good" });
-    expect(container.textContent).not.toContain("marked concerning");
-  });
+it("shows the rating to a reader who can't change it", async () => {
+  const c = await mount("page", { canEdit: false, vibe: "Good" });
+  const [good, other] = ["Excellent", "Concerning"].map((name) => getButton(c, name));
+  expect(good.getAttribute("aria-pressed")).toBe("true");
+  click(other);
+  await settle();
+  expect(save).not.toHaveBeenCalled();
+  expect(other.getAttribute("aria-pressed")).toBe("false");
+});
 
-  it("shows no concerning prompt when the viewer cannot warn", async () => {
-    await mount({ ...base, vibe: "Bad", canWarn: false });
-    expect(container.textContent).not.toContain("marked concerning");
-  });
+it("gives the picked rating its color, and leaves the others plain", async () => {
+  const c = await mount("page", { vibe: "Bad" });
+  expect(getButton(c, "Concerning").className).toContain("os-tone--danger");
+  expect(getButton(c, "Excellent").className).not.toContain("os-tone");
+});
+
+it("offers to try a failed rating again", async () => {
+  save.mockResolvedValueOnce({ ok: false, status: 500 });
+  const c = await mount("page");
+  click(getButton(c, "Concerning"));
+  await settle();
+  const bar = c.querySelector<HTMLElement>("#bar")!;
+  expect(bar.querySelector("[data-save-state]")!.getAttribute("data-save-state")).toBe("error");
+  click(bar.querySelector("button")!);
+  await settle();
+  expect(bar.querySelector("[data-save-state]")!.getAttribute("data-save-state")).toBe("saved");
+  expect(JSON.parse(save.mock.lastCall![1].body)).toEqual({ vibe: "Bad" });
+});
+
+it("takes up a rating the server sends later, but not over one being saved", async () => {
+  const at = (vibe: "Good" | null) =>
+    ({ id: "n1", vibe, canEdit: true, pageId: "p1", mentor: { firstName: "Ada" }, mentee: { firstName: "Bo" }, weekOfIso: "2026-04-06" }) as unknown as MentorNoteData;
+  const ui = (vibe: "Good" | null) => <MemoryRouter><MentorNoteView data={at(vibe)} variant="overlay" /></MemoryRouter>;
+  const { container, rerender } = renderDom(ui(null));
+  await settle();
+  rerender(ui("Good"));
+  expect(getButton(container, "Excellent").getAttribute("aria-pressed")).toBe("true");
+  save.mockReturnValueOnce(new Promise(() => {}));
+  click(getButton(container, "Concerning"));
+  rerender(ui(null));
+  expect(getButton(container, "Concerning").getAttribute("aria-pressed")).toBe("true");
 });

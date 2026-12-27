@@ -29,7 +29,7 @@ export function MeetingRecorder({
   /** Ask for someone's permission in the start sheet before recording. */
   consent?: RecordConsent;
 }) {
-  const { actionBtnPrimary, actionIcon } = useOsChrome();
+  const { actionIcon } = useOsChrome();
 
   if (!rec.canShowRecorder) return null;
 
@@ -67,8 +67,7 @@ export function MeetingRecorder({
       aria-pressed={rec.phase !== "idle" ? rec.open : undefined}
       data-recording={live || undefined}
       className={cn(
-        settled ? "os-edit-btn os-edit-btn--strong h-8" : actionBtnPrimary,
-        live && "border-os-accent bg-os-accent text-navy-deep hover:border-accent-coral-light hover:bg-accent-coral-light",
+        buttonClasses(settled ? "secondary" : "primary"),
       )}
     >
       {processing ? <ProgressRing fraction={processing.fraction} className={actionIcon} /> : <Mic className={actionIcon} />}
@@ -109,9 +108,9 @@ function LivePopoverBody({ rec }: { rec: UseMeetingRecording }) {
         <button
           type="button"
           onClick={() => void rec.stop()}
-          className={buttonClasses("secondary", "sm")}
+          className={buttonClasses("secondary")}
         >
-          <Square className="h-3 w-3 fill-current" /> Stop
+          <Square className="size-icon-sm fill-current" /> Stop
         </button>
       )}
     </div>

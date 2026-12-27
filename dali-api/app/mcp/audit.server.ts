@@ -1,4 +1,5 @@
 import { logAuditEvent } from "~/lib/audit";
+import type { ServicePolicy } from "./tool-policy";
 
 // Most specific entity first: a task call carries both taskId and projectId,
 // and the task is the target, the project only its scope.
@@ -57,14 +58,19 @@ export function mcpArgKeys(args: Record<string, unknown> | undefined): string[] 
   return args ? Object.keys(args).sort() : [];
 }
 
-export type McpToolOrigin = "mcp" | "ask";
+export type McpToolOrigin = "mcp" | "ask" | "api";
+
+export type ToolPrincipal =
+  | { kind: "grant"; id: string }
+  | { kind: "apiKey"; id: string; servicePolicy?: ServicePolicy | null }
+  | { kind: "ask"; id: string };
 
 export type McpToolCallAuth = {
   user: { id: string };
   origin: McpToolOrigin;
   clientId: string;
   clientName: string;
-  grantId: string | null;
+  principal: ToolPrincipal;
 };
 
 export type McpToolCallInput = {
@@ -92,7 +98,8 @@ export function buildMcpToolCallEvent({
       origin: auth.origin,
       clientId: auth.clientId,
       clientName: auth.clientName,
-      grantId: auth.grantId,
+      grantId: auth.principal.kind === "grant" ? auth.principal.id : null,
+      ...(auth.principal.kind === "apiKey" ? { apiKeyId: auth.principal.id } : {}),
       argKeys: mcpArgKeys(args),
       outcome: errorCode === undefined ? "ok" : "error",
       ...(errorCode === undefined ? {} : { errorCode }),

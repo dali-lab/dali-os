@@ -7,7 +7,6 @@ vi.mock("~/lib/slide-live.server", async () => {
   const { z } = await import("zod");
   return {
     slideLiveTopic: (id: string) => `slide-live:${id}`,
-    slidesLiveEnabled: vi.fn(),
     readLive: vi.fn(),
     applyLive: vi.fn(),
     liveIntentSchema: z.discriminatedUnion("intent", [
@@ -20,7 +19,7 @@ vi.mock("~/lib/slide-live.server", async () => {
 import { requireAuth } from "~/lib/auth";
 import { busEventStream } from "~/lib/sse.server";
 import { deckAccess } from "~/lib/slide-decks.server";
-import { applyLive, readLive, slidesLiveEnabled } from "~/lib/slide-live.server";
+import { applyLive, readLive } from "~/lib/slide-live.server";
 import { action, loader } from "../api.slides.$pageId.live";
 import { loader as streamLoader } from "../api.slides.$pageId.live.stream";
 
@@ -29,7 +28,6 @@ const live = { active: true, slideId: "s1", build: 0, presenter: { id: "u1", nam
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(slidesLiveEnabled).mockResolvedValue(true);
 });
 
 const args = (init?: RequestInit) => ({ request: new Request("http://t/api/slides/p1/live", init), params: { pageId: "p1" } }) as never;
@@ -40,12 +38,6 @@ describe("GET /api/slides/:pageId/live", () => {
     const res = (await loader(args())) as Response;
     expect(await res.json()).toEqual(live);
     expect(res.headers.get("Cache-Control")).toBe("private, no-cache");
-  });
-
-  it("404s when the flag is off", async () => {
-    vi.mocked(slidesLiveEnabled).mockResolvedValue(false);
-    expect(((await loader(args())) as Response).status).toBe(404);
-    expect(readLive).not.toHaveBeenCalled();
   });
 
   it("surfaces an access failure", async () => {
@@ -73,12 +65,6 @@ describe("POST /api/slides/:pageId/live", () => {
     expect(((await action(post({ intent: "bogus" }))) as Response).status).toBe(400);
     expect(applyLive).not.toHaveBeenCalled();
   });
-
-  it("404s when the flag is off", async () => {
-    vi.mocked(slidesLiveEnabled).mockResolvedValue(false);
-    expect(((await action(post({ intent: "end" }))) as Response).status).toBe(404);
-    expect(applyLive).not.toHaveBeenCalled();
-  });
 });
 
 describe("GET /api/slides/:pageId/live/stream", () => {
@@ -88,10 +74,7 @@ describe("GET /api/slides/:pageId/live/stream", () => {
     expect(busEventStream).toHaveBeenCalledWith(expect.any(Request), ["slide-live:p1"], expect.any(Object));
   });
 
-  it("404s when the flag is off or the deck is not viewable", async () => {
-    vi.mocked(slidesLiveEnabled).mockResolvedValue(false);
-    expect(((await streamLoader(args())) as Response).status).toBe(404);
-    vi.mocked(slidesLiveEnabled).mockResolvedValue(true);
+  it("404s when the deck is not viewable", async () => {
     vi.mocked(deckAccess).mockResolvedValue({ ok: false, status: 404, error: "x" });
     expect(((await streamLoader(args())) as Response).status).toBe(404);
     expect(busEventStream).not.toHaveBeenCalled();

@@ -109,7 +109,7 @@ export function describeJourney(journey: Pick<Journey, "modules">): string {
   if (labs) parts.push(plural(labs, "lab", "labs"));
   if (quizzes) parts.push(plural(quizzes, "quiz", "quizzes"));
   parts.push(`about ${formatJourneyTime(journey)}`);
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 export function journeyTitle(journey: Pick<Journey, "title">): string {
@@ -118,6 +118,26 @@ export function journeyTitle(journey: Pick<Journey, "title">): string {
 
 export function moduleTitle(mod: Pick<JourneyModule, "title">): string {
   return mod.title.trim() || "Untitled module";
+}
+
+export function hasSlides(mod: Pick<JourneyModule, "slides" | "deck">): boolean {
+  return Boolean(mod.slides?.length || mod.deck);
+}
+
+/** How many slides a learner clicks through, or null for a Drive deck not copied in yet. */
+export function slideCount(mod: Pick<JourneyModule, "slides" | "deck">): number | null {
+  if (mod.deck) return mod.deck.copy ? mod.deck.copy.slides.length : null;
+  return mod.slides?.length ?? 0;
+}
+
+export function slidesLabel(mod: Pick<JourneyModule, "slides" | "deck">): string {
+  const n = slideCount(mod);
+  if (n === null) return mod.deck!.title.trim() || "Drive deck";
+  return `${n} ${n === 1 ? "slide" : "slides"}`;
+}
+
+export function moduleItemCount(mod: Pick<JourneyModule, "pages" | "slides" | "deck" | "lab" | "studio" | "quiz">): number {
+  return mod.pages.length + (hasSlides(mod) ? 1 : 0) + (mod.lab || mod.studio ? 1 : 0) + (mod.quiz ? 1 : 0);
 }
 
 /** Structural equality that ignores key order (Postgres jsonb reorders keys). */

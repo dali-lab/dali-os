@@ -7,7 +7,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import type { RichDoc, Slide } from "~/components/slides/types";
 import { FormField } from "~/components/ui/FormField";
 
-export function SlideFields({ slide, onChange }: { slide: Slide; onChange: (slide: Slide) => void }) {
+export function SlideFields({ slide, onChange: onChangeSlide }: { slide: Slide; onChange: (id: string, fn: (slide: Slide) => Slide) => void }) {
   const { fieldLabel } = useOsChrome();
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -16,11 +16,15 @@ export function SlideFields({ slide, onChange }: { slide: Slide; onChange: (slid
   const hasImage = slide.layout === "split" || slide.layout === "image";
   const image = slide.image ?? { src: "", alt: "" };
 
+  const onChange = (patch: Partial<Slide>) => onChangeSlide(slide.id, (s) => ({ ...s, ...patch }));
+  const setImage = (patch: Partial<NonNullable<Slide["image"]>>) =>
+    onChangeSlide(slide.id, (s) => ({ ...s, image: { ...(s.image ?? { src: "", alt: "" }), ...patch } }));
+
   const upload = async (file: File) => {
     setUploading(true);
     try {
       const src = await uploadEditorImage(file, toast.info);
-      onChange({ ...slide, image: { ...image, src } });
+      setImage({ src });
     } catch {
       toast.error("The image couldn't be uploaded.");
     } finally {
@@ -34,25 +38,25 @@ export function SlideFields({ slide, onChange }: { slide: Slide; onChange: (slid
         label={slide.layout === "image" ? "Caption (optional)" : "Title"}
         value={slide.title}
         placeholder={slide.layout === "title" ? "Welcome to DALI Dev" : "What this slide is about"}
-        onChange={(title) => onChange({ ...slide, title })}
+        onChange={(title) => onChange({ title })}
       />
 
       {slide.layout === "title" && (
-        <FormField label="Subtitle (optional)" value={slide.subtitle ?? ""} onChange={(subtitle) => onChange({ ...slide, subtitle })} />
+        <FormField label="Subtitle (optional)" value={slide.subtitle ?? ""} onChange={(subtitle) => onChange({ subtitle })} />
       )}
 
       {hasBody && (
         <div className={fieldLabel}>
           <span className="os-field-label">Body</span>
           <span className="text-xs text-os-muted">Keep it short. Text that doesn't fit is cut off, so check the preview.</span>
-          <div className="rounded-os-item border border-os-container bg-os-well px-2 py-1">
+          <div className="rounded-os-item border border-border bg-popover px-2 py-1">
             <DocEditor
               key={slide.id}
               features={{}}
               density="compact"
               placeholder="Add a few short points"
               initialContent={slide.body}
-              onChange={(blocks) => onChange({ ...slide, body: blocks as unknown as RichDoc })}
+              onChange={(blocks) => onChange({ body: blocks as unknown as RichDoc })}
             />
           </div>
         </div>
@@ -66,7 +70,7 @@ export function SlideFields({ slide, onChange }: { slide: Slide; onChange: (slid
                 label="Image URL"
                 value={image.src}
                 placeholder="https://…/photo.jpg"
-                onChange={(src) => onChange({ ...slide, image: { ...image, src } })}
+                onChange={(src) => setImage({ src })}
               />
             </div>
             <button
@@ -75,7 +79,7 @@ export function SlideFields({ slide, onChange }: { slide: Slide; onChange: (slid
               onClick={() => fileRef.current?.click()}
               className={buttonClasses("secondary", "md", "shrink-0")}
             >
-              <Upload className="h-4 w-4" aria-hidden />
+              <Upload className="size-icon" aria-hidden />
               {uploading ? "Uploading" : "Upload"}
             </button>
             <input
@@ -94,7 +98,7 @@ export function SlideFields({ slide, onChange }: { slide: Slide; onChange: (slid
             label="Alt text"
             value={image.alt}
             placeholder="What the image shows"
-            onChange={(alt) => onChange({ ...slide, image: { ...image, alt } })}
+            onChange={(alt) => setImage({ alt })}
           />
         </div>
       )}
@@ -106,7 +110,7 @@ export function SlideFields({ slide, onChange }: { slide: Slide; onChange: (slid
         value={slide.notes ?? ""}
         placeholder="Extra context or narration for this slide"
         hint="Shown under the slide for learners going through it on their own."
-        onChange={(notes) => onChange({ ...slide, notes: notes || undefined })}
+        onChange={(notes) => onChange({ notes: notes || undefined })}
       />
     </div>
   );

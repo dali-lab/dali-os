@@ -1,13 +1,22 @@
 // Loader and action for the profile page at /members/:id (/profile redirects
 // there for your own).
 
+import { canEnterPixelLab } from "~/lib/pixel-lab-access.server";
+import { storedAvatar, type AvatarConfig } from "~/components/alumni-game/pixel-avatar";
+import { myCeStatus } from "~/education/lib/ce-credits.server";
+import {
+  createWorkExperience,
+  deleteWorkExperience,
+  importWorkExperiences,
+  updateWorkExperience,
+} from "~/members/lib/work-experience-writes.server";
 import {
   updateProfileFields,
   ProfileConflictError,
   ProfileValidationError,
   type ProfileField,
 } from "./profile-update.server";
-import { redirect } from "react-router";
+import { redirect, replace } from "react-router";
 import { loadLevelUpRequest, type LevelUpRequest } from "~/members/lib/level-up-request.server";
 import { loadActivityHistory } from "~/members/lib/activity-history.server";
 import type { HistoryGroup } from "~/members/lib/activity-history";
@@ -19,22 +28,18 @@ import {
 } from "~/members/lib/profile-mentorship.server";
 import { loadMemberWarnings, warningsEnabledFor, type MemberWarningCase } from "~/mentorship/lib/warnings.server";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, redirectNonMemberToPortal, isImpersonating } from "~/lib/auth";
+import { splitList } from "~/members/lib/list-input";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { graduateProgramLabel } from "~/lib/dartmouth-people";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { getPresenceUser } from "~/lib/presence-user.server";
 import {
-  listProfileNotes,
-  listSharedWithMe,
-  type NoteSummary,
-} from "~/members/lib/personal-notes.server";
-import { favoritePageIds } from "~/lib/user-pages.server";
-import {
   achievementsForMember,
   type Achievement,
 } from "~/members/lib/achievements.server";
+import { openToPatch, parseJsonList, type OpenToChoices } from "~/members/lib/open-to";
 import { listMemberStaffingForms, type MemberStaffingForm } from "~/projects/lib/member-staffing.server";
 import { listMySignedDocuments } from "~/signing/lib/state.server";
 import {
@@ -63,18 +68,37 @@ import { rotateWalletSecret } from "~/wallet/lib/wallet-token.server";
 import { pushWalletPassUpdate } from "~/wallet/lib/wallet-apns.server";
 import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";
 import { walletGoogleConfigured } from "~/wallet/lib/wallet-google.server";
-import { hasOutgoingCoffeeChat, sendCoffeeChatInvite } from "~/members/lib/coffee-chat.server";
+import { loadRequestsBetween, sendCoffeeChatInvite } from "~/members/lib/coffee-chat.server";
+import type { RequestsBetween } from "~/members/lib/coffee-chat";
 import {
   dateToMonth,
   parseWorkExperience,
   type WorkExperienceItem,
 } from "~/members/lib/work-experience";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { MAX_IMPORTED_JOBS, type SavePayload } from "~/members/lib/work-history-import";
 import { getEducationProfile } from "~/education/lib/engagement.server";
 import { remindMemberCe } from "~/education/lib/ce-credits.server";
 import type { AttendanceSummary } from "~/education/lib/session-time";
 import type { OfferingType } from "~/education/lib/offering-type";
+import { needsMemberOnboarding } from "~/members/lib/member-onboarding";
+import {
+  loadRolesView,
+  saveOverallRoles,
+  setLegacyRole,
+  unsetLegacyRole,
+  type RolesView,
+} from "~/members/lib/legacy-roles.server";
+import { BadRequestError } from "~/lib/http-error";
+import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
+import { parseJsonList as parseRoleIds } from "~/members/lib/open-to";
+import {
+  GITHUB_USERNAME_HINT,
+  LINKEDIN_SHAPE_HINT,
+  NETID_HINT,
+  PERSONAL_EMAIL_HINT,
+  PERSONAL_SITE_HINT,
+  PHONE_HINT,
+} from "~/members/lib/profile-validation";
 
 export type ProfileMember = {
   id: string;
@@ -83,12 +107,15 @@ export type ProfileMember = {
   daliEmail: string | null;
   dartmouthEmail: string | null;
   personalEmail: string | null;
+  /** The address this member prefers to be reached at ("Primary"). */
+  preferredEmail: string | null;
   pronouns: string | null;
   classYear: number | null;
   /** Grad/professional school label ("Thayer" | "Guarini" | "Geisel" | "Tuck")
    *  for enrolled grad students; null for undergrads and employees. */
   gradProgram: string | null;
-  major: string | null;
+  majors: string[];
+  minors: string[];
   hometown: string | null;
   /** Where they live now ("Based in"); pins them on the Community map. */
   currentLocation: string | null;
@@ -110,6 +137,10 @@ export type ProfileMember = {
   createdAt: string;
   onboardedAt: string | null;
   dietaryRestrictions: string | null;
+  funFact: string | null;
+  outsideOfWork: string | null;
+  labGreeting: string | null;
+  askMeAbout: string[];
   domainEligibilities: Array<{
     id: string;
     level: Level;
@@ -139,7 +170,9 @@ export type ProfilePageData = {
   isStaff: boolean;
   /** Graduated former member (stored membershipStatus). Shown as an Alumni
    *  badge — independent of isStaff, so an alum-turned-staff shows both. */
-  isAlumni: boolean;
+  hasAlumniView: boolean;
+  /** The alum's own roles on Legacy projects, only on their own profile. */
+  rolesView: RolesView | null;
   termCode: string | null;
   /** This term's project assignments, for Core's inline level editor on the
    *  Activity history. Empty for everyone else. */
@@ -150,12 +183,10 @@ export type ProfilePageData = {
   /** The stored resume; the file key never leaves the server. Null unless the
    *  viewer is the member or an admin. */
   resume: { fileName: string; uploadedAt: string; sizeBytes: number | null } | null;
-  /** The viewer's own anonymous coffee chat invite to this member is out.
-   *  Never reflects invites this member sent. */
-  coffeeChatSent: boolean;
-  resumeReviewSent: boolean;
-  /** Which request buttons this member takes (their "I'm open to"). */
-  openTo: { coffeeChats: boolean; resumeReviews: boolean };
+  /** Requests between the viewer and this member, in both directions. */
+  requests: RequestsBetween;
+  /** Their "I'm open to" toggles; the first two also gate the request buttons. */
+  openTo: OpenToChoices & { portfolioReviews: boolean };
   /** Profile fields and photo: the member only. */
   canEdit: boolean;
   /** Work experience: the member or an admin. */
@@ -163,14 +194,7 @@ export type ProfilePageData = {
   /** The member's level-up request this term, for Core and the member themself. */
   levelUpRequest: LevelUpRequest | null;
   canManageEligibility: boolean;
-  /** Personal notes shown in the profile's right-hand rail. On someone else's
-   *  profile this is only what they've made public plus anything shared with
-   *  the viewer; `sharedWithMe` is populated only on your own profile. */
-  notes: NoteSummary[];
-  sharedWithMe: NoteSummary[];
-  /** Page ids the viewer has starred — drives the per-row favorite toggle. */
-  favoriteIds: string[];
-  /** Milestone medals shown above the notes rail. Always the full catalog —
+  /** Milestone medals. Always the full catalog —
    *  the view hides unearned ones on other people's profiles. */
   achievements: Achievement[];
   /** CE standing and signed agreements. Null for viewers who shouldn't see
@@ -178,7 +202,7 @@ export type ProfilePageData = {
   compliance: {
     /** Null when the member isn't staffed this term: the credit is a
      *  requirement of being hired, so there's nothing to be compliant with. */
-    ce: { termCode: string; credits: number; compliant: boolean } | null;
+    ce: { termCode: string; credits: number; compliant: boolean; reflected: boolean } | null;
     agreements: {
       signatureId: string;
       bindingId: string;
@@ -208,6 +232,10 @@ export type ProfilePageData = {
   /** The Mentorship tab: Self, Core (admin) or a lab mentor (public) view.
    *  Null hides the tab (anyone else, or no pairings on record). */
   mentorship: ProfileMentorship | null;
+  /** Whether this member made a pixel self, so the lab has a board for notes. */
+  hasPixelBoard: boolean;
+  /** The member's pixel self, or null when they have none or the viewer can't enter the lab. */
+  pixelCharacter: AvatarConfig | null;
   /** Education engagement — attended offerings (note lanes excluded) and
    *  offerings taught. Loaded for self and Core viewers only; null hides the
    *  card entirely for peer viewers. */
@@ -231,10 +259,8 @@ export type ProfilePageData = {
     ceCredits: Array<{ termCode: string; count: number }>;
 
   } | null;
-  /** Wallet membership-pass controls — only on your own profile, and only when
-   *  the wallet-checkin flag is on for you. Each platform boolean is false when
-   *  its signing certs aren't configured on the server (that button hides).
-   *  Null hides the Add-to-Wallet section entirely. */
+  /** Add-to-Wallet links, only on your own profile. A platform is false when the
+   *  server has no signing certs for it, which hides its link. */
   wallet: { apple: boolean; google: boolean } | null;
   /** Whether the viewer may reset/revoke this member's wallet pass — the member
    *  themself (lost phone) or Core (offboarding / abuse). */
@@ -249,22 +275,33 @@ export type ProfilePageData = {
   canSeeGroups: boolean;
 };
 
-const PROFILE_ERRORS: Record<ProfileField, string> = {
+export const PROFILE_ERRORS: Record<ProfileField, string> = {
   name: "First and last name are required.",
-  personalEmail: "Personal email looks malformed.",
+  personalEmail: PERSONAL_EMAIL_HINT,
+  personalEmailTaken: "That personal email is already on another account.",
+  netIdFormat: NETID_HINT,
+  githubUsername: GITHUB_USERNAME_HINT,
+  linkedinUrl: LINKEDIN_SHAPE_HINT,
+  phoneNumber: PHONE_HINT,
+  personalSite: PERSONAL_SITE_HINT,
   timeZone: "That timezone isn't a recognized IANA zone.",
   classYear: "Class year must be a 4-digit year.",
   birthday: "Birthday must be a valid date.",
   handle: "That handle is already taken. Pick another.",
-  netId: "That NetID is already on another account. Ask ops to merge or fix the duplicate.",
+  netId:
+    "That NetID is already on another account. Contact ops to merge or correct the duplicate.",
   unique: "One of these values is already on another account.",
+  classYearLocked: "That class year would make you a current member again. Ask Core to change it.",
+  netIdLocked: "Ask Core to change your NetID.",
+  askMeAbout: "Pick up to 10 topics, 40 characters each.",
+  study: "Add up to 4 majors or minors, 60 characters each.",
+  textLength: "Keep it under 300 characters.",
 };
 
 const TEXT_FIELDS = [
   "firstName",
   "lastName",
   "pronouns",
-  "major",
   "hometown",
   "currentLocation",
   "linkedinUrl",
@@ -276,6 +313,7 @@ const TEXT_FIELDS = [
   "netId",
   "handle",
   "personalEmail",
+  "preferredEmail",
 ] as const;
 
 // Only Core edits assignment levels, and only this term's. The demotion
@@ -316,6 +354,12 @@ async function loadEditableAssignments(
 
 // Admin is an access grant and "Lab Member" is what everyone on the page is,
 // so neither counts as a hired role.
+const EMPTY_REQUESTS: RequestsBetween = {
+  coffeeChat: { state: "open" },
+  resumeReview: { state: "open" },
+  history: [],
+};
+
 async function loadHiredRoles(targetId: string, term: { id: string } | null) {
   if (!term) return [[], [], [], []] as const;
   return Promise.all([
@@ -358,12 +402,11 @@ async function loadCompliance(
   // line even when staffed.
   const ce =
     term && staffedThisTerm && !isStaff
-      ? await (async () => {
-          const credits = await prisma.cECredit.count({
-            where: { userId: targetId, termId: term.id },
-          });
-          return { termCode: term.code, credits, compliant: credits >= 1 };
-        })()
+      ? await myCeStatus(targetId, term.id).then((row) =>
+          row
+            ? { termCode: term.code, credits: row.credits, compliant: row.compliant, reflected: row.reflection !== null }
+            : null,
+        )
       : null;
   return {
     ce,
@@ -381,9 +424,18 @@ async function loadCompliance(
 async function redirectIfPendingOnboarding(userId: string): Promise<void> {
   const membership = await prisma.dALIMember.findUnique({
     where: { userId },
-    select: { onboardedAt: true },
+    select: {
+      onboardedAt: true,
+      user: { select: { membershipStatus: true, adminMembership: { select: { isStaff: true } } } },
+    },
   });
-  if (!membership || membership.onboardedAt !== null) return;
+  if (!membership) return;
+  const pending = needsMemberOnboarding({
+    onboardedAt: membership.onboardedAt,
+    membershipStatus: membership.user.membershipStatus,
+    isStaff: membership.user.adminMembership?.isStaff === true,
+  });
+  if (!pending) return;
   const profileForm = await getOnboardingFormBinding();
   if (!profileForm?.published || !profileForm.publicToken) return;
   const submitted = await prisma.formSubmission.count({
@@ -401,7 +453,7 @@ export async function loadProfilePage({
 }): Promise<ProfilePageData> {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) throw portalRedirect;
 
   const isSelf = auth.user.sub === targetId;
@@ -419,10 +471,12 @@ export async function loadProfilePage({
       daliEmail: true,
       dartmouthEmail: true,
       personalEmail: true,
+      preferredEmail: true,
       pronouns: true,
       classYear: true,
       dartmouthDepartmentClass: true,
-      major: true,
+      majors: true,
+      minors: true,
       hometown: true,
       currentLocation: true,
       currentLocationCity: true,
@@ -432,6 +486,13 @@ export async function loadProfilePage({
       currentLocationLat: true,
       openToCoffeeChats: true,
       openToResumeReviews: true,
+      openToPortfolioReviews: true,
+      openToMentoring: true,
+      openToSpeaking: true,
+      funFact: true,
+      outsideOfWork: true,
+      labGreeting: true,
+      askMeAbout: true,
       workExperiences: {
         // Current jobs first, then most recent.
         orderBy: [{ endDate: { sort: "desc", nulls: "first" } }, { startDate: "desc" }],
@@ -447,6 +508,20 @@ export async function loadProfilePage({
         },
       },
       linkedinUrl: true,
+      pixelAvatar: {
+        select: {
+          skinTone: true,
+          eyeColor: true,
+          hairColor: true,
+          hairstyle: true,
+          outfit: true,
+          bottom: true,
+          shoes: true,
+          face: true,
+          item: true,
+          items: true,
+        },
+      },
       resumeKey: true,
       resumeFileName: true,
       resumeSizeBytes: true,
@@ -495,7 +570,6 @@ export async function loadProfilePage({
         : null;
   // Education engagement is for the member themself and Core, not peer browsing.
   const canSeeEducation = isSelf || canManageEligibility;
-  const hideNotes = isImpersonating(auth);
   const eligibilityByDomain = new Map(
     member.domainEligibilities.map((e) => [e.domain.id, e.level as string]),
   );
@@ -508,14 +582,10 @@ export async function loadProfilePage({
     editableAssignments,
     pendingReviews,
     [coreTitles, domainLeadRows, instructorRows, technigalaRows],
-    notes,
-    sharedWithMe,
     achievements,
-    favoriteIds,
     compliance,
     education,
-    coffeeChatSent,
-    resumeReviewSent,
+    requests,
     mentorship,
   ] = await Promise.all([
     canManageEligibility && !isSelf
@@ -535,16 +605,10 @@ export async function loadProfilePage({
         })
       : 0,
     loadHiredRoles(targetId, term),
-    // An impersonating admin gets neither private notes on the profile they
-    // are wearing nor that member's "shared with me" inbox.
-    hideNotes ? Promise.resolve([]) : listProfileNotes(targetId, viewerId),
-    isSelf && !hideNotes ? listSharedWithMe(viewerId) : Promise.resolve([]),
     achievementsForMember(targetId),
-    favoritePageIds(viewerId),
     canSeeCompliance ? loadCompliance(targetId, term, roles.isStaff, canManageEligibility && !isSelf) : null,
     canSeeEducation ? getEducationProfile(targetId) : null,
-    isSelf ? false : hasOutgoingCoffeeChat(viewerId, targetId),
-    isSelf ? false : hasOutgoingCoffeeChat(viewerId, targetId, "ResumeReview"),
+    isSelf ? EMPTY_REQUESTS : loadRequestsBetween(viewerId, targetId),
     mentorshipMode
       ? loadProfileMentorship({ viewerId, targetId, mode: mentorshipMode, currentTermId: term?.id ?? null }).then((m) =>
           hasMentorship(m) ? m : null,
@@ -562,9 +626,6 @@ export async function loadProfilePage({
     kind: groupKind(g),
   }));
 
-  const wallet = isSelf
-    ? { apple: walletAppleConfigured(), google: walletGoogleConfigured() }
-    : null;
   const canRevokeWalletPass = isSelf || canManageEligibility;
 
   const roleLabels = [
@@ -588,8 +649,14 @@ export async function loadProfilePage({
     resumeUploadedAt,
     openToCoffeeChats,
     openToResumeReviews,
+    openToPortfolioReviews,
+    openToMentoring,
+    openToSpeaking,
+    pixelAvatar,
     ...memberFields
   } = member;
+  const showPixelSelf =
+    pixelAvatar != null && (await canEnterPixelLab(viewerId, isSelf ? roles : await getUserRoles(viewerId, request), request));
 
   return {
     member: {
@@ -601,7 +668,7 @@ export async function loadProfilePage({
       gradProgram: graduateProgramLabel(dartmouthDepartmentClass),
       workExperiences: member.workExperiences.map(({ startDate, endDate, ...w }) => ({
         ...w,
-        startMonth: dateToMonth(startDate),
+        startMonth: startDate ? dateToMonth(startDate) : "",
         endMonth: endDate ? dateToMonth(endDate) : null,
       })),
       birthday: member.birthday ? member.birthday.toISOString() : null,
@@ -617,14 +684,16 @@ export async function loadProfilePage({
     },
     roleLabels,
     isStaff: roles.isStaff,
-    isAlumni: roles.isAlumni,
+    hasAlumniView: roles.hasAlumniView,
+    rolesView: isSelf && roles.hasAlumniView ? await loadRolesView(targetId) : null,
     termCode: term?.code ?? null,
     editableAssignments,
     history: await loadActivityHistory({
       targetId,
       onboardedAt: memberDaliMember?.onboardedAt ?? null,
       education,
-      agreements: compliance?.agreements,
+      // /sign/:bindingId shows the viewer's own signature, so only your own profile links to it.
+      agreements: compliance?.agreements.map((a) => ({ ...a, href: isSelf ? `/sign/${a.bindingId}` : undefined })),
     }),
     pendingReviews,
     isSelf,
@@ -632,15 +701,17 @@ export async function loadProfilePage({
       resumeKey && resumeFileName && resumeUploadedAt && (isSelf || adminViewer)
         ? { fileName: resumeFileName, uploadedAt: resumeUploadedAt.toISOString(), sizeBytes: resumeSizeBytes }
         : null,
-    coffeeChatSent,
-    resumeReviewSent,
-    openTo: { coffeeChats: openToCoffeeChats, resumeReviews: openToResumeReviews },
+    requests,
+    openTo: {
+      coffeeChats: openToCoffeeChats,
+      resumeReviews: openToResumeReviews,
+      portfolioReviews: openToPortfolioReviews,
+      mentoring: openToMentoring,
+      speaking: openToSpeaking,
+    },
     canEdit,
     canEditWork,
     canManageEligibility,
-    notes,
-    sharedWithMe,
-    favoriteIds: [...favoriteIds],
     achievements,
     compliance,
     allDomains,
@@ -652,16 +723,17 @@ export async function loadProfilePage({
     presenceSubtitle: presenceUser?.subtitle ?? null,
     allowedLevels: ALLOWED_LEVELS,
     education,
-    wallet,
+    wallet: isSelf ? { apple: walletAppleConfigured(), google: walletGoogleConfigured() } : null,
     canRevokeWalletPass,
     groups,
     canSeeGroups,
-
     mentorship,
     levelUpRequest:
       (canManageEligibility || isSelf) && term ? await loadLevelUpRequest(targetId, term.id) : null,
     warningCase:
       canManageEligibility && !isSelf && (await warningsEnabledFor(viewerId, request)) ? await loadMemberWarnings(targetId, request) : null,
+    hasPixelBoard: showPixelSelf,
+    pixelCharacter: showPixelSelf ? storedAvatar(pixelAvatar) : null,
   };
 }
 
@@ -669,16 +741,15 @@ export type ProfileActionResult =
   | { error: string }
   | { imported: number }
   | { nudged: true }
+  | { ok: true }
   | null;
 
-async function importExperiences(
-  request: Request,
+export async function importExperiences(
   form: FormData,
   viewerId: string,
   targetId: string,
 ): Promise<ProfileActionResult> {
-  const roles = await getUserRoles(viewerId, request);
-  if (viewerId !== targetId || !(await isFeatureEnabled("work-history-import", viewerId, roles, request))) {
+  if (viewerId !== targetId) {
     return { error: "You can only import your own work history." };
   }
 
@@ -700,7 +771,7 @@ async function importExperiences(
     }
     rows.push({ ...parsed.value, userId: targetId });
   }
-  await prisma.workExperience.createMany({ data: rows });
+  await importWorkExperiences({ userId: targetId, rows });
   return { imported: rows.length };
 }
 
@@ -713,7 +784,7 @@ export async function runProfileAction({
 }): Promise<ProfileActionResult | Response> {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) throw portalRedirect;
 
   const form = await request.formData();
@@ -726,7 +797,7 @@ export async function runProfileAction({
     if (auth.user.sub !== targetId && !(await isCore(auth.user.sub))) {
       return { error: "You don't have permission to reset this member's pass." };
     }
-    await rotateWalletSecret(targetId);
+    await rotateWalletSecret(targetId, { actorId: auth.user.sub, request });
     // Rotating changes the barcode; nudge registered devices to re-fetch the
     // pass carrying the new barcode so the dead-barcode window is minimised.
     // Self-guards (no-op when unconfigured) and never throws.
@@ -739,8 +810,32 @@ export async function runProfileAction({
     if (auth.user.sub === targetId) return { error: "You can't nudge yourself." };
     const term = await currentTerm(request);
     if (!term) return { error: "There's no current term." };
-    await remindMemberCe({ userId: targetId, termCode: term.code, actorId: auth.user.sub });
+    await remindMemberCe({ userId: targetId, termId: term.id, termCode: term.code, actorId: auth.user.sub });
     return { nudged: true };
+  }
+
+  if (intent === "save-roles" || intent === "set-role" || intent === "report-history") {
+    if (auth.user.sub !== targetId || !(await getUserRoles(targetId, request)).hasAlumniView) {
+      return { error: "Only alumni can change their own roles." };
+    }
+    try {
+      if (intent === "save-roles") {
+        await saveOverallRoles(targetId, parseRoleIds(String(form.get("domainIds") ?? "")));
+      } else if (intent === "set-role") {
+        const domainId = String(form.get("domainId") ?? "");
+        const projectId = String(form.get("projectId") ?? "");
+        if (domainId === "") await unsetLegacyRole(targetId, projectId);
+        else await setLegacyRole(targetId, projectId, domainId);
+      } else {
+        const note = String(form.get("note") ?? "");
+        if (note.trim() === "") return { error: "The note is empty." };
+        await reportHistoryCorrection(targetId, note);
+      }
+    } catch (e) {
+      if (e instanceof BadRequestError) return { error: e.message };
+      throw e;
+    }
+    return { ok: true };
   }
 
   if (intent === "coffee-chat") {
@@ -769,6 +864,7 @@ export async function runProfileAction({
       domainId,
       level,
       actorId: auth.user.sub,
+      request,
     });
     return null;
   }
@@ -779,7 +875,7 @@ export async function runProfileAction({
     }
     const eligibilityId = String(form.get("eligibilityId") ?? "");
     if (!eligibilityId) return { error: "Missing eligibility id." };
-    await removeEligibility({ id: eligibilityId, userId: targetId });
+    await removeEligibility({ id: eligibilityId, userId: targetId, actorId: auth.user.sub, request });
     return null;
   }
 
@@ -788,15 +884,16 @@ export async function runProfileAction({
       return { error: "You don't have permission to edit this member." };
     }
     const photoUrlRaw = (form.get("photoUrl") as string | null)?.trim() ?? "";
-    await prisma.user.update({
-      where: { id: targetId },
-      data: { photoUrl: photoUrlRaw === "" ? null : photoUrlRaw },
-    });
+    await updateProfileFields(
+      targetId,
+      { photoUrl: photoUrlRaw },
+      { allowNetId: false, actorId: auth.user.sub, request },
+    );
     return redirect(`/members/${targetId}`);
   }
 
   if (intent === "import-experiences") {
-    return importExperiences(request, form, auth.user.sub, targetId);
+    return importExperiences(form, auth.user.sub, targetId);
   }
 
   const isSelf = auth.user.sub === targetId;
@@ -810,19 +907,57 @@ export async function runProfileAction({
     const experienceId = String(form.get("experienceId") ?? "");
     if (experienceId) {
       // Scoped to the profile's owner so an id from another profile is a no-op.
-      await prisma.workExperience.updateMany({
-        where: { id: experienceId, userId: targetId },
+      await updateWorkExperience({
+        userId: targetId,
+        actorId: auth.user.sub,
+        where: { id: experienceId },
         data: parsed.value,
       });
     } else {
-      await prisma.workExperience.create({ data: { ...parsed.value, userId: targetId } });
+      await createWorkExperience({ userId: targetId, actorId: auth.user.sub, data: parsed.value });
+    }
+    return null;
+  }
+
+  if (intent === "update-alumni-details") {
+    try {
+      await updateProfileFields(
+        targetId,
+        {
+          funFact: String(form.get("funFact") ?? ""),
+          outsideOfWork: String(form.get("outsideOfWork") ?? ""),
+          labGreeting: String(form.get("labGreeting") ?? ""),
+          askMeAbout: parseJsonList(String(form.get("askMeAbout") ?? "")),
+        },
+        { allowNetId: false, actorId: auth.user.sub, request },
+      );
+      const on = (key: string) => form.get(key) === "on";
+      await updateProfileFields(
+        targetId,
+        {
+          openTo: openToPatch({
+            coffeeChats: on("coffeeChats"),
+            resumeReviews: on("resumeReviews"),
+            mentoring: on("mentoring"),
+            speaking: on("speaking"),
+          }),
+        },
+        { allowNetId: false, actorId: auth.user.sub, request },
+      );
+    } catch (e) {
+      if (e instanceof ProfileValidationError || e instanceof ProfileConflictError) {
+        return { error: PROFILE_ERRORS[e.field] };
+      }
+      throw e;
     }
     return null;
   }
 
   if (intent === "delete-experience") {
-    await prisma.workExperience.deleteMany({
-      where: { id: String(form.get("experienceId") ?? ""), userId: targetId },
+    await deleteWorkExperience({
+      userId: targetId,
+      actorId: auth.user.sub,
+      experienceId: String(form.get("experienceId") ?? ""),
     });
     return null;
   }
@@ -833,11 +968,13 @@ export async function runProfileAction({
       targetId,
       {
         ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, text(f)])),
+        majors: splitList(text("majors")),
+        minors: splitList(text("minors")),
         classYear: text("classYear"),
         birthday: text("birthday"),
         currentLocationGeonameId: text("currentLocationGeonameId"),
       },
-      { allowNetId: true },
+      { allowNetId: true, actorId: auth.user.sub, request },
     );
   } catch (e) {
     if (e instanceof ProfileValidationError || e instanceof ProfileConflictError) {
@@ -846,5 +983,5 @@ export async function runProfileAction({
     throw e;
   }
 
-  return redirect(`/members/${targetId}`);
+  return replace(`/members/${targetId}`);
 }

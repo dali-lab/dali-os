@@ -1,15 +1,20 @@
+import { LISTS } from "~/lib/page-trails";
+import { useFormDirty } from "~/hooks/useFormDirty";
+import { SaveBar } from "~/components/ui/SaveBar";
+import { PageTitle } from "~/components/PageTitle";
 import { useRef, useState } from "react";
 import { buttonClasses } from "~/components/ui/Button";
-import { Form, redirect, useLoaderData, useNavigation } from "react-router";
+import { Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
 import { Select } from "~/components/ui/floating";
+import { TextInput } from "~/components/ui/TextInput";
 import { Calendar, Globe, Plus, Users, X } from "lucide-react";
 import type { Route } from "./+types/projects.$id.public-view";
-import { prisma } from "~/lib/db.server";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isProjectMember } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { saveProjectShowcase } from "../lib/project-showcase.server";
+import { BadRequestError } from "~/lib/http-error";
 import { ProjectImageBanner } from "../components/ProjectImageBanner";
 import { ProjectViewSwitch } from "../components/ProjectViewSwitch";
 import { ProjectIcon } from "~/components/ProjectIcon";
@@ -25,32 +30,33 @@ export const meta: Route.MetaFunction = ({ data }) => {
 };
 
 export const handle = {
-  // breadcrumbTrail, not breadcrumb: a leaf label can only rename its OWN
-  // segment, and this route's path has an id segment in the middle. Breadcrumbs
-  // drops a mid-path id only when it looks opaque (a cuid); project ids here are
-  // human-slugged, so `project-dali-os` survived the walk and titlecased itself
-  // into a crumb — leaving "Projects › Project Dali Os › DALI OS", the project
-  // nested inside a mangled copy of its own id. Declaring the whole trail skips
-  // the segment walk entirely and gives the same two crumbs the project page
-  // itself renders, icon included.
   breadcrumbTrail: (data: unknown) => {
     const p = (
       data as { project?: { id: string; name: string; iconEmoji: string | null } } | undefined
     )?.project;
     if (!p) return null;
     return [
-      { label: "Projects", to: "/projects" },
+      LISTS.projects,
       {
         label: p.name,
         to: `/projects/${p.id}`,
         icon: <ProjectIcon iconEmoji={p.iconEmoji} />,
       },
+      { label: "Public view" },
     ];
   },
   headerAction: (data: unknown) => {
-    const d = data as { project?: { id: string } } | undefined;
+    const d = data as
+      | { project?: { id: string }; showcase?: { status: string } | null }
+      | undefined;
     if (!d?.project) return null;
-    return <ProjectViewSwitch projectId={d.project.id} current="public" />;
+    return (
+      <ProjectViewSwitch
+        projectId={d.project.id}
+        current="public"
+        showcasePublished={d.showcase?.status === "Published"}
+      />
+    );
   },
 };
 
@@ -65,8 +71,8 @@ const STATUSES: ProjectShowcaseStatus[] = [
 const STATUS_LABELS: Record<ProjectShowcaseStatus, string> = {
   NotStarted: "Not started",
   InProgress: "In progress",
-  NeedsReview: "Needs review",
-  Published: "Published — live on dali.website",
+  NeedsReview: "In review",
+  Published: "Live",
   Archive: "Archived",
 };
 
@@ -84,7 +90,7 @@ const CONTENT_INTENTS = [
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
 
   const data = await loadPublicProjectView(params.id!);
@@ -147,7 +153,7 @@ function mediaItems(
 export async function action({ request, params }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
 
   const projectId = params.id!;
@@ -167,7 +173,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   let data: Record<string, unknown>;
-  let newStatus: ProjectShowcaseStatus | null = null;
 
   if (intent === "showcase-card") {
     const yearRaw = (form.get("year") as string | null)?.trim() ?? "";
@@ -199,30 +204,14 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (!STATUSES.includes(status as ProjectShowcaseStatus)) {
       return { error: "Invalid status." };
     }
-    newStatus = status as ProjectShowcaseStatus;
-    data = { status: newStatus };
+    data = { status: status as ProjectShowcaseStatus };
   }
 
-  // Upsert, so the row is created lazily on first save rather than on every
-  // page view of a project nobody intends to showcase.
-  await prisma.projectShowcase.upsert({
-    where: { projectId },
-    create: { projectId, updatedById: auth.user.sub, ...data },
-    update: { updatedById: auth.user.sub, ...data },
-  });
-
-  // Only the publish flip is audited — it's the one that changes what the
-  // outside world can see. `projectId` is repeated in the metadata (not just
-  // targetId) so the project page's Recent activity card can attribute it
-  // with the same filter it uses for every other action.
-  if (newStatus) {
-    await logAuditEvent({
-      action: "project.showcase-status",
-      userId: auth.user.sub,
-      targetId: projectId,
-      metadata: { projectId, status: newStatus },
-      request,
-    });
+  try {
+    await saveProjectShowcase({ projectId, actorId: auth.user.sub, data, request });
+  } catch (err) {
+    if (err instanceof BadRequestError) return { error: err.message };
+    throw err;
   }
 
   return redirect(`/projects/${projectId}/public-view`);
@@ -232,9 +221,6 @@ export async function action({ request, params }: Route.ActionArgs) {
 // as the rendered page rather than as a form. The dashed hover/focus ring is
 // the only affordance — enough to find the fields, quiet enough that the
 // preview still shows what a visitor will see.
-const FIELD =
-  "bg-transparent border border-transparent rounded px-1 -mx-1 hover:border-dashed hover:border-border focus:outline-none focus:border-solid focus:border-os-accent/60 focus:bg-background transition-colors disabled:hover:border-transparent";
-
 // A list of free-text chips (tags, links). Rendered as the pills the public
 // card shows, each an input sized to its content, with an add button and a
 // remove × per chip. Values post as repeated `name` fields.
@@ -271,19 +257,21 @@ function ChipList({
         {label}
       </span>
       {rows.length === 0 && (
-        <span className="text-muted-foreground/50 italic">{hint}</span>
+        <span className="text-os-muted italic">{hint}</span>
       )}
       {rows.map((row, i) => (
         <span key={row.key} className={`inline-flex items-center gap-0.5 ${className}`}>
-          <input
+          <TextInput
+            variant="quiet"
+            size="sm"
             name={name}
             defaultValue={row.value}
             placeholder={placeholder}
             disabled={!canEdit}
-            size={Math.max(row.value.length || placeholder.length, 4)}
-            className={`${FIELD} min-w-0`}
+            className="rounded-md px-1 py-0 text-[length:inherit] text-inherit"
+            style={{ width: `${Math.max(row.value.length || placeholder.length, 4) + 1}ch` }}
             onChange={(e) => {
-              e.currentTarget.size = Math.max(e.currentTarget.value.length, 4);
+              e.currentTarget.style.width = `${Math.max(e.currentTarget.value.length, 4) + 1}ch`;
             }}
           />
           {canEdit && (
@@ -293,7 +281,7 @@ function ChipList({
               onClick={() => setRows(rows.filter((_, j) => j !== i))}
               className="opacity-50 hover:opacity-100"
             >
-              <X className="w-3 h-3" />
+              <X className="size-icon-sm" />
             </button>
           )}
         </span>
@@ -306,9 +294,9 @@ function ChipList({
             setNextKey(nextKey + 1);
           }}
           aria-label={`Add ${label.toLowerCase()}`}
-          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-xs rounded border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-solid"
+          className={buttonClasses("secondary", "sm")}
         >
-          <Plus className="w-3 h-3" />
+          <Plus className="size-icon-sm" />
           {label}
         </button>
       )}
@@ -329,6 +317,9 @@ export default function ProjectPublicView() {
   } = data;
   const navigation = useNavigation();
   const saving = navigation.state !== "idle";
+  const actionData = useActionData<typeof action>();
+  const error = actionData && "error" in actionData ? actionData.error : null;
+  const cardForm = useFormDirty({ saving, error });
   const dialog = useDialog();
 
   // Seed the three default sections when nothing's been written yet — they're
@@ -362,10 +353,10 @@ export default function ProjectPublicView() {
     <div className="flex flex-col gap-4 p-4 sm:p-6 w-full">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="font-heading text-xl font-bold text-foreground inline-flex items-center gap-2">
-            <Globe className="w-5 h-5 text-os-accent" />
+          <PageTitle className="inline-flex items-center gap-2">
+            <Globe className="size-icon-lg text-os-accent-ink" />
             Public view
-          </h1>
+          </PageTitle>
           <p className="text-sm text-muted-foreground">
             This is the page as dali.website renders it. Edit it in place.
           </p>
@@ -377,12 +368,11 @@ export default function ProjectPublicView() {
               name="status"
               defaultValue={s?.status ?? "NotStarted"}
               options={STATUSES.map((v) => ({ value: v, label: STATUS_LABELS[v] }))}
-              buttonClassName="px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
               onChange={(v) => setPendingStatus(v)}
             />
             <button
               type="submit"
-              className="px-3 py-1.5 text-sm font-medium rounded-md border border-border hover:bg-muted/50 transition-colors"
+              className={buttonClasses("secondary")}
             >
               Set
             </button>
@@ -398,6 +388,8 @@ export default function ProjectPublicView() {
       <div className="flex flex-col xl:flex-row gap-6 items-start">
         <Form
           method="post"
+          key={cardForm.formKey}
+          ref={cardForm.formRef}
           className="flex flex-col w-full xl:w-[440px] xl:shrink-0 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto"
         >
           <input type="hidden" name="intent" value="showcase-card" />
@@ -416,33 +408,39 @@ export default function ProjectPublicView() {
             />
 
             <div className="p-5 flex flex-col gap-3">
-              <input
+              <TextInput
+                variant="quiet"
+                size="sm"
                 name="displayName"
                 defaultValue={s?.displayName ?? ""}
                 placeholder={project.name}
                 disabled={!canEdit}
                 aria-label="Public project name"
-                className={`${FIELD} font-semibold text-xl text-foreground w-full`}
+                className="px-1 py-0.5 text-lg font-semibold"
               />
-              <input
+              <TextInput
+                variant="quiet"
+                size="sm"
                 name="tagline"
                 defaultValue={s?.tagline ?? ""}
                 placeholder="One line on what this project does"
                 disabled={!canEdit}
                 aria-label="Statement"
-                className={`${FIELD} text-muted-foreground w-full`}
+                className="px-1 py-0.5 text-sm text-muted-foreground"
               />
 
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Calendar className="w-4 h-4 shrink-0" />
-                <input
+                <Calendar className="size-icon shrink-0" />
+                <TextInput
+                  variant="quiet"
+                  size="sm"
                   name="year"
                   type="number"
                   defaultValue={s?.year ?? ""}
                   placeholder="2026"
                   disabled={!canEdit}
                   aria-label="Year"
-                  className={`${FIELD} w-20`}
+                  className="w-20 px-1 py-0.5 text-sm text-muted-foreground"
                 />
               </div>
 
@@ -454,7 +452,7 @@ export default function ProjectPublicView() {
                   values={s?.products ?? []}
                   canEdit={canEdit}
                   placeholder="Product"
-                  className="px-2 py-0.5 rounded border border-border text-foreground"
+                  className="px-2 py-0.5 rounded-md border border-border text-foreground"
                 />
                 <ChipList
                   name="sectors"
@@ -463,7 +461,7 @@ export default function ProjectPublicView() {
                   values={s?.sectors ?? []}
                   canEdit={canEdit}
                   placeholder="Sector"
-                  className="px-2 py-0.5 rounded border border-border text-foreground"
+                  className="px-2 py-0.5 rounded-md border border-border text-foreground"
                 />
                 <ChipList
                   name="techStack"
@@ -472,7 +470,7 @@ export default function ProjectPublicView() {
                   values={s?.techStack ?? []}
                   canEdit={canEdit}
                   placeholder="Tech"
-                  className="px-2 py-0.5 rounded border border-border text-foreground"
+                  className="px-2 py-0.5 rounded-md border border-border text-foreground"
                 />
                 <ChipList
                   name="partners"
@@ -481,13 +479,13 @@ export default function ProjectPublicView() {
                   values={s?.partners ?? []}
                   canEdit={canEdit}
                   placeholder="Partner"
-                  className="px-2 py-0.5 rounded border border-border text-muted-foreground"
+                  className="px-2 py-0.5 rounded-md border border-border text-muted-foreground"
                 />
               </div>
 
               {teamMembers.length > 0 && (
                 <div className="border-t border-border pt-3 flex items-center gap-2 text-sm text-muted-foreground">
-                  <Users className="w-4 h-4" />
+                  <Users className="size-icon" />
                   <span className="line-clamp-1">
                     {teamMembers.slice(0, 2).join(", ")}
                     {teamMembers.length > 2 && ` +${teamMembers.length - 2} more`}
@@ -507,15 +505,17 @@ export default function ProjectPublicView() {
                 ).map(([field, label, value]) => (
                   <label key={field} className="flex items-center gap-2">
                     <span className="text-xs shrink-0 w-28">
-                      <span className="text-os-accent">{label}</span>
-                      <span className="text-muted-foreground/60"> (optional)</span>
+                      <span className="text-os-accent-ink">{label}</span>
+                      <span className="text-os-muted"> (optional)</span>
                     </span>
-                    <input
+                    <TextInput
+                      variant="quiet"
+                      size="sm"
                       name={field}
                       defaultValue={value ?? ""}
                       placeholder="https://…"
                       disabled={!canEdit}
-                      className={`${FIELD} flex-1 min-w-0 text-xs`}
+                      className="flex-1 px-1 py-0.5 text-xs"
                     />
                   </label>
                 ))}
@@ -524,18 +524,10 @@ export default function ProjectPublicView() {
           </div>
 
           {canEdit && (
-            <div className="flex items-center gap-2 pt-3">
-              <button
-                type="submit"
-                disabled={saving}
-                className={buttonClasses("primary", "sm")}
-              >
-                {saving ? "Saving…" : "Save card"}
-              </button>
-              <span className="text-xs text-muted-foreground">
-                The hero image saves on upload; everything else saves here.
-              </span>
-            </div>
+            <>
+              <p className="pt-3 text-xs text-muted-foreground">The hero image saves as soon as it uploads.</p>
+              <SaveBar className="mt-3" changed={cardForm.changed} dirty={cardForm.dirty} saving={saving} error={cardForm.error} onDiscard={cardForm.discard} />
+            </>
           )}
         </Form>
 
@@ -545,11 +537,11 @@ export default function ProjectPublicView() {
         <section className="flex flex-col gap-6 flex-1 min-w-0 w-full">
           <div className="flex flex-col gap-2">
             <div>
-              <h2 className="font-heading font-semibold text-foreground">
+              <h2 className="font-semibold text-foreground">
                 Project details
               </h2>
               <p className="text-xs text-muted-foreground">
-                Shown under the card on dali.website as headed cards — The
+                Shown under the card on dali.website as headed cards: The
                 Problem, Our Solution, The Impact, and any sections you add.
               </p>
             </div>
@@ -558,7 +550,7 @@ export default function ProjectPublicView() {
 
           <div className="flex flex-col gap-2">
             <div>
-              <h2 className="font-heading font-semibold text-foreground">Media</h2>
+              <h2 className="font-semibold text-foreground">Media</h2>
               <p className="text-xs text-muted-foreground">
                 Images and videos, shown as a gallery beneath the details.
               </p>

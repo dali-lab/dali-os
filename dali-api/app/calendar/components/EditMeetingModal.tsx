@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { TRACKED_SAVES_TO_GOOGLE } from "~/calendar/lib/stop-tracking";
 import { createPortal } from "react-dom";
 import { useRevalidator } from "react-router";
 import { AlignLeft, Clock, MapPin, UsersRound } from "lucide-react";
@@ -7,23 +8,29 @@ import { modalCardClass } from "~/components/os-chrome";
 import { DateField } from "~/components/ui/DateField";
 import { TimeField } from "~/components/ui/TimeField";
 import {
-  OptimalTimePills,
   ParticipantPicker,
   ScheduleWeekGrid,
-  type SlotSuggestions,
 } from "~/calendar/components/scheduling";
 import { RoomLocationField } from "~/rooms/components/RoomLocationField";
+import { OptionalGuestsField } from "~/calendar/components/OptionalGuestsField";
 import { getZonedYMD, zonedDayStartUtc } from "~/lib/timezone";
+import { addDaysToDate, isoToZonedFields, zonedLocalToIso } from "~/calendar/lib/composer-fields";
 import { weekStartIsoForDay, weekWindow } from "~/calendar/lib/view-window";
 import { eventTitleOrDefault } from "~/calendar/lib/event-title";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { MeetingNoteFields, useMeetingNote } from "~/calendar/components/MeetingNoteFields";
 import type { DefaultNotebookResult } from "~/calendar/components/meeting-note";
-import { changedSeriesNotebook, SERIES_CHANGE_CONFIRM } from "~/calendar/lib/series-notebook";
+import { changedSeriesNotebook, SERIES_CHANGE_CONFIRM, SERIES_UNSET_CONFIRM } from "~/calendar/lib/series-notebook";
 import { useSeriesNotebook } from "~/calendar/lib/useSeriesNotebook";
 import { newPendingId, usePendingSubmissions } from "~/calendar/lib/pending-submissions";
-import type { MentorPairOption, WhDay } from "~/calendar/lib/types";
+import type { MentorPairOption, UserOption, WhDay } from "~/calendar/lib/types";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
+import { confirmGuestChange } from "~/calendar/components/NotesConfirmBody";
+import { guestChanges, RESCHEDULE_NOTES_LINE } from "~/calendar/lib/notes-audience";
+import { fullName } from "~/lib/display";
+import { Button } from "~/components/ui/Button";
 
 // Shape of GET /api/scheduled-meetings/:id/edit-context.
 export type EditContext = {
@@ -36,6 +43,7 @@ export type EditContext = {
   };
   // Per-guest RSVP (userId → response), from the meeting's invite notifications.
   responsesByUserId?: Record<string, "Accepted" | "Declined" | "Tentative">;
+  notes?: { count: number; path: string } | null;
   meeting: {
     id: string;
     title: string;
@@ -48,49 +56,30 @@ export type EditContext = {
     scopeType: "None" | "Group" | "UserList" | "Project";
     groupId: string | null;
     participantUserIds: string[];
+    optionalUserIds?: string[];
     guestEmails: string[];
     googleSynced: boolean;
     organizerId: string;
     upcoming: boolean;
+    editLockedReason?: string | null;
+    savesToGoogle?: boolean;
   };
   options: {
-    users: { id: string; firstName: string; lastName: string; daliEmail: string | null }[];
+    users: UserOption[];
     groups: {
       id: string;
       name: string;
       memberIds: string[];
       projectId: string | null;
       systemKey: string | null;
+      canFile?: boolean;
     }[];
     mentorPairs?: MentorPairOption[];
   };
 };
 
-function pad(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
-// An ISO instant → the browser-local "YYYY-MM-DD" / "HH:mm" the date/time fields
-// speak (create-side uses the same browser-local convention).
-function isoToLocal(iso: string | null): { date: string; time: string } {
-  if (!iso) return { date: "", time: "" };
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return { date: "", time: "" };
-  return {
-    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
-    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
-  };
-}
-
-function timeToMinutes(t: string): number {
-  const [h, m] = t.split(":").map(Number);
-  return (h ?? 0) * 60 + (m ?? 0);
-}
-
-const fieldClass =
-  "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/40";
 const labelClass =
-  "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
+  "block text-xs font-semibold text-muted-foreground mb-2";
 
 // A form line with a leading glyph in the gutter, mirroring CreateEventModal's
 // guest row so the edit and create surfaces read the same.
@@ -103,7 +92,7 @@ function FieldRow({
 }) {
   return (
     <div className="flex gap-4">
-      <Icon className="mt-2.5 h-[18px] w-[18px] shrink-0 text-muted-foreground" />
+      <Icon className="mt-2.5 size-icon-lg shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
@@ -143,6 +132,7 @@ export function EditMeetingModal({
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [guestEmails, setGuestEmails] = useState<string[]>([]);
+  const [optionalUserIds, setOptionalUserIds] = useState<string[]>([]);
   const [recurrenceRule, setRecurrenceRule] = useState<string | null>(null);
 
   const [saving, setSaving] = useState(false);
@@ -151,7 +141,6 @@ export function EditMeetingModal({
   // The week the availability grid shows. Seeded to the meeting's own week once
   // the context loads; the arrows browse from there.
   const [weekStartIso, setWeekStartIso] = useState<string | null>(null);
-  const [optimalSuggestions, setOptimalSuggestions] = useState<SlotSuggestions | null>(null);
 
   // Load the edit context once when the modal opens.
   useEffect(() => {
@@ -168,13 +157,13 @@ export function EditMeetingModal({
           return;
         }
         const data = json as EditContext;
-        const { date: d, time: t } = isoToLocal(data.meeting.startTime);
-        const end = data.meeting.startTime
-          ? isoToLocal(
-              new Date(
-                new Date(data.meeting.startTime).getTime() +
-                  data.meeting.durationMinutes * 60_000,
-              ).toISOString(),
+        const zone = data.viewer.timezone;
+        const start = data.meeting.startTime;
+        const { date: d, time: t } = start ? isoToZonedFields(start, zone) : { date: "", time: "" };
+        const end = start
+          ? isoToZonedFields(
+              new Date(Date.parse(start) + data.meeting.durationMinutes * 60_000).toISOString(),
+              zone,
             ).time
           : "";
         setTitle(data.meeting.title);
@@ -191,6 +180,7 @@ export function EditMeetingModal({
         setRoomIds(data.meeting.roomIds ?? []);
         setDescription(data.meeting.description ?? "");
         setGuestEmails(data.meeting.guestEmails);
+        setOptionalUserIds(data.meeting.optionalUserIds ?? []);
         if (data.meeting.scopeType === "Group" && data.meeting.groupId) {
           // Anyone on the meeting who isn't in the group was invited on top of
           // it; select them too so saving doesn't drop them.
@@ -235,26 +225,21 @@ export function EditMeetingModal({
     return Array.from(set);
   }, [selectedUserIds, selectedGroupIds, groupsById]);
 
-  const startMin = timeToMinutes(startTime);
-  let endMin = timeToMinutes(endTime);
-  if (startTime && endTime && endMin <= startMin) endMin += 24 * 60; // next-day rollover
-  const durationMinutes = startTime && endTime ? endMin - startMin : 0;
-  const timeValid = !startTime || !endTime || durationMinutes > 0;
+  const timezone = ctx?.viewer.timezone ?? "UTC";
+  const selectedStartLocal = date && startTime ? `${date}T${startTime}` : "";
+  const endDate = date && startTime && endTime && endTime <= startTime ? addDaysToDate(date, 1) : date;
+  const selectedEndLocal = selectedStartLocal && endTime ? `${endDate}T${endTime}` : "";
+  const startIso = zonedLocalToIso(selectedStartLocal, timezone);
+  const endIso = zonedLocalToIso(selectedEndLocal, timezone);
+  const durationMinutes = startIso && endIso ? (Date.parse(endIso) - Date.parse(startIso)) / 60_000 : 0;
+  const timeValid = !startIso || !endIso || durationMinutes > 0;
   // The window room availability is checked against in the Location field.
-  const startMs = date && startTime ? new Date(`${date}T${startTime}`).getTime() : NaN;
-  const roomWindow =
-    !isNaN(startMs) && durationMinutes > 0
-      ? {
-          startIso: new Date(startMs).toISOString(),
-          endIso: new Date(startMs + durationMinutes * 60_000).toISOString(),
-        }
-      : null;
+  const roomWindow = durationMinutes > 0 ? { startIso, endIso } : null;
 
   // ── Availability grid ──────────────────────────────────────────────────
   // Shown once the meeting has guests (a solo meeting has no availability worth
   // previewing). Same inputs and behavior as the create modal's left panel, so
   // rescheduling doesn't mean deleting and recreating to see the week.
-  const timezone = ctx?.viewer.timezone ?? "UTC";
   const hasGuests =
     selectedUserIds.length > 0 || selectedGroupIds.length > 0 || guestEmails.length > 0;
   const gridWeekStartIso = weekStartIso ?? weekWindow(timezone).start.toISOString();
@@ -279,14 +264,6 @@ export function EditMeetingModal({
     setStartTime(start?.slice(0, 5) ?? "");
     setEndTime(e.split("T")[1]?.slice(0, 5) ?? "");
   };
-  const selectedStartLocal = date && startTime ? `${date}T${startTime}` : "";
-  const selectedEndLocal =
-    !isNaN(startMs) && durationMinutes > 0
-      ? (() => {
-          const end = new Date(startMs + durationMinutes * 60_000);
-          return `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}T${pad(end.getHours())}:${pad(end.getMinutes())}`;
-        })()
-      : "";
   const gridParticipantIds = ctx
     ? Array.from(new Set([...resolvedParticipantIds, ctx.viewer.userId]))
     : resolvedParticipantIds;
@@ -316,14 +293,38 @@ export function EditMeetingModal({
     durationMinutes > 0 &&
     !saving;
 
+  const rescheduled =
+    !!ctx?.meeting.startTime &&
+    startIso !== "" &&
+    (Date.parse(startIso) !== Date.parse(ctx.meeting.startTime) ||
+      durationMinutes !== ctx.meeting.durationMinutes);
+
   async function save() {
     if (!canSave) return;
+    if (ctx?.notes) {
+      const { added, removed } = guestChanges(ctx.meeting.participantUserIds, resolvedParticipantIds);
+      if (added.length > 0 || removed.length > 0) {
+        const nameOf = (id: string) => {
+          const u = usersById.get(id);
+          return (u && (fullName(u) || u.daliEmail)) || "Someone";
+        };
+        const ok = await confirmGuestChange(dialog, {
+          added: added.map(nameOf),
+          removed: removed.map(nameOf),
+          meetingTitle: eventTitleOrDefault(title),
+          everyWeek: !!ctx.meeting.recurrenceRule,
+          rescheduled,
+        });
+        if (!ok) return;
+      }
+    }
     const newNotebook = changedSeriesNotebook(note.state.place, note.state.auto, seriesNotebookId.current);
-    if (newNotebook && !(await dialog.confirm({ ...SERIES_CHANGE_CONFIRM }))) return;
+    const confirmCopy = newNotebook?.notebookId ? SERIES_CHANGE_CONFIRM : SERIES_UNSET_CONFIRM;
+    if (newNotebook && !(await dialog.confirm({ ...confirmCopy }))) return;
     setSaving(true);
     setSaveError(null);
     const originalStart = ctx?.meeting.startTime ? Date.parse(ctx.meeting.startTime) : NaN;
-    const newStart = Date.parse(`${date}T${startTime}`);
+    const newStart = Date.parse(startIso);
     // The grid shows the new time and title while the save and the re-read run.
     const clearPending = pendingStore.register({
       id: newPendingId("meeting-update"),
@@ -346,8 +347,11 @@ export function EditMeetingModal({
         guestEmails,
       };
       payload.roomIds = roomIds;
-      const local = new Date(`${date}T${startTime}`);
-      if (!isNaN(local.getTime())) payload.startTime = local.toISOString();
+      if (ctx?.meeting.optionalUserIds) {
+        const invited = new Set(resolvedParticipantIds);
+        payload.optionalUserIds = optionalUserIds.filter((id) => invited.has(id));
+      }
+      if (startIso) payload.startTime = startIso;
       if (recurrenceRule) payload.recurrenceRule = recurrenceRule;
       if (selectedGroupIds.length === 1) {
         payload.scopeType = "Group";
@@ -373,7 +377,7 @@ export function EditMeetingModal({
         setSaving(false);
         return;
       }
-      if (newNotebook) await applySeriesNotebook(meetingId, newNotebook, "future");
+      if (newNotebook) await applySeriesNotebook(meetingId, newNotebook.notebookId, "future");
       if (json.gcalError) {
         toast.error(`Saved, but Google Calendar wasn't updated: ${json.gcalError}`);
       }
@@ -395,7 +399,7 @@ export function EditMeetingModal({
       open
       onClose={onClose}
       labelledBy="edit-meeting-title"
-      containerClassName={modalCardClass(ctx && hasGuests ? "max-w-[80rem]" : "max-w-lg")}
+      containerClassName={modalCardClass(ctx && hasGuests ? "week" : "medium")}
       disableEscape={saving}
     >
       <ModalHeader titleId="edit-meeting-title" title="Edit event" onClose={onClose} />
@@ -404,12 +408,14 @@ export function EditMeetingModal({
         <p className="text-sm text-destructive">{loadError}</p>
       ) : !ctx ? (
         <div role="status" aria-label="Loading meeting" className="flex animate-pulse flex-col gap-5">
-          <div className="h-10 rounded-[10px] bg-muted/40" />
-          <div className="h-10 rounded-[10px] bg-muted/40" />
-          <div className="h-10 w-2/3 rounded-[10px] bg-muted/40" />
-          <div className="h-10 rounded-[10px] bg-muted/40" />
-          <div className="h-20 rounded-[10px] bg-muted/40" />
+          <div className="h-10 rounded-lg bg-muted/40" />
+          <div className="h-10 rounded-lg bg-muted/40" />
+          <div className="h-10 w-2/3 rounded-lg bg-muted/40" />
+          <div className="h-10 rounded-lg bg-muted/40" />
+          <div className="h-20 rounded-lg bg-muted/40" />
         </div>
+      ) : ctx.meeting.editLockedReason ? (
+        <p className="text-sm text-muted-foreground">{ctx.meeting.editLockedReason}</p>
       ) : (
         <div className="flex flex-col gap-6 sm:flex-row">
         {hasGuests && (
@@ -428,24 +434,16 @@ export function EditMeetingModal({
               selectedEndLocal={selectedEndLocal || undefined}
               compact
               enableOptimalTimes
-              onSuggestionsChange={setOptimalSuggestions}
               weekNav={{ onShift: shiftWeek, onToday: goToThisWeek }}
-            />
-            <OptimalTimePills
-              suggestions={optimalSuggestions}
-              selectedStartLocal={selectedStartLocal || undefined}
-              onPick={handleSelectRange}
             />
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-5">
-          <input
+          <TextInput
             id="edit-mtg-title"
-            type="text"
             aria-label="Title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className={fieldClass}
             placeholder="Add title"
           />
 
@@ -466,12 +464,24 @@ export function EditMeetingModal({
               onChangeGuestEmails={ctx.meeting.googleSynced ? setGuestEmails : undefined}
             />
           </FieldRow>
+          {ctx.meeting.optionalUserIds && (
+            <OptionalGuestsField
+              guests={resolvedParticipantIds
+                .filter((id) => id !== ctx.meeting.organizerId)
+                .map((id) => {
+                  const u = usersById.get(id);
+                  return { id, name: (u && fullName(u)) || u?.daliEmail || "Unnamed member", photoUrl: u?.photoUrl };
+                })}
+              optionalIds={optionalUserIds}
+              onChange={setOptionalUserIds}
+            />
+          )}
 
           {/* Date & Time */}
           <div>
             <label className={labelClass}>
               <span className="inline-flex items-center gap-1">
-                <Clock className="h-3 w-3" /> When
+                <Clock className="size-icon-sm" /> When
               </span>
             </label>
             <div className="flex flex-wrap items-center gap-2">
@@ -482,27 +492,32 @@ export function EditMeetingModal({
                 ariaLabel="Date"
                 className="min-w-[130px]"
               />
-              <TimeField
-                value={startTime}
-                onChange={(v) => setStartTime(v)}
-                ariaLabel="Start time"
-                className="w-[110px]"
-              />
-              <span className="text-xs text-muted-foreground">–</span>
-              <TimeField
-                value={endTime}
-                onChange={(v) => setEndTime(v)}
-                ariaLabel="End time"
-                className="w-[110px]"
-              />
+              <span className="flex items-center gap-2">
+                <TimeField
+                  value={startTime}
+                  onChange={(v) => setStartTime(v)}
+                  ariaLabel="Start time"
+                  className="w-[110px]"
+                />
+                <span className="text-xs text-muted-foreground">–</span>
+                <TimeField
+                  value={endTime}
+                  onChange={(v) => setEndTime(v)}
+                  ariaLabel="End time"
+                  className="w-[110px]"
+                />
+              </span>
             </div>
             {!timeValid && (
               <p className="mt-1 text-xs text-destructive">End must be after start.</p>
             )}
             {recurrenceRule && (
               <p className="mt-1.5 text-xs text-muted-foreground">
-                This event repeats — changes apply to the whole series.
+                This event repeats. Changes apply to the whole series.
               </p>
+            )}
+            {rescheduled && ctx.notes && (
+              <p className="mt-1.5 text-xs text-muted-foreground">{RESCHEDULE_NOTES_LINE}</p>
             )}
           </div>
 
@@ -510,7 +525,7 @@ export function EditMeetingModal({
           <div>
             <label htmlFor="edit-mtg-location" className={labelClass}>
               <span className="inline-flex items-center gap-1">
-                <MapPin className="h-3 w-3" /> Location
+                <MapPin className="size-icon-sm" /> Location
               </span>
             </label>
             <RoomLocationField
@@ -524,7 +539,6 @@ export function EditMeetingModal({
               startIso={roomWindow?.startIso}
               endIso={roomWindow?.endIso}
               excludeMeetingId={meetingId}
-              className={fieldClass}
             />
           </div>
 
@@ -532,15 +546,14 @@ export function EditMeetingModal({
           <div>
             <label htmlFor="edit-mtg-description" className={labelClass}>
               <span className="inline-flex items-center gap-1">
-                <AlignLeft className="h-3 w-3" /> Description
+                <AlignLeft className="size-icon-sm" /> Description
               </span>
             </label>
-            <textarea
+            <TextArea
               id="edit-mtg-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
-              className={`${fieldClass} resize-y`}
               placeholder="Add description"
             />
           </div>
@@ -548,7 +561,6 @@ export function EditMeetingModal({
           <MeetingNoteFields
             note={note}
             surface="edit"
-            fieldClass={fieldClass}
             labelClass={labelClass}
             meetingTitle={title}
             meetingId={meetingId}
@@ -563,16 +575,19 @@ export function EditMeetingModal({
         </div>
       )}
 
-      {ctx && !loadError && (
+      {ctx && !loadError && ctx.meeting.savesToGoogle && (
+        <p className="text-xs text-muted-foreground">{TRACKED_SAVES_TO_GOOGLE}</p>
+      )}
+
+      {ctx && !loadError && !ctx.meeting.editLockedReason && (
         <ModalFooter onCancel={onClose} cancelLabel="Cancel">
-          <button
+          <Button pending={saving} variant="primary"
             type="button"
             onClick={save}
             disabled={!canSave}
-            className="os-btn-primary disabled:opacity-50"
           >
-            {saving ? "Saving…" : "Save changes"}
-          </button>
+            Save changes
+          </Button>
         </ModalFooter>
       )}
     </Modal>,

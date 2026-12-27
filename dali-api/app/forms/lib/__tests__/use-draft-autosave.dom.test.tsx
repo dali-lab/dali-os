@@ -139,6 +139,20 @@ describe("useDraftAutosave", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("flush says whether the last change was saved", async () => {
+    const outcome = async (ok: boolean) => {
+      act(() => api.schedule(`change ${ok}`));
+      let flushed!: Promise<boolean>;
+      act(() => void (flushed = api.flush()));
+      startSaving();
+      settle(ok);
+      return flushed;
+    };
+    expect(await outcome(true)).toBe(true);
+    expect(await outcome(false)).toBe(false);
+    expect(await api.flush()).toBe(false);
+  });
+
   it("flushes pending content when the page is hidden", () => {
     act(() => api.schedule("a"));
     Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });

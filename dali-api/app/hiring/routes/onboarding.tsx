@@ -1,3 +1,11 @@
+import { CyclePicker } from "~/components/TermPicker";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { Table } from "~/components/ui/Table";
+import { PageTitle } from "~/components/PageTitle";
+import { CalendarDays, Layers } from "lucide-react";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { memberActor } from "~/lib/events/emit.server";
+import { NoAcceptedApplicantsState } from "~/hiring/components/HiringEmptyStates";
 import {
   Link,
   redirect,
@@ -11,14 +19,18 @@ import { Bell, Check } from "lucide-react";
 import type { Route } from "./+types/onboarding";
 import { requireAuth, unauthorized, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { isCore, getUserRoles } from "~/lib/roles";
+import { currentTerm, isCore, getUserRoles } from "~/lib/roles";
 import { IconButton } from "~/components/ui/IconButton";
+import { useActionErrorToast } from "~/lib/useActionErrorToast";
 import { useDialog } from "~/components/ui/dialog";
 import { Avatar } from "~/components/ui/Avatar";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { setFigmaInvited } from "~/members/lib/member-onboarding.server";
 import { effectiveStartTermId, eligibleStartTerms } from "~/hiring/lib/start-terms";
+import { setApplicationStartTerm } from "~/hiring/lib/start-terms.server";
+import { setUpNewMemberChannel } from "~/hiring/lib/new-member-channel.server";
+import { NewMemberChannelRow } from "~/hiring/components/NewMemberChannelRow";
 import { resolvePhotoUrl } from "~/lib/photo";
 import {
   sendOnboardingReminders,
@@ -27,7 +39,6 @@ import {
   type OnboardingRemindVia,
 } from "~/members/lib/welcome.server";
 import { Menu, Select } from "~/components/ui/floating";
-import { filterPillClass } from "~/components/ui/floating/styles";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Pill } from "~/components/ui/Pill";
@@ -115,7 +126,7 @@ async function loadOnboardingRows(args: {
   // cycle's own term), so it can no longer be derived from the cycle list.
   const [cycleRows, termRows] = await Promise.all([
     prisma.applicationCycle.findMany({
-      select: { id: true, name: true, termId: true },
+      select: { id: true, name: true, termId: true, startTermIds: true },
       orderBy: { createdAt: "desc" },
     }),
     prisma.term.findMany({ select: { id: true, code: true, sortKey: true } }),
@@ -193,10 +204,11 @@ async function loadOnboardingRows(args: {
     const key = `${u.id}:${domainKey}:${cycle.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    // Their own pick, else the term their cycle ran in — the assumption the
-    // board made before start terms existed, so pre-feature rows don't move.
     const cycleTermId = cycleById.get(cycle.id)?.termId ?? null;
-    const startTermId = effectiveStartTermId(app, { termId: cycleTermId });
+    const startTermId = effectiveStartTermId(app, {
+      termId: cycleTermId,
+      startTermIds: cycleById.get(cycle.id)?.startTermIds ?? [],
+    });
     rawRows.push({
       userId: u.id,
       name: [u.firstName, u.lastName].filter(Boolean).join(" ") || u.daliEmail || u.id,
@@ -324,7 +336,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const url = new URL(request.url);
   const requested = url.searchParams.get("cycle");
-  const [data, profileForm, selectableForms] = await Promise.all([
+  const [data, profileForm, selectableForms, term] = await Promise.all([
     loadOnboardingRows({
       cycleId: requested === "all" ? "all" : requested,
       domainKey: url.searchParams.get("domain"),
@@ -332,9 +344,10 @@ export async function loader({ request }: Route.LoaderArgs) {
     }),
     getOnboardingFormBinding(),
     listSelectableForms(),
+    currentTerm(request),
   ]);
 
-  return { ...data, pillRoles, profileForm, selectableForms };
+  return { ...data, pillRoles, profileForm, selectableForms, currentTermId: term?.id ?? null };
 }
 
 // Toggle Figma invite, or blast a reminder to members incomplete on a step.
@@ -353,77 +366,25 @@ export async function action({ request }: Route.ActionArgs) {
     const invited = form.get("invited") === "true";
     if (!userId) return Response.json({ error: "Missing userId" }, { status: 400 });
 
-    await prisma.user.update({
-      where: { id: userId },
-      data: { figmaInvitedAt: invited ? new Date() : null },
-    });
+    await setFigmaInvited({ userId, invited, actorId: auth.user.sub, request });
     return Response.json({ ok: true, figmaInvited: invited });
   }
 
-  // Move one hire's start term, or clear it back to the cycle's own. Keyed on
-  // (user, cycle) rather than an application id so the board never has to hand
-  // one to the client.
-  //
-  // Deliberately NOT restricted to the cycle's offered startTermIds: that set is
-  // what applicants were given to choose from, and a deferral is an operator
-  // decision taken afterward, often to a term the cycle never advertised. The
-  // floor still holds — a start can move later, never earlier than the hiring.
   if (intent === "setStartTerm") {
     const userId = String(form.get("userId") ?? "");
     const cycleId = String(form.get("cycleId") ?? "");
-    const termId = String(form.get("termId") ?? "");
     if (!userId || !cycleId) {
       return Response.json({ error: "Missing userId or cycleId" }, { status: 400 });
     }
-
-    const application = await prisma.application.findUnique({
-      where: { userId_applicationCycleId: { userId, applicationCycleId: cycleId } },
-      select: { id: true, applicationCycle: { select: { term: { select: { sortKey: true } } } } },
-    });
-    if (!application) {
-      return Response.json({ error: "No application for that cycle" }, { status: 404 });
-    }
-
-    if (termId === "") {
-      await prisma.application.update({
-        where: { id: application.id },
-        data: { startTermId: null },
-      });
-      await logAuditEvent({
-        action: "application.start-term",
-        userId: auth.user.sub,
-        targetId: application.id,
-        metadata: { cycleId, applicantUserId: userId, startTermId: null },
-        request,
-      });
-      return Response.json({ ok: true, startTermId: null });
-    }
-
-    const term = await prisma.term.findUnique({
-      where: { id: termId },
-      select: { sortKey: true },
-    });
-    if (!term) return Response.json({ error: "Unknown term" }, { status: 400 });
-    const floor = application.applicationCycle.term?.sortKey ?? null;
-    if (floor != null && term.sortKey < floor) {
-      return Response.json(
-        { error: "A start term can't be before the term the cycle ran in." },
-        { status: 400 },
-      );
-    }
-
-    await prisma.application.update({
-      where: { id: application.id },
-      data: { startTermId: termId },
-    });
-    await logAuditEvent({
-      action: "application.start-term",
-      userId: auth.user.sub,
-      targetId: application.id,
-      metadata: { cycleId, applicantUserId: userId, startTermId: termId },
+    const result = await setApplicationStartTerm({
+      userId,
+      cycleId,
+      termId: String(form.get("termId") ?? ""),
+      actorId: auth.user.sub,
       request,
     });
-    return Response.json({ ok: true, startTermId: termId });
+    if (!result.ok) return Response.json({ error: result.error }, { status: result.status });
+    return Response.json({ ok: true, startTermId: result.startTermId });
   }
 
   if (intent === "remind") {
@@ -461,28 +422,30 @@ export async function action({ request }: Route.ActionArgs) {
     }
   }
 
+  if (intent === "new-member-channel") {
+    const result = await setUpNewMemberChannel({
+      termId: String(form.get("termId") ?? ""),
+      actorId: auth.user.sub,
+      request,
+    });
+    if (!result.ok) return Response.json({ error: result.error }, { status: result.status });
+    return Response.json({ ok: true, message: result.message });
+  }
+
   if (intent === "bind-profile-form") {
     const formId = String(form.get("formId") ?? "");
     if (!formId) return Response.json({ error: "Choose a form to use." }, { status: 400 });
-    const result = await setOnboardingFormBinding(formId, auth.user.sub);
-    if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
-    await logAuditEvent({
-      action: "hiring.onboarding-form.set",
-      userId: auth.user.sub,
-      targetId: formId,
-      request,
+    const result = await setOnboardingFormBinding(formId, auth.user.sub, request, undefined, {
+      allowMove: form.get("allowMove") === "1",
     });
+    if (!result.ok) {
+      return Response.json({ error: result.error, needsMove: result.needsMove ?? false }, { status: result.needsMove ? 409 : 400 });
+    }
     return Response.json({ ok: true });
   }
 
   if (intent === "clear-profile-form") {
-    await clearOnboardingFormBinding();
-    await logAuditEvent({
-      action: "hiring.onboarding-form.clear",
-      userId: auth.user.sub,
-      targetId: "onboarding-profile",
-      request,
-    });
+    await clearOnboardingFormBinding(auth.user.sub, request);
     return Response.json({ ok: true });
   }
 
@@ -491,6 +454,8 @@ export async function action({ request }: Route.ActionArgs) {
     if (!binding) return Response.json({ error: "Choose a form first." }, { status: 400 });
     const result = await setFormPublished(binding.formId, form.get("published") === "1", {
       clearWindow: true,
+      actor: memberActor(auth.user.sub),
+      request,
     });
     if ("error" in result) return Response.json({ error: result.error }, { status: 400 });
     return Response.json({ ok: true });
@@ -501,7 +466,7 @@ export async function action({ request }: Route.ActionArgs) {
 
 function StatusPill({ ok, label }: { ok: boolean; label: string }) {
   return (
-    <Pill size="sm" tone={ok ? "success" : "neutral"}>
+    <Pill dot={ok ? "done" : "unset"}>
       {label}
     </Pill>
   );
@@ -515,7 +480,7 @@ function FigmaCheckbox({ userId, invited }: { userId: string; invited: boolean }
   return (
     <span onClick={(e) => e.stopPropagation()}>
       <Checkbox
-        className="inline-flex cursor-pointer items-center gap-2 text-sm text-os-grey"
+        className="inline-flex cursor-pointer items-center gap-2 text-sm text-muted-foreground"
         checked={checked}
         disabled={fetcher.state !== "idle"}
         onChange={() =>
@@ -544,7 +509,6 @@ function StartTermCell({
   const pending = fetcher.formData?.get("termId");
   const value =
     pending != null ? String(pending) : (row.ownStartTermId ?? "");
-  const inherited = !row.ownStartTermId && row.startTermCode != null;
   const options = eligibleStartTerms(candidates, row.cycleTermSortKey);
 
   return (
@@ -564,19 +528,15 @@ function StartTermCell({
           {
             value: "",
             label: row.startTermCode && row.cycleTermSortKey != null
-              ? `Cycle's term (${row.startTermCode})`
+              ? `Cycle default (${row.startTermCode})`
               : "Not set",
           },
           ...options.map((t) => ({ value: t.id, label: t.code })),
         ]}
-        buttonClassName={cn(
-          filterPillClass(),
-          "h-7 w-32 text-sm",
-          inherited && "text-os-grey",
-        )}
+        buttonClassName="w-32" size="sm"
       />
       {fetcher.data?.error && (
-        <span className="text-xs text-os-red">{fetcher.data.error}</span>
+        <span className="text-xs text-destructive">{fetcher.data.error}</span>
       )}
     </span>
   );
@@ -646,6 +606,7 @@ function RemindHeader({
     skipped?: number;
     error?: string;
   }>();
+  useActionErrorToast(fetcher.data);
   const dialog = useDialog();
   const busy = fetcher.state !== "idle" && fetcher.formData?.get("step") === step;
   // This fetcher is scoped to this step's RemindHeader, so idle + ok already
@@ -700,7 +661,7 @@ function RemindHeader({
   }
 
   return (
-    <th className="px-6 py-4 font-medium align-bottom">
+    <th>
       <div className="flex items-center gap-1.5">
         <span>{STEP_HEADERS[step]}</span>
         <Menu
@@ -712,7 +673,7 @@ function RemindHeader({
               icon={justSent ? Check : Bell}
               disabled={busy || incompleteCount === 0}
               tooltipSide="top"
-              className="text-os-accent hover:bg-os-accent/15 hover:text-os-accent"
+              className="text-os-accent-ink hover:bg-os-accent-ink/15 hover:text-os-accent-ink"
               iconClassName="h-3.5 w-3.5"
             />
           }
@@ -745,13 +706,13 @@ export default function HiringOnboarding() {
     selectedDomain,
     rows,
     allCycles,
-    pillRoles,
     terms,
     startTermCandidates,
     hasUntermed,
     selectedTermId,
     profileForm,
     selectableForms,
+    currentTermId,
   } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -774,15 +735,12 @@ export default function HiringOnboarding() {
   };
 
   const cycleValue = selectedCycleId ?? "";
-  const { pageTitle, bodyText, panel } = useOsChrome();
+  const { panel } = useOsChrome();
   const remindCycle = cycleValue === "all" ? "all" : cycleValue;
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className={pageTitle}>Onboarding</h1>
-        <p className={bodyText}>Accepted applicants and their onboarding progress.</p>
-      </div>
+      <PageTitle hidden>Onboarding</PageTitle>
 
       <div className={cn(panel, "p-4")}>
         <FormBindingRow
@@ -800,80 +758,79 @@ export default function HiringOnboarding() {
         />
       </div>
 
-      {cycles.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          {(terms.length > 1 || (terms.length === 1 && hasUntermed)) && (
-            <Select
-              ariaLabel="Starts"
-              value={selectedTermId ?? ""}
-              placeholder="Any start"
-              // Leaves the cycle filter alone: the two are independent, so
-              // picking both intersects instead of one resetting the other.
-              onChange={(v) => setParam("term", v || null)}
-              options={[
-                { value: "", label: "Any start" },
-                ...terms.map((t) => ({ value: t.id, label: t.code })),
-                ...(hasUntermed ? [{ value: "none", label: "No start set" }] : []),
-              ]}
-              buttonClassName={cn(filterPillClass(), "w-full sm:w-44")}
-            />
-          )}
-          <Select
-            ariaLabel="Cycle"
-            value={cycleValue}
-            onChange={(v) => setParam("cycle", v || null)}
-            options={[
-              { value: "all", label: "All cycles" },
-              ...cycles.map((c) => ({ value: c.id, label: c.name })),
-            ]}
-            buttonClassName={cn(filterPillClass(), "w-full sm:w-64")}
+      {terms.length > 0 && (
+        <div className={cn(panel, "p-4")}>
+          <NewMemberChannelRow
+            key={selectedTermId}
+            terms={terms}
+            defaultTermId={
+              [selectedTermId, currentTermId].find((id) => terms.some((t) => t.id === id)) ??
+              terms[0]!.id
+            }
           />
-          {domains.length > 0 && (
-            <Select
-              ariaLabel="Domain"
-              value={selectedDomain ?? ""}
-              placeholder="All domains"
-              onChange={(v) => setParam("domain", v || null)}
-              options={[
-                { value: "", label: "All domains" },
-                ...domains.map((d) => ({ value: d.key, label: d.label })),
-              ]}
-              buttonClassName={cn(filterPillClass(), "w-full sm:w-56")}
-            />
-          )}
-          <span className="ml-auto text-base text-os-grey tabular-nums">
-            {rows.length} {rows.length === 1 ? "member" : "members"}
-          </span>
         </div>
       )}
 
+      {cycles.length > 0 && (
+        <FilterBar
+          lead={
+            <CyclePicker
+              cycles={[{ id: "all", name: "All cycles" }, ...cycles]}
+              selected={cycleValue}
+              onChange={(id) => setParam("cycle", id)}
+            />
+          }
+          columns={[
+            ...(terms.length > 1 || (terms.length === 1 && hasUntermed)
+              ? [
+                  choiceFilter({
+                    key: "term",
+                    label: "Starts",
+                    icon: CalendarDays,
+                    value: selectedTermId ?? null,
+                    options: [
+                      ...terms.map((t) => ({ value: t.id, label: t.code })),
+                      ...(hasUntermed ? [{ value: "none", label: "No start set" }] : []),
+                    ],
+                    onChange: (id) => setParam("term", id),
+                  }),
+                ]
+              : []),
+            ...(domains.length > 0
+              ? [
+                  choiceFilter({
+                    key: "domain",
+                    label: "Domain",
+                    icon: Layers,
+                    value: selectedDomain ?? null,
+                    options: domains.map((d) => ({ value: d.key, label: d.label })),
+                    onChange: (key) => setParam("domain", key),
+                  }),
+                ]
+              : []),
+          ]}
+          onClearAll={() => setParams({ term: null, domain: null })}
+          count={filterCountText(rows.length, rows.length, ["member", "members"])}
+        />
+      )}
+
       {!selectedCycleId ? (
-        <div className={cn(panel, "py-16 text-center text-base text-os-grey")}>
-          No application cycles yet.
-        </div>
+        <EmptyState art="person-check" title="No application cycles yet">
+          People you accept show up here for onboarding.
+        </EmptyState>
       ) : rows.length === 0 ? (
-        <div className={cn(panel, "py-16 text-center text-base text-os-grey")}>
-          {selectedDomain
-            ? allCycles
-              ? "No accepted applicants in this domain across cycles."
-              : "No accepted applicants in this domain for the selected cycle."
-            : allCycles
-              ? "No accepted applicants across cycles yet."
-              : "No accepted applicants in this cycle yet."}
-        </div>
+        <NoAcceptedApplicantsState inDomain={Boolean(selectedDomain)} allCycles={Boolean(allCycles)} />
       ) : (
-        <div className={cn(panel, "overflow-hidden")}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[900px]">
-              <thead className="text-left text-xs text-os-grey">
+        <Table minWidth={900}>
+              <thead>
                 <tr>
-                  <th className="px-6 py-4 font-medium">Member</th>
-                  {allCycles && <th className="px-6 py-4 font-medium">Cycle</th>}
-                  <th className="px-6 py-4 font-medium">Starts</th>
-                  <th className="px-6 py-4 font-medium">Role</th>
+                  <th>Member</th>
+                  {allCycles && <th>Cycle</th>}
+                  <th>Starts</th>
+                  <th>Role</th>
                   {REMIND_STEPS.map((step) => (
                     <RemindHeader
-                      key={step}
+                      key={[step, remindCycle, selectedDomain, selectedTermId].join(":")}
                       step={step}
                       incompleteCount={incompleteCounts[step]}
                       cycle={remindCycle}
@@ -888,9 +845,9 @@ export default function HiringOnboarding() {
                   <tr
                     key={`${r.userId}-${r.cycleId}-${r.domainKey}`}
                     onClick={() => navigate(`/members/${r.userId}`)}
-                    className="cursor-pointer border-t border-os-container transition-colors hover:bg-os-card-hover"
+                    className="cursor-pointer"
                   >
-                    <td className="px-6 py-3.5">
+                    <td>
                       <div className="flex min-w-0 items-center gap-3">
                         <Avatar
                           photoUrl={r.photoUrl}
@@ -907,25 +864,25 @@ export default function HiringOnboarding() {
                         </Link>
                       </div>
                     </td>
-                    {allCycles && <td className="px-6 py-3.5 text-os-grey">{r.cycleName}</td>}
-                    <td className="px-6 py-3.5">
+                    {allCycles && <td className="text-muted-foreground">{r.cycleName}</td>}
+                    <td>
                       <StartTermCell row={r} candidates={startTermCandidates} />
                     </td>
-                    <td className="px-6 py-3.5 text-foreground">{r.role}</td>
-                    <td className="px-6 py-3.5">
+                    <td className="text-foreground">{r.role}</td>
+                    <td>
                       {r.emailCreated ? (
                         <span className="font-mono text-xs text-foreground">{r.daliEmail}</span>
                       ) : (
                         <StatusPill ok={false} label="Not created" />
                       )}
                     </td>
-                    <td className="px-6 py-3.5">
+                    <td>
                       <StatusPill ok={r.inSlack} label={r.inSlack ? "Joined" : "Not joined"} />
                     </td>
-                    <td className="px-6 py-3.5">
+                    <td>
                       <FigmaCheckbox userId={r.userId} invited={r.figmaInvited} />
                     </td>
-                    <td className="px-6 py-3.5">
+                    <td>
                       <StatusPill
                         ok={r.profileSubmitted}
                         label={r.profileSubmitted ? "Submitted" : "Pending"}
@@ -934,9 +891,7 @@ export default function HiringOnboarding() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
-        </div>
+            </Table>
       )}
     </div>
   );

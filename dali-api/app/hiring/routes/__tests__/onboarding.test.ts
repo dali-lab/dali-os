@@ -1,20 +1,25 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   requireCore: vi.fn(),
   requireCoreOrDomainLead: vi.fn(),
-  requireMemberSession: vi.fn(),
+  requireLabMemberSession: vi.fn(),
   forbidden: vi.fn((_req: Request) =>
     Response.json({ error: "Forbidden" }, { status: 403 }),
   ),
   unauthorized: vi.fn((_req: Request) =>
     Response.json({ error: "Unauthorized" }, { status: 401 }),
   ),
-  redirectNonMemberToPortal: vi.fn(async () => null),
+  redirectToPortalUnlessLabMember: vi.fn(async () => null),
 }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), getUserRoles: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), getUserRoles: vi.fn(), currentTerm: vi.fn() }));
 vi.mock("~/lib/notify.server", () => ({
   notify: vi.fn(),
 }));
@@ -44,6 +49,8 @@ vi.mock("~/members/lib/onboarding-form.server", () => ({
   setOnboardingFormBinding: vi.fn(),
   clearOnboardingFormBinding: vi.fn(),
 }));
+vi.mock("~/hiring/lib/new-member-channel.server", () => ({ setUpNewMemberChannel: vi.fn() }));
+vi.mock("~/members/lib/member-onboarding.server", () => ({ setFigmaInvited: vi.fn() }));
 vi.mock("~/projects/lib/form-slots", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/projects/lib/form-slots")>()),
   listSelectableForms: vi.fn(),
@@ -59,12 +66,14 @@ vi.mock("~/lib/photo", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore, getUserRoles } from "~/lib/roles";
+import { currentTerm, isCore, getUserRoles } from "~/lib/roles";
 import { notify } from "~/lib/notify.server";
 import { sendEmail } from "~/lib/gmail";
 import { enqueueOutbound } from "~/lib/outbound.server";
 import { sendDm } from "~/slack/lib/slack-client";
 import { loader, action } from "~/hiring/routes/onboarding";
+import { setUpNewMemberChannel } from "~/hiring/lib/new-member-channel.server";
+import { setFigmaInvited } from "~/members/lib/member-onboarding.server";
 import {
   clearOnboardingFormBinding,
   getOnboardingFormBinding,
@@ -123,7 +132,7 @@ function call(url = "http://localhost/hiring/onboarding") {
 }
 
 const CORE_ROLES = {
-  isLabMemberOrAlum: true,
+  isLabMember: true,
   isCore: true,
   isAdmin: false,
   isDomainLead: false,
@@ -147,6 +156,7 @@ beforeEach(() => {
     findUnique: vi.fn(),
   };
   mockPrisma.application = { findUnique: vi.fn(), update: vi.fn().mockResolvedValue({}) };
+  mockPrisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   vi.mocked(requireAuth).mockResolvedValue({
     ok: true,
     user: { sub: CORE_ID, type: "member" },
@@ -553,26 +563,24 @@ describe("hiring/onboarding action (toggle Figma)", () => {
     } as any);
   }
 
-  beforeEach(() => {
-    mockPrisma.user = { update: vi.fn().mockResolvedValue({}) };
-  });
-
-  it("stamps figmaInvitedAt when checking", async () => {
+  it("sets the figma invite through setFigmaInvited when checking", async () => {
     const res = (await postForm({
       intent: "toggleFigma",
       userId: "u1",
       invited: "true",
     })) as Response;
     expect(res.status).toBe(200);
-    expect(mockPrisma.user.update).toHaveBeenCalledTimes(1);
-    const arg = mockPrisma.user.update.mock.calls[0][0];
-    expect(arg.where).toEqual({ id: "u1" });
-    expect(arg.data.figmaInvitedAt).toBeInstanceOf(Date);
+    expect(setFigmaInvited).toHaveBeenCalledExactlyOnceWith({
+      userId: "u1",
+      invited: true,
+      actorId: expect.any(String),
+      request: expect.any(Request),
+    });
   });
 
-  it("clears figmaInvitedAt when unchecking", async () => {
+  it("clears the figma invite when unchecking", async () => {
     await postForm({ intent: "toggleFigma", userId: "u1", invited: "false" });
-    expect(mockPrisma.user.update.mock.calls[0][0].data.figmaInvitedAt).toBeNull();
+    expect(setFigmaInvited).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", invited: false }));
   });
 
   it("403s for non-core users", async () => {
@@ -972,14 +980,21 @@ describe("hiring/onboarding profile form", () => {
     expect(data.selectableForms).toEqual([{ id: "f-profile", name: "Welcome", published: true }]);
   });
 
-  it("binds a form and audits it", async () => {
+  it("binds a form through the owner", async () => {
     vi.mocked(setOnboardingFormBinding).mockResolvedValue({ ok: true });
     const res = await post({ intent: "bind-profile-form", formId: "f-profile" });
     expect(res.status).toBe(200);
-    expect(setOnboardingFormBinding).toHaveBeenCalledWith("f-profile", CORE_ID);
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "hiring.onboarding-form.set", targetId: "f-profile" }),
-    );
+    expect(setOnboardingFormBinding).toHaveBeenCalledWith("f-profile", CORE_ID, expect.any(Request), undefined, { allowMove: false });
+  });
+
+  it("passes the move acknowledgement and answers a form used elsewhere with a 409", async () => {
+    vi.mocked(setOnboardingFormBinding).mockResolvedValue({ ok: false, error: "Used elsewhere", needsMove: true });
+    const res = await post({ intent: "bind-profile-form", formId: "f-profile" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "Used elsewhere", needsMove: true });
+    vi.mocked(setOnboardingFormBinding).mockResolvedValue({ ok: true });
+    await post({ intent: "bind-profile-form", formId: "f-profile", allowMove: "1" });
+    expect(setOnboardingFormBinding).toHaveBeenLastCalledWith("f-profile", CORE_ID, expect.any(Request), undefined, { allowMove: true });
   });
 
   it("requires a form to bind", async () => {
@@ -992,17 +1007,13 @@ describe("hiring/onboarding profile form", () => {
     vi.mocked(setOnboardingFormBinding).mockResolvedValue({ ok: false, error: "That form no longer exists." });
     const res = await post({ intent: "bind-profile-form", formId: "gone" });
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "That form no longer exists." });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(await res.json()).toEqual({ error: "That form no longer exists.", needsMove: false });
   });
 
-  it("clears the binding and audits it", async () => {
+  it("clears the binding through the owner", async () => {
     const res = await post({ intent: "clear-profile-form" });
     expect(res.status).toBe(200);
-    expect(clearOnboardingFormBinding).toHaveBeenCalled();
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "hiring.onboarding-form.clear" }),
-    );
+    expect(clearOnboardingFormBinding).toHaveBeenCalledWith(CORE_ID, expect.any(Request));
   });
 
   it("opens and closes the bound form", async () => {
@@ -1010,7 +1021,11 @@ describe("hiring/onboarding profile form", () => {
     vi.mocked(setFormPublished).mockResolvedValue({ ok: true });
     const res = await post({ intent: "set-form-published", published: "0" });
     expect(res.status).toBe(200);
-    expect(setFormPublished).toHaveBeenCalledWith("f-profile", false, { clearWindow: true });
+    expect(setFormPublished).toHaveBeenCalledWith("f-profile", false, {
+      clearWindow: true,
+      actor: { kind: "member", userId: expect.any(String) },
+      request: expect.any(Request),
+    });
   });
 
   it("won't publish with nothing bound", async () => {
@@ -1030,4 +1045,46 @@ describe("hiring/onboarding profile form", () => {
       expect(setFormPublished).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("hiring/onboarding new member channel", () => {
+  function post(termId: string) {
+    return action({
+      request: new Request("http://localhost/hiring/onboarding", {
+        method: "POST",
+        body: new URLSearchParams({ intent: "new-member-channel", termId }),
+      }),
+      params: {},
+      context: {},
+    } as any) as Promise<Response>;
+  }
+
+  it("loads the current term so the channel can default to it", async () => {
+    vi.mocked(currentTerm).mockResolvedValueOnce({ id: "t-26f" } as any);
+    expect(((await call()) as any).currentTermId).toBe("t-26f");
+  });
+
+  it("sets up the channel for the chosen term", async () => {
+    vi.mocked(setUpNewMemberChannel).mockResolvedValue({ ok: true, message: "Created #new-membs-26f." });
+    const res = await post("t-26f");
+    expect(await res.json()).toEqual({ ok: true, message: "Created #new-membs-26f." });
+    expect(setUpNewMemberChannel).toHaveBeenCalledExactlyOnceWith({
+      termId: "t-26f",
+      actorId: CORE_ID,
+      request: expect.any(Request),
+    });
+  });
+
+  it("passes on a failure with its status", async () => {
+    vi.mocked(setUpNewMemberChannel).mockResolvedValue({ ok: false, status: 404, error: "Term not found." });
+    const res = await post("gone");
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Term not found." });
+  });
+
+  it("403s for non-core users", async () => {
+    vi.mocked(isCore).mockResolvedValueOnce(false);
+    expect((await post("t-26f")).status).toBe(403);
+    expect(setUpNewMemberChannel).not.toHaveBeenCalled();
+  });
 });

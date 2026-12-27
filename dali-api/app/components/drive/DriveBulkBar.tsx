@@ -43,43 +43,40 @@ export function DriveBulkBar({
     <div
       className={cn(
         card,
-        "absolute bottom-4 left-1/2 z-20 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2 border border-border px-3 py-2 shadow-[0_16px_40px_var(--color-os-shadow)]",
+        "absolute bottom-4 left-1/2 z-20 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1.5 md:gap-2 border border-border px-3 py-2 shadow-[0_16px_40px_var(--color-os-shadow)]",
       )}
       data-testid="drive-bulk-bar"
       onClick={(e) => e.stopPropagation()}
     >
-      <span className="whitespace-nowrap rounded-full bg-os-container px-2.5 py-1 text-xs font-medium text-foreground">
+      <span className="whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
         {selectedCount} selected
       </span>
       {hasDownloadable(selectedItems) && (
         <Button
           variant="secondary"
-          size="sm"
-          disabled={downloading}
+          pending={downloading}
           data-testid="drive-bulk-download"
           onClick={onBulkDownload}
         >
-          <Download className="h-3.5 w-3.5" /> {downloading ? "Preparing…" : "Download"}
+          <Download className="size-icon-sm" /> <span className="max-md:sr-only">Download</span>
         </Button>
       )}
       {onBulkMove && (
         <Button
           variant="secondary"
-          size="sm"
           data-testid="drive-bulk-move"
           onClick={() => onBulkMove(selectedItems)}
         >
-          <FolderInput className="h-3.5 w-3.5" /> Move
+          <FolderInput className="size-icon-sm" /> <span className="max-md:sr-only">Move</span>
         </Button>
       )}
       {onBulkDelete && (
         <Button
-          variant="destructive"
-          size="sm"
+          variant="secondary" tone="danger"
           data-testid="drive-bulk-delete"
           onClick={() => onBulkDelete(selectedItems)}
         >
-          <Trash2 className="h-3.5 w-3.5" /> Delete
+          <Trash2 className="size-icon-sm" /> <span className="max-md:sr-only">Delete</span>
         </Button>
       )}
       <IconButton

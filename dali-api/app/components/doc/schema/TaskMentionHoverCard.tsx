@@ -1,6 +1,7 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { useEffect, useState } from "react";
-import { cn } from "~/lib/cn";
 import { formatDateShort } from "~/lib/display";
+import { StatusDot } from "~/projects/progress/PropertyChip";
 import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 
 // Status/assignee/due-date resolution for a taskMention chip (mention.tsx
@@ -20,6 +21,10 @@ export type CardTask = {
   assignee: { name: string } | null;
   assignees: { id: string; name: string }[];
   projectName: string;
+  projectId?: string;
+  projectKind?: string;
+  sprintNumber?: number | null;
+  offeringName?: string | null;
   dueAt: string | null;
 };
 
@@ -108,17 +113,6 @@ export function useFreshTaskCard(taskId: string): CardTask | null | "loading" {
   return state;
 }
 
-/** Status→color for the chip's dot and the hover card's status line: the same
- *  `--os-status-*-edge` tokens the task board's columns use. */
-const STATUS_DOT_COLOR: Record<TaskStatus, string> = {
-  Backlog: "var(--os-status-backlog-edge)",
-  Todo: "var(--os-status-todo-edge)",
-  InProgress: "var(--os-status-progress-edge)",
-  InReview: "var(--os-status-review-edge)",
-  Done: "var(--os-status-done-edge)",
-  Cancelled: "var(--os-status-cancelled-edge)",
-};
-
 /** Resolves a task's live card data, lazily (only once a chip for that
  *  taskId actually renders) and cached module-wide so repeat chips — in this
  *  document or another — are instant. Returns "loading" until the first
@@ -152,30 +146,12 @@ export function useTaskMentionCard(taskId: string): CardTask | null | "loading" 
   return state;
 }
 
-export function TaskStatusDot({
-  status,
-  className,
-}: {
-  status: TaskStatus | null;
-  className?: string;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn("inline-block h-1.5 w-1.5 shrink-0 rounded-full", className)}
-      style={{
-        backgroundColor: status ? STATUS_DOT_COLOR[status] : "var(--color-muted-foreground)",
-      }}
-    />
-  );
-}
-
 /** The hover card's body, built from whatever useTaskMentionCard currently
  *  has — loading placeholder, the stored label on error/no-access, or the
  *  full status/assignee/due-date panel. */
 export function taskMentionHoverContent(task: CardTask | null | "loading", fallbackLabel: string) {
   if (task === "loading") {
-    return <span className="text-muted-foreground">Loading…</span>;
+    return <SkeletonText lines={2} label="Loading task" className="w-40 py-1" />;
   }
   if (!task) {
     return <span className="font-medium text-foreground">{fallbackLabel}</span>;
@@ -183,7 +159,7 @@ export function taskMentionHoverContent(task: CardTask | null | "loading", fallb
   return (
     <span className="flex flex-col gap-1">
       <span className="flex items-center gap-1.5 font-medium text-foreground">
-        <TaskStatusDot status={task.status} />
+        <StatusDot status={task.status} size="sm" />
         {task.title || fallbackLabel}
       </span>
       <span className="text-muted-foreground">{TASK_STATUS_LABELS[task.status]}</span>
@@ -191,7 +167,7 @@ export function taskMentionHoverContent(task: CardTask | null | "loading", fallb
         <span className="text-muted-foreground">Assigned to {task.assignee.name}</span>
       )}
       {task.dueAt && (
-        <span className="text-muted-foreground">Due {formatDateShort(task.dueAt)}</span>
+        <span className="text-muted-foreground">Due {formatDateShort(task.dueAt, "UTC")}</span>
       )}
     </span>
   );

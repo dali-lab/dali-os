@@ -7,9 +7,10 @@ import {
   assertFlyAppMutable,
   assertNeonProjectMutable,
   ProtectedResourceError,
+  ownNeonEndpointIds,
 } from "~/lib/infra/guard.server";
 
-const KEYS = ["FLY_APP_NAME", "INFRA_PROTECTED_FLY_APPS", "INFRA_PROTECTED_NEON_PROJECTS"] as const;
+const KEYS = ["FLY_APP_NAME", "INFRA_PROTECTED_FLY_APPS", "INFRA_PROTECTED_NEON_PROJECTS", "DATABASE_URL", "DIRECT_URL"] as const;
 let saved: Record<string, string | undefined>;
 
 beforeEach(() => {
@@ -73,5 +74,20 @@ describe("assert mutable", () => {
     expect(isFlyAppProtected("dali-api-prod-2")).toBe(false);
     expect(isFlyAppProtected("dali-api")).toBe(false);
     expect(isNeonProjectProtected("n10")).toBe(false);
+  });
+});
+
+describe("ownNeonEndpointIds", () => {
+  it("reads the endpoint ids of this app's own database, pooled or not", () => {
+    process.env.DATABASE_URL = "postgresql://u:p@ep-cool-sun-123456-pooler.us-east-2.aws.neon.tech/dali?sslmode=require";
+    process.env.DIRECT_URL = "postgresql://u:p@ep-cool-sun-123456.us-east-2.aws.neon.tech/dali";
+    expect(ownNeonEndpointIds()).toEqual(["ep-cool-sun-123456"]);
+  });
+
+  it("is empty for a database that isn't on Neon, or no database at all", () => {
+    process.env.DATABASE_URL = "postgresql://dali:dali@localhost:5432/dali";
+    expect(ownNeonEndpointIds()).toEqual([]);
+    delete process.env.DATABASE_URL;
+    expect(ownNeonEndpointIds()).toEqual([]);
   });
 });

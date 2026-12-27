@@ -64,7 +64,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json({ ok: true, member, booking: { start: underway.start, end: now } });
   }
 
-  const result = await extendRoomBooking(params.id, underway.occurrenceStart, EXTEND_MINUTES);
+  const result = await extendRoomBooking(params.id, underway.occurrenceStart, EXTEND_MINUTES, member.id);
   if (!result.ok) return Response.json({ error: result.error }, { status: result.status });
   return Response.json({ ok: true, member, booking: result.value });
 }

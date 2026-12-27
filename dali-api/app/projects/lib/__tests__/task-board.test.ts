@@ -302,6 +302,23 @@ describe("computed sprint scope", () => {
     expect(currentSprintBand([], NOW)).toBeNull();
   });
 
+  it("reads today in Eastern time, so Sunday evening is still the old sprint", () => {
+    const sundayEveningEt = new Date("2026-09-21T02:00:00.000Z");
+    expect(currentSprintBand(TERMS, sundayEveningEt)?.label).toBe("Sprint 2");
+    expect(currentSprintBand(TERMS, new Date("2026-09-21T05:00:00.000Z"))?.label).toBe("Sprint 3");
+  });
+
+  it("names the days before the first Monday Sprint 0 and folds the final stub into the last sprint", () => {
+    const tuesdayTerm: TimelineTermSpan[] = [
+      { code: "27W", startsAt: "2027-01-05T00:00:00.000Z", endsAt: "2027-03-16T00:00:00.000Z" },
+    ];
+    expect(currentSprintBand(tuesdayTerm, new Date("2027-01-07T15:00:00.000Z"))?.label).toBe("Sprint 0");
+    const last = currentSprintBand(tuesdayTerm, new Date("2027-03-16T15:00:00.000Z"));
+    expect(last?.label).toBe("Sprint 9");
+    expect(last?.end).toBe(Date.UTC(2027, 2, 16));
+    expect(sprintPickerOptions(tuesdayTerm, "27W", new Date("2027-01-07T15:00:00.000Z"))[0]!.label).toBe("Sprint 0 · Current");
+  });
+
   it("resolves an explicit, still-valid param and falls back otherwise", () => {
     const key = String(currentSprintBand(TERMS, NOW)!.key);
     expect(resolveSprintScope("all", TERMS, NOW)).toBe("all");

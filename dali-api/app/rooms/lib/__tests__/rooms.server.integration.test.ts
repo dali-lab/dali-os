@@ -329,7 +329,7 @@ describe("extendRoomBooking", () => {
     const res = await book({ start: at(0, 10), end: at(0, 11) });
     const id = res.ok ? res.value.id : "";
 
-    const out = await extendRoomBooking(id, at(0, 10), 30);
+    const out = await extendRoomBooking(id, at(0, 10), 30, "u1");
 
     expect(out).toEqual({ ok: true, value: { start: at(0, 10), end: at(0, 11, 30) } });
     expect((await prisma.roomBooking.findUniqueOrThrow({ where: { id } })).end).toEqual(at(0, 11, 30));
@@ -339,7 +339,7 @@ describe("extendRoomBooking", () => {
     const res = await book({ start: at(0, 10), end: at(0, 11) });
     await book({ start: at(0, 11, 15), end: at(0, 12), title: "Next up" });
 
-    const out = await extendRoomBooking(res.ok ? res.value.id : "", at(0, 10), 30);
+    const out = await extendRoomBooking(res.ok ? res.value.id : "", at(0, 10), 30, "u1");
 
     expect(out).toMatchObject({ ok: false, status: 409 });
     expect((await prisma.roomBooking.findUniqueOrThrow({ where: { id: res.ok ? res.value.id : "" } })).end).toEqual(at(0, 11));
@@ -349,7 +349,7 @@ describe("extendRoomBooking", () => {
     const res = await book({ start: at(0, 10), end: at(0, 11), recurrenceRule: "FREQ=DAILY;COUNT=3" });
     const id = res.ok ? res.value.id : "";
 
-    await extendRoomBooking(id, at(1, 10), 30);
+    await extendRoomBooking(id, at(1, 10), 30, "u1");
 
     const row = await prisma.roomBooking.findUniqueOrThrow({ where: { id }, include: { exceptions: true } });
     expect(row.end).toEqual(at(0, 11));
@@ -363,7 +363,7 @@ describe("extendRoomBooking", () => {
 
   it("caps an extension at the longest allowed booking", async () => {
     const res = await book({ start: at(0, 10), end: at(0, 17) });
-    expect(await extendRoomBooking(res.ok ? res.value.id : "", at(0, 10), 120)).toMatchObject({ ok: false, status: 400 });
+    expect(await extendRoomBooking(res.ok ? res.value.id : "", at(0, 10), 120, "u1")).toMatchObject({ ok: false, status: 400 });
   });
 
   it("an extend racing a booking for the gap: exactly one wins and nothing overlaps", async () => {
@@ -371,7 +371,7 @@ describe("extendRoomBooking", () => {
     const id = res.ok ? res.value.id : "";
 
     const [ext, other] = await Promise.all([
-      extendRoomBooking(id, at(0, 10), 30),
+      extendRoomBooking(id, at(0, 10), 30, "u1"),
       book({ start: at(0, 11), end: at(0, 11, 30) }),
     ]);
 

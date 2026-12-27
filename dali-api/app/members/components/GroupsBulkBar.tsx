@@ -1,0 +1,69 @@
+import { useState } from "react";
+import { Z } from "~/components/ui/z";
+import { CalendarPlus, Copy, Download, Mail, X } from "lucide-react";
+import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
+import { useOsChrome } from "~/components/os-chrome";
+import { cn } from "~/lib/cn";
+import type { MemberCardData } from "~/members/components/GroupRoster";
+import { BulkModal } from "~/members/components/MembersBulkModals";
+import { useMemberListActions } from "~/members/components/useMemberListActions";
+
+export function GroupsBulkBar({
+  groupCount,
+  memberIds,
+  membersById,
+  onClear,
+}: {
+  groupCount: number;
+  memberIds: string[];
+  membersById: Map<string, MemberCardData>;
+  onClear: () => void;
+}) {
+  const { card } = useOsChrome();
+  const [emailing, setEmailing] = useState(false);
+  const people = memberIds.flatMap((id) => membersById.get(id) ?? []);
+  const { copyEmails, exportCsv, schedule } = useMemberListActions(people, memberIds, "groups");
+  if (groupCount === 0) return null;
+  const empty = memberIds.length === 0;
+  return (
+    <>
+      <div
+        className={cn(
+          card,
+          Z.sticky,
+          "sticky bottom-4 mx-auto flex max-w-full flex-wrap items-center gap-1.5 border border-border bg-popover px-3 py-2.5 md:gap-2",
+          "shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_2px_4px_var(--color-os-shadow),0_20px_48px_-8px_var(--color-os-shadow)]",
+        )}
+        data-testid="groups-bulk-bar"
+      >
+        <span className="whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
+          {groupCount} {groupCount === 1 ? "group" : "groups"} · {memberIds.length} {memberIds.length === 1 ? "person" : "people"}
+        </span>
+        <Button variant="secondary" disabledReason={empty && "Nobody is in these groups."} onClick={() => setEmailing(true)}>
+          <Mail className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Email</span>
+        </Button>
+        <Button variant="secondary" disabledReason={empty && "Nobody is in these groups."} onClick={schedule}>
+          <CalendarPlus className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Schedule</span>
+        </Button>
+        <Button variant="secondary" disabledReason={empty && "Nobody is in these groups."} onClick={() => void copyEmails()}>
+          <Copy className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Copy emails</span>
+        </Button>
+        <Button variant="secondary" disabledReason={empty && "Nobody is in these groups."} onClick={exportCsv}>
+          <Download className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Export CSV</span>
+        </Button>
+        <IconButton label="Clear selection" icon={X} tooltipSide="top" onClick={onClear} />
+      </div>
+      {emailing && (
+        <BulkModal
+          kind="message"
+          memberIds={memberIds}
+          groups={[]}
+          domains={[]}
+          onClose={() => setEmailing(false)}
+          onDone={() => setEmailing(false)}
+        />
+      )}
+    </>
+  );
+}

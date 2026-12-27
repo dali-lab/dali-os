@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/fileAccess.server", () => ({ filterViewableFiles: vi.fn() }));
@@ -11,7 +11,7 @@ vi.mock("~/drive/lib/drive-download.server", () => ({
   buildDriveZip: vi.fn(),
 }));
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
 import { prisma } from "~/lib/db.server";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
@@ -46,7 +46,7 @@ function post(fileIds: unknown, method = "POST") {
 beforeEach(() => {
   vi.clearAllMocks();
   _resetForTests();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
   vi.mocked(isS3Configured).mockReturnValue(true);
   vi.mocked(filterViewableFiles).mockImplementation(async (_u, files) => files);
   vi.mocked(buildDriveZip).mockImplementation(async (sources) => ({
@@ -62,7 +62,7 @@ describe("POST /api/drive/download", () => {
   });
 
   it("passes through the member gate's refusal without reading files", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({
+    vi.mocked(requireLabMemberSession).mockResolvedValue({
       ok: false,
       response: Response.json({ error: "Not a DALI member" }, { status: 403 }),
     });

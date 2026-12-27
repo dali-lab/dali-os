@@ -4,6 +4,7 @@ summary: How Core sets up and runs a cycle, from opening applications through de
 audience: [core, admin]
 paths: [/hiring/lead, /hiring/lead/cycle/:id, /hiring/lead/internal-cycle/:id, /hiring/waitlists, /hiring/onboarding, /hiring/library, /hiring/drive-folders, /hiring/rubrics/:id, /hiring/confidentiality-agreements/:id, /hiring/cycles/:cycleId/confidentiality]
 keywords: [cycle, application window, waitlist, onboarding, rubric, agreement, confidentiality, release decisions, drive folders, library, complete cycle]
+questions: ["How do I create a hiring cycle?","How do I release decisions to applicants?","How do I run a waitlist?"]
 ---
 
 Core runs hiring from the **Hiring** area. The **Cycles**, **Waitlists** and **Onboarding** tabs are Core-only. **Library** is for Core and admins, and **Drive folders** is Core-only. Domain leads and reviewers use other tabs; see [Leading a domain in hiring](/help/articles/domain-leads) and [Reviewing and interviewing applicants](/help/articles/hiring).
@@ -25,10 +26,16 @@ The cycle page has a tab per phase: Setup, Review, any Interviews and delib roun
 - **Continued interest** (Students): a form returning waitlisters fill out to reuse their application.
 - **Application events**: hiring events applicants can attend, with check-in.
 - **Blind review**: switch it **On** or **Off**. When on, everyone sees "Applicant N" until a domain sends interviews or closes its first delib.
-- **Confidentiality agreement**: bind an agreement so reviewers must sign before seeing applicants.
+- **Confidentiality agreement**: bind an agreement so reviewers must sign before seeing applicants. Once anyone has signed, you can switch to another version but can't remove the agreement.
 - **Decision emails** and **Notification emails**: the email each decision or notice sends. A decision can't be released until its email is written.
 
-When the close date is set, every domain is ready and the application form is added, click **Open applications** at the top. To stop taking submissions, click **Close applications**, which moves the cycle to Under Review. Extend the close date later with **Deadline extension** on the Setup tab.
+When the close date is set, every domain is ready and the application form is added, click **Open applications** at the top. To stop taking submissions, click **Close applications**, which moves the cycle to under review. Extend the close date later with **Deadline extension** on the Setup tab.
+
+### What applicants see
+
+The application is one long page: domains, start term, general questions, the questions for each domain they picked, then a check that lists every missing answer with a link to it. A page break in the general form or a domain form starts a new page, and applicants can move between pages freely. Answers save as they type.
+
+Applicants can submit one finished domain and leave another for later. A domain they haven't submitted reads **Not submitted**, and they can finish it until that domain closes. A domain they already submitted has to stay complete, or nothing else can be submitted. After they submit, their application page has a **Status** tab, with the steps for each domain, and an **Answers** tab. To withdraw from one domain, they use the page's **More actions** menu. An applicant who withdraws can reopen their application while applications are open. It stays out of review until they submit it again. When they do, a domain that closed after they sent it goes back into review as it was. A domain that closed before they sent it isn't reviewed.
 
 ## Staff the cycle
 
@@ -41,14 +48,23 @@ Domain leads run deliberations from their own pages. The delib tab shows each do
 1. After a domain closes a delib, its draft decisions become interview invites (on the Interviews step) or final drafts.
 2. Interview invites appear under **Interview invites**. Drafts need to be finalized by the domain lead (or by you with **Finalize all** on member cycles).
 3. Finalized decisions appear under **Decisions to release**. Release one at a time, or use **Release all** (or **Release shown** when filtered).
+   - Each acceptance shows the start term its email will use: the applicant's pick, the one term the cycle offers, or the cycle's own term when it offers none. Change it from the row.
+   - When the cycle offers more than one start term and the applicant didn't pick one, the row shows **No start term** and can't be released until you set one.
 4. Confirm. This emails applicants straight away and can't be undone. Accepting someone who still has an open application in another domain also closes that one, and the confirmation names it.
-5. When every decision is out, click **Complete cycle** under **Complete the cycle**.
+   - Only the newest decision counts. If a delib is reopened and closed with a different result, the earlier one leaves the list and can't be released.
+   - Once an acceptance or rejection is released for a domain, no other decision for that domain can go out. Accept someone on the waitlist from [Waitlists](/hiring/waitlists).
+5. When every decision is out, click **Complete cycle** under **Complete the cycle** and confirm. If interviews or decisions are still outstanding, you're told how many first. A completed cycle can't be reopened.
+
+## Feedback requests
+
+Applicants who weren't accepted can ask for feedback on each role they applied to, once per role. You and the role's domain leads get a notification. Every request for the cycle is listed under **Feedback requests** on the **Decisions** tab. Reply by email, then click **Mark answered**.
 
 ## Waitlists
 
 [Waitlists](/hiring/waitlists) groups waitlisted applicants by domain across cycles. Drag to set the order; if two people share a rank, **Keep this order** settles it. For each person:
 
 - **Accept** promotes them to a member, creates their DALI account and sends the acceptance email, even if the cycle is closed.
+- During staffing you can also try someone from the waitlist on a project and accept them from the staffing board. See [Running staffing](/help/articles/running-staffing).
 - **Remove from waitlist** removes them. On Students cycles they get the continued interest email inviting them to reapply. Use **Remove all from waitlist** for the whole shown list.
 
 ## Onboarding
@@ -57,6 +73,8 @@ Domain leads run deliberations from their own pages. The delib tab shows each do
 
 **Profile form**, at the top of the page, picks the form new members fill in to finish onboarding. Their answers fill in their profile. Choose a form and select **Use form**, or **Change** to swap it. **Open for responses** turns it on or off. While no form is chosen or it's closed, new members aren't asked to fill one in.
 
+**New member Slack channel** makes a public Slack channel for the people starting in a term, named like `#new-membs-27w`. Pick the term and select **Create + invite**. It invites every new member who starts or is staffed that term, plus that term's Core and all Admins. Other returning members are left out. Anyone who isn't on Slack yet is skipped, so run it again once they join; people already in the channel aren't affected. This only works in production.
+
 ## Library and Drive folders
 
-[Library](/hiring/library) opens the Hiring folders in Drive: rubrics, application templates and hiring forms. Open a rubric to edit its criteria (label, max score, description) and save a new version. A cycle uses the version you picked for it, so a new version does not change a cycle that is already using an older one. Agreements live here too; open one to see who has signed. [Drive folders](/hiring/drive-folders) sets where new hiring forms and application templates are saved.
+[Library](/hiring/library) opens the Hiring folders in Drive: rubrics, application templates and hiring forms. Open a rubric to rename it from its name in the breadcrumb, or to edit its criteria (label, max score, description) and save a new version. A cycle uses the version you picked for it, so a new version does not change a cycle that is already using an older one. Agreements live here too; open one to see who has signed. [Drive folders](/hiring/drive-folders) sets where new hiring forms and application templates are saved.

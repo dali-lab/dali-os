@@ -19,3 +19,30 @@ describe("SearchInput leading slot", () => {
     expect(html).toContain('placeholder="Name"');
   });
 });
+
+describe("SearchInput variants", () => {
+  const html = (props: Record<string, unknown>) => renderToStaticMarkup(createElement(SearchInput, props));
+
+  it("is the shared field at toolbar height by default", () => {
+    expect(html({})).toContain("os-input--field");
+    expect(html({})).toContain("os-input--sm");
+  });
+
+  it("bare drops the card surface, border and ring", () => {
+    const out = html({ variant: "bare" });
+    expect(out).not.toContain("os-input");
+    expect(out).toContain("bg-transparent");
+  });
+
+  it("bare with a leading slot has no surface on the container", () => {
+    const out = html({ variant: "bare", leading: createElement("span", null, "X") });
+    expect(out).not.toContain("border-border");
+    expect(out).not.toContain("ring-2");
+  });
+
+  it("lg is the larger home size", () => {
+    const out = html({ size: "lg" });
+    expect(out).toContain("h-12");
+    expect(out).toContain("w-5");
+  });
+});

@@ -12,6 +12,7 @@
 
 import { getZonedHourFraction, getZonedYMD, zonedDayStartUtc } from "~/lib/timezone";
 import type { EventBlock, ExternalEventDTO, LoaderData, TimeEntryDTO } from "./types";
+import { isTrackedMeeting, trackedEditBlockedMessage } from "./stop-tracking";
 import {
   EVENT_CORAL,
   UNASSIGNED_ROLE_KEY,
@@ -39,12 +40,19 @@ export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
 
 /** Build the day columns for a view: `count` consecutive days from `startIso`
  *  (midnight-aligned UTC instants, matching the loader's week window). */
-export function buildGridDays(startIso: string, count: number): GridDay[] {
-  const start = new Date(startIso);
+export function buildGridDays(startIso: string, count: number, timezone?: string): GridDay[] {
+  const instant = new Date(startIso);
+  const start = timezone && startsOnPreviousUtcDate(instant, timezone) ? new Date(instant.getTime() + 86_400_000) : instant;
   return Array.from({ length: count }).map((_, i) => {
     const d = new Date(start.getTime() + i * 86_400_000);
     return { dayOfWeek: d.getUTCDay(), num: d.getUTCDate(), dateUtc: d };
   });
+}
+
+/** Local midnight east of UTC falls on the previous UTC date, which would label the first column a day early. */
+function startsOnPreviousUtcDate(instant: Date, timezone: string): boolean {
+  const local = getZonedYMD(instant, timezone);
+  return Date.UTC(instant.getUTCFullYear(), instant.getUTCMonth(), instant.getUTCDate()) < Date.UTC(local.year, local.month - 1, local.day);
 }
 
 /** The real UTC instants bounding one grid column, in `timezone`. The next
@@ -236,6 +244,24 @@ export function linkedEventFor(t: TimeEntryDTO, events: ExternalEventDTO[]): Ext
   );
 }
 
+function addMeetTarget(e: ExternalEventDTO): EventBlock["addMeet"] {
+  if (e.pending || !e.eventId || !e.linkId || !e.calendarId) return undefined;
+  if (e.links?.some((l) => l.kind === "video")) return undefined;
+  const allowed = isTrackedMeeting(e.meeting)
+    ? e.writable && e.meeting?.trackedEdit
+    : e.meeting
+      ? e.meeting.canInvite
+      : e.writable;
+  if (!allowed) return undefined;
+  return {
+    eventId: e.eventId,
+    recurringEventId: e.recurringEventId ?? null,
+    iCalUID: e.iCalUID ?? null,
+    linkId: e.linkId,
+    calendarId: e.calendarId,
+  };
+}
+
 /** External (Google/Outlook) events — real titles + per-calendar colour.
  *  `hiddenCalendarIds` hides individual calendars on the grid (display only —
  *  the events are still fetched; disabling a calendar entirely is a Settings
@@ -259,6 +285,7 @@ export function buildExternalLayer(
   for (const e of visibleExternalEvents(data.externalEvents, hiddenCalendarIds)) {
     if (e.allDay) continue; // all-day events render in the band, not the grid
     const editable = e.writable && Boolean(e.eventId);
+    const locked = isTrackedMeeting(e.meeting) && !e.meeting?.trackedEdit;
     placeBlock(
       days,
       data.timezone,
@@ -288,6 +315,7 @@ export function buildExternalLayer(
                 calendarId: e.calendarId,
               }
             : undefined,
+        addMeet: addMeetTarget(e),
         // The RSVP control needs the event's identity to write back to Google;
         // an event the viewer isn't a guest on carries no rsvp and gets none.
         rsvp:
@@ -299,6 +327,7 @@ export function buildExternalLayer(
                 linkId: e.linkId,
                 calendarId: e.calendarId ?? null,
                 recurringEventId: e.recurringEventId ?? null,
+                iCalUID: e.iCalUID ?? null,
               }
             : undefined,
         loggedAccent: e.eventId ? loggedAccents?.get(e.eventId) : undefined,
@@ -316,7 +345,8 @@ export function buildExternalLayer(
           onEdit && (editable || e.meeting?.canInvite)
             ? (anchor) => onEdit(e, anchor)
             : undefined,
-        onMoveResize: onMoveResize && editable ? (s, en, di) => onMoveResize(e, s, en, di) : undefined,
+        editLockedReason: locked ? (e.meeting?.trackedEdit?.message ?? trackedEditBlockedMessage()) : undefined,
+        onMoveResize: onMoveResize && editable && !locked ? (s, en, di) => onMoveResize(e, s, en, di) : undefined,
         onDuplicate: onDuplicate && editable ? (anchor) => onDuplicate(e, anchor) : undefined,
         onDelete: onDelete && editable ? () => onDelete(e) : undefined,
       },
@@ -490,6 +520,7 @@ export function buildLoggedTimeLayer(
   opts: {
     excludedRoleKeys?: Set<string>;
     onEntryClick?: (t: TimeEntryDTO, startIso: string, endIso: string) => void;
+    onEntryRetime?: (t: TimeEntryDTO, startIso: string, startHour: number, endHour: number, dayIdx?: number) => void;
     /** Skip entries whose source is already drawn by another layer — the
      *  source block carries a `loggedAccent` instead — so a logged meeting or a
      *  work-marked event doesn't draw a duplicate overlapping block on top of
@@ -509,8 +540,7 @@ export function buildLoggedTimeLayer(
     if (opts.suppressSourced?.meetings && t.scheduledMeetingId) continue;
     if (opts.suppressSourced?.events && t.sourceEventId) continue;
     const { startIso, endIso } = timeEntryRange(t, data.timezone);
-    const color = roleColor(roleKey);
-    const custom = opts.roleColors?.[roleKey];
+    const bgColor = opts.roleColors?.[roleKey] ?? roleColor(roleKey).hex;
     placeBlock(
       days,
       data.timezone,
@@ -518,12 +548,15 @@ export function buildLoggedTimeLayer(
       endIso,
       {
         label: t.source === "Meeting" ? t.note || "Meeting" : t.note || "Time entry",
-        className: custom ? "" : color.className,
-        bgColor: custom,
-        borderClassName: custom ? undefined : color.borderClassName,
+        className: "",
+        bgColor,
         issue: timeEntryIssue(t) ?? undefined,
         roleKeys: [roleKey],
         onClick: opts.onEntryClick ? () => opts.onEntryClick!(t, startIso, endIso) : undefined,
+        onMoveResize:
+          opts.onEntryRetime && !t.id.startsWith("pending:")
+            ? (s, en, di) => opts.onEntryRetime!(t, startIso, s, en, di)
+            : undefined,
       },
       into,
     );

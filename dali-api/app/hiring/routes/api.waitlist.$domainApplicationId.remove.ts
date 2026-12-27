@@ -1,6 +1,7 @@
 import type { Route } from "./+types/api.waitlist.$domainApplicationId.remove";
 import { requireAuth } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
+import { prisma } from "~/lib/db.server";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { removeFromWaitlist } from "~/hiring/lib/waitlist.server";
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -10,9 +11,13 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
-  if (!(await isCore(auth.user.sub))) {
-    return Response.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const da = await prisma.domainApplication.findUnique({
+    where: { id: params.domainApplicationId },
+    select: { application: { select: { applicationCycleId: true } } },
+  });
+  if (!da) return Response.json({ error: "Waitlist entry not found" }, { status: 404 });
+  const denied = await requireCycleAccess(request, auth.user.sub, da.application.applicationCycleId);
+  if (denied) return denied;
 
   const result = await removeFromWaitlist({
     domainApplicationId: params.domainApplicationId,

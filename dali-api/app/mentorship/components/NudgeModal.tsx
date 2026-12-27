@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { Send, X } from "lucide-react";
-import { Modal } from "~/components/Modal";
+import { Send } from "lucide-react";
+import { Modal, ModalCancel, ModalClose } from "~/components/Modal";
 import { useToast } from "~/components/ui/toast";
 import { modalCardClass } from "~/components/os-chrome";
-import { cn } from "~/lib/cn";
+import { TextArea } from "~/components/ui/TextArea";
+import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Core-only bulk nudge: Slack-DM every mentor who hasn't filled in their notes
 // in the current term/filter view. The recipient list is computed by the host
@@ -61,7 +63,7 @@ export function NudgeModal({
       const data = (await res.json()) as NudgeResult;
       if (!data.sentInEnv) {
         toast(
-          "Slack DMs are prod-only — nothing was sent in this environment.",
+          "Slack messages only go out in production. Nothing was sent in this environment.",
           { variant: "info" },
         );
       } else {
@@ -88,13 +90,13 @@ export function NudgeModal({
       onClose={onClose}
       labelledBy={TITLE_ID}
       disableEscape={busy}
-      containerClassName={modalCardClass("max-w-lg flex flex-col !p-0")}
+      containerClassName={modalCardClass("medium", "flex flex-col os-modal-card--flush")}
     >
       <div className="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 border-b border-border">
         <div>
           <h2
             id={TITLE_ID}
-            className="font-heading text-foreground text-xl font-medium"
+            className="text-foreground text-lg font-medium"
           >
             Message mentors who haven&apos;t filled in
           </h2>
@@ -103,28 +105,13 @@ export function NudgeModal({
             unfilled note this term, listing exactly which ones are missing.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="os-icon-btn"
-        >
-          <X className="w-5 h-5" aria-hidden />
-        </button>
+        <ModalClose onClose={onClose} />
       </div>
 
       <div className="flex flex-col gap-4 px-5 sm:px-6 py-4">
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="text-foreground font-medium">Message</span>
-          <textarea
-            value={intro}
-            onChange={(e) => setIntro(e.target.value)}
-            rows={3}
-            className={cn(
-              "w-full resize-y rounded-os-item border border-os-container bg-transparent px-3 py-2 text-sm text-foreground",
-              "focus:outline-none focus:border-os-accent",
-            )}
-          />
+          <TextArea value={intro} onChange={(e) => setIntro(e.target.value)} rows={3} />
           <span className="text-xs text-muted-foreground">
             Each mentor&apos;s outstanding notes are appended automatically.
           </span>
@@ -136,7 +123,7 @@ export function NudgeModal({
           </span>
           {recipients.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Everyone in this view is caught up — no one to message.
+              Everyone in this view is caught up. There is no one to message.
             </p>
           ) : (
             <ul className="max-h-48 overflow-y-auto flex flex-col gap-0.5 rounded-os-item border border-border p-2">
@@ -157,18 +144,14 @@ export function NudgeModal({
       </div>
 
       <div className="flex items-center justify-end gap-2 px-5 sm:px-6 py-4 border-t border-border">
-        <button type="button" onClick={onClose} className="os-btn-ghost">
-          Cancel
-        </button>
-        <button
-          type="button"
+        <ModalCancel onCancel={onClose} />
+        <Button variant="primary" type="button"
           onClick={send}
-          disabled={busy || recipients.length === 0}
-          className="os-btn-primary disabled:opacity-50"
-        >
-          <Send className="w-4 h-4" aria-hidden />
-          {busy ? "Sending…" : "Send reminders"}
-        </button>
+          pending={busy} disabled={recipients.length === 0}
+         >
+          <Send className="size-icon" aria-hidden />
+          Send reminders
+        </Button>
       </div>
     </Modal>
   );

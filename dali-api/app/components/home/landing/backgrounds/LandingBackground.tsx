@@ -27,6 +27,7 @@ const BACKGROUNDS: Record<LandingBackgroundId, LazyExoticComponent<ComponentType
   build: lazy(() => import('./week5/Week5Background')),
   'bug-hunt': lazy(() => import('./week8/Week8Background')),
   technigala: lazy(() => import('./technigala/TechnigalaBackground')),
+  winterim: lazy(() => import('./winterim/WinterimBackground')),
 }
 
 export default function LandingBackground({ id }: { id: LandingBackgroundId }) {

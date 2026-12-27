@@ -1,4 +1,7 @@
+import { PageTitle } from "~/components/PageTitle";
+import { buttonClasses } from "~/components/ui/Button";
 import { useState } from "react";
+import { useOsChrome } from "~/components/os-chrome";
 import { History } from "lucide-react";
 import { DocEditor } from "~/components/doc";
 import { pageDocName } from "~/collab/roomName";
@@ -31,11 +34,12 @@ export function PartnerDocumentView({
   userName: string;
   currentUserId: string;
 }) {
+  const chrome = useOsChrome();
   const documentName = pageDocName(pageId);
   const [historyOpen, setHistoryOpen] = useState(false);
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-heading text-4xl font-medium text-foreground">{title}</h1>
+      <PageTitle>{title}</PageTitle>
       {collabToken ? (
         <PresenceProvider pageId={pageId} token={collabToken} userName={userName}>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
@@ -47,9 +51,9 @@ export function PartnerDocumentView({
                   onClick={() => setHistoryOpen(true)}
                   title="Version history"
                   aria-label="Version history"
-                  className="ml-auto inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className={buttonClasses("secondary", "sm", "ml-auto")}
                 >
-                  <History className="h-3.5 w-3.5" /> History
+                  <History className="size-icon-sm" /> History
                 </button>
               </div>
               <DocEditor
@@ -61,7 +65,7 @@ export function PartnerDocumentView({
                   userName,
                 }}
                 placeholder="No content yet."
-                className="border border-border rounded-md bg-card px-3 py-2"
+                className="border border-border rounded-lg bg-card px-3 py-2"
               />
               {historyOpen && (
                 <VersionHistoryPanel

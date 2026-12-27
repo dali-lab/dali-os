@@ -1,12 +1,11 @@
 import type { Route } from "./+types/api.groups";
 import { z } from "zod";
-import { prisma } from "~/lib/db.server";
 import { listVisibleGroupsForUser } from "~/lib/groups.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { isAdmin } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
-import { logAuditEvent } from "~/lib/audit";
+import { createGroup } from "~/members/lib/group-definitions.server";
 
 const CreateGroupSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -43,14 +42,10 @@ export async function action({ request }: Route.ActionArgs) {
   const body = await parseJson(request, CreateGroupSchema);
   if (body instanceof Response) return withCors(request, body);
 
-  const group = await prisma.groupDefinition.create({
-    data: { name: body.name, type: "Static", staticMemberIds: body.staticMemberIds },
-  });
-  await logAuditEvent({
-    action: "group.create",
-    userId: auth.user.sub,
-    targetId: group.id,
-    metadata: { name: group.name, memberCount: body.staticMemberIds.length },
+  const group = await createGroup({
+    name: body.name,
+    staticMemberIds: body.staticMemberIds,
+    actorId: auth.user.sub,
     request,
   });
   return withCors(request, Response.json(group, { status: 201 }));

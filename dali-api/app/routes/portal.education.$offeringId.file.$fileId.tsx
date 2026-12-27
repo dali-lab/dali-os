@@ -2,6 +2,7 @@ import type { Route } from "./+types/portal.education.$offeringId.file.$fileId";
 import { redirect } from "react-router";
 import { requireEnrollment } from "~/education/lib/access.server";
 import { prisma } from "~/lib/db.server";
+import { versionContentType } from "~/lib/file-type";
 import { getDownloadUrl } from "~/lib/s3.server";
 
 // Portal (Dartmouth student) access to an offering's uploaded file. The member
@@ -19,7 +20,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       workspaceType: true,
       workspaceId: true,
       archivedAt: true,
-      currentVersion: { select: { s3Key: true, contentType: true } },
+      currentVersion: { select: { s3Key: true, fileName: true, contentType: true } },
     },
   });
   if (
@@ -33,7 +34,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   }
 
   const url = await getDownloadUrl(file.currentVersion.s3Key, {
-    contentType: file.currentVersion.contentType ?? undefined,
+    contentType: versionContentType(file.currentVersion) ?? undefined,
     inline: true,
   });
   return redirect(url);

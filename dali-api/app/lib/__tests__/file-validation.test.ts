@@ -82,11 +82,9 @@ describe("uploadCapForKey", () => {
   it.each([
     "applications/resume/uuid-Resume.pdf",
     "uploads/applications/portfolio/uuid-portfolio.pdf",
-    "release-notes/uploads/uuid-demo.mp4",
-    "uploads/release-notes/uploads/uuid-demo.mp4",
     "gallery-originals/u1/uuid-IMG_0001.jpg",
     "uploads/gallery-originals/u1/uuid-IMG_0001.jpg",
-  ])("gives form file-upload answers, release note videos and gallery originals 50 MB: %s", (key) => {
+  ])("gives form file-upload answers and gallery originals 50 MB: %s", (key) => {
     const cap = uploadCapForKey(key);
     expect(cap.maxBytes).toBe(MAX_FORM_UPLOAD_BYTES);
     expect(cap.maxBytes).toBe(50 * 1024 * 1024);
@@ -98,7 +96,6 @@ describe("uploadCapForKey", () => {
     "avatars/uuid-me.png",
     "avatars/applications/uuid.png",
     "uploads/doc-images/uuid-header.jpg",
-    "page-docs/uuid-demo.mp4",
     "whiteboard-images/uuid.png",
     // A look-alike segment deeper in the key doesn't count.
     "avatars/project-files/uuid.png",

@@ -4,6 +4,7 @@ import type { BinaryFiles } from "@excalidraw/excalidraw/types";
 import { modalCardClass } from "~/components/os-chrome";
 import { Modal, ModalHeader, ModalFooter } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
+import { TextArea } from "~/components/ui/TextArea";
 
 export type DiagramInsert = {
   elements: ReturnType<typeof convertToExcalidrawElements>;
@@ -107,7 +108,7 @@ export function MermaidDialog({
       onClose={onClose}
       labelledBy={titleId}
       initialFocusRef={textareaRef}
-      containerClassName={modalCardClass("max-w-3xl")}
+      containerClassName={modalCardClass("wide")}
     >
       <ModalHeader
         titleId={titleId}
@@ -118,8 +119,10 @@ export function MermaidDialog({
       <div className="grid gap-4 md:grid-cols-2">
         <div className="flex flex-col">
           <span className="mb-1 text-xs font-medium text-muted-foreground">Mermaid</span>
-          <textarea
+          <TextArea
             ref={textareaRef}
+            mono
+            resize="none"
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -130,14 +133,14 @@ export function MermaidDialog({
             }}
             rows={12}
             spellCheck={false}
-            className="min-h-[280px] w-full flex-1 resize-none rounded-md border border-border bg-card p-3 font-mono text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/30"
+            className="min-h-[280px] flex-1"
           />
         </div>
         <div className="flex flex-col">
           <span className="mb-1 text-xs font-medium text-muted-foreground">Preview</span>
           <div
             ref={previewRef}
-            className="flex min-h-[280px] flex-1 items-center justify-center overflow-auto rounded-md border border-border bg-card p-3 text-sm text-muted-foreground"
+            className="flex min-h-[280px] flex-1 items-center justify-center overflow-auto rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground"
           />
         </div>
       </div>

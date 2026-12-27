@@ -7,6 +7,7 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
+vi.mock("~/lib/app-env", () => ({ getFrontendUrl: () => "https://os.example.edu" }));
 vi.mock("~/lib/outbound.server", () => ({
   enqueueOutbound: vi.fn(async () => ({ id: "om-1", deduped: false })),
   drainNow: vi.fn(async () => {}),
@@ -165,6 +166,23 @@ describe("manage_email_template", () => {
       // Rendered with sample values, so no raw placeholder reaches the inbox.
       expect(arg.subject).not.toContain("{{firstName}}");
       expect(arg.dedupKey).toBeUndefined();
+    });
+
+    it("sends the template inside the member frame, with a text part", async () => {
+      vi.mocked(getEmailTemplate).mockResolvedValue({ subject: "Hello", body: "Hi Ada" });
+      await runManageEmailTemplate(makeCtx(), { action: "send_test", key: "education:decision:Approved" });
+      const arg = mockEnqueue.mock.calls[0][0];
+      expect(arg.bodyHtml).toContain('class="mf-card"');
+      expect(arg.bodyHtml).toContain("email-blocks/");
+      expect(arg.bodyText).toMatch(/DALI Lab · Dartmouth College$/);
+    });
+
+    it("sends notification templates through the member email, like notify()", async () => {
+      vi.mocked(getEmailTemplate).mockResolvedValue({ subject: "Reminder", body: "Soon" });
+      await runManageEmailTemplate(makeCtx(), { action: "send_test", key: "notify:meeting.reminder" });
+      const arg = mockEnqueue.mock.calls[0][0];
+      expect(arg.bodyHtml).toMatch(/<h1\b[^>]*>Reminder<\/h1>/);
+      expect(arg.bodyHtml).toContain("Notification settings");
     });
 
     it("refuses when nothing is written yet", async () => {

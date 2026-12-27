@@ -1,17 +1,23 @@
-import { useState } from "react";
-import { createPortal } from "react-dom";
-import { useRevalidator } from "react-router";
-import { CalendarDays, Check, ChevronDown, ChevronRight, UsersRound, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useRevalidator } from "react-router";
+import { Check, ChevronDown, ChevronRight, Link2, UsersRound, X } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { HuntSpot } from "~/components/activities/HuntSpot";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
+import { Drawer } from "~/components/ui/Drawer";
+import { IconButton } from "~/components/ui/IconButton";
+import { LinkArtIcon } from "~/components/LinkArt";
+import { copyText } from "~/lib/clipboard";
 import { MiniMonth } from "~/calendar/components/MiniMonth";
+import { zoneName } from "~/lib/timezone";
+import { DIRECTORY_STATUS_LINE, type DirectoryStatus } from "~/calendar/lib/participant-options";
 import { roleColor } from "~/calendar/lib/event-block";
 import { CustomHiresManager, archiveCustomHire } from "~/calendar/components/CustomHiresManager";
 import { userLabel } from "~/calendar/components/scheduling";
 import { GeneralCalendarPrompt } from "~/calendar/components/settings-cards";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Segmented } from "~/components/ui/Segmented";
 import type {
   CalendarLinkDTO,
   CalendarView,
@@ -22,6 +28,7 @@ import type {
 } from "~/calendar/lib/types";
 import type { LayerVisibility } from "~/calendar/lib/layers";
 import type { RoleInstance } from "~/lib/roles";
+import { Z } from "~/components/ui/z";
 
 // The Events page's left rail, Google-Calendar shaped: the month navigator on
 // top, then one foldable group per linked account listing its calendars.
@@ -55,12 +62,12 @@ function CalendarRow({
     >
       <span
         className={cn(
-          "flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-[4px] border-2 transition-colors",
+          "flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-md border-2 transition-colors",
           checked ? "text-white" : "bg-transparent",
         )}
         style={{ borderColor: color, backgroundColor: checked ? color : undefined }}
       >
-        {checked && <Check className="h-3 w-3 stroke-[3]" />}
+        {checked && <Check className="size-icon-sm stroke-[3]" />}
       </span>
       <span className={cn("min-w-0 flex-1 truncate text-sm", checked ? "text-foreground" : "text-muted-foreground")}>
         {label}
@@ -90,7 +97,7 @@ function AccountGroup({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-md px-1 py-1.5 text-left text-sm font-semibold text-foreground hover:bg-muted/50"
+        className="flex items-center gap-1.5 rounded-md py-1.5 text-left text-sm font-semibold text-foreground hover:bg-muted/50"
       >
         <Chevron className="h-4 w-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate">{link.displayName || link.externalEmail}</span>
@@ -99,13 +106,13 @@ function AccountGroup({
       {open && (
         <ul className="flex flex-col gap-0.5 pl-2">
           {subs.length === 0 && (
-            <li className="px-2 py-1 text-xs italic text-muted-foreground">No calendars.</li>
+            <li className="px-2 py-1 text-xs italic text-muted-foreground">No calendars</li>
           )}
           {subs.map((sub) => (
             <li key={sub.id}>
               <CalendarRow
                 label={sub.primary ? "Primary" : sub.summary}
-                color={sub.color ?? "#9ca3af"}
+                color={sub.color ?? "var(--color-muted-foreground)"}
                 checked={!hiddenCals.has(sub.id)}
                 onToggle={() => toggleHiddenCal(sub.id)}
               />
@@ -123,11 +130,13 @@ function AccountGroup({
 export function MeetWith({
   users,
   groups,
+  directoryStatus = "ready",
   onPick,
   onPickGroup,
 }: {
   users: UserOption[];
   groups: GroupOption[];
+  directoryStatus?: DirectoryStatus;
   onPick: (userId: string) => void;
   onPickGroup: (groupId: string) => void;
 }) {
@@ -148,7 +157,7 @@ export function MeetWith({
 
   return (
     <div className="flex flex-col gap-1">
-      <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+      <h2 className="text-sm font-semibold text-foreground">
         Meet with
       </h2>
       <div className="relative">
@@ -158,8 +167,13 @@ export function MeetWith({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search people or groups"
         />
-        {(groupMatches.length > 0 || matches.length > 0) && (
-          <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-40 max-h-56 overflow-y-auto rounded-lg cal-surface p-1">
+        {q && (
+          <div className={`absolute left-0 right-0 top-[calc(100%+4px)] ${Z.popover} max-h-56 overflow-y-auto os-surface p-1`}>
+            {groupMatches.length + matches.length === 0 && (
+              <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                {directoryStatus === "ready" ? "No people or groups match" : DIRECTORY_STATUS_LINE[directoryStatus]}
+              </p>
+            )}
             {groupMatches.map((g) => (
               <button
                 key={g.id}
@@ -171,10 +185,10 @@ export function MeetWith({
                 className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted/60"
               >
                 <span className="inline-flex min-w-0 items-center gap-1.5">
-                  <UsersRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <UsersRound className="size-icon-sm shrink-0 text-muted-foreground" />
                   <span className="truncate">{g.name}</span>
                 </span>
-                <span className="shrink-0 text-[11px] text-muted-foreground">
+                <span className="shrink-0 text-xs text-muted-foreground">
                   {g.memberIds.length} member{g.memberIds.length === 1 ? "" : "s"}
                 </span>
               </button>
@@ -199,7 +213,63 @@ export function MeetWith({
   );
 }
 
-const VIEW_LABELS: Record<CalendarView, string> = { month: "Month", week: "Week", day: "Day", agenda: "Agenda" };
+type SidebarBookingLink = NonNullable<LoaderData["bookingLinks"]>[number];
+
+function BookingLinkRow({ link }: { link: SidebarBookingLink }) {
+  const toast = useToast();
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+
+  async function copy() {
+    if (!(await copyText(link.url))) return toast.error("Couldn't copy the link. Open Manage to copy it from there.");
+    setCopied(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <li className="flex items-center gap-2.5 rounded-md py-1">
+      <LinkArtIcon linkId={link.id} artSalt={link.artSalt} size={20} muted={link.paused} />
+      <span className={cn("min-w-0 flex-1 truncate text-sm", link.paused ? "text-muted-foreground" : "text-foreground")}>
+        {link.title}
+      </span>
+      {link.paused ? (
+        <span className="shrink-0 text-xs text-muted-foreground">Paused</span>
+      ) : copied ? (
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-os-green" role="status">
+          <Check className="size-icon-sm" aria-hidden /> Copied
+        </span>
+      ) : (
+        <IconButton label={`Copy link for ${link.title}`} icon={Link2} onClick={copy} className="shrink-0" />
+      )}
+    </li>
+  );
+}
+
+/** The sidebar's booking links: one row per link with a copy button, and a link to the manage page. */
+export function BookingLinksSection({ links }: { links: LoaderData["bookingLinks"] }) {
+  if (!links) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-sm font-semibold text-foreground">Booking links</h2>
+        <Link to="/calendar/booking-links" className="text-xs font-semibold text-os-accent-ink hover:underline">
+          Manage
+        </Link>
+      </div>
+      {links.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No booking links yet.</p>
+      ) : (
+        <ul className="flex flex-col">
+          {links.map((link) => (
+            <BookingLinkRow key={link.id} link={link} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /** The colours a role can be assigned. A fixed set keeps the grid legible —
  *  free-form hex would let someone pick something unreadable on either theme. */
@@ -239,8 +309,8 @@ function RoleRow({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        aria-label={`Change colour for ${label}`}
-        className="h-[15px] w-[15px] shrink-0 rounded-[4px] ring-1 ring-inset ring-black/15"
+        aria-label={`Change color for ${label}`}
+        className="h-[15px] w-[15px] shrink-0 rounded-md ring-1 ring-inset ring-black/15"
         style={{ backgroundColor: color }}
       />
       <span className="min-w-0 flex-1 truncate text-sm text-foreground">{label}</span>
@@ -252,33 +322,36 @@ function RoleRow({
       </span>
       <span className="flex w-4 shrink-0 justify-end">
         {onDelete && (
-          <button
-            type="button"
+          <IconButton
+            label={`Remove ${label}`}
+            icon={X}
+            tone="destructive"
+            className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
             onPointerDown={(e) => {
               e.preventDefault();
               e.stopPropagation();
               onDelete();
             }}
-            aria-label={`Remove ${label}`}
+            onClick={(e) => {
+              // detail 0 is the keyboard or assistive tech; a pointer already went through onPointerDown.
+              if (e.detail === 0) onDelete();
+            }}
             title="Remove this job"
-            className="text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+          />
         )}
       </span>
       {open && (
-        <div className="absolute left-0 top-[calc(100%+2px)] z-40 grid grid-cols-4 gap-1.5 rounded-lg cal-surface p-2">
-          {ROLE_SWATCHES.map((hex) => (
+        <div className={`absolute left-0 top-[calc(100%+2px)] ${Z.popover} grid grid-cols-4 gap-1.5 os-surface p-2`}>
+          {ROLE_SWATCHES.map((hex, i) => (
             <button
               key={hex}
               type="button"
-              aria-label={hex}
+              aria-label={`Color ${i + 1}`}
               onClick={() => {
                 onPick(hex);
                 setOpen(false);
               }}
-              className="h-5 w-5 rounded-[4px] ring-1 ring-inset ring-black/15"
+              className="h-5 w-5 rounded-md ring-1 ring-inset ring-black/15"
               style={{ backgroundColor: hex }}
             />
           ))}
@@ -288,35 +361,25 @@ function RoleRow({
   );
 }
 
-/** Month / Week / Day / Agenda. It rides above the mini-month because both
- *  control what the grid shows for a date — the header keeps the date itself
- *  and the Calendar/Timesheet mode. Four labels don't fit the rail at the
- *  header's type size, so this is the one size down. */
-function ViewSwitcher({
+const VIEW_OPTIONS = [
+  { value: "month", label: "Month" },
+  { value: "week", label: "Week" },
+  { value: "day", label: "Day" },
+  { value: "agenda", label: "Agenda" },
+] satisfies { value: CalendarView; label: string }[];
+
+export function ViewSwitcher({
   view,
   onChangeView,
+  ...rest
 }: {
   view: CalendarView;
   onChangeView: (v: CalendarView) => void;
+  fullWidth?: boolean;
+  className?: string;
 }) {
   return (
-    <div className="mx-2 flex rounded-lg bg-muted p-0.5" role="tablist" aria-label="Calendar view">
-      {(["month", "week", "day", "agenda"] as CalendarView[]).map((v) => (
-        <button
-          key={v}
-          type="button"
-          role="tab"
-          aria-selected={v === view}
-          onClick={() => onChangeView(v)}
-          className={cn(
-            "flex-1 rounded-md px-1.5 py-1 text-xs font-semibold transition-colors",
-            v === view ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {VIEW_LABELS[v]}
-        </button>
-      ))}
-    </div>
+    <Segmented value={view} onChange={(v) => onChangeView(v)} ariaLabel="Calendar view" options={VIEW_OPTIONS} {...rest} />
   );
 }
 
@@ -329,6 +392,8 @@ type CalendarSidebarProps = {
   layers: LayerVisibility;
   view: CalendarView;
   onChangeView: (v: CalendarView) => void;
+  drawerOpen: boolean;
+  onCloseDrawer: () => void;
   myRoles: RoleInstance[];
   roleColors: Record<string, string>;
   /** Hours logged against each role over `hoursScope`, keyed like the colours. */
@@ -346,6 +411,7 @@ type CalendarSidebarProps = {
   /** Open the create modal with this person (or this whole group) already
    *  invited, on the current week, so their availability is on screen
    *  immediately. */
+  directoryStatus?: DirectoryStatus;
   onMeetWith: (userId: string) => void;
   onMeetWithGroup: (groupId: string) => void;
 };
@@ -359,7 +425,6 @@ function CalendarSidebarContent({
   toggleHiddenCal,
   layers,
   view,
-  onChangeView,
   myRoles,
   roleColors,
   roleHours,
@@ -370,9 +435,10 @@ function CalendarSidebarContent({
   onHoverRole,
   users,
   groups,
+  directoryStatus,
   onMeetWith,
   onMeetWithGroup,
-}: CalendarSidebarProps) {
+}: Omit<CalendarSidebarProps, "drawerOpen" | "onCloseDrawer" | "onChangeView">) {
   const revalidator = useRevalidator();
   const dialog = useDialog();
   const toast = useToast();
@@ -405,31 +471,34 @@ function CalendarSidebarContent({
 
   return (
     <>
-      {/* One group, not two: the rail's gap-5 plus MiniMonth's own p-2 left the
-          switcher floating well clear of the month it belongs to. */}
-      <div className="flex flex-col gap-1">
-        <ViewSwitcher view={view} onChangeView={onChangeView} />
-        <MiniMonth focusDate={focusDate} view={view} timezone={data.timezone} onPick={onPickDate} />
-      </div>
+      <MiniMonth focusDate={focusDate} view={view} timezone={data.timezone} onPick={onPickDate} />
 
       {/* Scheduling someone is a calendar act — in timesheet mode the rail is
           about hours already worked, so the search box only gets in the way.
           A viewer with nobody to search (the portal calendar withholds the lab
           directory) gets no box at all rather than one that can never answer. */}
       {!layers.logged && data.hasDirectory && (
-        <MeetWith users={users} groups={groups} onPick={onMeetWith} onPickGroup={onMeetWithGroup} />
+        <MeetWith
+          users={users}
+          groups={groups}
+          directoryStatus={directoryStatus}
+          onPick={onMeetWith}
+          onPickGroup={onMeetWithGroup}
+        />
       )}
+
+      {!layers.logged && <BookingLinksSection links={data.bookingLinks} />}
 
       {/* Which calendars to draw is a question about events. In timesheet
           mode the grid draws logged hours, so the whole group goes with
           Meet with rather than sitting there inert. */}
       {!layers.logged && (
         <div className="flex flex-col gap-1">
-          <h2 className="px-1 pb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <h2 className="pb-1 text-sm font-semibold text-foreground">
             My calendars
           </h2>
           {links.length === 0 ? (
-            <p className="px-1 text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               No calendars linked yet.
             </p>
           ) : (
@@ -449,8 +518,8 @@ function CalendarSidebarContent({
               hide the prompt from someone whose only Google account is disabled
               while the state still says they need it. */}
           {data.generalCalendar === "missing" && (
-            <div className="px-1 pt-1">
-              <GeneralCalendarPrompt links={data.calendarLinks} />
+            <div className="pt-1">
+              <GeneralCalendarPrompt links={data.calendarLinks} calendarName={data.generalCalendarName} />
             </div>
           )}
         </div>
@@ -465,22 +534,19 @@ function CalendarSidebarContent({
               below answer whichever one is selected, and the range underneath
               spells out the days so neither reading is a guess. */}
           <div className="mb-1 flex flex-col gap-2.5">
-            <SegmentedTabButtons
-              size="sm"
-              stretch
-              label="Hours totalled over"
-              items={[
-                { label: "Week", active: hoursScope === "week", onClick: () => onChangeHoursScope("week") },
-                {
-                  label: "Pay period",
-                  active: hoursScope === "period",
-                  onClick: () => onChangeHoursScope("period"),
-                },
+            <Segmented
+              fullWidth
+              ariaLabel="Hours totalled over"
+              value={hoursScope}
+              onChange={onChangeHoursScope}
+              options={[
+                { value: "week", label: "Week" },
+                { value: "period", label: "Pay period" },
               ]}
             />
             <p className="text-center text-xs text-muted-foreground">{hoursRangeLabel}</p>
           </div>
-          <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <h2 className="text-sm font-semibold text-foreground">
             Roles
           </h2>
           <ul className="flex flex-col gap-0.5">
@@ -526,70 +592,31 @@ function CalendarSidebarContent({
               .map((r) => ({ id: r.roleRefId, label: r.label }))}
             onArchive={(h) => archiveRole(h.id, h.label)}
           />
+          <HuntSpot spot="timesheet-entry" className="self-start" />
+          <HuntSpot spot="jobx-extension" className="self-start" />
         </div>
+      )}
+      {(view === "month" || view === "agenda") && (
+        <p className="text-xs text-muted-foreground">Times are in {zoneName(data.timezone)}</p>
       )}
     </>
   );
 }
 
-export function CalendarSidebar(props: CalendarSidebarProps) {
-  const [drawerOpen, setDrawerOpen] = useState(false);
-
+export function CalendarSidebar({ drawerOpen, onCloseDrawer, onChangeView, ...props }: CalendarSidebarProps) {
   return (
     <>
-      {/* Mobile toggle button — only visible below lg. Sits outside the aside so
-          it participates in the flex row that holds it + the grid section. */}
-      <button
-        type="button"
-        onClick={() => setDrawerOpen(true)}
-        aria-label="Open calendars panel"
-        className="lg:hidden inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground"
-      >
-        <CalendarDays className="h-4 w-4" />
-      </button>
-
-      {/* Desktop rail — hidden below lg, same as before. */}
-      {/* pr-4 on top of the row's gap: the rail scrolls, so its own right edge is
-          where a scrollbar lands, and the mini-month's cells ran up against the
-          grid without it. -ml-1 pl-1 (and the extra 0.25rem of width) give the
-          left edge the same room: the rail clips at its padding box, so a
-          focused field's ring lost its left side. */}
-      <aside className="hidden w-[16.25rem] min-h-0 min-w-0 shrink-0 flex-col gap-5 overflow-x-hidden overflow-y-auto -ml-1 pl-1 pr-4 lg:flex">
+      {/* -ml-1 pl-1 leaves room for a focused field's ring, which the scroller would clip. */}
+      <aside className="hidden w-[14.5rem] min-h-0 min-w-0 shrink-0 flex-col gap-6 overflow-x-hidden overflow-y-auto -ml-1 pl-1 pr-2 lg:flex">
+        <ViewSwitcher view={props.view} onChangeView={onChangeView} fullWidth className="-mb-3 shrink-0" />
         <CalendarSidebarContent {...props} />
       </aside>
 
-      {/* Mobile slide-over drawer — rendered in a portal so it's not clipped by
-          the grid's overflow-x-auto ancestor. */}
-      {drawerOpen && typeof document !== "undefined" && createPortal(
-        <>
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 z-40 bg-black/40"
-            aria-hidden
-            onClick={() => setDrawerOpen(false)}
-          />
-          {/* Drawer panel */}
-          <div
-            role="dialog"
-            aria-label="Calendars"
-            className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col gap-5 overflow-y-auto bg-card px-4 py-5 shadow-xl"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-foreground">Calendars</span>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                aria-label="Close calendars panel"
-                className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <CalendarSidebarContent {...props} />
-          </div>
-        </>,
-        document.body,
-      )}
+      <Drawer open={drawerOpen} onClose={onCloseDrawer} title="Calendars" width={360} side="left">
+        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-5">
+          <CalendarSidebarContent {...props} />
+        </div>
+      </Drawer>
     </>
   );
 }

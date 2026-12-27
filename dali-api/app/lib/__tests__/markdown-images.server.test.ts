@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  copyImagesIntoDali,
   FETCH_TIMEOUT_MS,
   rewriteMarkdownImages,
   zipPath,
@@ -404,5 +405,34 @@ describe("zipPath", () => {
     ["", "%E0%A4%A", null],
   ])("resolves %j + %j to %j", (baseDir, url, expected) => {
     expect(zipPath(baseDir, url)).toBe(expected);
+  });
+});
+
+describe("copyImagesIntoDali", () => {
+  const copy = (urls: string[]) =>
+    copyImagesIntoDali(urls, { uploadPrefix: "uploads/doc-images/p1/", deps: { fetch: fetchMock, putObject, resolveHost: PUBLIC } });
+
+  it("copies web images, keeps DALI uploads, and reports failures, in order", async () => {
+    fetchMock.mockImplementation(async (url: string) => (url.includes("bad") ? new Response("x", { status: 404 }) : image()));
+    const result = await copy([
+      "https://ex.com/a.png",
+      "/api/upload/raw?key=uploads/doc-images/p1/kept.png",
+      "https://ex.com/bad.png",
+      "https://ex.com/b.png",
+    ]);
+    expect(result[0]).toEqual({ url: expect.stringMatching(UPLOADED) });
+    expect(result[1]).toEqual({ url: "/api/upload/raw?key=uploads/doc-images/p1/kept.png" });
+    expect(result[2]).toEqual({ fail: "HTTP 404" });
+    expect(result[3]).toEqual({ url: expect.stringMatching(UPLOADED) });
+    expect(putObject).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses private addresses without fetching them", async () => {
+    const result = await copyImagesIntoDali(["https://intranet.example/a.png"], {
+      uploadPrefix: "uploads/doc-images/p1/",
+      deps: { fetch: fetchMock, putObject, resolveHost: async () => ["10.1.2.3"] },
+    });
+    expect(result).toEqual([{ fail: "the address is not allowed" }]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

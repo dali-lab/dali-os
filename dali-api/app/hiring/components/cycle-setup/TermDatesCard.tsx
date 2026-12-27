@@ -1,24 +1,26 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { InfoTip, MultiSelect, Select } from "~/components/ui/floating";
 import { DateField } from "~/components/ui/DateField";
-import { buttonClasses } from "~/components/ui/Button";
 import { useOsChrome } from "~/components/os-chrome";
-import { termFilterOrder, type TermOption } from "~/lib/terms.shared";
+import { termChoices, type TermOption } from "~/lib/terms.shared";
 import {
   eligibleStartTerms,
   pruneStartTermIds,
   type StartTermOption,
 } from "~/hiring/lib/start-terms";
 import { APPLICATION_TZ, getZonedYMD } from "~/lib/timezone";
+import { useSaveError } from "~/hooks/useSaveError";
 import { cn } from "~/lib/cn";
-import { rowTrigger } from "./SetupCard";
+import { useSaveReply, useSetupPart } from "./SetupSaveBar";
 
 function toYmd(iso: Date | string | null): string {
   if (!iso) return "";
   const { year, month, day } = getZonedYMD(new Date(iso), APPLICATION_TZ);
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
+
+const idSet = (ids: string[]) => [...ids].sort().join();
 
 // The term dates every phase (Week N starts N-1 weeks after term start); the
 // application window (open and close dates) sits beside it. Extending the
@@ -53,18 +55,38 @@ export function TermDatesCard({
   /** Cycles whose decisions go out by email. */
   showRespondBy?: boolean;
 }) {
-  const { panel, panelPad, sectionTitle, bodyText, fieldLabel, formTrigger } = useOsChrome();
-  const fetcher = useFetcher();
+  const { panel, panelPad, sectionTitle, fieldLabel } = useOsChrome();
+  const fetcher = useFetcher<{ error?: string }>();
+  const saving = fetcher.state !== "idle";
+  const reply = useSaveReply(fetcher);
+  const [saveError, clearError] = useSaveError(reply?.error ?? null, saving);
   const [term, setTerm] = useState(termId ?? "");
   const [open, setOpen] = useState(toYmd(openDate));
   const [close, setClose] = useState(toYmd(closeDate));
   const [startTerms, setStartTerms] = useState<string[]>(startTermIds);
   const [offerBy, setOfferBy] = useState(toYmd(offerRespondBy));
   const [waitlistBy, setWaitlistBy] = useState(toYmd(waitlistRespondBy));
+  const saved = {
+    term: termId ?? "",
+    open: toYmd(openDate),
+    close: toYmd(closeDate),
+    offerBy: toYmd(offerRespondBy),
+    waitlistBy: toYmd(waitlistRespondBy),
+    startTerms: startTermIds,
+  };
+  const [seen, setSeen] = useState(saved);
+  if (JSON.stringify(seen) !== JSON.stringify(saved)) {
+    const take = (was: string, now: string) => (value: string) => (value === was ? now : value);
+    setSeen(saved);
+    setTerm(take(seen.term, saved.term));
+    setOpen(take(seen.open, saved.open));
+    setClose(take(seen.close, saved.close));
+    setOfferBy(take(seen.offerBy, saved.offerBy));
+    setWaitlistBy(take(seen.waitlistBy, saved.waitlistBy));
+    setStartTerms((value) => (idSet(value) === idSet(seen.startTerms) ? saved.startTerms : value));
+  }
   // The open date is fixed once applications have opened.
   const openLocked = cycleStatus !== "Draft";
-  // One row height for the term dropdown, the date fields (h-9) and Save.
-  const termTrigger = rowTrigger(formTrigger);
 
   // Eligibility follows the term picked ABOVE, not the saved one, so moving the
   // cycle's term immediately narrows what can be offered. The server re-floors
@@ -80,8 +102,35 @@ export function TermDatesCard({
     floorSortKey,
   );
 
+  const dirty =
+    term !== saved.term ||
+    open !== saved.open ||
+    close !== saved.close ||
+    offerBy !== saved.offerBy ||
+    waitlistBy !== saved.waitlistBy ||
+    idSet(chosenStartTerms) !== idSet(pruneStartTermIds(startTermIds, startTermCandidates, floorSortKey));
+  const discard = () => {
+    clearError();
+    setTerm(saved.term);
+    setOpen(saved.open);
+    setClose(saved.close);
+    setStartTerms(startTermIds);
+    setOfferBy(saved.offerBy);
+    setWaitlistBy(saved.waitlistBy);
+  };
+  const formRef = useRef<HTMLFormElement>(null);
+  useSetupPart("term-dates", {
+    label: "Term and dates",
+    dirty,
+    saving,
+    invalid: null,
+    error: saveError,
+    save: () => void fetcher.submit(formRef.current),
+    discard,
+  });
+
   return (
-    <fetcher.Form method="post" className={cn(panel, panelPad, "flex flex-col gap-4")}>
+    <fetcher.Form ref={formRef} method="post" className={cn(panel, panelPad, "flex flex-col gap-4")}>
       <input type="hidden" name="intent" value="save-term-dates" />
       <div className="flex flex-col gap-1">
         <h3 className={sectionTitle}>Term and dates</h3>
@@ -95,8 +144,8 @@ export function TermDatesCard({
             value={term}
             placeholder="Pick a term"
             onChange={setTerm}
-            options={termFilterOrder(termOptions, { includeAll: false })}
-            buttonClassName={termTrigger}
+            options={termChoices(termOptions, { includeAll: false })}
+            buttonClassName="w-full"
           />
         </div>
         <div className={fieldLabel}>
@@ -109,7 +158,7 @@ export function TermDatesCard({
             disabled={openLocked}
             ariaLabel="Applications open"
             className="w-44"
-            buttonClassName={termTrigger}
+            buttonClassName="w-full"
           />
         </div>
         <div className={fieldLabel}>
@@ -121,17 +170,14 @@ export function TermDatesCard({
             onChange={setClose}
             ariaLabel="Applications close"
             className="w-44"
-            buttonClassName={termTrigger}
+            buttonClassName="w-full"
           />
         </div>
-        <button type="submit" disabled={fetcher.state !== "idle"} className={buttonClasses("primary", "md", "h-9")}>
-          {fetcher.state !== "idle" ? "Saving…" : "Save"}
-        </button>
       </div>
-      <p className="text-xs text-os-grey">Applications stop at 11:59 PM Eastern on the close date.</p>
+      <p className="text-xs text-muted-foreground">Applications stop at 11:59 PM Eastern on the close date.</p>
 
       {showStartTerms && (
-        <div className="flex flex-col gap-2 border-t border-os-container pt-4">
+        <div className="flex flex-col gap-2 border-t border-border pt-4">
           <input
             type="hidden"
             name="startTermIds"
@@ -149,10 +195,10 @@ export function TermDatesCard({
               ariaLabel="Start terms this cycle offers"
               placeholder="Same term as the cycle"
               emptyLabel={term ? "No terms on or after this one" : "Pick a term first"}
-              buttonClassName={termTrigger}
+              buttonClassName="w-full"
             />
           </div>
-          <p className="text-xs text-os-grey">
+          <p className="text-xs text-muted-foreground">
             {chosenStartTerms.length === 0
               ? "Applicants aren't asked. Hires start in the cycle's own term."
               : chosenStartTerms.length === 1
@@ -163,7 +209,7 @@ export function TermDatesCard({
       )}
 
       {showRespondBy && (
-        <div className="flex flex-col gap-2 border-t border-os-container pt-4">
+        <div className="flex flex-col gap-2 border-t border-border pt-4">
           <div className="flex flex-wrap items-end gap-4">
             <div className={fieldLabel}>
               Offer response deadline
@@ -174,7 +220,7 @@ export function TermDatesCard({
                 onChange={setOfferBy}
                 ariaLabel="Offer response deadline"
                 className="w-44"
-                buttonClassName={termTrigger}
+                buttonClassName="w-full"
               />
             </div>
             <div className={fieldLabel}>
@@ -186,11 +232,11 @@ export function TermDatesCard({
                 onChange={setWaitlistBy}
                 ariaLabel="Waitlist response deadline"
                 className="w-44"
-                buttonClassName={termTrigger}
+                buttonClassName="w-full"
               />
             </div>
           </div>
-          <p className="text-xs text-os-grey">
+          <p className="text-xs text-muted-foreground">
             The Accepted and Waitlisted emails show these where they use {"{{respondBy}}"}. A
             decision that uses it can't be released until its date is set and still ahead.
           </p>

@@ -83,8 +83,7 @@ describe("WorkExperienceCard", () => {
     const add = [...container.querySelectorAll("button")].find((b) => b.textContent === "+ Add")!;
     await act(async () => add.click());
     const cancel = [...document.querySelectorAll<HTMLButtonElement>("[role='dialog'] button")].find((b) => b.textContent === "Cancel")!;
-    expect(cancel.className).toContain("os-btn-ghost");
-    expect(cancel.className).not.toContain("dali-btn--ghost");
+    expect(cancel.className).toContain("dali-btn--ghost");
   });
 
   it("names each job's menu after the job, one button per job", async () => {

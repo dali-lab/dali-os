@@ -15,7 +15,6 @@ import { isAiEnabled } from "~/lib/ai.server";
 import { isTranscriptionEnabled } from "~/lib/transcription/provider";
 import { attachMeetingNote } from "~/calendar/lib/meeting-artifacts.server";
 import { pageDocName } from "~/collab/roomName";
-import { logAuditEvent } from "~/lib/audit";
 import {
   canRecordInto,
   createRecording,
@@ -76,7 +75,7 @@ export async function action({ request }: Route.ActionArgs) {
   const rec = await createRecording(auth.user.sub, documentName, {
     scheduledMeetingId,
     occurrenceStart: occurrenceStart ?? null,
-  }, client);
+  }, client, request);
   if (!rec) {
     return Response.json(
       { error: "Recording is busy right now, try again in a few minutes." },
@@ -96,14 +95,6 @@ export async function action({ request }: Route.ActionArgs) {
       { status: 409 },
     );
   }
-
-  await logAuditEvent({
-    action: "recording.start",
-    userId: auth.user.sub,
-    targetId: rec.id,
-    metadata: { documentName, scheduledMeetingId: scheduledMeetingId ?? null },
-    request,
-  });
 
   return Response.json(
     {

@@ -1,13 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useMatches, useLocation } from 'react-router'
-import { Check, ChevronDown, MoreHorizontal } from 'lucide-react'
+import { useIsMobile } from '~/hooks/useIsMobile'
+import { MoreHorizontal } from 'lucide-react'
 import { cn } from '~/lib/cn'
 import { collapseMiddle } from '~/lib/collapse-middle'
 import { Menu } from "~/components/ui/floating";
-import { OS_MENU_ITEM_CLASS } from "~/components/ui/floating/styles";
 import { isNavbarRoute } from '~/lib/navbar-routes'
 import { isAreaSubtabPath } from '~/lib/nav-areas'
 import { stripAppTitle } from '~/drive/lib/page-title'
+import { usePublishedDriveScopes } from '~/components/drive/drive-trail'
 import { usePageBarTitle } from '~/components/shell/page-bar-slot'
 import { RenameCrumb, TitleCrumbIcon } from '~/components/shell/PageBarTitleCrumb'
 
@@ -16,11 +17,6 @@ export type Crumb = {
   to?: string
   icon?: ReactNode
   emoji?: string | null
-  // When set, the crumb renders as a dropdown "switcher" listing sibling
-  // destinations (nested areas like Admin use this for lateral navigation).
-  // `current` marks the active sibling. Purely additive — crumbs without
-  // `siblings` render exactly as before.
-  siblings?: { label: string; to: string; current?: boolean }[]
 }
 
 // A route opts into a dynamic leaf crumb by exporting:
@@ -29,9 +25,6 @@ export type Crumb = {
 // crumb (e.g. an applicant's name in place of a raw id). Returning a Crumb[]
 // instead expands the segment into a sub-trail — for hierarchy the flat URL
 // can't express, like nested folder ancestry (/forms/:folderId).
-// A route that renders a SegmentedTabs row instead exports
-//   export const handle = { areaPills: true }
-// which suppresses the trail entirely — see the wayfinding contract below.
 // A route can also render a page-specific action at the far right of this
 // same row via `handle.headerAction(data)` (e.g. a "Partner view" button) —
 // only the deepest matching route's action is used.
@@ -41,28 +34,17 @@ export type Crumb = {
 // Projects, not Documents — the leaf-only `breadcrumb` above can't help: it can
 // relabel its own segment but never the inherited prefix crumbs. Such a route
 // exports
-//   export const handle = { breadcrumbTrail: (data) => Crumb[] }
-// to declare its ENTIRE trail; the deepest match's non-empty return replaces
-// the URL-derived crumbs wholesale.
+//   export const handle = { breadcrumbTrail: (data, params) => Crumb[] }
+// (or a plain Crumb[] when no name comes from the loader) to declare its ENTIRE
+// trail; the deepest match's non-empty return replaces the URL-derived crumbs.
 type Handle = {
   breadcrumb?: (data: unknown) => string | Crumb[] | null | undefined
-  breadcrumbTrail?: (data: unknown) => Crumb[] | null | undefined
+  breadcrumbTrail?: Crumb[] | ((data: unknown, params: URLSearchParams) => Crumb[] | null | undefined)
   /** Suppress the trail entirely on a page whose own switcher row already names
    *  its destinations (Partners' Organizations / Applications pill) — a trail
    *  above it would only repeat where you are. */
   hideBreadcrumbs?: boolean
   headerAction?: (data: unknown) => ReactNode
-  // A page opts into a documentation guide by declaring a stable docKey (and an
-  // optional human title). PageDocButton (rendered globally in the layout)
-  // surfaces the "Docs" button for the deepest match that sets one — see
-  // app/components/page-docs/PageDocButton.tsx.
-  docKey?: string
-  docTitle?: string
-  // Single-route pages whose meaningful context lives in the URL query (e.g. the
-  // unified Drive, keyed on ?scope=) derive the guide key at render time. When a
-  // resolver returns a value it overrides the static docKey/docTitle for the
-  // current location; returning undefined falls back to the static docKey.
-  resolveDocKey?: (params: URLSearchParams) => { key: string; title: string } | undefined
   /** DB-backed detail pages (project, person, partner org) — star sits inline
    *  after the trail, not in the layout header. */
   favoriteRoute?: boolean
@@ -71,18 +53,9 @@ type Handle = {
   shellTrail?: (data: unknown, params: URLSearchParams) => Crumb[] | null | undefined
 }
 
-// Shared shape so PageDocButton can read the same handle contract. Exported
-// separately from the internal Handle type to keep this module's default export
-// focused on breadcrumbs.
-export type DocHandle = {
-  docKey?: string
-  docTitle?: string
-  resolveDocKey?: (params: URLSearchParams) => { key: string; title: string } | undefined
-}
-
 // Static label map for the fixed path segments. Keeps lab vocabulary verbatim
-// (Domain, Delibs, Intent to Work, Project Bids, JobX, Level Up, Core, Hub,
-// Library). Unknown segments fall back to titlecase. Area labels mirror the
+// (Domain, Delibs, Intent to work, Project bids, JobX, Level up, Core, Hub,
+// Library). Unknown segments fall back to sentence case. Area labels mirror the
 // sidebar (People / Lab Processes / Admin / Documents).
 const SEGMENT_LABELS: Record<string, string> = {
   hiring: 'Hiring',
@@ -107,29 +80,29 @@ const SEGMENT_LABELS: Record<string, string> = {
   domains: 'Domains',
   announcements: 'Announcements',
   activity: 'Activity',
-  'payroll-export': 'Payroll: Hire Setup',
-  payroll: 'Payroll: Reconcile',
+  'payroll-export': 'Hire setup',
+  payroll: 'Payroll',
 
   projects: 'Projects',
   staffing: 'Staffing',
-  'level-up': 'Level Up',
-  'intent-to-work': 'Intent to Work',
-  'project-bids': 'Project Bids',
+  'level-up': 'Level up',
+  'intent-to-work': 'Intent to work',
+  'project-bids': 'Project bids',
 
   partners: 'Partners',
   education: 'Education',
-  resources: 'Stories',
+  stories: 'Stories',
 
-  'internal-processes': 'Lab Processes',
+  'internal-processes': 'Lab processes',
   core: 'Core',
   access: 'Roles & domains',
-  roles: 'Roles & Permissions',
+  roles: 'Roles & permissions',
   onboarding: 'Onboarding',
   jobx: 'JobX',
 
   manage: 'Manage',
-  compliance: 'CE Compliance',
-  hub: 'Course Hub',
+  compliance: 'CE compliance',
+  hub: 'Course hub',
   assignments: 'Assignments',
   page: 'Materials',
   apply: 'Apply',
@@ -142,11 +115,14 @@ const SEGMENT_LABELS: Record<string, string> = {
   community: 'Community',
   profile: 'Profile',
   settings: 'Settings',
+  developer: 'API keys & webhooks',
+  'service-accounts': 'Service accounts',
   help: 'Help',
 }
 
-function titleCase(seg: string) {
-  return seg.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+function sentenceCase(seg: string) {
+  const words = seg.replace(/-/g, ' ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
 // Path segments that only ever appear as prefixes of detail routes — the
@@ -167,7 +143,7 @@ const UNROUTED_SEGMENTS = new Set([
   'page',
   'certificates',
   'coffee-chats',
-  'write', // /resources/write/:postId
+  'write', // /stories/write/:postId
 ])
 
 // Structural URL segments that carry no location of their own — the sibling
@@ -181,74 +157,19 @@ const DROPPED_SEGMENTS = new Set([
   'application', // /hiring/{reviewer,domain-lead}/application/:id — the :id leaf names the applicant
   // /calendar/check-in/:id — no /calendar/check-in index; leaf breadcrumb names the meeting
   'check-in',
-  'blog', // /resources/blog/:postId
 ])
 
 // Opaque database ids that would render as gibberish in a trail: cuids
 // (25 lowercase alphanumerics starting with "c"), other long unhyphenated
 // tokens, and UUIDs. Human-slugged ids ("offering-figma-workshop") don't
-// match and still titlecase readably.
+// match and still read as words.
 function isOpaqueId(seg: string) {
   return /^[a-z0-9]{20,}$/i.test(seg) || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(seg)
 }
 
-// A breadcrumb crumb that is also a switcher: clicking it opens a menu of
-// sibling destinations.
-export function CrumbSwitcher({
-  label,
-  siblings,
-}: {
-  label: string
-  siblings: NonNullable<Crumb['siblings']>
-}) {
-  return (
-    <Menu
-      align="left"
-      ariaLabel={`${label} siblings`}
-      trigger={(open) => (
-        <button
-          type="button"
-          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
-        >
-          {label}
-          <ChevronDown
-            className={cn(
-              'h-3.5 w-3.5 text-muted-foreground transition-transform',
-              open && 'rotate-180',
-            )}
-            aria-hidden
-          />
-        </button>
-      )}
-    >
-      {siblings.map((s) => (
-        <Menu.LinkItem
-          key={s.to}
-          to={s.to}
-          icon={
-            <Check
-              className={cn(
-                'h-3.5 w-3.5 shrink-0 text-os-accent',
-                s.current ? 'opacity-100' : 'opacity-0',
-              )}
-              aria-hidden
-            />
-          }
-          className={cn(
-            OS_MENU_ITEM_CLASS,
-            'hover:bg-muted',
-            s.current ? 'font-medium text-foreground' : 'text-muted-foreground',
-          )}
-        >
-          {s.label}
-        </Menu.LinkItem>
-      ))}
-    </Menu>
-  )
-}
-
-/** A trail's crumbs with the middle run folded into one entry (an array). */
-export function trailEntries(crumbs: Crumb[]): (Crumb | Crumb[])[] {
+/** A trail's crumbs with the middle run folded into one entry (an array). On a phone every parent folds. */
+export function trailEntries(crumbs: Crumb[], narrow = false): (Crumb | Crumb[])[] {
+  if (narrow && crumbs.length > 2) return [crumbs.slice(0, -1), crumbs.at(-1)!]
   const { head, hidden, tail } = collapseMiddle(crumbs, 1, 2)
   return hidden.length > 0 ? [...head, hidden, ...tail] : head
 }
@@ -262,9 +183,9 @@ export function CrumbOverflow({ crumbs }: { crumbs: Crumb[] }) {
         <button
           type="button"
           aria-label="Show hidden path segments"
-          className="inline-flex items-center rounded px-1 py-0.5 text-muted-foreground transition hover:bg-muted/50 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
+          className="inline-flex items-center rounded-md px-1 py-0.5 text-muted-foreground transition hover:bg-muted/50 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <MoreHorizontal className="h-4 w-4" aria-hidden />
+          <MoreHorizontal className="size-icon" aria-hidden />
         </button>
       }
     >
@@ -297,28 +218,7 @@ export function resolveTrail(
   pathname: string,
   search: string,
 ): ResolvedTrail | null {
-  // Hiring and Mentorship drop the trail section-wide; their sidebar sub-tabs
-  // are the wayfinding there.
-  if (
-    pathname === '/hiring' ||
-    pathname.startsWith('/hiring/') ||
-    pathname === '/mentorship' ||
-    pathname.startsWith('/mentorship/')
-  ) {
-    return null
-  }
-
-  // A route whose home differs from its URL prefix owns the whole trail via
-  // handle.breadcrumbTrail — the deepest match wins and short-circuits the
-  // segment walk below. The last crumb never links (same invariant the walk
-  // enforces).
-  let fullTrail: Crumb[] | null = null
-  for (const m of matches as { handle?: Handle; data?: unknown }[]) {
-    if (m.handle?.breadcrumbTrail && m.data != null) {
-      const t = m.handle.breadcrumbTrail(m.data)
-      if (t && t.length > 0) fullTrail = t
-    }
-  }
+  const fullTrail = resolveHandleTrail(matches, search)
 
   // handle.hideBreadcrumbs suppresses the URL-derived trail, since the page
   // has nothing sensible to show from its path alone; a trail the route built
@@ -326,6 +226,9 @@ export function resolveTrail(
   if (!fullTrail && matches.some((m) => (m as { handle?: Handle }).handle?.hideBreadcrumbs)) {
     return null
   }
+
+  // Hiring and Mentorship pages with no trail of their own are named by the rail.
+  if (!fullTrail && /^\/(hiring|mentorship)(\/|$)/.test(pathname)) return null
 
   // Build crumbs from the path segments. Any matched route may supply a
   // dynamic label for its own path via `handle.breadcrumb(loaderData)`;
@@ -343,13 +246,7 @@ export function resolveTrail(
     }
   }
 
-  const crumbs: Crumb[] = []
-  if (fullTrail) {
-    fullTrail.forEach((c, i) => {
-      const leaf = i === fullTrail!.length - 1
-      crumbs.push({ label: c.label, to: leaf ? undefined : c.to, icon: c.icon, emoji: c.emoji, siblings: c.siblings })
-    })
-  }
+  const crumbs: Crumb[] = fullTrail ? [...fullTrail] : []
   let afterDroppedId = false
   for (let i = 0; !fullTrail && i < segments.length; i += 1) {
     const seg = segments[i]!
@@ -368,7 +265,7 @@ export function resolveTrail(
         // must never end on a link.
         dynamicLabel.forEach((c, j) => {
           const leaf = isLast && j === dynamicLabel.length - 1
-          crumbs.push({ label: c.label, to: leaf ? undefined : c.to, icon: c.icon, emoji: c.emoji, siblings: c.siblings })
+          crumbs.push({ label: c.label, to: leaf ? undefined : c.to, icon: c.icon, emoji: c.emoji })
         })
       } else {
         crumbs.push({ label: dynamicLabel, to: linkable ? to : undefined })
@@ -383,7 +280,7 @@ export function resolveTrail(
       continue
     }
     crumbs.push({
-      label: SEGMENT_LABELS[seg] ?? titleCase(seg),
+      label: SEGMENT_LABELS[seg] ?? sentenceCase(seg),
       to: linkable ? to : undefined,
     })
   }
@@ -438,42 +335,68 @@ export function resolvePageBarTrail(
 }
 
 export function usePageTrail(): ResolvedTrail | null {
+  usePublishedDriveScopes()
   const matches = useMatches()
   const { pathname, search } = useLocation()
   return resolvePageBarTrail(matches as MatchLike[], pathname, search)
 }
 
+/** The trail a route declares through `handle.breadcrumbTrail` alone (deepest match wins), with no URL-derived fallback. */
+export function resolveHandleTrail(matches: MatchLike[], search = ''): Crumb[] | null {
+  const params = new URLSearchParams(search)
+  let trail: Crumb[] | null = null
+  for (const m of matches as { handle?: Handle; data?: unknown }[]) {
+    const declared = m.handle?.breadcrumbTrail
+    if (!declared) continue
+    const t = Array.isArray(declared) ? declared : m.data != null ? declared(m.data, params) : null
+    if (t && t.length > 0) trail = t
+  }
+  if (!trail) return null
+  return trail.map((c, i) => (i === trail.length - 1 ? { ...c, to: undefined } : c))
+}
+
+export function useHandleTrail(): Crumb[] | null {
+  const matches = useMatches()
+  return resolveHandleTrail(matches as MatchLike[], useLocation().search)
+}
+
+function CrumbGlyph({ crumb }: { crumb: Crumb }) {
+  return crumb.emoji ? <span aria-hidden>{crumb.emoji}</span> : <>{crumb.icon}</>
+}
+
+/** On a phone the parent crumbs leave no room for the name field. */
+const HIDDEN_WHILE_RENAMING = 'max-md:group-has-[input]/trail:hidden'
+
 export function PageBarTrail({ crumbs }: { crumbs: Crumb[] }) {
   const title = usePageBarTitle()
+  const narrow = useIsMobile()
   if (crumbs.length === 0) return null
   return (
     <nav
       aria-label="Breadcrumb"
-      className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[13px] text-os-muted"
+      className="group/trail flex min-w-0 items-center gap-1.5 whitespace-nowrap text-sm text-os-muted"
     >
-      {trailEntries(crumbs).map((c, i, entries) => {
+      {trailEntries(crumbs, narrow).map((c, i, entries) => {
         const leaf = i === entries.length - 1
         const separator = i > 0 && (
-          <span aria-hidden className="text-os-container-hi">
+          <span aria-hidden data-crumb-separator="" className={cn('text-os-container-hi', HIDDEN_WHILE_RENAMING)}>
             /
           </span>
         )
         if (Array.isArray(c)) {
           return (
-            <span key={i} className="flex shrink-0 items-center gap-1.5">
+            <span key={i} data-crumb="parent" className={cn('flex shrink-0 items-center gap-1.5', HIDDEN_WHILE_RENAMING)}>
               {separator}
               <CrumbOverflow crumbs={c} />
             </span>
           )
         }
         return (
-          <span key={i} className={cn('flex items-center gap-1.5', leaf ? 'min-w-0' : 'shrink-0')}>
+          <span key={i} data-crumb={leaf ? 'leaf' : 'parent'} className={cn('flex items-center gap-1.5', leaf ? 'min-w-0' : cn('shrink-0', HIDDEN_WHILE_RENAMING))}>
             {separator}
-            {leaf && title ? <TitleCrumbIcon title={title} fallback={c.icon} /> : c.icon}
+            {leaf && title ? <TitleCrumbIcon title={title} fallback={<CrumbGlyph crumb={c} />} /> : <CrumbGlyph crumb={c} />}
             {leaf && title?.onRename && !c.to ? (
               <RenameCrumb title={title.title || c.label} onRename={title.onRename} />
-            ) : c.siblings ? (
-              <CrumbSwitcher label={c.label} siblings={c.siblings} />
             ) : c.to ? (
               <Link to={c.to} className="transition-colors hover:text-foreground">
                 {c.label}

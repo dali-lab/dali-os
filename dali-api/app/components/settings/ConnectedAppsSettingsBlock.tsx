@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { Form } from "react-router";
 import { Sparkles } from "lucide-react";
 import { useConfirmSubmit } from "~/components/ui/dialog";
@@ -6,14 +7,14 @@ import type { GrantRowDTO } from "~/lib/settings-page.server";
 import {
   SettingsEmptyRow,
   SettingsIconTile,
-  settingsDangerBtn,
   settingsList,
 } from "~/components/settings/SettingsSection";
+import { Button } from "~/components/ui/Button";
 
 const CONNECTED_APPS_ACTION = "/settings/connected-apps";
 
 function day(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return formatDateShort(iso);
 }
 
 export function ConnectedAppsSettingsBlock({ grants }: { grants: GrantRowDTO[] }) {
@@ -23,7 +24,7 @@ export function ConnectedAppsSettingsBlock({ grants }: { grants: GrantRowDTO[] }
       {grants.map((g) => (
         <li key={g.id} className="flex items-start gap-4 px-6 py-4">
           <SettingsIconTile accent>
-            <Sparkles className="h-4 w-4" />
+            <Sparkles className="size-icon" />
           </SettingsIconTile>
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-foreground">{g.clientName}</p>
@@ -45,14 +46,14 @@ export function ConnectedAppsSettingsBlock({ grants }: { grants: GrantRowDTO[] }
             onSubmit={confirmSubmit({
               title: `Revoke ${g.clientName}?`,
               description: `${g.clientName} loses access to DALI OS right away and is signed out. You can authorize it again any time.`,
-              confirmLabel: "Revoke access",
+              confirmLabel: "Revoke",
               tone: "destructive",
             })}
           >
             <input type="hidden" name="grantId" value={g.id} />
-            <button type="submit" className={settingsDangerBtn}>
+            <Button type="submit" variant="secondary" tone="danger" size="sm">
               Revoke
-            </button>
+            </Button>
           </Form>
         </li>
       ))}

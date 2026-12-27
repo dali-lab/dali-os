@@ -30,6 +30,7 @@ export function validateJourney(journey: JourneyContent): JourneyIssue[] {
     }
     if (m.lab && m.studio) add(`${name} has two labs. Remove one.`);
     if (m.studio) for (const issue of studioIssues(m.studio)) add(`${name}: ${issue}`);
+    if (m.deck && m.slides?.length) add(`${name} has slides and a Drive deck. Remove one.`);
     for (const issue of slideIssues(m.slides ?? [])) add(`${name}: ${issue.charAt(0).toLowerCase()}${issue.slice(1)}`);
     if (m.quiz) {
       if (m.quiz.questions.length === 0) add(`${name}: the quiz needs at least one question.`);

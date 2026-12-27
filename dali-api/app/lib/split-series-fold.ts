@@ -1,5 +1,6 @@
 import { expandOccurrences, googleSeriesBase, googleSeriesBaseUID } from "~/calendar/lib/meeting-occurrences";
 import type { OccurrenceException } from "~/calendar/lib/meeting-occurrences";
+import type { AttendanceSource, AttendanceStatus } from "~/calendar/lib/attendance-summary";
 
 export type FoldMeeting = {
   id: string;
@@ -21,6 +22,11 @@ export type FoldAttendance = {
   userId: string;
   key: Date;
   present: boolean;
+  status: AttendanceStatus | null;
+  checkedInAt: Date | null;
+  arrivedAt: Date | null;
+  late: boolean;
+  source: AttendanceSource | null;
   markedAt: Date | null;
   markedByUserId: string | null;
   absenceNote: string | null;
@@ -39,7 +45,7 @@ export type FoldMeetingData = {
 export type AttendanceMerge = {
   parentRowId: string;
   splitRowId: string;
-  set: { present?: boolean; markedAt?: Date | null; markedByUserId?: string | null; absenceNote?: string };
+  set: Partial<Omit<FoldAttendance, "id" | "userId" | "key" | "absenceNote">> & { absenceNote?: string };
 };
 
 export type PairPlan = {
@@ -126,18 +132,34 @@ function offRuleKeys(parent: FoldMeeting, parentData: FoldMeetingData, keys: Dat
 
 function mergeAttendance(parentRow: FoldAttendance, splitRow: FoldAttendance): AttendanceMerge["set"] {
   const set: AttendanceMerge["set"] = {};
-  if (splitRow.present && !parentRow.present) {
-    set.present = true;
-    set.markedAt = splitRow.markedAt;
-    set.markedByUserId = splitRow.markedByUserId;
-  } else if (
-    splitRow.present &&
-    parentRow.present &&
-    splitRow.markedAt &&
-    (!parentRow.markedAt || splitRow.markedAt < parentRow.markedAt)
-  ) {
-    set.markedAt = splitRow.markedAt;
-    set.markedByUserId = splitRow.markedByUserId;
+  const splitHere = splitRow.status === "Here";
+  const parentHere = parentRow.status === "Here";
+  if (splitHere && !parentHere) {
+    Object.assign(set, {
+      present: true,
+      status: "Here",
+      markedAt: splitRow.markedAt,
+      markedByUserId: splitRow.markedByUserId,
+      checkedInAt: parentRow.checkedInAt ?? splitRow.checkedInAt,
+      arrivedAt: splitRow.arrivedAt,
+      late: splitRow.late,
+      source: splitRow.source,
+    });
+  } else if (splitHere && parentHere) {
+    if (splitRow.markedAt && (!parentRow.markedAt || splitRow.markedAt < parentRow.markedAt)) {
+      set.markedAt = splitRow.markedAt;
+      set.markedByUserId = splitRow.markedByUserId;
+    }
+    if (splitRow.checkedInAt && (!parentRow.checkedInAt || splitRow.checkedInAt < parentRow.checkedInAt)) {
+      set.checkedInAt = splitRow.checkedInAt;
+    }
+  } else if (splitRow.status && !parentRow.status) {
+    Object.assign(set, {
+      status: splitRow.status,
+      markedAt: splitRow.markedAt,
+      markedByUserId: splitRow.markedByUserId,
+      source: splitRow.source,
+    });
   }
   if (!parentRow.absenceNote && splitRow.absenceNote) set.absenceNote = splitRow.absenceNote;
   return set;

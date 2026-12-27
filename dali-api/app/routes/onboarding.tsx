@@ -7,8 +7,10 @@
 // or non-members are sent home so the form never shows to established members.
 
 import type { Route } from "./+types/onboarding";
-import { redirect, useLoaderData } from "react-router";
+import { Link, redirect, useLoaderData } from "react-router";
+import { buttonClasses } from "~/components/ui/Button";
 import { requireAuth } from "~/lib/auth";
+import { useOsShellRoot } from "~/lib/os-shell";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { loadPublicForm } from "~/forms/lib/public-form";
@@ -17,6 +19,7 @@ import {
   MemberFormShell,
 } from "~/forms/components/MemberFormFillView";
 import { getOnboardingFormBinding } from "~/members/lib/onboarding-form.server";
+import { needsMemberOnboarding } from "~/members/lib/member-onboarding";
 
 export const meta: Route.MetaFunction = () => [{ title: "Welcome · DALI OS" }];
 
@@ -28,15 +31,16 @@ export async function loader({ request }: Route.LoaderArgs) {
     where: { userId: auth.user.sub },
     select: {
       onboardedAt: true,
-      // Full-time staff skip the student onboarding flow.
-      user: { select: { adminMembership: { select: { isStaff: true } } } },
+      user: { select: { membershipStatus: true, adminMembership: { select: { isStaff: true } } } },
     },
   });
-  // Only un-onboarded members belong here. Non-members go to the portal;
-  // already-onboarded members and staff go home.
   if (!member) return redirect("/portal");
-  if (member.onboardedAt !== null || member.user.adminMembership?.isStaff === true)
-    return redirect("/");
+  const pending = needsMemberOnboarding({
+    onboardedAt: member.onboardedAt,
+    membershipStatus: member.user.membershipStatus,
+    isStaff: member.user.adminMembership?.isStaff === true,
+  });
+  if (!pending) return redirect("/");
 
   // Resolve the onboarding form's token, then load it the same way the fill
   // route does so we render an identical form inline (no redirect).
@@ -52,23 +56,28 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
-export default function OnboardingPage({ loaderData }: Route.ComponentProps) {
+export default function OnboardingPage() {
+  useOsShellRoot(true);
   const { form, userId } = useLoaderData<typeof loader>();
   return (
-    <MemberFormShell>
-      {form ? (
-        <MemberFormFillView data={form} saveProgress progressUserId={userId} />
-      ) : (
-        <div className="py-10 text-center">
-          <h1 className="font-heading text-xl font-bold text-foreground">
-            Welcome to DALI!
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Your onboarding form isn't available yet. Please check back shortly,
-            or ask a lead if this persists.
-          </p>
-        </div>
-      )}
-    </MemberFormShell>
+    <div className="os-shell min-h-screen bg-background text-foreground">
+      <MemberFormShell>
+        {form ? (
+          <MemberFormFillView data={form} saveProgress progressUserId={userId} />
+        ) : (
+          <div className="py-10 text-center">
+            <h1 className="font-heading text-xl font-bold text-foreground">
+              Your onboarding form isn't ready
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              The form hasn't been published yet. You can use DALI OS now and fill it in once it's ready.
+            </p>
+            <Link to="/" className={buttonClasses("primary", "md", "mt-6")}>
+              Continue to DALI OS
+            </Link>
+          </div>
+        )}
+      </MemberFormShell>
+    </div>
   );
 }

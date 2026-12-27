@@ -2,7 +2,8 @@
 // project editors (Core or a project member). MCP matches that and additionally
 // allows a task's own assignees to update status — the "list my tasks, mark
 // mine done" flow — even when they aren't otherwise project editors. Anyone
-// else is rejected. Requires the `mcp:write` scope.
+// else is rejected. Requires the `mcp:write` scope. Moving an unassigned task
+// to InProgress assigns the caller.
 
 import { prisma } from "~/lib/db.server";
 import { moveTask, TaskMoveError } from "~/projects/lib/task-status.server";
@@ -59,8 +60,9 @@ export async function runUpdateTaskStatus(callerId: string, input: Input) {
     throw new UpdateTaskStatusError("Forbidden", 403);
   }
 
+  let moved;
   try {
-    await moveTask({ taskId: input.taskId, actorId: callerId, status: newStatus });
+    moved = await moveTask({ taskId: input.taskId, actorId: callerId, status: newStatus });
   } catch (err) {
     if (err instanceof TaskMoveError) throw new UpdateTaskStatusError(err.message, err.status);
     throw err;
@@ -71,5 +73,6 @@ export async function runUpdateTaskStatus(callerId: string, input: Input) {
     taskId: input.taskId,
     previousStatus: task.status,
     newStatus,
+    autoAssigned: moved.autoAssignedUserId !== null,
   };
 }

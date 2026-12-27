@@ -1,77 +1,93 @@
 ---
-title: Teaching an offering
-summary: Run an education offering as an instructor or Core member, from setup and sessions to grading, applications and close-out.
+title: Teaching a course
+summary: Run a course as an instructor or Core member, from setup and sessions to applications, attendance, grading and closing out.
 audience: [instructor, core]
-paths: [/education/certificate-templates, /education/manage/new, /education/manage/:offeringId, /education/manage/assignments/:assignmentId, /education/offerings]
-keywords: [instructor, teach, manage, roster, attendance, grade, announcement, close out, certificate, waitlist, materials, assignments]
+paths: [/education/teaching, /education/:offeringId, /education/manage/new, /education/manage/assignments/:assignmentId, /education/offerings, /education/certificate-templates]
+keywords: [instructor, teach, manage, roster, attendance, grade, announcement, close out, certificate, waitlist, materials, assignments, journey, modules, progress]
+questions: ["How do I create a course?","How do I take attendance?","How do I close out a course?"]
 ---
 
-Instructors and Core manage an offering from its **Manage** page. Core can manage every offering. An instructor manages the offerings they are assigned to. Students see the result in their course hub. See [Education](/help/articles/education) for the student side.
+A course has one page, and what you see on it depends on who you are. Students see the course. Its instructors and Core see the same page with more tabs for running it. Core can run every course, and an instructor runs the ones they are assigned to. See [Education](/help/articles/education) for the student side.
 
-## Open the Manage page
+## Open your course
 
-Go to [Offerings](/education/offerings) and open your offering, then click **Manage**. From the course hub you can also click **Manage**, and **Student view** shows the hub exactly as a student sees it. Managers also see their own draft and archived offerings in the Offerings list.
+Go to [Teaching](/education/teaching) for the courses you teach and what each one needs next, or open the course from [Offerings](/education/offerings). Drafts are on Teaching.
 
-The Manage page has tabs: **Details**, **Sessions**, **Applications**, **Roster**, **Materials**, **Assignments**, **Discussion** and **Feedback**.
+The page has seven tabs: **Overview**, **Sessions**, **Discussions**, **People**, **Curriculum**, **Applications** and **Wrap up**. **Settings** is the gear at the end of the row.
 
-## Create an offering (Core)
+To see the page the way a student does, choose **Student view** in the page's More actions menu, or **Sign-up page** at the top while sign-up is open. If you have signed up for a course you also run, its page opens as your own course page, with a **Manage** button that takes you to these tabs. Session times and deadlines are in Eastern time for everyone.
 
-Only Core can create one. On Offerings, click **New offering**, fill in the title, type, capacity, registration window and, for miniseries and fellowships, the **Certificate requirement**. Click **Create draft**. The checkbox **Applications need instructor review** is on by default for miniseries and fellowships. Turn it off for RSVP, where people are approved automatically up to capacity.
+## Create a course (Core)
 
-A new offering is a draft and nobody sees it. Add sessions, then click **Publish** at the top of the Manage page. Publishing needs at least one session and a valid registration window. **Unpublish** takes it back to a draft. Core can delete a draft with **Delete draft**.
+Only Core can create one. On Offerings, click **New offering**, fill in the details and click **Create draft**. The type can't be changed afterward. **An instructor reviews each application** is on to begin with for miniseries and fellowships. Turn it off to seat people in the order they sign up, up to the number of seats.
 
-## Details
+A new course is a draft that only its instructors and Core can see. Its Overview lists what is left to do **Before you open sign-up**. When the required steps are done, click **Open sign-up**, or **Publish** if sign-up opens later.
 
-On the **Details** tab you can edit the course details and description (**Save details**), set the feedback forms, and edit the application form with **Edit form**. Core also assigns instructors (**Save instructors**), invites an external instructor by name and NetID (**Invite**), views decision emails, and picks the completion certificate design. The offering type is locked after it is created.
+To take a course back to a draft, choose **Unpublish** in More actions. It leaves the catalog, calendar invites for upcoming sessions are cancelled, and people already enrolled keep their place. Core can delete a draft nobody has signed up for there too, with **Delete draft**.
+
+## Overview
+
+The bar at the top shows where the course is: **Draft**, **Open for sign-up**, **Running**, **Ended** or **Closed out**, with a button for the next step. **Start course** closes sign-up now instead of on its closing date.
+
+Below it are the seats, sign-up dates and certificate rule, the next session, **About this course** (click **Edit** to write it), and **Posters and photos**, up to 20 images that save as soon as you add or remove one. Core adds instructors here, and uses **Invite from outside** for someone at Dartmouth who isn't in the lab.
+
+## Settings
+
+Settings holds the title, cover, type and location details, when sign-up opens and closes, the number of seats, the application form, the certificate, and the feedback forms. A bar appears when something has changed. Click **Save changes**, or **Discard** to go back. Core also picks the certificate template and sees which decision emails are sent.
 
 ## Sessions
 
-On the **Sessions** tab, click **Add session** for one at a time, or **Generate weekly series** to create a run of sessions on chosen weekdays. Each session has a topic, start and end, location, recording URL and notes for students. Deleting a session also deletes its attendance.
+The **Sessions** tab has two views, **Schedule** and **Attendance**. Schedule lists every session in order. Click **Add session** to add one. A new session starts with the time and location of your last one. To add a run of sessions, pick a repeat such as weekly on Monday and Wednesday until the end of the term. Each repeat becomes its own session, up to 60, that you can rename or move afterward.
 
-## Materials
+Open a session to see its materials, assignments and journey modules, and to edit it or take attendance. Every session needs an end time. Deleting a session also deletes its assignments and its links to journey modules, and moves its materials to the whole course. You can't delete a session once it has attendance or a student has handed in work for one of its assignments. If an upcoming session had a room booked in EMS, a reminder stays at the top of the Sessions tab. Core cancels the reservation in EMS, then clicks **Mark as cancelled** to clear it.
 
-On the **Materials** tab you can add:
+When Core turns on session invites, each accepted student gets a calendar invite for every upcoming session, sent from the Education email. Invites update when you change a session and are cancelled when you delete one or unpublish the course.
 
-- a read-only page (**Add material**) that students open from the course,
-- a folder (**Add folder**) to group them,
-- uploaded files (**Upload files**),
-- a shared doc (**Add shared doc**) that enrolled students co-edit live.
+When Core books a room in EMS for a session, the session's location changes to that room, and the session shows **Room booked**, **Room needs approval** or **Room rejected**, with a link to the EMS reservation. Some EMS rooms need approval from EMS staff. When the approval email arrives, Core clicks the tag to mark the room booked or denied. A denied session can be booked again. Click **Room bookings** to see every session's room and status, with how many wait for approval. To book rooms, Core clicks **Book rooms in EMS** there. It opens the EMS reservation page. Pick a template, then click **Book rooms from DALI OS** and choose the course. To take a booking off a session, click its tag and choose **Remove booking**. That removes it from DALI OS only, so cancel the reservation in EMS yourself. If the session's location is still the EMS room, it's cleared.
 
-Attach any of them to a session or leave them on the whole offering.
+## Curriculum
+
+The **Curriculum** tab has the course's journey, materials and assignments.
+
+**Journey.** A course can have one journey for students to follow at their own pace between sessions. Search for one you created or were added to as an editor (Core can use any) and click **Use**. A journey can be on only one course at a time, so to reuse one from a past course, duplicate it in Journeys and use the copy. Turn on **Also list it in Journeys** to show it to everyone in its domain, or leave it off so only enrolled students, instructors and the journey's editors can open it. Pick the modules that go with a session under **Journey modules** when you add or edit that session. A repeating session gives every repeat the same modules. Deleting a module, changing the journey or removing it takes those links away. Nobody's progress is lost.
+
+**Materials.** Click **Add material** and choose **New page** for something students read, **New folder**, **New shared doc** for a page enrolled students edit together, or **Upload files**. Keep each one on the whole course or pick the session it belongs to. To put something in a folder, drag it there or choose **Move to** from its menu.
+
+**Assignments.** Click **Add assignment** and set a title, what students hand in (text, a file, text and files, a link, a document in DALI OS, or nothing but a mark as done), and, if you want them, a due date, points and a session.
 
 ## Applications
 
-On the **Applications** tab, filter by status and open an application to read the answers. Click **Approve**, **Waitlist** or **Reject**. **Approve all N pending** approves applications in the order they were submitted until capacity is reached. Anyone beyond that stays pending, so decide them yourself. When an approved student withdraws, the waitlist moves up. You can reorder the waitlist. Applicants get a notification when their status changes, and an email if one is set up for that decision.
+The **Applications** tab lists everyone who applied, with a count for each status. Search, or use **Filter** to narrow the list. Open an application to read the answers, then click **Accept**, **Waitlist** or **Reject**. The arrows at the top of the panel move to the next one. **Accept all** goes through the ones in review in the order people applied until the seats run out. The rest stay in review for you to decide.
+
+When someone accepted withdraws while sign-up is open, the next person on the waitlist moves in. On the **Waitlisted** status, the order is the order people move in, and you can change it. Applicants get a notification when their status changes, and an email if one is set up for that decision.
 
 ## Attendance
 
-Open the **Roster** tab. Click **Take attendance**, mark each student **Present**, **Absent** or **Excused**, then **Done**. A Present mark also earns the student a CE credit.
+On **Sessions**, open the **Attendance** view and pick a session. Click **Take attendance**, mark each student **Present**, **Absent** or **Excused**, or click **Mark all present** and change the exceptions, then **Save attendance**. A Present mark also earns the student a CE credit.
 
-To let students mark themselves, pick the session and click **Open self check-in**. A QR code and link appear to project in class. Click **Close check-in** when you are done. It also closes on its own about 30 minutes after the session ends. The roster also has a **Performance** view of grades per assignment.
+To let students mark themselves, click **Open self check-in**. A QR code and link appear to project in class. Click **Close self check-in** when you are done. It also closes on its own about 30 minutes after the session ends.
 
-## Assignments and grading
+Click a student's name to see their sessions, assignments and journey in one place, and how far they are from the certificate.
 
-On the **Assignments** tab, click **Add assignment** and set a title, due date (optional), type, session (optional) and points (optional). Types are Text, File, Text + files, Link / URL, Document (in-app) and Mark complete only.
+## Grading
 
-Open an assignment to see each student's submission. Enter a score if the assignment has points, add a grade (for example "Complete") and feedback, then click **Release grade**. Click **Update grade** to change it later.
+Open an assignment from **Curriculum** to see each student's submission. Enter a score if the assignment has points, add a grade (for example "Complete") and feedback, then click **Release grade**. Click **Update grade** to change it later. Work handed in again after you graded it shows **Needs a new grade** until you grade it again.
 
 ## Announcements and discussion
 
-The **Discussion** tab has **New post** for the class discussion and **New announcement**, which notifies every approved student in the app and by email, depending on their notification settings. Students can also post and reply here.
-
-## Feedback
-
-The **Feedback** tab shows responses to the session feedback form, which is sent to students marked Present after each session. Instructors see responses anonymized and shuffled, and only once there are at least three. Core sees names and the instructor exit survey.
+The **Discussions** tab has two parts. Under **Announcements**, **New announcement** notifies every accepted student in the app and by email, depending on their notification settings, and you can reply to one. The **Discussion** below is where you and your students post questions and answers. You can delete posts that don't belong.
 
 ## Certificate templates (Core)
 
-Core designs completion certificates in [Certificate templates](/education/certificate-templates). Open a template to place fields on its background image.
+Core designs completion certificates in [Certificate templates](/education/certificate-templates). Each card shows the template with sample text and how many courses use it. Its menu has **Preview**, **Rename**, **Set as default** and **Delete template**. Courses that pick no template use the default. Click **New template** and choose a background image to add one. Open a template to place fields on its background.
 
 - **Add field** puts a text box on the page. Drag it to move it, and drag a side handle to set how wide it is. Shift-click or drag across the page to select several fields, then use **Align** to line them up with the page or with each other.
 - Arrow keys nudge the selected fields, **Delete** removes them, and ⌘Z undoes the last change. Guides appear as you drag. Hold ⌘ to skip snapping.
 - In the bar above a selected field, choose its font size, bold, alignment and color. **Wrap** breaks long text onto more lines inside the box. **Shrink** makes the text smaller until it fits on one line. The student name shrinks by default.
 - Changes save on their own. Saving a template restyles every certificate already issued from it, including ones students have already downloaded.
 
-## Close out
+## Wrap up
 
-When the course is done, click **Close out course** at the top. Everyone approved who met the attendance requirement gets a certificate and a notification, and the course is archived. Excused absences count toward the requirement. Fix attendance first, because you can re-run close-out later and it only issues missing certificates. If the course has not finished, the confirmation warns you before you continue. **Reopen** unarchives it and keeps certificates already issued.
+The **Wrap up** tab shows who has attended enough and how each session was rated. Session feedback goes to students marked Present after each session. Instructors see the answers without names, in a random order, once there are at least three. Core also sees names and the instructors' own feedback.
+
+When the course is done, click **Close out**. For a miniseries or fellowship, everyone who attended enough gets a certificate and a notification, and the course is archived. A workshop is archived without certificates. Excused absences count toward the requirement. If the course hasn't finished, you are warned first. If you fix attendance later, **Send missing certificates** sends only the ones that are missing. **Reopen** lets you edit the course again and keeps certificates already sent.

@@ -14,7 +14,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 // The route module pulls the whole server stack in at import time; the
 // component under test needs none of it.
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectNonMemberToPortal: vi.fn(async () => null) }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectToPortalUnlessLabMember: vi.fn(async () => null) }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(), isProjectMember: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-token.server", () => ({ walletTokensConfigured: vi.fn() }));
@@ -27,7 +27,7 @@ vi.mock("qrcode", () => ({ default: { toString: vi.fn() } }));
 
 import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { createRoutesStub } from "react-router";
+import { createRoutesStub, useNavigate } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import CalendarMeetingPage from "../calendar.meeting.$id";
@@ -35,6 +35,47 @@ import CalendarMeetingPage from "../calendar.meeting.$id";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const OCCURRENCE = "2026-09-30T13:00:00.000Z";
+
+function panel(status: "Here" | null) {
+  return {
+    meetingId: "meeting-1",
+    meetingTitle: "Check-in",
+    occurrenceStart: OCCURRENCE,
+    startIso: OCCURRENCE,
+    endIso: "2026-09-30T14:00:00.000Z",
+    viewerId: "organizer-1",
+    selfCheckIn: true,
+    canMark: true,
+    canSeeTimes: true,
+    isCoreOrAdmin: false,
+    isOrganizer: true,
+    canChangeNow: true,
+    changeWindowEndsAt: "2026-10-07T14:00:00.000Z",
+    rows: [
+      {
+        userId: "u1",
+        name: "Stephanie Xu",
+        photoUrl: null,
+        optional: false,
+        status,
+        late: false,
+        reason: null,
+        source: status ? ("SelfCheckIn" as const) : null,
+        markedByUserId: status ? "u1" : null,
+        markedByName: status ? "Stephanie Xu" : null,
+        markedAfterMeeting: false,
+        checkedInAt: null,
+        arrivedAt: null,
+        markedAt: null,
+        lastChange: null,
+        before: null,
+      },
+    ],
+    optionalUserIds: [] as string[],
+    pendingRequests: [],
+    names: { u1: "Stephanie Xu" } as Record<string, string>,
+  };
+}
 
 let container: HTMLDivElement;
 let root: Root;
@@ -70,7 +111,8 @@ const LOADER_DATA = {
   ipadScan: { on: true, busyWith: null, ended: false },
   selfCheckIn: true,
   canEnableSelfCheckIn: false,
-  rows: [{ userId: "u1", name: "Stephanie Xu", present: true, absenceNote: null }],
+  canDisableSelfCheckIn: false,
+  panel: panel("Here"),
   viewerInvited: true,
   viewerPresent: true,
   checkInUrl: "https://os.test/calendar/check-in/meeting-1",
@@ -117,7 +159,7 @@ function checkInCards() {
   ).length;
 }
 
-/** One per rendered AttendanceChecklist. */
+/** One per rendered attendance panel. */
 function rosterNames() {
   return [...container.querySelectorAll("*")].filter(
     (el) => el.children.length === 0 && el.textContent?.trim() === "Stephanie Xu",
@@ -154,18 +196,54 @@ describe("meeting page attendance section", () => {
     expect(rosterNames()).toBe(1);
   });
 
-  it("counts people checked off on the roster in the present tally", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ ok: true }) })));
-    await mount({ rows: [{ userId: "u1", name: "Stephanie Xu", present: false, absenceNote: null }] });
-    expect(container.textContent).toContain("0 of 1 present");
+  it("starts the check-in card fresh on another meeting at the same time", async () => {
+    let go!: (to: string) => void;
+    const Page = () => {
+      const navigate = useNavigate();
+      go = (to) => void navigate(to);
+      return createElement(CalendarMeetingPage);
+    };
+    const Stub = createRoutesStub([
+      {
+        path: "/calendar/meeting/:id",
+        loader: ({ params }) => ({
+          ...LOADER_DATA,
+          meetingId: params.id,
+          viewerPresent: params.id === "meeting-1",
+          panel: { ...panel("Here"), startIso: new Date().toISOString(), endIso: new Date(Date.now() + 3_600_000).toISOString() },
+        }),
+        Component: Page,
+      },
+    ]);
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () =>
+      root.render(
+        createElement(
+          ToastProvider,
+          null,
+          createElement(DialogProvider, null, createElement(Stub, { initialEntries: ["/calendar/meeting/meeting-1"] })),
+        ),
+      ),
+    );
+    const checkInButton = () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Check in");
+    expect(checkInButton()).toBeUndefined();
+    await act(async () => go("/calendar/meeting/meeting-2"));
+    expect(checkInButton()).toBeTruthy();
+  });
 
-    const checkbox = container.querySelector<HTMLInputElement>("input[type='checkbox']")!;
-    await act(async () => {
-      checkbox.click();
-    });
+  it("shows the panel's here count for the occurrence", async () => {
+    await mount({ panel: panel(null) });
+    expect(container.querySelector("[data-testid=attendance-panel]")?.textContent).toContain("0 of 1 here");
+    expect(container.textContent).toContain("Not marked · 1");
+  });
 
-    expect(container.textContent).toContain("1 of 1 present");
-    vi.unstubAllGlobals();
+  it("offers Turn off self check-in and confirms that check-ins stay", async () => {
+    await mount({ canDisableSelfCheckIn: true });
+    const btn = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Turn off self check-in"))!;
+    await act(async () => btn.click());
+    expect(document.body.textContent).toContain("The 1 person who already checked in stays checked in.");
   });
 });
 
@@ -204,5 +282,10 @@ describe("proposed times", () => {
 
     expect(container.textContent).toContain("Already answered");
     expect(container.textContent).toContain("Ada");
+  });
+
+  it("says when nobody is on the attendance list", async () => {
+    await mount({ panel: { ...panel("Here"), rows: [] } });
+    expect(container.textContent).toContain("Nobody is on the attendance list yet.");
   });
 });

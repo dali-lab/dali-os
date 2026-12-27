@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { moreAboutRows } from "../MemberProfileView";
 
-const member = { netId: "f00abcd", hometown: null, birthday: null, dietaryRestrictions: "Vegetarian" } as never;
+const member = { minors: ["Studio Art"], netId: "f00abcd", hometown: null, birthday: null, dietaryRestrictions: "Vegetarian" } as never;
 
 describe("moreAboutRows", () => {
   it("lists only the filled fields; empty ones are added from Edit profile", () => {
     expect(moreAboutRows(member)).toEqual([
+      { field: "minors", label: "Minors", value: "Studio Art" },
       { field: "netId", label: "NetID", value: "f00abcd" },
       { field: "dietaryRestrictions", label: "Dietary", value: "Vegetarian" },
     ]);

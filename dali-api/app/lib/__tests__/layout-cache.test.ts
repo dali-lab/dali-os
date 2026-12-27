@@ -35,6 +35,7 @@ import {
   LAB_SCOPE,
   LAYOUT_CACHE_TTL_MS,
   LAYOUT_PIECES_BY_MODEL,
+  invalidateFavoritesForShares,
   WRITE_OPERATIONS,
 } from "~/lib/layout-cache.server";
 
@@ -104,6 +105,37 @@ describe("cachedForLayout", () => {
     const compute = counter();
     await cachedForLayout(LAB_SCOPE, "activities", compute);
     expect(await cachedForLayout(LAB_SCOPE, "activities", compute)).toBe(1);
+  });
+});
+
+describe("invalidateFavoritesForShares", () => {
+  it("clears favorites only for the users a removed share named", async () => {
+    const compute = counter();
+    await cachedForLayout("ada", "favorites", compute);
+    await cachedForLayout("grace", "favorites", compute);
+    invalidateFavoritesForShares([{ principalType: "User", principalId: "ada" }]);
+    expect(await cachedForLayout("ada", "favorites", compute)).toBe(3);
+    expect(await cachedForLayout("grace", "favorites", compute)).toBe(2);
+  });
+
+  it("clears everyone's favorites when a removed share named a group", async () => {
+    const compute = counter();
+    await cachedForLayout("ada", "favorites", compute);
+    await cachedForLayout("grace", "favorites", compute);
+    invalidateFavoritesForShares([
+      { principalType: "User", principalId: "ada" },
+      { principalType: "Group", principalId: "g1" },
+    ]);
+    expect(await cachedForLayout("ada", "favorites", compute)).toBe(3);
+    expect(await cachedForLayout("grace", "favorites", compute)).toBe(4);
+  });
+
+  it("does nothing when no share was removed", async () => {
+    const compute = counter();
+    await cachedForLayout("ada", "favorites", compute);
+    invalidateFavoritesForShares([]);
+    expect(await cachedForLayout("ada", "favorites", compute)).toBe(1);
+    expect(bus.published).toEqual([]);
   });
 });
 
@@ -256,6 +288,26 @@ describe("invalidateLayoutCacheForWrite", () => {
     await cachedForLayout("ada", "roles", compute);
     runDbOperationHooks("CoreAssignment", "createMany");
     expect(await cachedForLayout("ada", "roles", compute)).toBe(2);
+  });
+
+  it("clears what each read depends on", () => {
+    expect(LAYOUT_PIECES_BY_MODEL).toMatchObject({
+      DALIMember: ["roles"],
+      CoreAssignment: expect.arrayContaining(["roles", "mentor", "gates"]),
+      InstructorAssignment: expect.arrayContaining(["roles", "mentor"]),
+      DomainEligibility: ["mentor"],
+      ProjectAssignment: expect.arrayContaining(["mentor", "gates"]),
+      SigningDocument: ["gates"],
+      SigningDocumentVersion: ["gates"],
+      StaffingCycle: ["gates"],
+      GroupDefinition: ["gates"],
+    });
+  });
+
+  it("leaves out tables written on every visit or edit", () => {
+    for (const model of ["UserFavorite", "PageShare", "SigningSignature", "Form", "User", "Page"]) {
+      expect(LAYOUT_PIECES_BY_MODEL).not.toHaveProperty(model);
+    }
   });
 
   it("names only models that exist in the Prisma schema", () => {

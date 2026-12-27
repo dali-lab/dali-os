@@ -1,9 +1,11 @@
-import { Download } from "lucide-react";
-import { Segmented } from "~/components/ui/Segmented";
+import { useSearchParams } from "react-router";
+import { ChartColumn, ClipboardList, Download, Inbox, type LucideIcon } from "lucide-react";
+import { PageTabRow, type PageRowControl } from "~/components/os-page";
 import { buttonClasses } from "~/components/ui/Button";
 import { Tooltip } from "~/components/ui/floating";
 
 export type ResultsView = "questions" | "summary" | "responses";
+export type FormView = ResultsView | "settings";
 
 export function resultsViewParams(
   searchParams: URLSearchParams,
@@ -12,39 +14,59 @@ export function resultsViewParams(
 ): URLSearchParams {
   if (view === "questions") return new URLSearchParams();
   const next = new URLSearchParams(searchParams);
-  next.set("view", "results");
+  next.set("tab", view);
   if (!next.has("version")) next.set("version", String(versionNumber));
   next.delete("page");
-  if (view === "responses") next.set("show", "responses");
-  else next.delete("show");
   return next;
 }
 
-export function ResultsSwitch({
+export function formViewOf(searchParams: URLSearchParams): FormView {
+  const tab = searchParams.get("tab");
+  return tab === "summary" || tab === "responses" || tab === "settings" ? tab : "questions";
+}
+
+/** The tab's address for one from before each tab had its own; null when it is already current. */
+export function currentTabSearch(searchParams: URLSearchParams): string | null {
+  const view = searchParams.get("view");
+  if (view !== "results" && view !== "settings") return null;
+  const next = new URLSearchParams(searchParams);
+  next.set("tab", view === "settings" ? "settings" : next.get("show") === "responses" ? "responses" : "summary");
+  next.delete("view");
+  next.delete("show");
+  return `?${next}`;
+}
+
+export function ResultsTabs({
   view,
-  responseCount,
-  byline,
-  onChange,
+  version,
+  controls,
 }: {
-  view: ResultsView;
-  responseCount: number;
-  byline: string;
-  onChange: (view: ResultsView) => void;
+  view: FormView;
+  /** The published version whose results the tabs open; none while a draft is open. */
+  version: { number: number; responseCount: number } | null;
+  controls?: PageRowControl[];
+
 }) {
+  const [searchParams] = useSearchParams();
+  const tab = (to: ResultsView, label: string, icon: LucideIcon, count?: number) => ({
+    label,
+    icon,
+    count,
+    active: view === to,
+    href: `?${resultsViewParams(searchParams, to, version?.number ?? 1)}`,
+  });
   return (
-    <div className="flex items-center gap-3">
-      <Segmented
-        ariaLabel="Form view"
-        value={view}
-        onChange={onChange}
-        options={[
-          { value: "questions", label: "Questions" },
-          { value: "summary", label: "Summary" },
-          { value: "responses", label: "Responses", count: responseCount },
+      <PageTabRow
+        label="Form view"
+        tabs={[
+          tab("questions", "Questions", ClipboardList),
+          ...(version
+            ? [tab("summary", "Summary", ChartColumn), tab("responses", "Responses", Inbox, version.responseCount)]
+            : []),
         ]}
+        controls={controls}
+        settings={{ active: view === "settings", href: "?tab=settings" }}
       />
-      <span className="text-xs text-muted-foreground">{byline}</span>
-    </div>
   );
 }
 
@@ -103,8 +125,8 @@ export function CsvLink({
           : "Export the responses that match the current search and filters as CSV"
       }
     >
-      <a href={href} download className={buttonClasses("secondary", "sm", "h-8")}>
-        <Download className="h-4 w-4" aria-hidden />
+      <a href={href} download className={buttonClasses("secondary", "md")}>
+        <Download className="size-icon" aria-hidden />
         {matching === undefined ? "Export" : `Export ${matching}`}
       </a>
     </Tooltip>

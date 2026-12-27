@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
+import { SidePanelSlotProvider } from "~/components/side-panel/slot";
 import { RolesDomainsPage } from "../RolesDomainsPage";
 import type { AccessDomain, AccessMember } from "~/core/lib/access";
 
@@ -20,7 +21,7 @@ const member = (n: number, domainId: string, extra: Partial<AccessMember> = {}):
   email: `ada${n}@example.edu`,
   photoUrl: null,
   isLabMember: true,
-  isAlumni: false,
+  isAlum: false,
   access: "none",
   envAdmin: false,
   coreTitles: [],
@@ -31,7 +32,7 @@ const member = (n: number, domainId: string, extra: Partial<AccessMember> = {}):
 
 // 60 web members (one an alum), 30 ios members
 const members = [
-  ...Array.from({ length: 60 }, (_, i) => member(i, "d-web", i === 59 ? { isAlumni: true } : {})),
+  ...Array.from({ length: 60 }, (_, i) => member(i, "d-web", i === 59 ? { isAlum: true } : {})),
   ...Array.from({ length: 30 }, (_, i) => member(100 + i, "d-ios")),
 ];
 const data = { members, domains, term: "26F", viewerIsAdmin: false };
@@ -46,7 +47,7 @@ beforeEach(async () => {
     {
       path: "/",
       Component: () =>
-        createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(RolesDomainsPage, { data }))),
+        createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(SidePanelSlotProvider, null, createElement(RolesDomainsPage, { data })))),
     },
   ]);
   root = createRoot(container);
@@ -72,9 +73,8 @@ describe("RolesDomainsPage roster slice", () => {
     expect(loadMore()).toBeUndefined();
   });
 
-  it("keeps the role tab counts on the full set", () => {
-    expect(container.textContent).toContain("Everyone");
-    expect(container.textContent).toMatch(/Everyone\s*90/);
+  it("counts everyone, not just the slice shown", () => {
+    expect(container.textContent).toContain("90 people");
   });
 
   it("returns to the first slice when the domain filter changes", async () => {

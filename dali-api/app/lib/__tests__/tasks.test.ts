@@ -142,6 +142,14 @@ function expectedWhere(userId: string) {
             { eventType: "meeting.cancelled", createdAt: { lte: expect.any(Date) } },
             { eventType: "meeting.time_proposed", createdAt: { lte: expect.any(Date) } },
             { eventType: "meeting.record_prompt", createdAt: { lte: expect.any(Date) } },
+            { eventType: "meeting.transcript_ready", createdAt: { lte: expect.any(Date) } },
+            { eventType: "meeting.check_in_closed", createdAt: { lte: expect.any(Date) } },
+            { eventType: "meeting.attendance_wrap_up", createdAt: { lte: expect.any(Date) } },
+            { eventType: "meeting.attendance_not_taken", createdAt: { lte: expect.any(Date) } },
+            { eventType: "meeting.marked_absent", createdAt: { lte: expect.any(Date) } },
+            { eventType: "task.status_changed", createdAt: { lte: expect.any(Date) } },
+            { eventType: "blog.reaction", createdAt: { lte: expect.any(Date) } },
+            { eventType: "gallery.reaction", createdAt: { lte: expect.any(Date) } },
           ],
         },
       },
@@ -213,6 +221,20 @@ describe("listOpenTasks", () => {
     });
   });
 
+  it("dates a meeting notice by its own sitting, not the series' first one", async () => {
+    mockPrisma.notification.findMany.mockResolvedValue([
+      notifRow(1, {
+        kind: "General",
+        eventType: "meeting.marked_absent",
+        scheduledMeetingId: "m1",
+        occurrenceStart: new Date("2026-12-17T12:30:00Z"),
+        scheduledMeeting: { selectedAt: new Date("2026-12-10T12:30:00Z"), status: "Confirmed" },
+      }),
+    ]);
+    const tasks = await listOpenTasks("user-1");
+    expect(tasks[0]!.dueAt).toBe("2026-12-17T12:30:00.000Z");
+  });
+
   it("treats MeetingReminder as dismissible (hasAction false) even with scheduledMeetingId", async () => {
     mockPrisma.notification.findMany.mockResolvedValue([
       {
@@ -259,6 +281,11 @@ describe("resolveNotificationState", () => {
 
   it("unread plain → Open", () => {
     expect(resolveNotificationState(liveness(), now)).toBe("Open");
+  });
+
+  it("keeps an unread task reminder Open, even one sent at the deadline", () => {
+    const n = liveness({ eventType: "task.due_reminder", dueAt: new Date("2026-05-31T03:59:59Z") });
+    expect(resolveNotificationState(n, new Date("2026-05-31T04:05:00Z"))).toBe("Open");
   });
 
   it("read plain → Cleared", () => {
@@ -368,6 +395,14 @@ describe("resolveNotificationState", () => {
     ["meeting.cancelled", 3 * 24],
     ["meeting.time_proposed", 7 * 24],
     ["meeting.record_prompt", 3],
+    ["meeting.transcript_ready", 7 * 24],
+    ["meeting.check_in_closed", 7 * 24],
+    ["meeting.attendance_wrap_up", 2 * 24],
+    ["meeting.attendance_not_taken", 7 * 24],
+    ["meeting.marked_absent", 7 * 24],
+    ["task.status_changed", 7 * 24],
+    ["blog.reaction", 7 * 24],
+    ["gallery.reaction", 7 * 24],
   ])("unread %s goes Expired once it is %i hours old", (eventType, hours) => {
     const at = (h: number) => new Date(now.getTime() - h * 3_600_000);
     expect(resolveNotificationState(liveness({ eventType, createdAt: at(hours - 0.1) }), now)).toBe("Open");
@@ -622,8 +657,9 @@ describe("countOpenGeneralTasks", () => {
     const { where } = mockPrisma.notification.count.mock.calls[0][0];
     expect(where.AND[0]).toEqual(expectedWhere("user-1"));
     expect([...where.AND[1].eventType.notIn].sort()).toEqual([
-      "project.sprint_closed",
+      "alumni.outreach_no_reply",
       "task.assigned",
+      "task.attention",
       "task.comment",
       "task.due_reminder",
       "task.github_update",
@@ -680,10 +716,16 @@ describe("project tasks", () => {
     const page = await listMyProjectTasksPage("user-1", { cursor: "4", limit: 2 });
     expect(page.items.map((t) => t.id)).toEqual(["p1", "p2"]);
     expect(page.nextCursor).toBe("6");
-    expect(page.items[0]).toMatchObject({ projectName: "Atlas", link: "/projects/proj-1?tab=board&task=p1" });
+    expect(page.items[0]).toMatchObject({ projectName: "Atlas", link: "/projects/proj-1?side=task:p1" });
 
     mockPrisma.task.findMany.mockResolvedValue([projectRow(1)]);
     expect((await listMyProjectTasksPage("user-1", { limit: 2 })).nextCursor).toBeNull();
+  });
+
+  it("links an outreach card to the Alumni page", async () => {
+    mockPrisma.task.findMany.mockResolvedValue([{ ...projectRow(1), project: { name: "Alumni outreach", kind: "AlumniOutreach" } }]);
+    const page = await listMyProjectTasksPage("user-1");
+    expect(page.items[0]!.link).toBe("/core/alumni?side=task:p1");
   });
 
   it("reads a bad offset cursor as the first page", () => {

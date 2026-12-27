@@ -54,7 +54,7 @@ export interface InspectorFreeform {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-medium text-os-grey">{title}</h3>
+      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
       {children}
     </section>
   );
@@ -84,7 +84,7 @@ function SnapToggles({ prefs, onPrefs }: { prefs: SnapPrefs; onPrefs: (patch: Pa
       <Toggle tone="os" label="Snap to other items" checked={prefs.items} onChange={(e) => onPrefs({ items: e.target.checked })} />
       <Toggle tone="os" label="Snap to slide margins" checked={prefs.margins} onChange={(e) => onPrefs({ margins: e.target.checked })} />
       <Toggle tone="os" label="Show grid" checked={prefs.grid} onChange={(e) => onPrefs({ grid: e.target.checked })} />
-      <p className="text-xs text-os-grey">Hold ⌘ while dragging to skip snapping.</p>
+      <p className="text-xs text-muted-foreground">Hold ⌘ while dragging to skip snapping.</p>
     </Section>
   );
 }
@@ -127,7 +127,7 @@ function FillSwatches({ value, themeId, onPick }: { value: FillId; themeId: stri
             aria-label={FILL_LABELS[id]}
             aria-pressed={value === id}
             onClick={() => onPick(id)}
-            className={cn("h-7 w-7 rounded-full border-2 transition-colors", value === id ? "border-os-accent" : "border-os-container hover:border-os-grey")}
+            className={cn("h-7 w-7 rounded-full border-2 transition-colors", value === id ? "border-os-accent-ink" : "border-border hover:border-muted-foreground")}
             style={{ background: theme.colors[id] }}
           />
         ))}
@@ -149,7 +149,7 @@ function MultiView({ slide, selection, freeform, editable }: { slide: RenderSlid
     <>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-medium" data-selection-count>{selectionNoun(slide, selection)}</h3>
-        <Button variant="ghost" size="xs" onClick={freeform.onDeselect}>
+        <Button variant="ghost" size="sm" onClick={freeform.onDeselect}>
           Deselect
         </Button>
       </div>
@@ -168,17 +168,17 @@ function MultiView({ slide, selection, freeform, editable }: { slide: RenderSlid
       </Section>
       <Section title="Distribute">
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" disabled={!editable || boxes.length < 3} onClick={() => freeform.onDistribute("x")}>
-            <AlignHorizontalSpaceBetween className="h-3.5 w-3.5" aria-hidden />
+          <Button variant="secondary" disabled={!editable || boxes.length < 3} onClick={() => freeform.onDistribute("x")}>
+            <AlignHorizontalSpaceBetween className="size-icon-sm" aria-hidden />
             Across
           </Button>
-          <Button variant="secondary" size="sm" disabled={!editable || boxes.length < 3} onClick={() => freeform.onDistribute("y")}>
-            <AlignVerticalSpaceBetween className="h-3.5 w-3.5" aria-hidden />
+          <Button variant="secondary" disabled={!editable || boxes.length < 3} onClick={() => freeform.onDistribute("y")}>
+            <AlignVerticalSpaceBetween className="size-icon-sm" aria-hidden />
             Down
           </Button>
         </div>
         {boxes.length >= 3 && (
-          <p className="text-xs text-os-grey">
+          <p className="text-xs text-muted-foreground">
             Space between: {gap("x")} across, {gap("y")} down
           </p>
         )}
@@ -186,24 +186,24 @@ function MultiView({ slide, selection, freeform, editable }: { slide: RenderSlid
       <Section title="Arrange">
         <div className="flex flex-wrap gap-2">
           {allOneGroup ? (
-            <Button variant="secondary" size="sm" disabled={!editable} onClick={freeform.onUngroup}>
-              <Ungroup className="h-3.5 w-3.5" aria-hidden />
+            <Button variant="secondary" disabled={!editable} onClick={freeform.onUngroup}>
+              <Ungroup className="size-icon-sm" aria-hidden />
               Ungroup
             </Button>
           ) : (
-            <Button variant="secondary" size="sm" disabled={!editable || leaves.length < 2} onClick={freeform.onGroup}>
-              <Group className="h-3.5 w-3.5" aria-hidden />
+            <Button variant="secondary" disabled={!editable || leaves.length < 2} onClick={freeform.onGroup}>
+              <Group className="size-icon-sm" aria-hidden />
               Group
             </Button>
           )}
-          <Button variant="secondary" size="sm" disabled={!editable} onClick={freeform.onDuplicate}>
-            <Copy className="h-3.5 w-3.5" aria-hidden />
+          <Button variant="secondary" disabled={!editable} onClick={freeform.onDuplicate}>
+            <Copy className="size-icon-sm" aria-hidden />
             Duplicate
           </Button>
         </div>
       </Section>
       <OrderButtons freeform={freeform} />
-      <p className="text-xs text-os-grey">Shift-click to add items, or drag across the slide to select several.</p>
+      <p className="text-xs text-muted-foreground">Shift-click to add items, or drag across the slide to select several.</p>
     </>
   );
 }
@@ -223,9 +223,9 @@ export function ElementView({ slide, themeId, selection, editable, freeform }: {
         <p className="text-sm font-medium">{SHAPE_LABELS[el.shape ?? "rect"]}</p>
       )}
       {slot && isDetached(el) && (
-        <div role="note" className="flex flex-col items-start gap-1.5 rounded-lg border border-os-container bg-os-hover p-2 text-xs text-os-grey">
+        <div role="note" className="flex flex-col items-start gap-1.5 rounded-lg border border-border bg-os-hover p-2 text-xs text-muted-foreground">
           <span>Moved off the {slot.slot} slot. It keeps its spot if you change layouts.</span>
-          <Button variant="ghost" size="xs" disabled={!editable} onClick={() => freeform.onSnapBack(el.id)}>
+          <Button variant="ghost" size="sm" disabled={!editable} onClick={() => freeform.onSnapBack(el.id)}>
             Snap back to layout
           </Button>
         </div>
@@ -241,13 +241,13 @@ export function ElementView({ slide, themeId, selection, editable, freeform }: {
       <SnapToggles prefs={freeform.prefs} onPrefs={freeform.onPrefs} />
       {editable && (
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" onClick={freeform.onDuplicate}>
-            <Copy className="h-3.5 w-3.5" aria-hidden />
+          <Button variant="secondary" onClick={freeform.onDuplicate}>
+            <Copy className="size-icon-sm" aria-hidden />
             Duplicate
           </Button>
           {!el.slot && (
-            <Button variant="secondary" size="sm" onClick={freeform.onDelete}>
-              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            <Button variant="secondary" onClick={freeform.onDelete}>
+              <Trash2 className="size-icon-sm" aria-hidden />
               Delete
             </Button>
           )}

@@ -21,7 +21,7 @@ function Dot({ tag, onApply }: { tag: DriveItemTag; onApply?: (tagId: string) =>
       }}
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
-      className={cn(className, "cursor-pointer hover:scale-125 transition-transform")}
+      className={cn(className, "cursor-pointer motion-safe:hover:scale-125 transition-transform")}
       style={style}
     />
   );
@@ -46,7 +46,7 @@ export function TagDots({
           <Dot key={tag.id} tag={tag} onApply={onApply} />
         ))}
         {overflow > 0 && (
-          <span data-testid="tag-dots-overflow" className="text-[10px] font-medium text-muted-foreground">
+          <span data-testid="tag-dots-overflow" className="text-xs font-medium text-muted-foreground">
             +{overflow}
           </span>
         )}

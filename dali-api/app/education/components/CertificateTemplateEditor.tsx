@@ -19,6 +19,7 @@ import {
   LINE_HEIGHT,
   shrinkFontSize,
   upgradeLegacyField,
+  type BackgroundIssue,
   type CertificateFieldKey,
   type FieldFit,
   type PlacedField,
@@ -113,12 +114,14 @@ function FieldText({
 
 export function CertificateTemplateEditor({
   bgUrl,
+  bgIssue = null,
   bgWidth,
   bgHeight,
   initialFields,
 }: {
   templateId: string;
-  bgUrl: string;
+  bgUrl: string | null;
+  bgIssue?: BackgroundIssue | "missing" | null;
   bgWidth: number;
   bgHeight: number;
   initialFields: PlacedField[];
@@ -224,10 +227,20 @@ export function CertificateTemplateEditor({
             aria-label="Certificate layout"
             onKeyDown={onKeyDown}
             onPointerDownCapture={refocus}
-            className="relative w-full overflow-hidden rounded-lg border border-border bg-muted [container-type:inline-size] focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+            className="relative w-full overflow-hidden rounded-lg border border-border bg-muted [container-type:inline-size] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             style={{ aspectRatio: `${bgWidth} / ${bgHeight}` }}
           >
-            <img src={bgUrl} alt="Certificate background" draggable={false} className="absolute inset-0 h-full w-full select-none" />
+            {bgUrl ? (
+              <img src={bgUrl} alt="Certificate background" draggable={false} className="absolute inset-0 h-full w-full select-none" />
+            ) : (
+              <p data-background-issue className="absolute inset-x-0 top-0 p-4 text-sm text-muted-foreground">
+                {bgIssue === "pdf"
+                  ? "This background is a PDF. Export it as a PNG or JPG and replace it in Drive."
+                  : bgIssue === "missing"
+                    ? "This background is missing. Restore or replace it in Drive."
+                    : "This background isn't a PNG or JPG. Replace it in Drive with a PNG or JPG."}
+              </p>
+            )}
             {fields.map((f) => {
               const el = slide.elements.find((e) => e.id === f.key)!;
               return (
@@ -256,7 +269,7 @@ export function CertificateTemplateEditor({
               }}
               renderBar={() =>
                 first && (
-                  <div className="flex items-center gap-1.5 rounded-lg border border-os-container bg-os-card p-1.5 shadow-sm">
+                  <div className="flex items-center gap-1.5 rounded-lg border border-border bg-card p-1.5 shadow-sm">
                     <NumberField
                       label="T"
                       ariaLabel="Font size"
@@ -311,7 +324,7 @@ export function CertificateTemplateEditor({
             <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
               <p className="text-xs font-semibold text-muted-foreground">Add field</p>
               {availableKeys.map((key) => (
-                <Button key={key} type="button" variant="secondary" size="sm" className="justify-start" onClick={() => addField(key)}>
+                <Button key={key} type="button" variant="secondary" className="justify-start" onClick={() => addField(key)}>
                   {CERTIFICATE_FIELD_LABELS[key]}
                 </Button>
               ))}
@@ -342,8 +355,8 @@ export function CertificateTemplateEditor({
           </div>
 
           {selected.length > 0 && (
-            <Button type="button" variant="secondary" size="sm" onClick={removeSelected}>
-              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            <Button type="button" variant="secondary" onClick={removeSelected}>
+              <Trash2 className="size-icon-sm" aria-hidden />
               {selected.length > 1 ? "Remove fields" : "Remove field"}
             </Button>
           )}

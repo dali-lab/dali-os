@@ -88,6 +88,7 @@ describe("runSharedInboxIndex", () => {
     const result = await runSharedInboxIndex(PARTNERS_FROM_EMAIL, { now: NOW, lastSuccessAt: null, settings: SETTINGS });
     expect(result.items).toBe(0);
     expect(result.note).toContain("No Shared inbox");
+    expect(result.note).toContain("turn this job off");
     expect(listMessageIds).not.toHaveBeenCalled();
   });
 
@@ -192,21 +193,20 @@ describe("runSharedInboxIndex", () => {
     });
   });
 
-  it("notes a MailboxError from the token fetch instead of throwing, for a non-Hiring purpose too", async () => {
+  it("throws a MailboxError from the token fetch, for a non-Hiring purpose too", async () => {
     db.mailAccount.findFirst.mockResolvedValue({
       ...account(PARTNERS_FROM_EMAIL),
       connections: [],
     });
 
-    const result = await runSharedInboxIndex(
+    const run = runSharedInboxIndex(
       PARTNERS_FROM_EMAIL,
       { now: NOW, lastSuccessAt: null, settings: SETTINGS },
       { purpose: "Partners" },
     );
 
-    expect(result.items).toBe(0);
-    expect(result.note).toContain("Partners Gmail integration has no inbox read access");
-    expect(result.note).not.toContain("Hiring");
+    await expect(run).rejects.toThrow("Partners Gmail integration has no inbox read access");
+    await expect(run).rejects.not.toThrow("Hiring");
   });
 });
 

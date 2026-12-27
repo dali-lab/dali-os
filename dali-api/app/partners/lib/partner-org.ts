@@ -50,13 +50,6 @@ export const PARTNER_RELATIONSHIP_STATUS_LABELS: Record<PartnerRelationshipStatu
   Dormant: "Dormant",
 };
 
-export const PARTNER_RELATIONSHIP_STATUS_PILL: Record<PartnerRelationshipStatus, string> = {
-  Active: "bg-accent-teal/15 text-accent-teal",
-  Past: "bg-muted text-muted-foreground",
-  Prospect: "bg-accent-coral/15 text-accent-coral",
-  Dormant: "bg-destructive/10 text-destructive",
-};
-
 const DORMANT_AFTER_MS = 365 * 24 * 60 * 60 * 1000;
 
 export function partnerRelationshipStatus(input: {

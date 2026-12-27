@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import Cropper, { type Area } from "react-easy-crop";
 import { Modal, ModalHeader } from "./Modal";
 import { modalCardClass } from "~/components/os-chrome";
@@ -154,14 +154,14 @@ export function PhotoCropModal({
       onClose={onCancel}
       labelledBy="photo-crop-title"
       disableEscape={processing}
-      containerClassName={modalCardClass("max-w-md")}
+      containerClassName={modalCardClass("small")}
     >
       <ModalHeader
         titleId="photo-crop-title"
         title={title}
         onClose={onCancel}
         hideClose={processing}
-        className="mb-3"
+       
       />
 
       <div className="relative w-full h-72 bg-black rounded-lg overflow-hidden">
@@ -200,25 +200,23 @@ export function PhotoCropModal({
         />
       </label>
 
-      {error && <p className="text-xs text-os-red mt-2">{error}</p>}
+      {error && <p className="text-xs text-destructive mt-2">{error}</p>}
 
       <div className="flex justify-end gap-2 mt-4">
         <button
           type="button"
           onClick={onCancel}
           disabled={processing}
-          className="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-60"
+          className={buttonClasses("ghost")}
         >
           Cancel
         </button>
-        <button
-          type="button"
+        <Button
           onClick={handleConfirm}
-          disabled={processing || !area}
-          className={buttonClasses("primary", "sm")}
+          pending={processing} disabled={!area}
         >
-          {processing ? "Processing…" : "Confirm"}
-        </button>
+          Confirm
+        </Button>
       </div>
     </Modal>
   );

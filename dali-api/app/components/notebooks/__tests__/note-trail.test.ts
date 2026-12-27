@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { noteTabLabel, noteTrail, tabWeekLabels } from "~/components/notebooks/note-trail";
+import { describe, expect, it, vi } from "vitest";
+import { noteTabLabel, noteTrail, tabWeekLabels, openingTab, standaloneNoteTitle } from "~/components/notebooks/note-trail";
+
+vi.setSystemTime(new Date("2026-10-25T16:00:00Z"));
 
 const location = {
   scopeId: "projects",
@@ -40,12 +42,12 @@ describe("noteTabLabel", () => {
   });
 
   it("keeps the date a new note was titled with", () => {
-    expect(noteTabLabel({ title: "Oct 19, 2026", meetingOccurrenceStart: occurrence })).toBe("Oct 19, 2026");
+    expect(noteTabLabel({ title: "Oct 19", meetingOccurrenceStart: occurrence })).toBe("Oct 19");
   });
 
   it("falls back to the meeting date when the title is cleared", () => {
-    expect(noteTabLabel({ title: "", meetingOccurrenceStart: occurrence })).toBe("Oct 19, 2026");
-    expect(noteTabLabel({ title: "   ", meetingOccurrenceStart: occurrence })).toBe("Oct 19, 2026");
+    expect(noteTabLabel({ title: "", meetingOccurrenceStart: occurrence })).toBe("Oct 19");
+    expect(noteTabLabel({ title: "   ", meetingOccurrenceStart: occurrence })).toBe("Oct 19");
   });
 
   it("shows a plain document by its title", () => {
@@ -74,8 +76,8 @@ describe("tabWeekLabels", () => {
     expect(tabWeekLabels([at("2026-09-21T01:00:00Z")], terms, ET)).toEqual(["Week 1"]);
   });
 
-  it("includes the term's last day", () => {
-    expect(tabWeekLabels([at("2026-11-24T22:00:00Z")], terms, ET)).toEqual(["Week 11"]);
+  it("folds the term's short final stub into the last week", () => {
+    expect(tabWeekLabels([at("2026-11-24T22:00:00Z")], terms, ET)).toEqual(["Week 10"]);
   });
 
   it("calls a meeting between terms Break", () => {
@@ -98,5 +100,32 @@ describe("tabWeekLabels", () => {
 
   it("calls everything Break when no term is known", () => {
     expect(tabWeekLabels([at("2026-09-14T14:00:00Z")], [], ET)).toEqual(["Break"]);
+  });
+});
+
+describe("standaloneNoteTitle", () => {
+  const parent = { kind: "Notebook", title: "Sprint planning" };
+  it.each([
+    ["Dec 22, 2026", parent, "Sprint planning"],
+    ["", parent, "Sprint planning"],
+    ["Core weekly", parent, "Core weekly"],
+    ["Dec 22, 2026 retro", parent, "Dec 22, 2026 retro"],
+    ["Dec 22, 2026", { kind: "Folder", title: "Notes" }, "Dec 22, 2026"],
+    ["Dec 22, 2026", { kind: "Notebook", title: " " }, "Dec 22, 2026"],
+    ["Dec 22, 2026", undefined, "Dec 22, 2026"],
+    [" ", null, "Untitled"],
+  ])("names %j in %j as %j", (title, inside, expected) => {
+    expect(standaloneNoteTitle({ title, parent: inside })).toBe(expected);
+  });
+});
+
+describe("openingTab", () => {
+  const tab = (iso: string | null) => ({ meetingOccurrenceStart: iso ? new Date(iso) : null });
+  const now = new Date("2026-06-01T00:00:00Z");
+  it("picks the latest started note, else the first one coming up", () => {
+    const [far, soon, past] = [tab("2026-08-01"), tab("2026-07-01"), tab("2026-05-01")];
+    expect(openingTab([far, soon, past], now)).toBe(past);
+    expect(openingTab([far, soon], now)).toBe(soon);
+    expect(openingTab([], now)).toBeUndefined();
   });
 });

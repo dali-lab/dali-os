@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { data } from "react-router";
 import { z } from "zod";
 import type { Route } from "./+types/journeys.reviews";
@@ -7,7 +8,7 @@ import { countReviews, listReviewedPage, listWaitingReviews, loadReviewEntry, re
 
 export const meta: Route.MetaFunction = () => [{ title: "Reviews · Journeys · DALI OS" }];
 
-export const handle = { fitViewport: true, hideBreadcrumbs: true };
+export const handle = { fitViewport: true, breadcrumbTrail: [LISTS.journeys, { label: "Reviews" }] };
 
 export async function loader({ request }: Route.LoaderArgs) {
   const viewer = await requireJourneyViewer(request);
@@ -45,7 +46,7 @@ export async function action({ request }: Route.ActionArgs) {
   });
   if (!parsed.success) return data({ ok: false as const, error: "That review couldn't be read." }, { status: 400 });
   const { submissionId, ...review } = parsed.data;
-  const result = await reviewSubmission(viewer, submissionId, review);
+  const result = await reviewSubmission(viewer, submissionId, review, request);
   return result.ok ? result : data(result, { status: result.status });
 }
 

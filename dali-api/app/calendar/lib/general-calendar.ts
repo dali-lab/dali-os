@@ -52,22 +52,24 @@ const FETCH_TIMEOUT_MS = 5_000;
 // home load. A failed refresh serves the stale feed; concurrent callers share
 // one in-flight fetch.
 const CACHE_TTL_MS = 5 * 60_000;
-let feedCache: { url: string; events: RawEvent[]; fetchedAt: number } | null = null;
-let feedInflight: { url: string; promise: Promise<RawEvent[] | null> } | null = null;
+type Feed = { events: RawEvent[]; name: string | null };
+let feedCache: ({ url: string; fetchedAt: number } & Feed) | null = null;
+let feedInflight: { url: string; promise: Promise<Feed | null> } | null = null;
 
 export function generalCalendarConfigured(): boolean {
   return !!process.env.DALI_GENERAL_CALENDAR_ICS;
 }
 
 // Fetch the raw .ics text, returning parsed events or null on any fetch error.
-async function fetchAndParseFeed(url: string): Promise<RawEvent[] | null> {
+async function fetchAndParseFeed(url: string): Promise<Feed | null> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     const res = await fetch(url, { signal: controller.signal });
     clearTimeout(timer);
     if (!res.ok) return null;
-    return parseIcs(await res.text());
+    const text = await res.text();
+    return { events: parseIcs(text), name: parseCalendarName(text) };
   } catch {
     return null;
   }
@@ -76,12 +78,12 @@ async function fetchAndParseFeed(url: string): Promise<RawEvent[] | null> {
 // Kick off a refresh (dedup any in-flight one) and return its promise. Updates
 // the cache on success. Callers on the request path must NOT await this — see
 // getFeed. Safe to await off the request path (startup warm).
-function refreshFeed(url: string): Promise<RawEvent[] | null> {
+function refreshFeed(url: string): Promise<Feed | null> {
   if (feedInflight && feedInflight.url === url) return feedInflight.promise;
   const promise = fetchAndParseFeed(url)
-    .then((events) => {
-      if (events) feedCache = { url, events, fetchedAt: Date.now() };
-      return events;
+    .then((feed) => {
+      if (feed) feedCache = { url, ...feed, fetchedAt: Date.now() };
+      return feed;
     })
     .finally(() => {
       if (feedInflight?.promise === promise) feedInflight = null;
@@ -102,13 +104,41 @@ function refreshFeed(url: string): Promise<RawEvent[] | null> {
 //                   the calendar fills in on a later load
 // warmGeneralCalendarFeed() runs at server startup to populate the cache off the
 // request path, so the empty state is brief.
-function getFeed(url: string): RawEvent[] | null {
+function getFeedState(url: string): Feed | null {
   const cached = feedCache?.url === url ? feedCache : null;
   if (!cached || Date.now() - cached.fetchedAt >= CACHE_TTL_MS) {
     // Cold or stale: refresh in the background, never blocking the caller.
     void refreshFeed(url);
   }
-  return cached?.events ?? null;
+  return cached;
+}
+
+function getFeed(url: string): RawEvent[] | null {
+  return getFeedState(url)?.events ?? null;
+}
+
+export const GENERAL_CALENDAR_FALLBACK_NAME = "the lab calendar";
+
+function parseCalendarName(raw: string): string | null {
+  for (const line of unfold(raw)) {
+    if (line.startsWith("BEGIN:VEVENT")) break;
+    const colon = line.indexOf(":");
+    if (colon > 0 && line.slice(0, colon).split(";")[0] === "X-WR-CALNAME") {
+      return unescapeText(line.slice(colon + 1)) || null;
+    }
+  }
+  return null;
+}
+
+const withArticle = (name: string) => (/^the\s/i.test(name) ? name : `the ${name}`);
+
+/** The calendar's name as a noun phrase that reads after "from" or "Add": "the DALI General Calendar". */
+export function generalCalendarName(): string {
+  const override = process.env.DALI_GENERAL_CALENDAR_NAME?.trim();
+  if (override) return withArticle(override);
+  const url = process.env.DALI_GENERAL_CALENDAR_ICS;
+  const name = url ? getFeedState(url)?.name : null;
+  return name ? withArticle(name) : GENERAL_CALENDAR_FALLBACK_NAME;
 }
 
 // Populate the feed cache off the request path (called at server startup and

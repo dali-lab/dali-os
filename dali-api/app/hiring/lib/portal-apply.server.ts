@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -9,29 +10,45 @@ import { listWaitlistedApplications } from "~/hiring/lib/continued-interest.serv
 import { loadOfferedStartTerms, offersStartTermChoice } from "~/hiring/lib/start-terms.server";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
 import { applicantDeadline, domainCloseDate } from "~/hiring/lib/domain-windows";
-import { closedDomainIdSet, frozenSelection } from "~/hiring/lib/application-lock.server";
+import { isReopenedDraft } from "~/hiring/lib/application-pipeline-filter";
+import { closedDomainIdSet, frozenSelection, lockedDomainIdSet } from "~/hiring/lib/application-lock.server";
 import type { Question } from "~/types";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { normalizeQuestionBodies } from "~/lib/question-blocks.server";
 
 
-// The Open Students cycle a request is about. An id names one; without one (or
-// with an id that isn't an Open Students cycle) the only open cycle is used, or
-// the caller offers a choice when several are open.
-async function resolveApplyCycle(
-  cycleId: string | undefined,
-): Promise<{ cycle: ActiveCycle } | { choices: ActiveCycle[] }> {
+type ResolvedApplyCycle =
+  | { cycle: ActiveCycle }
+  | { choices: ActiveCycle[]; requested: { name: string | null } | null };
+
+async function resolveApplyCycle(cycleId: string | undefined): Promise<ResolvedApplyCycle> {
+  let requested: { name: string | null } | null = null;
   if (cycleId) {
-    const cycle = await openStudentsCycle(cycleId);
-    if (cycle) return { cycle };
+    const cycle = await getActiveCycleById(cycleId);
+    if (cycle && isOpenStudentsCycle(cycle)) return { cycle };
+    requested = { name: cycle ? (cycle.applicants === "Students" ? cycle.name : null) : await pastStudentsCycleName(cycleId) };
   }
   const open = await getOpenCycles({ applicants: "Students" });
-  return open.length === 1 ? { cycle: open[0] } : { choices: open };
+  if (!requested && open.length === 1) return { cycle: open[0] };
+  return { choices: open, requested };
+}
+
+async function pastStudentsCycleName(cycleId: string): Promise<string | null> {
+  const cycle = await prisma.applicationCycle.findUnique({
+    where: { id: cycleId },
+    select: { name: true, applicants: true, statusUpdates: { orderBy: { createdAt: "desc" }, take: 1, select: { newStatus: true } } },
+  });
+  const status = cycle?.statusUpdates[0]?.newStatus;
+  return cycle?.applicants === "Students" && status && status !== "Draft" ? cycle.name : null;
+}
+
+export function isOpenStudentsCycle(cycle: ActiveCycle): boolean {
+  return cycle.applicants === "Students" && cycle.currentStatus === "Open";
 }
 
 export async function openStudentsCycle(cycleId: string): Promise<ActiveCycle | null> {
   const cycle = await getActiveCycleById(cycleId);
-  return cycle?.applicants === "Students" && cycle.currentStatus === "Open" ? cycle : null;
+  return cycle && isOpenStudentsCycle(cycle) ? cycle : null;
 }
 
 
@@ -54,13 +71,13 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
 
   const resolved = await resolveApplyCycle(cycleId);
   if ("choices" in resolved) {
-    if (resolved.choices.length === 0) return redirect("/portal");
     return {
       kind: "choose" as const,
+      requested: resolved.requested,
       choose: resolved.choices.map((c) => ({
         id: c.id,
         name: c.name,
-        closeDate: c.closeDate ? c.closeDate.toISOString() : null,
+        closesOn: c.closeDate ? formatDateShort(c.closeDate) : null,
         href: applicantPortalPath("Students", c.id),
       })),
     };
@@ -95,9 +112,6 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
     : null;
   if (!form) return redirect("/portal");
 
-  // The FormVersion the applicant's Application pins for the general form.
-  const applicationFormVersionId = form.versionId;
-
   // Check for existing draft
   const draft = await prisma.application.findFirst({
     where: {
@@ -105,7 +119,7 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
       applicationCycleId: active.id,
     },
     include: {
-      statusUpdates: { orderBy: { createdAt: "desc" }, take: 1 },
+      statusUpdates: { orderBy: { createdAt: "desc" } },
       applicationFormVersion: { select: { questions: true, intro: true } },
       domainApplications: {
         include: {
@@ -120,16 +134,25 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
     },
   });
 
-  // Domains reusing a waitlisted application. Their answers, and with them the
-  // general answers, are frozen copies pinned to the forms they were written
-  // against, so those are the questions shown, not this cycle's.
+  const closedDomainIds = closedDomainIdSet(cycle.domains, cycle);
+  const selectedDas = (draft?.domainApplications ?? [])
+    .filter(da => da.selected);
+  const lockedDomainIds = lockedDomainIdSet(closedDomainIds, draft?.domainApplications ?? []);
+  const { generalFrozen } = frozenSelection(closedDomainIds, selectedDas);
+  const deadline = applicantDeadline(cycle.domains, cycle, selectedDas.filter(da => !da.closureReason).map(da => da.domainId));
+
   const continuedDas = (draft?.domainApplications ?? []).filter(da => da.continuedFromId);
-  const pinnedGeneral = continuedDas.length > 0 ? draft?.applicationFormVersion : null;
+  const pinnedGeneral = generalFrozen ? draft?.applicationFormVersion : null;
   const formQuestions = normalizeQuestionBodies(
     pinnedGeneral ? ((pinnedGeneral.questions as unknown) as Question[]) ?? [] : form.questions,
   );
   const generalDescription = ensureBlocks(
     pinnedGeneral ? safeParseJsonString(pinnedGeneral.intro) : form.description,
+  );
+  const frozenPinByDomain = new Map(
+    (draft?.domainApplications ?? [])
+      .filter(da => da.selected && lockedDomainIds.has(da.domainId) && !da.continuedFromId && da.challengeFormVersion)
+      .map(da => [da.domainId, da.challengeFormVersion!]),
   );
 
   // Reuse is offered only when the cycle binds a continued interest form.
@@ -137,27 +160,9 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
     ? await loadHiringForm(cycle.continuedInterestFormId, auth.user.sub)
     : null;
   const waitlistedApplications = continuedInterestForm
-    ? await listWaitlistedApplications(auth.user.sub, active.id)
+    ? (await listWaitlistedApplications(auth.user.sub, active.id)).filter(o => !lockedDomainIds.has(o.domainId))
     : [];
 
-  // Per-domain application windows: a domain can close before or after the
-  // cycle's own close date (DomainApplicationCycle.closeDate overrides it).
-  // Read off the freshly-fetched `cycle` row above, not the 30s-cached
-  // `active`, so a domain right at its deadline gets an accurate answer.
-  const closedDomainIds = closedDomainIdSet(cycle.domains, cycle);
-  const selectedDas = (draft?.domainApplications ?? [])
-    .filter(da => da.selected)
-    .map(da => ({ id: da.id, domainId: da.domainId }));
-  const { generalFrozen } = frozenSelection(closedDomainIds, selectedDas);
-  const closedSelectedDomainIds = selectedDas
-    .filter(da => closedDomainIds.has(da.domainId))
-    .map(da => da.domainId);
-  const deadline = applicantDeadline(cycle.domains, cycle, selectedDas.map(da => da.domainId));
-
-  // Build domain info with each domain's challenge Forms (applicant picks one).
-  // Each option carries an opaque "form:<formId>" id. A cycle without
-  // challenges offers bare domains. A domain reusing a waitlisted application
-  // offers only that application's own challenge.
   const domains = cycle.domains.map(dac => {
     const closeDateIso = domainCloseDate(dac, cycle)?.toISOString() ?? null;
     const closed = closedDomainIds.has(dac.domainId);
@@ -181,14 +186,16 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
     }
     const formChallenges = (cycle.hasChallenges ? cycle.domainChallengeForms : [])
       .filter(cdf => cdf.domainId === dac.domainId && cdf.form.versions[0])
-      .map(cdf => ({
-        challengeVersionId: `form:${cdf.formId}`,
-        challengeName: cdf.form.name,
-        description: ensureBlocks(safeParseJsonString(cdf.form.versions[0]!.intro)),
-        questions: normalizeQuestionBodies(
-          ((cdf.form.versions[0]!.questions as unknown) as Question[]) ?? [],
-        ),
-      }));
+      .map(cdf => {
+        const pinned = frozenPinByDomain.get(dac.domainId);
+        const version = pinned?.formId === cdf.formId ? pinned : cdf.form.versions[0]!;
+        return {
+          challengeVersionId: `form:${cdf.formId}`,
+          challengeName: cdf.form.name,
+          description: ensureBlocks(safeParseJsonString(version.intro)),
+          questions: normalizeQuestionBodies(((version.questions as unknown) as Question[]) ?? []),
+        };
+      });
     return {
       id: dac.domainId,
       name: dac.domain.name,
@@ -210,12 +217,10 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
       cycleName: active.name,
       hasChallenges: cycle.hasChallenges,
       closeDate: active.closeDate ? active.closeDate.toISOString() : null,
-      applicationFormVersionId,
       formQuestions,
       generalDescription,
       domains,
       generalFrozen,
-      closedSelectedDomainIds,
       deadline: deadline ? deadline.toISOString() : null,
       startTermOptions,
       waitlistedApplications,
@@ -236,6 +241,8 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
       // reuse changes what the form is made of.
       formKey: continuedDas.map(da => `${da.domainId}:${da.continuedFromId}`).join(","),
       isAlreadySubmitted: draftStatus === "Submitted",
+      isWithdrawn: draftStatus === "Withdrawn",
+      isReopened: isReopenedDraft(draft?.statusUpdates ?? []),
       draft: draft
         ? {
             id: draft.id,
@@ -250,6 +257,7 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
               challengeVersionId: pickerId(da),
               answers: da.answers as Record<string, string>,
               submittedAt: da.submittedAt ? da.submittedAt.toISOString() : null,
+              closureReason: da.closureReason,
             })),
           }
         : null,

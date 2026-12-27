@@ -1,3 +1,5 @@
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useFetcher, type ShouldRevalidateFunctionArgs } from "react-router";
 import { useState } from "react";
 import { requireAuth, forbidden } from "~/lib/auth";
@@ -5,7 +7,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import {
   getCertificateTemplate,
-  getCertificateTemplateBgUrl,
+  getCertificateTemplateBackground,
   renameCertificateTemplate,
   saveCertificateTemplateFields,
 } from "~/education/lib/certificate-templates.server";
@@ -18,7 +20,15 @@ import { useDialog } from "~/components/ui/dialog";
 // Route types aren't generated until the route is registered in routes.ts, so
 // we use loose arg types here rather than importing from ./+types/...
 
-export const meta = () => [{ title: "Edit Certificate Template · DALI OS" }];
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.offerings,
+    LISTS.certificateTemplates,
+    { label: (data as { template?: { name?: string } }).template?.name || "Template" },
+  ],
+};
+
+export const meta = () => [{ title: "Edit certificate template · DALI OS" }];
 
 export async function loader({
   request,
@@ -34,10 +44,8 @@ export async function loader({
   const t = await getCertificateTemplate(params.templateId!);
   if (!t) throw new Response("Not found", { status: 404 });
 
-  const bgUrl = await getCertificateTemplateBgUrl(t.backgroundFileId);
-  if (!bgUrl) throw new Response("Not found", { status: 404 });
-
-  return { template: t, bgUrl };
+  const background = await getCertificateTemplateBackground(t.backgroundFileId);
+  return { template: t, ...(background ?? { bgUrl: null, bgIssue: "missing" as const }) };
 }
 
 export function shouldRevalidate({ formData, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
@@ -77,7 +85,7 @@ export async function action({
 
   if (intent === "rename") {
     const name = String(formData.get("name") ?? "").trim();
-    const result = await renameCertificateTemplate({ id, name });
+    const result = await renameCertificateTemplate({ id, name, actorId: auth.user.sub, request });
     if ("error" in result) {
       return Response.json({ error: result.error }, { status: result.status });
     }
@@ -88,7 +96,7 @@ export async function action({
 }
 
 export default function CertificateTemplateEditorRoute() {
-  const { template, bgUrl } = useLoaderData<typeof loader>();
+  const { template, bgUrl, bgIssue } = useLoaderData<typeof loader>();
   const [name, setName] = useState(template.name);
   const dialog = useDialog();
   const renameFetcher = useFetcher<{ ok?: boolean; error?: string }>();
@@ -110,11 +118,11 @@ export default function CertificateTemplateEditorRoute() {
   }
 
   return (
-    <div className="flex flex-col gap-6 px-4 py-6 max-w-5xl mx-auto">
+    <div className="flex flex-col gap-6">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <h1 className="text-xl font-semibold text-foreground">{name}</h1>
-        <Button type="button" variant="ghost" size="sm" onClick={handleRename}>
+        <PageTitle>{name}</PageTitle>
+        <Button type="button" variant="ghost" onClick={handleRename}>
           Rename
         </Button>
         {renameFetcher.data && "error" in renameFetcher.data && (
@@ -128,6 +136,7 @@ export default function CertificateTemplateEditorRoute() {
       <CertificateTemplateEditor
         templateId={template.id}
         bgUrl={bgUrl}
+        bgIssue={bgIssue}
         bgWidth={template.bgWidth}
         bgHeight={template.bgHeight}
         initialFields={template.fields}

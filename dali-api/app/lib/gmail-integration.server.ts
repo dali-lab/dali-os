@@ -1,11 +1,31 @@
 import { prisma } from "~/lib/db.server";
 import type { EmailSendPurpose } from "~/generated/prisma/client";
+import { decrypt, encrypt, isEncrypted } from "~/calendar/lib/calendar-crypto.server";
 import { GMAIL_READONLY_SCOPE, GOOGLE_CALENDAR_SCOPE } from "~/lib/google-oauth";
 
 // Purpose-keyed Gmail send-as identities (GmailIntegration rows, connected
 // via /admin/authorize-gmail?purpose=…). Every outbound-email call site
 // resolves its sender here by purpose — Hiring, Education, Partners, or
 // General (notify()/digests).
+
+// Rows saved before tokens were encrypted hold the bare token until the retention job rewrites them.
+function openToken(stored: string): string {
+  return isEncrypted(stored) ? decrypt(stored) : stored;
+}
+
+export async function encryptStoredSenderTokens(): Promise<number> {
+  const rows = await prisma.gmailIntegration.findMany({ select: { id: true, oauthTokens: true } });
+  let encrypted = 0;
+  for (const row of rows) {
+    if (isEncrypted(row.oauthTokens)) continue;
+    const { count } = await prisma.gmailIntegration.updateMany({
+      where: { id: row.id, oauthTokens: row.oauthTokens },
+      data: { oauthTokens: encrypt(row.oauthTokens) },
+    });
+    encrypted += count;
+  }
+  return encrypted;
+}
 
 export type ResolvedSender = {
   /** GmailIntegration row id of the identity actually used (own or fallback). */
@@ -47,7 +67,7 @@ export async function getSender(
   if (!resolved) return null;
   return {
     id: resolved.id,
-    refreshToken: resolved.oauthTokens,
+    refreshToken: openToken(resolved.oauthTokens),
     sendAsEmail: resolved.sendAsEmail,
   };
 }
@@ -127,7 +147,7 @@ export async function getMailboxReader(
     orderBy: { linkedAt: "desc" },
     select: { id: true, oauthTokens: true },
   });
-  return row ? { id: row.id, refreshToken: row.oauthTokens } : null;
+  return row ? { id: row.id, refreshToken: openToken(row.oauthTokens) } : null;
 }
 
 /**
@@ -148,7 +168,20 @@ export async function getHiringCalendarSender(
     orderBy: { linkedAt: "desc" },
     select: { id: true, oauthTokens: true },
   });
-  return row ? { id: row.id, refreshToken: row.oauthTokens } : null;
+  return row ? { id: row.id, refreshToken: openToken(row.oauthTokens) } : null;
+}
+
+/** A purpose's own sender when it was granted Calendar access. No fallback to
+ *  another purpose, so invites never come from an unrelated mailbox. */
+export async function getCalendarSender(
+  purpose: EmailSendPurpose,
+): Promise<{ id: string; refreshToken: string; sendAsEmail: string } | null> {
+  const row = await prisma.gmailIntegration.findFirst({
+    where: { purpose, enabled: true, scopes: { has: GOOGLE_CALENDAR_SCOPE } },
+    orderBy: { linkedAt: "desc" },
+    select: { id: true, oauthTokens: true, sendAsEmail: true },
+  });
+  return row ? { id: row.id, refreshToken: openToken(row.oauthTokens), sendAsEmail: row.sendAsEmail } : null;
 }
 
 /** All integrations for the admin Email Senders page, newest first. */

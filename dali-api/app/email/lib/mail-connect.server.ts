@@ -8,6 +8,7 @@
 // over when isMailConnectCallback() recognises it by this flow's own cookie.
 
 import { prisma } from "~/lib/db.server";
+import { logAuditEvent } from "~/lib/audit";
 import { requireAuth } from "~/lib/auth";
 import { getApiBaseUrl } from "~/lib/app-env";
 import { buildEncryptedTokens } from "~/calendar/lib/google-calendar.server";
@@ -118,6 +119,13 @@ export async function completeMailConnect(request: Request): Promise<Response> {
     where: { accountId_userId: { accountId, userId } },
     create: { accountId, userId, oauthTokens },
     update: { oauthTokens, syncError: null, connectedAt: new Date() },
+  });
+  await logAuditEvent({
+    action: "email.account.connect",
+    userId,
+    targetId: accountId,
+    metadata: { kind: target.kind },
+    request,
   });
 
   return redirectToEmail("mail_connected=1");

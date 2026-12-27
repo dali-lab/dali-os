@@ -31,6 +31,17 @@ function render(view: CalendarView, focusDate: Date) {
   return [...host.querySelectorAll<HTMLButtonElement>('button[aria-current="date"]')];
 }
 
+describe("MiniMonth", () => {
+  it.each([
+    [new Date(Date.UTC(2026, 1, 10)), 28],
+    [new Date(Date.UTC(2026, 11, 10)), 35],
+    [new Date(Date.UTC(2026, 7, 10)), 42],
+  ])("draws only the weeks the month touches", (month, days) => {
+    render("month", month);
+    expect([...host.querySelectorAll("button")].filter((b) => /^\d+$/.test(b.textContent ?? ""))).toHaveLength(days);
+  });
+});
+
 describe("MiniMonth focus highlight", () => {
   it("marks every day of the focused week in week view, not just its Sunday", () => {
     const marked = render("week", new Date(Date.UTC(2026, 9, 18)));

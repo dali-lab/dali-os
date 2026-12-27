@@ -1,3 +1,6 @@
+import { quoted } from "~/lib/confirm-copy";
+import { SkeletonRows } from "~/components/ui/Skeleton";
+import { Segmented } from "~/components/ui/Segmented";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Calendar as CalendarIcon, Clock, X, GripVertical, Repeat, MapPin, AlignLeft, UsersRound, Video } from "lucide-react";
@@ -21,11 +24,26 @@ import { cn } from "~/lib/cn";
 import { localDayTimeToIso } from "~/calendar/lib/event-block";
 import { eventTitleOrDefault } from "~/calendar/lib/event-title";
 import { useSubmitBackground } from "~/calendar/lib/background-submissions";
-import { isTrackedMeeting, STOP_TRACKING_DESCRIPTION, STOP_TRACKING_LABEL } from "~/calendar/lib/stop-tracking";
+import {
+  isTrackedMeeting,
+  STOP_TRACKING_DESCRIPTION,
+  STOP_TRACKING_LABEL,
+  TRACKED_SAVES_TO_GOOGLE,
+  trackedEditBlockedMessage,
+} from "~/calendar/lib/stop-tracking";
 import type { LoaderData, ExternalEventDTO } from "~/calendar/lib/types";
 
 // ── Helpers ───────────────────────────────────────────────────────────────
-import { isoToZonedFields, isoToDateInput, addDaysToDate, eventDestinations } from "~/calendar/lib/composer-fields";
+import { isoToZonedFields, isoToDateInput, addDaysToDate, eventDestinations, occurrenceKey, deleteScope } from "~/calendar/lib/composer-fields";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
+import { confirmGuestChange, NotesConfirmBody } from "~/calendar/components/NotesConfirmBody";
+import { guestChanges, notesStayLine, RESCHEDULE_NOTES_LINE } from "~/calendar/lib/notes-audience";
+import { fullName } from "~/lib/display";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
+
+const GUESTS_FAILED = "Couldn't load the guests, so this event can't be saved yet.";
 
 export type ComposerState =
   // anchor is the on-screen rect of the clicked event / dragged slot / New
@@ -74,6 +92,10 @@ export function EventComposer({
   const meetingId = editing ? ev?.meeting?.meetingId ?? null : null;
   const canManageMeeting = Boolean(meetingId && ev?.meeting?.canInvite);
   const tracked = isTrackedMeeting(ev?.meeting);
+  const passThrough = tracked && Boolean(ev?.meeting?.trackedEdit);
+  const [access, setAccess] = useState<{ editable: boolean; message: string } | null>(null);
+  const trackedLocked = tracked && !(passThrough && access?.editable);
+  const trackedMessage = access?.message ?? ev?.meeting?.trackedEdit?.message ?? trackedEditBlockedMessage();
 
   const [title, setTitle] = useState(base?.title ?? "");
   const [allDay, setAllDay] = useState(base?.allDay ?? false);
@@ -87,6 +109,7 @@ export function EventComposer({
   const [repeat, setRepeat] = useState<RepeatSpec>(NO_REPEAT);
   // A recurring instance carries recurringEventId; editing it prompts for scope.
   const isRecurring = Boolean(ev?.recurringEventId);
+  const originalStartIso = occurrenceKey(ev);
   const [scope, setScope] = useState<"this" | "following" | "all">("this");
   // Saving a single event, one occurrence, or a new event changes nothing but
   // that block, so the form closes on submit and the grid draws the change
@@ -97,6 +120,8 @@ export function EventComposer({
 
   // Guest list, loaded on demand for a meeting edit (mirrors EditMeetingModal).
   const [guestCtx, setGuestCtx] = useState<EditContext | null>(null);
+  const [guestError, setGuestError] = useState<string | null>(null);
+  const [guestAttempt, setGuestAttempt] = useState(0);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [guestEmails, setGuestEmails] = useState<string[]>([]);
@@ -176,9 +201,9 @@ export function EventComposer({
         const res = await fetch(`/api/scheduled-meetings/${meetingId}/edit-context`, {
           credentials: "include",
         });
-        const json = await res.json();
-        if (cancelled || !res.ok) return;
-        const ctx = json as EditContext;
+        if (!res.ok) throw new Error(`edit-context: ${res.status}`);
+        const ctx = (await res.json()) as EditContext;
+        if (cancelled) return;
         if (ctx.meeting.scopeType === "Group" && ctx.meeting.groupId) {
           const members = new Set(
             ctx.options.groups.find((g) => g.id === ctx.meeting.groupId)?.memberIds ?? [],
@@ -192,13 +217,31 @@ export function EventComposer({
         setGuestEmails(ctx.meeting.guestEmails);
         setGuestCtx(ctx);
       } catch {
-        // Leave the picker in its loading state; saving is blocked until it loads.
+        if (!cancelled) setGuestError(GUESTS_FAILED);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [canManageMeeting, meetingId]);
+  }, [canManageMeeting, meetingId, guestAttempt]);
+
+  useEffect(() => {
+    if (!passThrough || !meetingId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/scheduled-meetings/${meetingId}/edit-access`, { credentials: "include" });
+        if (!res.ok) throw new Error(`edit-access: ${res.status}`);
+        const json = (await res.json()) as { editable: boolean; message: string };
+        if (!cancelled) setAccess(json);
+      } catch {
+        if (!cancelled) setAccess({ editable: false, message: trackedEditBlockedMessage() });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [passThrough, meetingId]);
 
   const guestUsersById = useMemo(
     () => new Map((guestCtx?.options.users ?? []).map((u) => [u.id, u])),
@@ -269,22 +312,17 @@ export function EventComposer({
     (!canManageMeeting || guestCtx !== null);
   // A meeting the viewer manages is editable even when its Google copy isn't
   // theirs to write — the save routes through the DALI update path.
-  const canEdit = Boolean(ev?.writable) || canManageMeeting;
+  const canEdit = (Boolean(ev?.writable) || canManageMeeting) && !trackedLocked;
   const submitting = fetcher.state !== "idle";
 
   // A recurring event's scope selector decides how much goes, so the confirm
   // restates it rather than leaving the reader to remember which radio is set.
-  async function confirmDeleteEvent() {
+  async function confirmDeleteEvent(stopOnly = false) {
     if (!ev?.eventId) return;
-    const effectiveScope = isRecurring ? scope : "this";
+    const stops = tracked && (trackedLocked || stopOnly);
+    const effectiveScope = deleteScope(isRecurring && !stops, scope);
     setSteppedAside(true);
-    const ok = await dialog.confirm({
-      title: title.trim()
-        ? `${tracked ? STOP_TRACKING_LABEL : "Delete"} "${title.trim()}"?`
-        : tracked
-          ? "Stop tracking this meeting?"
-          : "Delete this event?",
-      description: tracked
+    const deleteBody = stops
         ? STOP_TRACKING_DESCRIPTION
         : !isRecurring
         ? canManageMeeting
@@ -294,8 +332,16 @@ export function EventComposer({
           ? "Every occurrence of this repeating event is deleted, past and future."
           : effectiveScope === "following"
             ? "This occurrence and every one after it are deleted. Earlier ones stay."
-            : "Only this occurrence is deleted. The rest of the series stays.",
-      confirmLabel: tracked ? STOP_TRACKING_LABEL : "Delete",
+            : "Only this occurrence is deleted. The rest of the series stays.";
+    const notes = !stops ? guestCtx?.notes : null;
+    const ok = await dialog.confirm({
+      title: `${stops ? STOP_TRACKING_LABEL : "Delete"} ${quoted(title, stops ? "this meeting" : "this event")}?`,
+      description: notes ? (
+        <NotesConfirmBody body={deleteBody} notes={[notesStayLine(notes.count, notes.path)]} />
+      ) : (
+        deleteBody
+      ),
+      confirmLabel: stops ? STOP_TRACKING_LABEL : "Delete",
       tone: "destructive",
     });
     if (!ok) {
@@ -308,7 +354,9 @@ export function EventComposer({
       eventId: ev.eventId ?? "",
       scope: effectiveScope,
       recurringEventId: ev.recurringEventId ?? "",
-      originalStartIso: ev.startIso ?? "",
+      iCalUID: ev.iCalUID ?? "",
+      originalStartIso: originalStartIso ?? "",
+      ...(stops ? { stopTracking: "1" } : {}),
     });
     onClose();
   }
@@ -320,16 +368,18 @@ export function EventComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startIso, endIso, allDay]);
 
-  const fieldCls = "rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground";
 
   return (
     <AnchoredCard
       anchor={state.anchor}
       onClose={onClose}
       draggable
+      // Editing starts from the detail popover, so the composer opens where
+      // that card was instead of jumping beside the grid block.
+      placement={editing ? "over" : "right-start"}
       ariaLabel={editing ? "Edit event" : "New event"}
       className={cn(
-        "w-[23rem] max-h-[85vh] overflow-y-auto rounded-xl cal-surface",
+        "isolate w-[23rem] max-h-[85vh] overflow-y-auto os-surface",
         // Steps aside (keeping its state) while the delete confirm is up.
         steppedAside && "invisible",
       )}
@@ -338,20 +388,13 @@ export function EventComposer({
             Sticky + opaque so it stays grabbable if the form scrolls. */}
         <div
           data-drag-handle
-          className="sticky top-0 z-10 flex cursor-move select-none items-center justify-between rounded-t-xl border-b border-border bg-muted px-4 py-2.5"
+          className="sticky top-0 z-[1] flex cursor-move select-none items-center justify-between rounded-t-xl border-b border-border bg-os-well px-4 py-2.5"
         >
           <div className="flex items-center gap-1.5">
-            <GripVertical className="h-4 w-4 text-muted-foreground/50" />
-            <h2 className="font-heading text-sm font-semibold text-foreground">{editing ? "Edit event" : "New event"}</h2>
+            <GripVertical className="size-icon text-os-muted" />
+            <h2 className="text-sm font-semibold text-foreground">{editing ? "Edit event" : "New event"}</h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <IconButton label="Close" icon={X} size="md" onClick={onClose} />
         </div>
 
         {dests.length === 0 ? (
@@ -362,6 +405,36 @@ export function EventComposer({
           <fetcher.Form
             method="post"
             onSubmit={(e) => {
+              const form = e.currentTarget;
+              const change = guestCtx?.notes ? guestChanges(guestCtx.meeting.participantUserIds, resolvedParticipantIds) : null;
+              if (change && (change.added.length > 0 || change.removed.length > 0)) {
+                e.preventDefault();
+                setSteppedAside(true);
+                const nameOf = (id: string) => {
+                  const u = guestUsersById.get(id);
+                  return (u && (fullName(u) || u.daliEmail)) || "Someone";
+                };
+                void confirmGuestChange(dialog, {
+                  added: change.added.map(nameOf),
+                  removed: change.removed.map(nameOf),
+                  meetingTitle: eventTitleOrDefault(title),
+                  everyWeek: isRecurring && scope === "all",
+                  rescheduled: Boolean(base && startIso !== base.startIso),
+                }).then((ok) => {
+                  if (!ok) {
+                    setSteppedAside(false);
+                    return;
+                  }
+                  if (closeOnSubmit) {
+                    submitBackground("event-update", new FormData(form));
+                    onClose();
+                  } else {
+                    setSteppedAside(false);
+                    fetcher.submit(new FormData(form), { method: "post" });
+                  }
+                });
+                return;
+              }
               if (!closeOnSubmit) return;
               e.preventDefault();
               submitBackground(editing ? "event-update" : "event-create", new FormData(e.currentTarget));
@@ -371,6 +444,7 @@ export function EventComposer({
           >
             <input type="hidden" name="intent" value={editing ? "event-update" : "event-create"} />
             {editing && ev?.eventId && <input type="hidden" name="eventId" value={ev.eventId} />}
+            {editing && ev?.iCalUID && <input type="hidden" name="iCalUID" value={ev.iCalUID} />}
             {canManageMeeting && (
               <input type="hidden" name="meetingScope" value={JSON.stringify(meetingScope)} />
             )}
@@ -382,12 +456,12 @@ export function EventComposer({
             <input type="hidden" name="endIso" value={endIso} />
             <input type="hidden" name="allDay" value={allDay ? "1" : ""} />
             <input type="hidden" name="timeZone" value={data.timezone} />
-            <input type="hidden" name="recurrenceRule" value={!isRecurring ? (repeatSpecToRRule(repeat, allDay ? dStart : startLocalDT) ?? "") : ""} />
+            <input type="hidden" name="recurrenceRule" value={!isRecurring ? (repeatSpecToRRule(repeat, allDay ? dStart : startLocalDT, data.timezone) ?? "") : ""} />
             {isRecurring && <input type="hidden" name="scope" value={scope} />}
             {isRecurring && ev?.recurringEventId && (
               <input type="hidden" name="recurringEventId" value={ev.recurringEventId} />
             )}
-            {isRecurring && ev?.startIso && <input type="hidden" name="originalStartIso" value={ev.startIso} />}
+            {isRecurring && originalStartIso && <input type="hidden" name="originalStartIso" value={originalStartIso} />}
             {loggingWork && role && (
               <>
                 <input type="hidden" name="isWork" value="1" />
@@ -404,18 +478,18 @@ export function EventComposer({
 
             {/* Title */}
             <input type="hidden" name="title" value={eventTitleOrDefault(title)} />
-            <input
+            <TextInput
               aria-label="Title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Add title"
-              className="rounded-md border border-border bg-background px-3 py-2 text-base font-medium text-foreground placeholder:font-normal placeholder:text-muted-foreground focus:border-os-accent focus:outline-none"
+              className="text-base font-medium placeholder:font-normal"
               autoFocus
             />
 
             {/* When — all-day toggle + start/end */}
             <div className="flex items-start gap-3">
-              <Clock className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <Clock className="mt-2 size-icon shrink-0 text-muted-foreground" />
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <label className="flex items-center gap-2 text-sm text-foreground">
                   <Checkbox checked={allDay} onChange={() => setAllDay((v) => !v)} /> All day
@@ -436,13 +510,16 @@ export function EventComposer({
                     </div>
                   </div>
                 )}
+                {guestCtx?.notes && base && startIso !== base.startIso && (
+                  <p className="text-xs text-muted-foreground">{RESCHEDULE_NOTES_LINE}</p>
+                )}
                 {/* The popover is too narrow for the availability grid; hand
                     off to the full editor, which draws it beside the form. */}
                 {canManageMeeting && meetingId && onOpenMeetingEditor && (
                   <button
                     type="button"
                     onClick={() => onOpenMeetingEditor(meetingId)}
-                    className="self-start text-xs font-medium text-os-accent hover:underline"
+                    className="self-start text-xs font-medium text-os-accent-ink hover:underline"
                   >
                     Pick a time with everyone's availability
                   </button>
@@ -452,10 +529,10 @@ export function EventComposer({
 
             {/* Calendar destination */}
             <div className="flex items-center gap-3">
-              <CalendarIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <CalendarIcon className="size-icon shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
                 {editing ? (
-                  <span className={cn(fieldCls, "block text-muted-foreground")}>
+                  <span className={"block py-1.5 text-sm text-muted-foreground"}>
                     {dests.find((d) => d.value === destination)?.label ?? "This calendar"}
                   </span>
                 ) : (
@@ -464,20 +541,20 @@ export function EventComposer({
                     onChange={setDestination}
                     options={dests}
                     placeholder="Pick a calendar"
-                    buttonClassName={cn(fieldCls, "w-full inline-flex items-center justify-between gap-1 text-left hover:bg-muted/40")}
+                    buttonClassName="w-full"
                   />
                 )}
               </div>
             </div>
 
-            <div className="my-0.5 border-t border-border/60" />
+            <div className="my-0.5 border-t border-border" />
 
             {/* Guests — only for a DALI meeting the viewer manages. Editing the
                 list here reconciles the roster, notifies added/removed guests,
                 and re-syncs the Google event via the meeting update path. */}
             {canManageMeeting && (
               <div className="flex items-start gap-3">
-                <UsersRound className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" />
+                <UsersRound className="mt-2 size-icon shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   {guestCtx ? (
                     <ParticipantPicker
@@ -494,8 +571,23 @@ export function EventComposer({
                       guestEmails={guestEmails}
                       onChangeGuestEmails={guestCtx.meeting.googleSynced ? setGuestEmails : undefined}
                     />
+                  ) : guestError ? (
+                    <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+                      <span className="min-w-0 flex-1">{guestError}</span>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setGuestError(null);
+                          setGuestAttempt((n) => n + 1);
+                        }}
+                      >
+                        Try again
+                      </Button>
+                    </div>
                   ) : (
-                    <span className="text-sm text-muted-foreground">Loading guests…</span>
+                    <SkeletonRows rows={2} lines={1} label="Loading guests" />
                   )}
                 </div>
               </div>
@@ -503,20 +595,20 @@ export function EventComposer({
 
             {/* Location */}
             <div className="flex items-center gap-3">
-              <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <input
+              <MapPin className="size-icon shrink-0 text-muted-foreground" />
+              <TextInput
                 name="location"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="Add location"
-                className={cn(fieldCls, "min-w-0 flex-1")}
+                className="flex-1"
               />
             </div>
 
             {/* Google Meet, for an event saved without one */}
             {canAddMeet && (
               <div className="flex items-center gap-3">
-                <Video className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <Video className="size-icon shrink-0 text-muted-foreground" />
                 {addMeet && <input type="hidden" name="addMeet" value="1" />}
                 <Checkbox
                   checked={addMeet}
@@ -529,50 +621,47 @@ export function EventComposer({
 
             {/* Description */}
             <div className="flex items-start gap-3">
-              <AlignLeft className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" />
-              <textarea
+              <AlignLeft className="mt-2 size-icon shrink-0 text-muted-foreground" />
+              <TextArea
                 name="description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Add description"
                 rows={2}
-                className={cn(fieldCls, "min-w-0 flex-1 resize-y")}
+                className="flex-1"
               />
             </div>
 
             {/* Repeat */}
-            {isRecurring ? (
+            {isRecurring && !trackedLocked ? (
               <div className="flex items-start gap-3">
-                <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                <Repeat className="mt-0.5 size-icon shrink-0 text-muted-foreground" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-                  <span className="text-muted-foreground">Repeating event — apply to</span>
-                  <div className="inline-flex w-fit rounded-md border border-border p-0.5 text-xs">
-                    {(["this", "following", "all"] as const).map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => setScope(s)}
-                        className={cn(
-                          "rounded px-2 py-1",
-                          scope === s ? "bg-os-accent text-os-bg" : "text-foreground hover:bg-muted",
-                        )}
-                      >
-                        {s === "this" ? "This event" : s === "following" ? "This & following" : "All events"}
-                      </button>
-                    ))}
-                  </div>
+                  <span className="text-muted-foreground">Repeating event. Apply to</span>
+                  <Segmented
+                    className="w-fit"
+                    ariaLabel="Repeating event. Apply to"
+                    value={scope}
+                    onChange={setScope}
+                    options={[
+                      { value: "this", label: "This event" },
+                      { value: "following", label: "This & following" },
+                      { value: "all", label: "All events" },
+                    ]}
+                  />
                 </div>
               </div>
             ) : !editing ? (
               <div className="flex items-center gap-3">
-                <Repeat className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <Repeat className="size-icon shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <RepeatField
                     value={repeat}
                     onChange={setRepeat}
                     anchorLocal={allDay ? dStart : startLocalDT}
+                    terms={data.repeatTerms}
                     labelClassName="sr-only"
-                    fieldClassName={cn(fieldCls, "w-full")}
+                    
                   />
                 </div>
               </div>
@@ -593,41 +682,50 @@ export function EventComposer({
                 workNote={workNote}
                 onWorkNoteChange={setWorkNote}
                 description="Logs these hours to your timesheet against the role you pick."
-                fieldClass={fieldCls}
               />
             ) : linkedEntry && !canLogWork ? (
               // Editing pushed the event into a shape hours can't hang off (made
               // it all-day, say). Say so rather than silently dropping the log
               // the save is about to clear.
               <p className="text-xs text-os-amber">
-                Saving will remove the {linkedEntry.hours}h logged against this event — hours need a
+                Saving will remove the {linkedEntry.hours}h logged against this event. Hours need a
                 single event with a start and end time.
               </p>
             ) : null}
 
             {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
-            {editing && !canEdit && (
-              <p className="text-xs text-muted-foreground">This event is read-only.</p>
+            {editing && !canEdit && !(passThrough && access === null) && (
+              <p className="text-xs text-muted-foreground">{tracked ? trackedMessage : "This event is read-only."}</p>
             )}
+            {editing && tracked && !trackedLocked && <p className="text-xs text-muted-foreground">{TRACKED_SAVES_TO_GOOGLE}</p>}
 
-            <div className="mt-1 flex items-center gap-2 border-t border-border pt-3">
-              <button
+            <div className="mt-1 flex items-center gap-2 pt-3">
+              <Button variant="primary"
                 type="submit"
                 disabled={!canSubmit || submitting || (editing && !canEdit)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-os-accent px-3 py-1.5 text-sm font-semibold text-os-bg hover:bg-os-accent-hover disabled:opacity-50"
               >
                 {editing ? "Save changes" : "Create event"}
-              </button>
+              </Button>
               {editing && (ev?.writable || canManageMeeting) && ev?.eventId && (
                 <div className="ml-auto">
                   <button
                     type="button"
                     disabled={submitting}
                     onClick={() => void confirmDeleteEvent()}
-                    className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                    className={buttonClasses("secondary", "md", undefined, false, "danger")}
                   >
-                    {tracked ? STOP_TRACKING_LABEL : "Delete"}
+                    {trackedLocked ? STOP_TRACKING_LABEL : "Delete"}
                   </button>
+                  {tracked && !trackedLocked && (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void confirmDeleteEvent(true)}
+                      className={buttonClasses("secondary", "md", "ml-2", false, "danger")}
+                    >
+                      {STOP_TRACKING_LABEL}
+                    </button>
+                  )}
                 </div>
               )}
             </div>

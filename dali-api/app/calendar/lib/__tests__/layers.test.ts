@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   buildGridDays,
   workEventsOnly,
@@ -16,7 +16,7 @@ import {
   placeBlock,
   toGridRange,
 } from "../layers";
-import { EVENT_CORAL, formatHourMinute } from "../event-block";
+import { EVENT_CORAL, eventSkin, formatHourMinute, roleColor } from "../event-block";
 import type { EventBlock, LoaderData, TimeEntryDTO } from "../types";
 
 // Minimal loader fixture — only the fields the builders read. Timezone UTC keeps
@@ -34,6 +34,19 @@ function fixture(overrides: Partial<LoaderData> = {}): LoaderData {
 }
 
 const WEEK = "2026-08-16T00:00:00.000Z"; // Sunday
+
+describe("buildGridDays east of UTC", () => {
+  it("starts the week on the Sunday it opens in the viewer's timezone", () => {
+    const days = buildGridDays("2026-12-12T15:00:00.000Z", 7, "Asia/Seoul");
+    expect(days.map((d) => d.dayOfWeek)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(days.map((d) => d.num)).toEqual([13, 14, 15, 16, 17, 18, 19]);
+  });
+
+  it("leaves a timezone behind UTC alone", () => {
+    const days = buildGridDays("2026-12-13T05:00:00.000Z", 7, "America/New_York");
+    expect(days.map((d) => d.num)).toEqual([13, 14, 15, 16, 17, 18, 19]);
+  });
+});
 
 describe("buildGridDays", () => {
   it("builds N consecutive days from the anchor with correct weekdays", () => {
@@ -221,7 +234,7 @@ describe("buildExternalLayer", () => {
         {
           startIso: "2026-08-16T09:00:00.000Z", endIso: "2026-08-16T10:00:00.000Z",
           title: "Team sync", color: null, eventId: "ev1", linkId: "link1", calendarId: "cal-a",
-          rsvp: "Pending",
+          iCalUID: "uid-1@google.com", rsvp: "Pending",
         },
       ] as LoaderData["externalEvents"],
     });
@@ -232,7 +245,57 @@ describe("buildExternalLayer", () => {
       linkId: "link1",
       calendarId: "cal-a",
       recurringEventId: null,
+      iCalUID: "uid-1@google.com",
     });
+  });
+
+  it("locks Edit and drag on a tracked meeting with no edit state, with the generic reason", () => {
+    const days = buildGridDays(WEEK, 7);
+    const data = fixture({
+      externalEvents: [
+        {
+          startIso: "2026-08-16T09:00:00.000Z", endIso: "2026-08-16T10:00:00.000Z",
+          title: "Team sync", color: null, eventId: "ev1", linkId: "link1", calendarId: "cal-a",
+          writable: true, meeting: { googleEventOrigin: "Tracked" },
+        },
+      ] as LoaderData["externalEvents"],
+    });
+    const block = buildExternalLayer(data, days, undefined, vi.fn(), vi.fn(), vi.fn(), vi.fn())[0][0];
+    expect(block.editLockedReason).toBe("Time, title and guests come from another Google Calendar.");
+    expect(block.onMoveResize).toBeUndefined();
+  });
+
+  it("unlocks Edit and drag on a tracked meeting when edits pass through to Google", () => {
+    const days = buildGridDays(WEEK, 7);
+    const data = fixture({
+      externalEvents: [
+        {
+          startIso: "2026-08-16T09:00:00.000Z", endIso: "2026-08-16T10:00:00.000Z",
+          title: "Team sync", color: null, eventId: "ev1", linkId: "link1", calendarId: "cal-a",
+          writable: true,
+          meeting: { googleEventOrigin: "Tracked", trackedEdit: { message: "blocked" } },
+        },
+      ] as LoaderData["externalEvents"],
+    });
+    const block = buildExternalLayer(data, days, undefined, vi.fn(), vi.fn(), vi.fn(), vi.fn())[0][0];
+    expect(block.editLockedReason).toBeUndefined();
+    expect(block.onMoveResize).toBeDefined();
+  });
+
+  it("leaves a created meeting's block editable and draggable", () => {
+    const days = buildGridDays(WEEK, 7);
+    const data = fixture({
+      externalEvents: [
+        {
+          startIso: "2026-08-16T09:00:00.000Z", endIso: "2026-08-16T10:00:00.000Z",
+          title: "Team sync", color: null, eventId: "ev1", linkId: "link1", calendarId: "cal-a",
+          writable: true, meeting: { googleEventOrigin: "Created" },
+        },
+      ] as LoaderData["externalEvents"],
+    });
+    const block = buildExternalLayer(data, days, undefined, vi.fn(), vi.fn(), vi.fn(), vi.fn())[0][0];
+    expect(block.editLockedReason).toBeUndefined();
+    expect(block.onMoveResize).toBeDefined();
   });
 
   it("offers no RSVP on an event the viewer isn't a guest on", () => {
@@ -514,6 +577,69 @@ describe("buildLoggedTimeLayer", () => {
       "Missing a note",
       undefined,
     ]);
+  });
+
+  it("gives every entry a hex fill so it draws as a pastel block, custom role colours winning", () => {
+    const days = buildGridDays(WEEK, 7);
+    const base = {
+      source: "Manual", scheduledMeetingId: null, manualBlockId: null, meetingNotePageId: null,
+      projectId: null, date: "2026-08-19", hours: 1, note: "Design",
+      startTime: "2026-08-19T13:00:00.000Z", endTime: "2026-08-19T14:00:00.000Z",
+    };
+    const data = fixture({
+      timeEntries: [
+        { ...base, id: "hashed", assignmentType: "Position", roleRefId: "r1" },
+        { ...base, id: "custom", assignmentType: "Position", roleRefId: "r2" },
+      ] as unknown as LoaderData["timeEntries"],
+    });
+    const [hashed, custom] = buildLoggedTimeLayer(data, days, { roleColors: { "Position:r2": "#7E57C2" } })[3]!;
+    expect(hashed!.bgColor).toBe(roleColor("Position:r1").hex);
+    expect(eventSkin(hashed!).pastel).toBe(true);
+    expect(custom!.bgColor).toBe("#7E57C2");
+    expect(eventSkin(custom!).pastel).toBe(true);
+  });
+});
+
+describe("buildLoggedTimeLayer retiming", () => {
+  const entry = (id: string) => ({
+    id, source: "Manual", scheduledMeetingId: null, manualBlockId: null, meetingNotePageId: null,
+    assignmentType: "Position", roleRefId: "r1", projectId: null, date: "2026-08-19", hours: 2, note: "Design",
+    startTime: "2026-08-19T13:00:00.000Z", endTime: "2026-08-19T15:00:00.000Z",
+  });
+
+  it("makes saved entries draggable and reports the entry with its new hours", () => {
+    const days = buildGridDays(WEEK, 7);
+    const onEntryRetime = vi.fn();
+    const data = fixture({ timeEntries: [entry("t1")] as unknown as LoaderData["timeEntries"] });
+    const [block] = buildLoggedTimeLayer(data, days, { onEntryRetime })[3]!;
+    block!.onMoveResize!(14, 16.5, 4);
+    expect(onEntryRetime).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "t1" }),
+      "2026-08-19T13:00:00.000Z",
+      14,
+      16.5,
+      4,
+    );
+  });
+
+  it("leaves entries still saving, and every entry without a handler, fixed", () => {
+    const days = buildGridDays(WEEK, 7);
+    const data = fixture({
+      timeEntries: [entry("pending:abc"), entry("t1")] as unknown as LoaderData["timeEntries"],
+    });
+    const withHandler = buildLoggedTimeLayer(data, days, { onEntryRetime: vi.fn() })[3]!;
+    expect(withHandler.map((b) => Boolean(b.onMoveResize))).toEqual([false, true]);
+    const without = buildLoggedTimeLayer(data, days)[3]!;
+    expect(without.every((b) => !b.onMoveResize)).toBe(true);
+  });
+
+  it("keeps an overnight entry's clipped segments fixed", () => {
+    const days = buildGridDays(WEEK, 7);
+    const overnight = { ...entry("t1"), startTime: "2026-08-19T22:00:00.000Z", endTime: "2026-08-20T02:00:00.000Z" };
+    const data = fixture({ timeEntries: [overnight] as unknown as LoaderData["timeEntries"] });
+    const layer = buildLoggedTimeLayer(data, days, { onEntryRetime: vi.fn() });
+    expect(layer[3]![0]!.onMoveResize).toBeUndefined();
+    expect(layer[4]![0]!.onMoveResize).toBeUndefined();
   });
 });
 
@@ -849,5 +975,43 @@ describe("role highlight", () => {
   it("leaves the grid alone with no role hovered", () => {
     const byDay = { 1: [{ label: "a", roleKeys: ["Project:p1"] }] } as unknown as Parameters<typeof highlightRole>[0];
     expect(highlightRole(byDay, null)).toBe(byDay);
+  });
+});
+
+describe("buildExternalLayer addMeet", () => {
+  const addMeetFor = (extra: Record<string, unknown>) =>
+    buildExternalLayer(
+      fixture({
+        externalEvents: [
+          {
+            startIso: "2026-08-16T09:00:00.000Z", endIso: "2026-08-16T10:00:00.000Z", title: "Sync", color: null,
+            eventId: "ev1", linkId: "link1", calendarId: "cal-a", ...extra,
+          },
+        ] as LoaderData["externalEvents"],
+      }),
+      buildGridDays(WEEK, 7),
+    )[0][0].addMeet;
+
+  it("is offered on an editable event with no video link", () => {
+    expect(addMeetFor({ writable: true, links: [{ label: "Open", href: "x", kind: "source" }] })).toEqual({
+      eventId: "ev1", recurringEventId: null, iCalUID: null, linkId: "link1", calendarId: "cal-a",
+    });
+  });
+
+  it("is not offered when a video link exists, the event is read-only, or it is still saving", () => {
+    expect(addMeetFor({ writable: true, links: [{ label: "Join", href: "x", kind: "video" }] })).toBeUndefined();
+    expect(addMeetFor({ writable: false })).toBeUndefined();
+    expect(addMeetFor({ writable: true, pending: true })).toBeUndefined();
+  });
+
+  it("follows who can manage a DALI meeting, not whose calendar it is on", () => {
+    expect(addMeetFor({ writable: false, meeting: { canInvite: true } })).toBeDefined();
+    expect(addMeetFor({ writable: true, meeting: { canInvite: false } })).toBeUndefined();
+  });
+
+  it("is offered on a tracked meeting only when edits pass through to Google", () => {
+    const meeting = { canInvite: true, googleEventOrigin: "Tracked" };
+    expect(addMeetFor({ writable: true, meeting })).toBeUndefined();
+    expect(addMeetFor({ writable: true, meeting: { ...meeting, trackedEdit: { message: "blocked" } } })).toBeDefined();
   });
 });

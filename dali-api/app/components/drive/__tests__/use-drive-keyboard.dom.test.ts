@@ -7,7 +7,8 @@ import { renderHook } from "./render-hook";
 
 const at = new Date("2026-01-01T00:00:00Z");
 const item = (type: DriveItem["type"], id: string, title = id): DriveItem =>
-  ({ type, id, title, parentFolderId: null, iconEmoji: null, updatedAt: at, href: `/x/${id}` }) as DriveItem;
+  ({ type, id, title, parentFolderId: null, iconEmoji: null, updatedAt: at, href: `/x/${id}`, ...(type === "file" ? { contentType: "image/png" } : {}) }) as DriveItem;
+const viewOnly = (it: DriveItem): DriveItem => ({ ...it, can: { edit: false, organize: false, delete: false, share: false } }) as DriveItem;
 const items = [item("doc", "apple"), item("doc", "banana"), item("doc", "berry"), item("folder", "cherry"), item("file", "pic.png")];
 const entry = (it: DriveItem) => ({ item: it, scopeId: "lab" });
 
@@ -104,6 +105,25 @@ describe("useDriveKeyboard", () => {
     expect(calls.openById).toHaveBeenCalledWith("apple");
   });
 
+  it.each(["Enter", " "])("leaves %j to the button that has focus, such as a row's menu", (pressed) => {
+    const { calls, key } = setup({ focusId: "pic.png", focusEntry: entry(items[4]!) });
+    const button = document.createElement("button");
+    button.append(document.createElement("svg"));
+    expect(key(pressed, {}, button)).not.toHaveBeenCalled();
+    expect(calls.openById).not.toHaveBeenCalled();
+    expect(calls.setPreviewItem).not.toHaveBeenCalled();
+  });
+
+  it("takes focus back to the list when the arrows move, so Enter opens that row", () => {
+    const pane = document.body.appendChild(document.createElement("div"));
+    pane.tabIndex = 0;
+    const button = pane.appendChild(document.createElement("button"));
+    button.focus();
+    setup({ focusId: "apple" }).key("ArrowDown", { currentTarget: pane } as never, button);
+    expect(document.activeElement).toBe(pane);
+    pane.remove();
+  });
+
   it("selects every row with cmd-A, but not where rows are not selectable", () => {
     const a = setup();
     a.key("a", { metaKey: true });
@@ -154,6 +174,25 @@ describe("useDriveKeyboard", () => {
     const { calls, key } = setup({ focusId: "apple", focusEntry: entry(items[0]) });
     key("F2");
     expect(calls.onRename).toHaveBeenCalledWith(items[0]);
+  });
+
+  it("does not start a rename or a delete on an item the viewer can only view", () => {
+    const view = viewOnly(items[0]);
+    const { calls, key } = setup({ focusId: "apple", focusEntry: entry(view), selectedItems: [view], itemIndex: new Map([["apple", entry(view)]]) });
+    key("F2");
+    key("Delete");
+    expect(calls.onRename).not.toHaveBeenCalled();
+    expect(calls.onDelete).not.toHaveBeenCalled();
+  });
+
+  it("opens Quick Look from the stored content type, not the title", () => {
+    const renamed = { ...items[4], title: "Q3 report", contentType: "application/pdf" } as DriveItem;
+    const pdf = setup({ focusId: "pic.png", focusEntry: entry(renamed) });
+    pdf.key(" ");
+    expect(pdf.calls.setPreviewItem).toHaveBeenCalledWith(renamed);
+    const zip = setup({ focusId: "pic.png", focusEntry: entry({ ...items[4], title: "photo.png", contentType: "application/zip" } as DriveItem) });
+    zip.key(" ");
+    expect(zip.calls.setPreviewItem).not.toHaveBeenCalled();
   });
 
   it("jumps by typed letters, buffering letters typed together", () => {

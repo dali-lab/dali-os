@@ -1,8 +1,9 @@
+import { noteFacesOfUsers } from "~/calendar/lib/note-suggest-input";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
-import { AlignLeft, CalendarDays, Clock, MapPin, Repeat, UsersRound, X } from "lucide-react";
+import { AlignLeft, CalendarDays, Clock, MapPin, Repeat, UsersRound } from "lucide-react";
 import { cn } from "~/lib/cn";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalFooter, ModalClose } from "~/components/Modal";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { DateField } from "~/components/ui/DateField";
 import { TimeField as TimeComboField } from "~/components/ui/TimeField";
@@ -14,8 +15,6 @@ import { useFiledNoteToast } from "~/calendar/lib/useFiledNoteToast";
 import {
   ScheduleWeekGrid,
   ParticipantPicker,
-  OptimalTimePills,
-  type SlotSuggestions,
 } from "~/calendar/components/scheduling";
 import {
   NO_REPEAT,
@@ -28,6 +27,7 @@ import {
   inviteDestinations,
   inviteOrganizerFields,
   addDaysToDate,
+  zonedLocalToIso,
 } from "~/calendar/lib/composer-fields";
 import { durationMinutesBetween } from "~/calendar/lib/event-block";
 import { eventTitleOrDefault } from "~/calendar/lib/event-title";
@@ -43,12 +43,19 @@ import {
   MeetingNoteFields,
 } from "~/calendar/components/MeetingNoteFields";
 import { TimesheetFields } from "~/calendar/components/TimesheetFields";
+import type { DirectoryStatus } from "~/calendar/lib/participant-options";
 import type { LoaderData, SchedulingData } from "~/calendar/lib/types";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
+import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 // ── Props ──────────────────────────────────────────────────────────────────
 
 export type CreateEventModalProps = {
   data: SchedulingData;
+  /** Whether data's people and groups have arrived. Omit when they came with the page. */
+  directoryStatus?: DirectoryStatus;
   startLocal?: string;
   endLocal?: string;
   /** Guests to open with already invited — the "Meet with" flow passes one
@@ -100,16 +107,6 @@ function endDate(startDate: string, startTime: string, endTime: string): string 
   return startDate;
 }
 
-// Convert "YYYY-MM-DDTHH:mm" to a real ISO instant via the browser local clock.
-// For event-create we send the ISO directly (Google API), and the server uses it
-// with the timeZone field to anchor the wall-clock time.
-function localToIso(localStr: string): string {
-  if (!localStr) return "";
-  const d = new Date(localStr);
-  if (isNaN(d.getTime())) return "";
-  return d.toISOString();
-}
-
 // Extract "HH:mm" from "YYYY-MM-DDTHH:mm".
 function extractTime(local: string): string {
   if (!local || !local.includes("T")) return "";
@@ -134,7 +131,7 @@ function FieldRow({
 }) {
   return (
     <div className="flex gap-4">
-      <Icon className="mt-2.5 h-[18px] w-[18px] shrink-0 text-muted-foreground" />
+      <Icon className="mt-2.5 size-icon-lg shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
@@ -144,6 +141,7 @@ function FieldRow({
 
 export function CreateEventModal({
   data,
+  directoryStatus,
   startLocal: initStart,
   endLocal: initEnd,
   initialUserIds,
@@ -242,6 +240,8 @@ export function CreateEventModal({
     [resolvedParticipantIds.join("\0"), data.groups, data.mentorPairs, data.currentUserId, selectedGroupIds.join("\0"), scopeGroupId],
   );
 
+  const noteFaces = useMemo(() => noteFacesOfUsers(data.users), [data.users]);
+
   // Send the invite from a specific calendar, not just an account — the same
   // sub-calendars the event destination offers. Starts on the event default
   // (last-used calendar) when it's in the list.
@@ -253,9 +253,6 @@ export function CreateEventModal({
   // ── Google Meet ──────────────────────────────────────────────────────────
   // The link is minted on the selected Google calendar, so the option only
   // makes sense with a Google destination and real guests.
-  // Ranked "best times" reported up by the availability grid; rendered as
-  // clickable pills below it (see OptimalTimePills).
-  const [optimalSuggestions, setOptimalSuggestions] = useState<SlotSuggestions | null>(null);
   const [addMeet, setAddMeet] = useState(false);
   const canAddMeet = !!inviteFrom && hasGuests;
   // Meeting-only mounts (the partner CRM scheduler) default Meet on as soon as
@@ -316,25 +313,23 @@ export function CreateEventModal({
 
   // Derive the ISO instants sent to the server.
   // All-day: start = YYYY-MM-DDT00:00:00.000Z; end = exclusive next day (Google convention).
-  // Timed: convert via browser locale (same as the existing behavior).
+  // Timed: the wall clock in data.timezone, the zone the grid draws in.
   const startIso = allDay
     ? dStart ? `${dStart}T00:00:00.000Z` : ""
-    : localToIso(selectedStartLocal);
+    : zonedLocalToIso(selectedStartLocal, data.timezone);
   const endIso = allDay
     ? dEnd ? `${addDaysToDate(dEnd, 1)}T00:00:00.000Z` : ""
-    : localToIso(selectedEndLocal);
+    : zonedLocalToIso(selectedEndLocal, data.timezone);
 
   // The anchor for RepeatField (the series start in local wall-clock form).
   const repeatAnchorLocal = allDay ? dStart : selectedStartLocal;
 
   // ── Derived duration ─────────────────────────────────────────────────────
-  const durationMinutes = allDay ? 0 : durationMinutesBetween(selectedStartLocal, selectedEndLocal);
+  const durationMinutes = allDay ? 0 : durationMinutesBetween(startIso, endIso);
   const startEndValid =
     allDay
       ? !dStart || !dEnd || dStart <= dEnd
-      : !selectedStartLocal ||
-        !selectedEndLocal ||
-        new Date(selectedEndLocal).getTime() > new Date(selectedStartLocal).getTime();
+      : !startIso || !endIso || endIso > startIso;
 
   // ── Submission state ─────────────────────────────────────────────────────
   const instanceId = useId();
@@ -384,7 +379,7 @@ export function CreateEventModal({
   // rejected too: the create returns the series master, whose id matches none
   // of the occurrence ids the grid draws, so a log keyed on it would be
   // invisible.
-  const eventCanLogWork = !allDay && repeatSpecToRRule(repeat, repeatAnchorLocal) === null;
+  const eventCanLogWork = !allDay && repeatSpecToRRule(repeat, repeatAnchorLocal, data.timezone) === null;
   const eventLoggingWork = isWork && eventCanLogWork;
   // A plain event's room hold now repeats with it. Only an all-day event has
   // no timed slot to hold.
@@ -392,7 +387,7 @@ export function CreateEventModal({
   // A meeting keeps the toggle when it repeats. The log links to the
   // ScheduledMeeting (one row per meeting per user) and is dated to the series
   // anchor — the first occurrence, the one time being scheduled here.
-  const meetingRepeats = repeatSpecToRRule(repeat, selectedStartLocal) !== null;
+  const meetingRepeats = repeatSpecToRRule(repeat, selectedStartLocal, data.timezone) !== null;
 
   // ── canSubmit ────────────────────────────────────────────────────────────
   const canSubmitEvent =
@@ -430,12 +425,9 @@ export function CreateEventModal({
       if (location.trim()) payload.location = location.trim();
       if (roomIds.length) payload.roomIds = roomIds;
       if (description.trim()) payload.description = description.trim();
-      if (selectedStartLocal) {
-        const d = new Date(selectedStartLocal);
-        if (!isNaN(d.getTime())) payload.startTime = d.toISOString();
-      }
+      if (startIso) payload.startTime = startIso;
       Object.assign(payload, inviteOrganizerFields(inviteFrom));
-      const rrule = repeatSpecToRRule(repeat, selectedStartLocal);
+      const rrule = repeatSpecToRRule(repeat, selectedStartLocal, data.timezone);
       if (rrule) payload.recurrenceRule = rrule;
       if (canAddMeet && addMeet) payload.addMeet = true;
       Object.assign(payload, meetingNotePayload(note.state, inviteOf(invitedGroups)));
@@ -483,7 +475,7 @@ export function CreateEventModal({
             timeFetcher.submit(
               {
                 intent: "add-time-entry",
-                date: startIso.slice(0, 10),
+                date,
                 hours: String(durationMinutes / 60),
                 assignmentType,
                 roleRefId,
@@ -514,29 +506,10 @@ export function CreateEventModal({
     }
   }
 
-  const fieldClass =
-    "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/40";
-  const labelClass = "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
-  // The minimal dress: the title carries the modal's heading weight on a bare
-  // underline, and the icon rows use borderless controls that only show their
-  // frame on hover/focus — so the form reads as a list of lines, not a stack
-  // of boxes.
-  // `bg-transparent!` because app.css paints every <input> with --color-card in
-  // an unlayered rule, which outbids the plain utility and shows as a square
-  // card-coloured block in dark mode.
-  const titleClass =
-    "w-full rounded-none border-0 border-b border-border bg-transparent! px-0 pb-2 text-2xl font-medium text-foreground placeholder:text-muted-foreground/70 focus:border-os-accent focus:outline-none focus:ring-0";
+  const labelClass = "block text-xs font-semibold text-muted-foreground mb-2";
+  const titleClass = "border-b border-border pb-2 text-2xl font-medium focus:border-os-accent-ink";
   const quietFieldClass =
-    "w-full rounded-[10px] border border-transparent bg-transparent px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground hover:border-border focus:border-os-accent focus:bg-background focus:outline-none";
-
-  // ── Availability caption ─────────────────────────────────────────────────
-  // Show the caption when there are no guests (grid has no availability to show)
-  // or when a time hasn't been picked yet.
-  const availCaption = !hasGuests
-    ? "Add guests to see their availability"
-    : !selectedStartLocal
-      ? "Pick a time to see who's available"
-      : null;
+    "w-full rounded-lg border border-transparent bg-transparent px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground hover:border-border focus:border-os-accent-ink focus:bg-os-field focus:outline-none";
 
   const titleId = useId();
 
@@ -568,7 +541,6 @@ export function CreateEventModal({
             ? "Logs the first occurrence to your timesheet once the meeting is created."
             : "Automatically logs this event to your timesheet once it's created."
         }
-        fieldClass={fieldClass}
         control="checkbox"
       />
     ) : null;
@@ -579,7 +551,7 @@ export function CreateEventModal({
       onClose={onClose}
       labelledBy={titleId}
       containerClassName={cn(
-        "relative z-10 flex w-full flex-col sm:flex-row overflow-hidden rounded-xl cal-surface max-h-[90vh]",
+        "relative flex w-full flex-col sm:flex-row overflow-hidden max-sm:overflow-y-auto os-surface max-h-[90vh] max-sm:max-h-[90dvh]",
         hasGuests ? "max-w-[88rem]" : "max-w-lg",
       )}
     >
@@ -589,7 +561,7 @@ export function CreateEventModal({
         {/* ── Left panel: availability grid — only shown once there are guests
             (a solo event has no availability worth previewing). ───────────── */}
         {hasGuests && (
-        <div className="flex min-h-0 w-full sm:w-[58%] shrink-0 flex-col gap-3 overflow-y-auto border-b sm:border-b-0 sm:border-r border-border bg-muted/20 p-5">
+        <div className="flex min-h-0 w-full sm:w-[58%] shrink-0 flex-col gap-3 overflow-y-auto max-sm:overflow-visible border-t sm:border-t-0 sm:border-r border-border bg-muted/20 p-5">
           {/* Availability grid — compact + no self-only tint when no guests */}
           <div className="shrink-0">
             <ScheduleWeekGrid
@@ -612,35 +584,17 @@ export function CreateEventModal({
               compact
               hideAvailability={!hasGuests}
               enableOptimalTimes
-              onSuggestionsChange={setOptimalSuggestions}
               weekNav={{ onShift: shiftWeek, onToday: goToThisWeek }}
             />
           </div>
 
-          <OptimalTimePills
-            suggestions={optimalSuggestions}
-            selectedStartLocal={selectedStartLocal || undefined}
-            onPick={handleSelectRange}
-          />
-
-          {availCaption && (
-            <p className="text-center text-xs text-muted-foreground">{availCaption}</p>
-          )}
         </div>
         )}
 
         {/* ── Right panel: form ──────────────────────────────────────────── */}
-        <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-6">
-          {/* Header */}
+        <div data-testid="create-event-form-panel" className="flex flex-1 flex-col gap-5 overflow-y-auto p-6 [--modal-pad:1.5rem] max-sm:order-first max-sm:flex-none max-sm:overflow-visible">
           <div className="flex items-center justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <ModalClose onClose={onClose} />
           </div>
 
           {/* No writable dest: show empty state */}
@@ -669,7 +623,7 @@ export function CreateEventModal({
               <input type="hidden" name="roomIds" value={eventCanBookRoom ? roomIds.join(",") : ""} />
               <input type="hidden" name="allDay" value={allDay ? "1" : ""} />
               <input type="hidden" name="timeZone" value={data.timezone} />
-              <input type="hidden" name="recurrenceRule" value={repeatSpecToRRule(repeat, repeatAnchorLocal) ?? ""} />
+              <input type="hidden" name="recurrenceRule" value={repeatSpecToRRule(repeat, repeatAnchorLocal, data.timezone) ?? ""} />
               <input type="hidden" name="description" value={description} />
               {eventLoggingWork && roleKey && (
                 <>
@@ -682,9 +636,9 @@ export function CreateEventModal({
 
               {/* Title — the one field that carries the modal's heading weight */}
               <input type="hidden" name="title" value={eventTitleOrDefault(title)} />
-              <input
+              <TextInput
+                variant="bare"
                 id="cem-title"
-                type="text"
                 aria-label="Title"
                 placeholder="Add title"
                 value={title}
@@ -697,6 +651,7 @@ export function CreateEventModal({
                 <ParticipantPicker
                   users={data.users}
                   groups={effectiveGroups}
+                  directoryStatus={directoryStatus}
                   selectedUserIds={selectedUserIds}
                   selectedGroupIds={selectedGroupIds}
                   onChangeUsers={setSelectedUserIds}
@@ -744,19 +699,21 @@ export function CreateEventModal({
                       ariaLabel="Date"
                       className="min-w-[150px]"
                     />
-                    <TimeComboField
-                      value={startTime}
-                      onChange={(v) => setStartTime(v)}
-                      aria-label="Start time"
-                      className="w-[120px]"
-                    />
-                    <span className="text-xs text-muted-foreground">–</span>
-                    <TimeComboField
-                      value={endTime}
-                      onChange={(v) => setEndTime(v)}
-                      aria-label="End time"
-                      className="w-[120px]"
-                    />
+                    <span className="flex items-center gap-2">
+                      <TimeComboField
+                        value={startTime}
+                        onChange={(v) => setStartTime(v)}
+                        aria-label="Start time"
+                        className="w-[120px]"
+                      />
+                      <span className="text-xs text-muted-foreground">–</span>
+                      <TimeComboField
+                        value={endTime}
+                        onChange={(v) => setEndTime(v)}
+                        aria-label="End time"
+                        className="w-[120px]"
+                      />
+                    </span>
                   </div>
                 )}
                 {!startEndValid && (
@@ -773,13 +730,13 @@ export function CreateEventModal({
                     value={destination}
                     onChange={(v) => setDestination(v)}
                     options={dests}
-                    buttonClassName={`${fieldClass} inline-flex items-center justify-between gap-1`}
+                    buttonClassName="w-full"
                   />
                 ) : dests.length === 1 ? (
                   <p className="text-sm text-muted-foreground">{dests[0]!.label}</p>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    Connect a Google Calendar… (Settings → Calendar)
+                    Link a Google account in Calendar settings to add events.
                   </p>
                 )}
               </FieldRow>
@@ -796,19 +753,18 @@ export function CreateEventModal({
                   onRoomsChange={setRoomIds}
                   startIso={startIso}
                   endIso={endIso}
-                  recurrenceRule={repeatSpecToRRule(repeat, repeatAnchorLocal)}
-                  className={quietFieldClass}
+                  recurrenceRule={repeatSpecToRRule(repeat, repeatAnchorLocal, data.timezone)}
+                  variant="field"
                 />
               </FieldRow>
 
               <FieldRow icon={AlignLeft}>
-                <textarea
+                <TextArea
                   id="cem-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Add description"
                   rows={2}
-                  className={cn(quietFieldClass, "resize-y")}
                 />
               </FieldRow>
 
@@ -819,6 +775,7 @@ export function CreateEventModal({
                     value={repeat}
                     onChange={setRepeat}
                     anchorLocal={repeatAnchorLocal}
+                    terms={data.repeatTerms}
                     labelClassName="sr-only"
                     fieldClassName={`${quietFieldClass} inline-flex items-center justify-between gap-1`}
                   />
@@ -830,7 +787,7 @@ export function CreateEventModal({
               {eventCanLogWork && timesheetSection && (
                 <div>
                   <span className={labelClass}>Add to this event</span>
-                  <div className="rounded-md border border-border bg-muted/20 p-3">{timesheetSection}</div>
+                  <div className="rounded-lg border border-border bg-os-well p-3">{timesheetSection}</div>
                 </div>
               )}
 
@@ -840,34 +797,24 @@ export function CreateEventModal({
               )}
 
               {/* Submit */}
-              <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-full px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-                >
-                  Cancel
-                </button>
-                <button
+              <ModalFooter onCancel={onClose} className="max-sm:bottom-0">
+                <Button variant="primary"
                   type="submit"
-                  disabled={!canSubmitEvent || eventFetcher.state !== "idle"}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-os-accent px-6 py-2 text-sm font-semibold text-os-bg hover:bg-os-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+                  pending={eventFetcher.state !== "idle"} disabled={!canSubmitEvent}
                 >
-                  {eventFetcher.state !== "idle" ? "Creating…" : "Create event"}
-                </button>
-              </div>
+                  Create event
+                </Button>
+              </ModalFooter>
             </eventFetcher.Form>
           ) : (
             /* ── Meeting form ────────────────────────────────────────────── */
             <form onSubmit={submitMeeting} className="flex flex-col gap-5">
-              <input
+              <TextInput
                 id="cem-mtg-title"
-                type="text"
                 aria-label="Title"
                 placeholder="Add title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className={fieldClass}
               />
 
               {/* Guests */}
@@ -875,6 +822,7 @@ export function CreateEventModal({
                 <ParticipantPicker
                   users={data.users}
                   groups={effectiveGroups}
+                  directoryStatus={directoryStatus}
                   selectedUserIds={selectedUserIds}
                   selectedGroupIds={selectedGroupIds}
                   onChangeUsers={setSelectedUserIds}
@@ -887,7 +835,7 @@ export function CreateEventModal({
                   fixedGuestEmails={fixedGuestEmails}
                 />
               </FieldRow>
-              {/* ParticipantAvailabilityList (in the left panel) only ever
+              {/* WhoIsFree (in the left panel) only ever
                   renders DALI members — a fixed guest invited by email has no
                   row there, so call it out here instead. */}
               {(fixedGuestEmails?.length ?? 0) > 0 && (
@@ -901,7 +849,7 @@ export function CreateEventModal({
               <div>
                 <label className={labelClass}>
                   <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3 w-3" /> When
+                    <Clock className="size-icon-sm" /> When
                   </span>
                 </label>
                 <div className="flex flex-wrap items-center gap-2">
@@ -912,19 +860,21 @@ export function CreateEventModal({
                     ariaLabel="Date"
                     className="min-w-[130px]"
                   />
-                  <TimeComboField
-                    value={startTime}
-                    onChange={(v) => setStartTime(v)}
-                    aria-label="Start time"
-                    className="w-[110px]"
-                  />
-                  <span className="text-xs text-muted-foreground">–</span>
-                  <TimeComboField
-                    value={endTime}
-                    onChange={(v) => setEndTime(v)}
-                    aria-label="End time"
-                    className="w-[110px]"
-                  />
+                  <span className="flex items-center gap-2">
+                    <TimeComboField
+                      value={startTime}
+                      onChange={(v) => setStartTime(v)}
+                      aria-label="Start time"
+                      className="w-[110px]"
+                    />
+                    <span className="text-xs text-muted-foreground">–</span>
+                    <TimeComboField
+                      value={endTime}
+                      onChange={(v) => setEndTime(v)}
+                      aria-label="End time"
+                      className="w-[110px]"
+                    />
+                  </span>
                 </div>
                 {!startEndValid && (
                   <p className="mt-1 text-xs text-destructive">End must be after start.</p>
@@ -937,8 +887,8 @@ export function CreateEventModal({
                 value={repeat}
                 onChange={setRepeat}
                 anchorLocal={selectedStartLocal}
+                terms={data.repeatTerms}
                 labelClassName={labelClass}
-                fieldClassName={fieldClass}
               />
 
               {/* Send invite from */}
@@ -949,7 +899,7 @@ export function CreateEventModal({
                     value={inviteFrom}
                     onChange={(v) => setInviteFrom(v)}
                     options={inviteDests}
-                    buttonClassName={`${fieldClass} inline-flex items-center justify-between gap-1`}
+                    buttonClassName="w-full"
                   />
                 </div>
               )}
@@ -958,7 +908,7 @@ export function CreateEventModal({
               <div>
                 <label htmlFor="cem-mtg-location" className={labelClass}>
                   <span className="inline-flex items-center gap-1">
-                    <MapPin className="h-3 w-3" /> Location
+                    <MapPin className="size-icon-sm" /> Location
                   </span>
                 </label>
                 <RoomLocationField
@@ -971,8 +921,7 @@ export function CreateEventModal({
                   onRoomsChange={setRoomIds}
                   startIso={startIso}
                   endIso={endIso}
-                  recurrenceRule={repeatSpecToRRule(repeat, selectedStartLocal)}
-                  className={fieldClass}
+                  recurrenceRule={repeatSpecToRRule(repeat, selectedStartLocal, data.timezone)}
                 />
               </div>
 
@@ -980,16 +929,15 @@ export function CreateEventModal({
               <div>
                 <label htmlFor="cem-mtg-description" className={labelClass}>
                   <span className="inline-flex items-center gap-1">
-                    <AlignLeft className="h-3 w-3" /> Description
+                    <AlignLeft className="size-icon-sm" /> Description
                   </span>
                 </label>
-                <textarea
+                <TextArea
                   id="cem-mtg-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Add description"
                   rows={2}
-                  className={cn(fieldClass, "resize-y")}
                 />
               </div>
 
@@ -998,7 +946,7 @@ export function CreateEventModal({
                   Meeting-only mounts (a partner interview) file no note. */}
               <div>
                 <span className={labelClass}>Add to this meeting</span>
-                <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
+                <div className="space-y-3 rounded-lg border border-border bg-os-well p-3">
                   {inviteDests.length > 0 && (
                     <Checkbox
                       checked={canAddMeet && addMeet}
@@ -1016,10 +964,11 @@ export function CreateEventModal({
                     <MeetingNoteFields
                       note={note}
                       surface="create"
-                      fieldClass={fieldClass}
                       labelClass={labelClass}
                       meetingTitle={title}
                       suggest={filingSuggestions}
+                      people={noteFaces}
+                      guestCount={allGuestEmails.length}
                     />
                   )}
                   {timesheetSection}
@@ -1074,22 +1023,14 @@ export function CreateEventModal({
               )}
 
               {/* Submit */}
-              <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-full px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-                >
-                  Cancel
-                </button>
-                <button
+              <ModalFooter onCancel={onClose} className="max-sm:bottom-0">
+                <Button pending={submitting} variant="primary"
                   type="submit"
                   disabled={!canSubmitMeeting}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-os-accent px-6 py-2 text-sm font-semibold text-os-bg hover:bg-os-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {submitting ? "Creating…" : "Create meeting"}
-                </button>
-              </div>
+                  Create meeting
+                </Button>
+              </ModalFooter>
             </form>
           )}
         </div>

@@ -14,6 +14,7 @@ import {
   offset,
   safePolygon,
   shift,
+  size,
   useClick,
   useDismiss,
   useFloating,
@@ -25,10 +26,12 @@ import {
   useTransitionStyles,
   FloatingPortal,
   type Placement,
+  type MiddlewareState,
 } from "@floating-ui/react";
 import { Info } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
+import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 
 // The one tooltip primitive. Built on @floating-ui/react like the rest of this
 // folder (Popover/Menu/Select) so it flips/shifts off screen edges and portals
@@ -62,7 +65,15 @@ const fading = new Set<() => void>();
 const openCards = new Set<() => void>();
 
 const RICH_CLASS =
-  "max-w-[260px] rounded-os-item border border-os-container bg-os-card px-3 py-2 text-xs leading-relaxed text-foreground shadow-[0_16px_40px_var(--color-os-shadow)]";
+  "max-w-[260px] rounded-os-item border border-os-container bg-os-raised px-3 py-2 text-xs leading-relaxed text-foreground shadow-[0_16px_40px_var(--color-os-shadow)]";
+
+const MIN_RICH_WIDTH = 160;
+
+function collisionOptions(state: MiddlewareState, boundaryOf?: (reference: Element) => Element | null) {
+  const reference = state.elements.reference;
+  const boundary = boundaryOf && reference instanceof Element ? boundaryOf(reference) : null;
+  return boundary ? { padding: 8, boundary } : { padding: 8 };
+}
 
 const CARD_CLASS =
   "pointer-events-none max-w-[320px] rounded-os-card border border-os-container/60 bg-os-card p-4 text-sm text-os-fg shadow-[0_16px_40px_var(--color-os-shadow)]";
@@ -81,10 +92,13 @@ export const Tooltip = forwardRef<
     /** Hover open delay, ms. Focus opens immediately. */
     delay?: number;
     disabled?: boolean;
-    /** Also open on a touch tap, for tips on a non-interactive trigger that a
-     *  phone would otherwise never show. */
-    openOnTap?: boolean;
     className?: string;
+    /** A tap opens and closes it, for a tip that explains instead of naming a button that does something. */
+    openOnTap?: boolean;
+    /** The element a rich tip must stay inside (a side panel), found from its trigger. Defaults to the viewport. */
+    collisionBoundary?: (reference: Element) => Element | null;
+    /** Placements to try, in order, when `placement` has no room on its side. */
+    fallbackPlacements?: Placement[];
   }
 >(function Tooltip(
   {
@@ -94,8 +108,10 @@ export const Tooltip = forwardRef<
     variant = "label",
     delay = 250,
     disabled = false,
-    openOnTap = false,
     className,
+    openOnTap = false,
+    collisionBoundary,
+    fallbackPlacements,
     // A parent floating primitive (Popover/Menu) that uses this Tooltip as its
     // `trigger` clones us with a ref + reference props (onClick, aria-expanded…).
     // Capture and forward them to the real child button — otherwise the parent's
@@ -173,11 +189,31 @@ export const Tooltip = forwardRef<
     onOpenChange,
     placement,
     whileElementsMounted: autoUpdate,
-    middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })],
+    middleware: [
+      offset(6),
+      flip((state) =>
+        fallbackPlacements
+          ? // shift keeps the cross axis inside, so only the side's own room decides.
+            { ...collisionOptions(state, collisionBoundary), fallbackPlacements, crossAxis: false }
+          : { padding: 8 },
+      ),
+      shift((state) => collisionOptions(state, collisionBoundary)),
+      ...(variant === "rich"
+        ? [
+            size((state) => ({
+              ...collisionOptions(state, collisionBoundary),
+              apply({ availableWidth, elements }) {
+                elements.floating.style.maxWidth = `${Math.max(MIN_RICH_WIDTH, Math.floor(availableWidth))}px`;
+              },
+            })),
+          ]
+        : []),
+    ],
   });
 
   const hover = useHover(context, {
     enabled: !disabled,
+    mouseOnly: true,
     move: false,
     // rich tips are hoverable so the reader can move onto them; a safe polygon
     // keeps the tip open while the cursor travels the gap. Label and card tips
@@ -276,16 +312,17 @@ export function InfoTip({
   label?: string;
 }) {
   return (
-    <Tooltip content={content} placement={placement} variant="rich">
+    <Tooltip content={content} placement={placement} variant="rich" openOnTap>
       <button
         type="button"
         aria-label={label}
         className={cn(
-          "inline-flex shrink-0 items-center justify-center align-middle text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none",
+          "inline-flex shrink-0 items-center justify-center rounded-md align-middle text-os-muted transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          TOUCH_HIT_AREA,
           className,
         )}
       >
-        <Info className={cn("h-3.5 w-3.5", iconClassName)} aria-hidden />
+        <Info className={cn("size-icon-sm", iconClassName)} aria-hidden />
       </button>
     </Tooltip>
   );

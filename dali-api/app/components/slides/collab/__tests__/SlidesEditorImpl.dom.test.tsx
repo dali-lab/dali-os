@@ -4,28 +4,31 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { DeckSnapshot } from "~/components/slides/deck/snapshot";
 
-const h = vi.hoisted(() => ({ snap: null as unknown, presenceProps: null as unknown, titleHeader: null as null | { canEdit: boolean; onRename: (n: string) => Promise<void>; onIconChange: (e: string | null) => void } }));
+const h = vi.hoisted(() => ({ snap: null as unknown, synced: true, toastError: vi.fn(), presenceProps: null as unknown, titleHeader: null as null | { iconEmoji: string | null; canEdit: boolean; onRename: (n: string) => Promise<void>; onIconChange: (e: string | null) => void } }));
 
+vi.mock("~/components/drive/ItemMenu", () => ({ ItemMenu: () => null }));
 vi.mock("@blocknote/shadcn/style.css", () => ({}));
 vi.mock("~/components/doc/theme.css", () => ({}));
 vi.mock("../slide-editor.css", () => ({}));
 vi.mock("react-router", () => ({ useRevalidator: () => ({ revalidate: vi.fn() }) }));
-vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ info: vi.fn(), error: vi.fn() }) }));
+vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ info: vi.fn(), error: h.toastError }) }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn(async () => true) }) }));
-vi.mock("../PdfMenuItems", () => ({
-  DeckPdfMenuItems: (p: { pageId: string; canExportNotes: boolean }) => createElement("i", { "data-pdf-menu": `${p.pageId}|${p.canExportNotes}` }),
+vi.mock("~/components/slides/pptx/DeckDownloadItems", () => ({
+  pptxDownloadHref: () => "",
+  DeckDownloadItems: (p: { pageId: string; canExportNotes: boolean }) => createElement("i", { "data-pdf-menu": `${p.pageId}|${p.canExportNotes}` }),
 }));
+const phone = vi.hoisted(() => ({ value: false }));
+vi.mock("~/hooks/useIsMobile", async (orig) => ({ ...(await orig<object>()), useIsMobile: () => phone.value }));
 vi.mock("~/components/shell/page-bar-slot", () => ({
   pageBarTextButton: () => "",
   PageBarTitle: () => null,
-  PageBarMenuItems: ({ children }: { children: React.ReactNode }) => createElement("div", { "data-menu-items": "" }, children),
+  PageBarMenuItems: ({ items }: { items: PageMenuItems }) =>
+    createElement(
+      "div",
+      { "data-menu-items": "" },
+      items.map((i) => i && "onSelect" in i && createElement("button", { key: i.key, type: "button", disabled: i.disabled, onClick: i.onSelect }, i.label)),
+    ),
   PageBarPortal: ({ slot, children }: { slot: string; children: React.ReactNode }) => createElement("div", { "data-slot-name": slot }, children),
-}));
-vi.mock("~/components/ui/floating", () => ({
-  Menu: {
-    Item: (p: { children: React.ReactNode; onSelect: () => void; disabled?: boolean }) =>
-      createElement("button", { type: "button", disabled: p.disabled, onClick: p.onSelect }, p.children),
-  },
 }));
 vi.mock("~/components/doc-chrome/PageTitleHeader", () => ({ PageTitleHeader: (p: NonNullable<typeof h.titleHeader>) => ((h.titleHeader = p), null) }));
 vi.mock("~/components/shell/PageBarShareButton", () => ({ PageBarShareButton: () => null }));
@@ -54,7 +57,7 @@ vi.mock("../SlideCommentsPanel", () => ({
 vi.mock("../useDeckDoc", () => ({
   useDeckDoc: () => ({ doc: {}, entry: { provider: {} }, store: {}, undo: { manager: {}, setCurrentSlide: vi.fn(), setNavigator: vi.fn() } }),
   useDeckSnapshot: () => h.snap,
-  useDeckSync: () => ({ state: "saved", synced: true }),
+  useDeckSync: () => ({ state: "saved", synced: h.synced }),
   useUndoState: () => ({ canUndo: false, canRedo: false }),
   useSlidePresence: () => new Map(),
   useSlideDrags: () => ({ peers: new Map(), publish: vi.fn() }),
@@ -62,6 +65,7 @@ vi.mock("../useDeckDoc", () => ({
 vi.mock("~/components/slides/deck/deck-undo", () => ({ deckUndoExtension: () => ({}) }));
 vi.mock("~/components/slides/deck/deck-ops", async (orig) => ({ ...(await orig<object>()), notesFragment: () => null }));
 
+import type { PageMenuItems } from "~/components/shell/page-menu";
 import SlidesEditorImpl from "../SlidesEditorImpl";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -107,6 +111,15 @@ const render = (canEdit: boolean, extra: Record<string, unknown> = {}) => {
 };
 
 describe("SlidesEditorImpl", () => {
+  it("says it saved with the icon alone on a phone, so the deck's name keeps its room", () => {
+    h.snap = snap(1);
+    phone.value = true;
+    const saved = render(true).querySelector("[data-save-state]")!;
+    phone.value = false;
+    expect(saved.closest("[data-slot-name]")!.getAttribute("data-slot-name")).toBe("actions");
+    expect(saved.querySelector("span")!.className).toContain("sr-only");
+  });
+
   it("gives an editor the full editor", () => {
     h.snap = snap(1);
     const el = render(true);
@@ -138,13 +151,13 @@ describe("SlidesEditorImpl", () => {
     vi.unstubAllGlobals();
   });
 
-  it("offers PowerPoint download to everyone and import only to editors", () => {
+  it("offers import only to editors", () => {
     h.snap = snap(1);
     const menu = (el: HTMLElement) => [...el.querySelectorAll("[data-menu-items] button")].map((b) => b.textContent);
-    expect(menu(render(true))).toEqual(["Download PowerPoint", "Import slides", "Save as template", "Find and replace", "Keyboard shortcuts"]);
+    expect(menu(render(true))).toEqual(["Find and replace", "Import slides", "Save as template", "Keyboard shortcuts"]);
     act(() => root.unmount());
     root = createRoot(container);
-    expect(menu(render(false))).toEqual(["Download PowerPoint"]);
+    expect(menu(render(false))).toEqual([]);
   });
 
   it("gives a viewer the live deck read-only, without an unknown-version notice", () => {
@@ -154,7 +167,7 @@ describe("SlidesEditorImpl", () => {
     expect(el.querySelector("[data-testid=read-only]")!.textContent).toBe("2|");
   });
 
-  it("adds the PDF download to the page bar menu, with notes only for editors", () => {
+  it("adds Download to the page bar menu, with notes only for editors", () => {
     h.snap = snap(1);
     expect(render(true).querySelector("[data-pdf-menu]")!.getAttribute("data-pdf-menu")).toBe("p1|true");
     expect(render(false).querySelector("[data-pdf-menu]")!.getAttribute("data-pdf-menu")).toBe("p1|false");
@@ -170,6 +183,48 @@ describe("SlidesEditorImpl", () => {
     const el = render(true);
     expect(el.querySelector("[data-slot-name=presence] [data-testid=presence-bar]")).not.toBeNull();
     expect((h.presenceProps as { pageId: string }).pageId).toBe("doc:p1");
+  });
+});
+
+describe("SlidesEditorImpl failed saves", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ["a refused save", async () => new Response("{}", { status: 500 })],
+    ["no connection", async () => Promise.reject(new TypeError("offline"))],
+  ])("reports %s and shows the old icon again", async (_name, reply) => {
+    vi.stubGlobal("fetch", reply);
+    h.toastError.mockClear();
+    h.snap = snap(1);
+    render(true, { iconEmoji: "📊" });
+    await act(async () => h.titleHeader!.onRename("Q3 review"));
+    await act(async () => h.titleHeader!.onIconChange("🚀"));
+    expect(h.toastError.mock.calls).toEqual([["Couldn't rename. Try again."], ["Couldn't change the icon. Try again."]]);
+    expect(h.titleHeader!.iconEmoji).toBe("📊");
+  });
+});
+
+describe("SlidesEditorImpl actions slot", () => {
+  const slot = vi.fn((_ctx: { currentSlideId: string | null; empty: boolean }) => null);
+  const last = () => slot.mock.lastCall![0];
+
+  it("does not call a deck empty when someone deletes the open slide", () => {
+    h.snap = snap(1);
+    render(true, { actionsSlot: slot });
+    expect(last()).toEqual({ currentSlideId: "a", empty: false });
+    h.snap = { ...snap(1), slides: snap(1).slides.slice(1), deletedIds: ["a"], deletedBy: { a: "Mira" } };
+    render(true, { actionsSlot: slot });
+    expect(last()).toEqual({ currentSlideId: null, empty: false });
+  });
+
+  it("calls a deck empty only once it has loaded", () => {
+    h.snap = { ...snap(1), slides: [] };
+    h.synced = false;
+    render(true, { actionsSlot: slot });
+    expect(last().empty).toBe(false);
+    h.synced = true;
+    render(true, { actionsSlot: slot });
+    expect(last().empty).toBe(true);
   });
 });
 
@@ -303,5 +358,13 @@ describe("SlidesEditorImpl arrow keys between slides", () => {
     expect(shown()).toBe("a");
     press("ArrowRight");
     expect(shown()).toBe("b");
+  });
+
+  it("pictures an editor's deck with no slides and offers the first slide", () => {
+    h.snap = { ...snap(1), slides: [] };
+    const el = render(true);
+    expect(el.querySelector('[data-empty-state-art="blank-slide"]')).not.toBeNull();
+    expect(el.textContent).toContain("No slides yet");
+    expect([...el.querySelectorAll("button")].some((b) => b.textContent === "New slide")).toBe(true);
   });
 });

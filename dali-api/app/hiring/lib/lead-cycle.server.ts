@@ -1,9 +1,12 @@
 import { redirect } from "react-router";
+import { HIRING_APPLICANT_USER_SELECT } from "~/hiring/lib/user-shapes";
+import { listBindableForms } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isAdmin, isCore, isCycleAdmin } from "~/lib/roles";
+import { listAddedAfterCycle } from "~/hiring/lib/post-cycle-accept.server";
 import { listHiringEvents, isEventCheckInOpen } from "~/hiring/lib/hiring-events.server";
 import { countAnnouncementRecipients } from "~/hiring/lib/hiring-event-notice";
 import { countDomainAddedRecipients } from "~/hiring/lib/domain-added-notice";
@@ -18,10 +21,10 @@ import { roundsWithBoards } from "~/hiring/lib/cycle-timeline.server";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { getPresenceUser } from "~/lib/presence-user.server";
 import { CONTINUED_INTEREST_SLOT } from "~/hiring/lib/email-variables";
+import { inReviewWhere } from "~/hiring/lib/application-pipeline.server";
 import { pendingForHiringLead } from "~/hiring/lib/decision-pills";
 import { type HiringEventRow, type EventCheckIn } from "~/hiring/components/cycle-setup/ApplicationEventsCard";
 import { confidentialityBlock, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
-import { sendExtensionNoticeIfDue } from "~/hiring/lib/extension-notice";
 
 export async function loadLeadCycle({ request, params }: { request: Request; params: { id: string } }) {
   const auth = await requireAuth(request);
@@ -36,12 +39,7 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
   // panels would be.
   const confState = await getCycleConfidentialityState(auth.user.sub, params.id);
   const confidentialityRequired = confidentialityBlock(confState);
-
-  // Lazy trigger for the deadline-extension notice blast (idempotent,
-  // best-effort). Mirrors how autoCloseIfExpired runs from the cycle status
-  // loader: leads loading their cycle page will wake up the blast if the
-  // original close has just passed.
-  await sendExtensionNoticeIfDue(params.id);
+  const inReview = await inReviewWhere({ applicationCycleId: params.id });
 
   // The reads below only need params.id / confidentialityRequired (already
   // known) — none of them depend on another's result — so they run as one
@@ -97,7 +95,7 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
       : prisma.application.findMany({
           where: { applicationCycleId: params.id },
           include: {
-            user: true,
+            user: { select: HIRING_APPLICANT_USER_SELECT },
             statusUpdates: { orderBy: { createdAt: "desc" }, take: 1 },
             domainApplications: {
               where: { selected: true },
@@ -106,11 +104,7 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
           },
         }),
     prisma.domain.findMany({ orderBy: { name: "asc" } }),
-    // All Drive Forms — for the application form and challenge pickers in Setup.
-    prisma.form.findMany({
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
+    listBindableForms(),
     prisma.rubricVersion.findMany({
       include: { rubric: { select: { name: true } }, createdBy: { select: { firstName: true, lastName: true } } },
       orderBy: { createdAt: "desc" },
@@ -176,7 +170,8 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
           .findMany({
             where: {
               domainApplication: {
-                application: { applicationCycleId: params.id },
+                closureReason: null,
+                application: inReview,
               },
             },
             include: {
@@ -224,7 +219,9 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
         },
       }
     : null;
-  const confidentialitySignatures = confidentialitySignaturesRaw.map((s) => ({ user: s.signer }));
+  const confidentialitySignatures = confidentialitySignaturesRaw
+    .filter((s) => s.versionId === confidentialityBindingRow?.versionId)
+    .map((s) => ({ user: s.signer }));
 
   const reviewedDomainIdSet = new Set<string>();
   for (const r of reviewsForCycle) {
@@ -263,11 +260,12 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
   if (continuedInterestEmail) hiringEmails[CONTINUED_INTEREST_SLOT] = continuedInterestEmail;
 
   const memberSetup = isMemberCycle ? await loadMemberCycleSetup(params.id) : null;
-  const [progress, termOptions, phaseStatusByDomain, startTermCandidates] = await Promise.all([
+  const [progress, termOptions, phaseStatusByDomain, startTermCandidates, addedAfterCycle] = await Promise.all([
     getCycleProgress(params.id),
     loadTermOptions(request),
     confidentialityRequired ? null : loadPhaseStatusByDomain(params.id),
     loadStartTermCandidates(),
+    confidentialityRequired ? [] : listAddedAfterCycle(params.id!),
   ]);
 
   // Application events (help hours, socials, info sessions). QR SVGs are built
@@ -316,6 +314,7 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
       allDomains,
       allForms,
       pendingDecisions: pendingDecisionsWithWarnings,
+      addedAfterCycle,
       rubricVersionOptions,
       cycleApplicationReviewCount,
       hiringEmails,

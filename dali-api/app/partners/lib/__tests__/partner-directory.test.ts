@@ -326,4 +326,9 @@ describe("orgInitials", () => {
     expect(orgInitials("Acme")).toBe("AC");
     expect(orgInitials("  ")).toBe("?");
   });
+
+  it("keeps an emoji whole", () => {
+    expect(orgInitials("🚀 Launch")).toBe("🚀L");
+    expect(orgInitials("🇫🇷🚀x")).toBe("🇫🇷🚀");
+  });
 });

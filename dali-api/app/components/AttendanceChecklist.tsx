@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ScanLine } from "lucide-react";
 import { AttendeeScanner } from "~/components/AttendeeScanner";
+import { useAttendanceRows } from "~/components/meeting/attendance-rows";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { AbsenceNoteButton } from "~/components/AbsenceNoteButton";
 import { Select } from "~/components/ui/floating";
-import { filterPillClass } from "~/components/ui/floating/styles";
 import { buttonClasses } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
 import {
@@ -17,6 +17,7 @@ export type AttendanceRow = {
   userId: string;
   name: string;
   present: boolean;
+  photoUrl?: string | null;
   /** Only carried on rosters whose viewer may read notes — see `canNote`. */
   absenceNote?: string | null;
 };
@@ -69,13 +70,17 @@ export function AttendanceChecklist({
    *  own tally stays in step with check-offs and scans. */
   onRowsChange?: (rows: AttendanceRow[]) => void;
 }) {
-  const [rows, setRows] = useState(attendees);
+  const { rows, setRows, pendingIds, toggle, markScanned } = useAttendanceRows({
+    meetingId,
+    occurrenceStart,
+    initial: attendees,
+    endpoint,
+  });
   const onRowsChangeRef = useRef(onRowsChange);
   onRowsChangeRef.current = onRowsChange;
   useEffect(() => {
     onRowsChangeRef.current?.(rows);
   }, [rows]);
-  const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<AttendeeSort>("name-asc");
   // A big roster would push the note itself below the fold, so it starts
   // folded; the header count still says how many are in.
@@ -85,36 +90,7 @@ export function AttendanceChecklist({
 
   const ordered = useMemo(() => sortAttendees(rows, sort), [rows, sort]);
 
-  async function toggle(userId: string, next: boolean) {
-    setRows((prev) => prev.map((r) => (r.userId === userId ? { ...r, present: next } : r)));
-    setPendingIds((prev) => new Set(prev).add(userId));
-    try {
-      const res = await fetch(endpoint ?? `/api/scheduled-meetings/${meetingId}/attendance`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, present: next, occurrence: occurrenceStart }),
-      });
-      if (!res.ok) {
-        // Revert on failure.
-        setRows((prev) => prev.map((r) => (r.userId === userId ? { ...r, present: !next } : r)));
-      }
-    } catch {
-      setRows((prev) => prev.map((r) => (r.userId === userId ? { ...r, present: !next } : r)));
-    } finally {
-      setPendingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(userId);
-        return next;
-      });
-    }
-  }
-
   const presentCount = rows.filter((r) => r.present).length;
-
-  function markScanned(userId: string) {
-    setRows((prev) => prev.map((r) => (r.userId === userId ? { ...r, present: true } : r)));
-  }
 
   const roster = (
     <ul
@@ -133,7 +109,6 @@ export function AttendanceChecklist({
               onChange={(e) => toggle(r.userId, e.target.checked)}
               label={r.name}
               tone={plain ? "os" : "brand"}
-              size={plain ? "lg" : "md"}
             />
             {/* Notes belong to an absence, so the editor follows whoever
                 isn't checked in. A note left behind on someone later marked
@@ -181,10 +156,10 @@ export function AttendanceChecklist({
             onClick={() => setFolded((v) => !v)}
             aria-expanded={expanded}
             aria-controls={`attendance-${meetingId}`}
-            className="inline-flex items-center gap-1.5 rounded-md font-heading font-semibold text-foreground"
+            className="inline-flex items-center gap-1.5 rounded-md font-semibold text-foreground"
           >
             <ChevronDown
-              className={cn("w-4 h-4 text-muted-foreground transition-transform", !expanded && "-rotate-90")}
+              className={cn("size-icon text-muted-foreground transition-transform", !expanded && "-rotate-90")}
               aria-hidden
             />
             Attendance
@@ -201,7 +176,7 @@ export function AttendanceChecklist({
               aria-pressed={scanning}
               className={buttonClasses(scanning ? "secondary" : "primary", plain ? "md" : "sm")}
             >
-              <ScanLine className="w-4 h-4" aria-hidden />
+              <ScanLine className="size-icon" aria-hidden />
               {scanning ? "Stop scanning" : "Scan passes"}
             </button>
           )}
@@ -212,7 +187,7 @@ export function AttendanceChecklist({
               onChange={setSort}
               ariaLabel="Sort attendees"
               align="right"
-              buttonClassName={filterPillClass()}
+              size="sm"
             />
           )}
           {!plain && (
@@ -226,7 +201,7 @@ export function AttendanceChecklist({
         (scanning ? (
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)]">
             <div className="lg:order-2">
-              <AttendeeScanner meetingId={meetingId} onMarked={markScanned} />
+              <AttendeeScanner meetingId={meetingId} occurrenceStart={occurrenceStart} onMarked={markScanned} />
             </div>
             <div className="min-w-0 lg:order-1">{roster}</div>
           </div>

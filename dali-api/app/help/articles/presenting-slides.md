@@ -1,9 +1,10 @@
 ---
 title: Presenting slides
 summary: Present a deck, use the presenter view with notes, follow along with someone who is presenting, and make things appear one step at a time.
-flag: slides-live
+audience: [alumni]
 paths: [/slides/:pageId, /slides/:pageId/present, /slides/:pageId/presenter]
 keywords: [slides, present, presenter, follow, notes, build, bullets, animation]
+questions: ["How do I present a deck?","How do I use the presenter view with notes?","How do I follow along with someone who is presenting?"]
 ---
 
 You can present a slide deck from the browser and let everyone who has the deck open follow along on their own screen.
@@ -43,7 +44,7 @@ Choose **Insert**, then **Poll**, to add a question to a slide. Select it and us
 
 - **Voting**: when you present, everyone following sees the poll on their own screen and can tap an option. Each person has one vote per poll, and they can change it until voting closes. Tap the chosen option again to take the vote back.
 - **Results**: bars and counts update live on the slide, and in presenter view.
-- **Control**: in presenter view, each poll on the current slide has **Close voting** (and **Reopen voting**) and **Reset**, which clears its votes.
+- **Control**: in presenter view, each poll on the current slide has **Close voting** (and **Reopen voting**) and **Reset**, which deletes its votes after you confirm.
 - **Fresh start**: votes and closed polls reset each time you start presenting.
 - **Join to vote**: on a slide with a poll, a small card in the corner of the slide show and presenter view shows a QR code, **Scan to vote** and the link to the deck. People scan it, sign in if needed, and vote from their phone. Hide it with the X on the card, or with **Show join code** in presenter view. It isn't shown on the screens of people following along.
 - **Downloads**: PDF and PowerPoint downloads show the question and options, without votes.

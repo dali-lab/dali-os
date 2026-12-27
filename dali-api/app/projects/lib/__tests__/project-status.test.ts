@@ -2,13 +2,11 @@ import { describe, it, expect } from "vitest";
 import {
   computeProjectStatus,
   computeStatusBreakdown,
-  factsFingerprint,
-  buildTldrDetail,
   BREAKDOWN_CAP,
-  STALE_DAYS,
   type StatusTaskInput,
-  type TldrTaskInput,
+  type BreakdownTaskInput,
 } from "../project-status";
+const STALE_DAYS = 10;
 import type { TimelineTermSpan } from "../timeline-days";
 
 const NOW = new Date("2026-09-07T12:00:00.000Z");
@@ -29,7 +27,7 @@ function task(over: Partial<StatusTaskInput>): StatusTaskInput {
   };
 }
 
-function detailTask(over: Partial<TldrTaskInput>): TldrTaskInput {
+function detailTask(over: Partial<BreakdownTaskInput>): BreakdownTaskInput {
   return {
     id: "t",
     title: "Task",
@@ -38,7 +36,6 @@ function detailTask(over: Partial<TldrTaskInput>): TldrTaskInput {
     startsAt: NOW,
     dueAt: null,
     activityAt: NOW,
-    assigneeIds: [],
     ...over,
   };
 }
@@ -71,6 +68,25 @@ describe("computeProjectStatus — progress totals", () => {
   it("still reports hasWork=false when there are terms but no tasks", () => {
     const facts = compute([], TERMS);
     expect(facts.hasWork).toBe(false);
+  });
+});
+
+describe("overdue by day", () => {
+  const due = [detailTask({ id: "x", dueAt: "2026-12-26T00:00:00.000Z" })];
+  const facts = (now: string) => computeProjectStatus({ projectStatus: "Active", tasks: due, terms: [] }, new Date(now));
+  const named = (now: string) => computeStatusBreakdown(due, new Date(now)).overdue.map((o) => o.daysOver);
+
+  it("isn't overdue on the due day, evening included", () => {
+    for (const now of ["2026-12-26T02:00:00Z", "2026-12-26T19:00:00Z", "2026-12-27T01:00:00Z"]) {
+      expect(facts(now).overdue).toBe(0);
+      expect(named(now)).toEqual([]);
+    }
+  });
+
+  it("is one day over the day after, in Eastern time", () => {
+    expect(facts("2026-12-27T15:00:00Z").overdue).toBe(1);
+    expect(named("2026-12-27T15:00:00Z")).toEqual([1]);
+    expect(named("2026-12-28T02:00:00Z")).toEqual([1]);
   });
 });
 
@@ -126,6 +142,28 @@ describe("computeProjectStatus — stale", () => {
     ]);
     expect(facts.stale).toBe(1);
   });
+
+  it("uses 10 days by default: 9 days idle is fresh, 10 is stale", () => {
+    const days = (n: number) => new Date(NOW.getTime() - n * 24 * 60 * 60 * 1000);
+    expect(compute([task({ status: "InProgress", activityAt: days(9) })]).stale).toBe(0);
+    expect(compute([task({ status: "InProgress", activityAt: days(10) })]).stale).toBe(1);
+  });
+
+  it("takes the threshold from the job setting", () => {
+    const idle = new Date(NOW.getTime() - 4 * 24 * 60 * 60 * 1000);
+    const facts = computeProjectStatus(
+      { projectStatus: "Active", tasks: [task({ status: "InProgress", activityAt: idle })], terms: [], staleDays: 3 },
+      NOW,
+    );
+    expect(facts.stale).toBe(1);
+  });
+
+  it("breakdown honours the same setting", () => {
+    const idle = new Date(NOW.getTime() - 4 * 24 * 60 * 60 * 1000);
+    const rows = [detailTask({ title: "Slow", status: "InProgress", activityAt: idle })];
+    expect(computeStatusBreakdown(rows, NOW).stale).toEqual([]);
+    expect(computeStatusBreakdown(rows, NOW, 3).stale).toEqual([{ title: "Slow", daysStale: 4 }]);
+  });
 });
 
 describe("computeProjectStatus — current sprint", () => {
@@ -147,72 +185,6 @@ describe("computeProjectStatus — current sprint", () => {
       before,
     );
     expect(facts.activeSprint).toBeNull();
-  });
-});
-
-describe("factsFingerprint", () => {
-  it("is stable for identical facts and changes when a flag count changes", () => {
-    const base = compute([task({ id: "a", status: "Todo", dueAt: "2026-09-01" })]);
-    const same = compute([task({ id: "a", status: "Todo", dueAt: "2026-09-01" })]);
-    const more = compute([
-      task({ id: "a", status: "Todo", dueAt: "2026-09-01" }),
-      task({ id: "b", status: "Todo", dueAt: "2026-09-02" }),
-    ]);
-    expect(factsFingerprint(base)).toBe(factsFingerprint(same));
-    expect(factsFingerprint(base)).not.toBe(factsFingerprint(more));
-  });
-
-  it("changes when a different task becomes overdue even at the same count", () => {
-    const a = compute([task({ id: "a", status: "Todo", dueAt: "2026-09-01" })]);
-    const b = compute([task({ id: "b", status: "Todo", dueAt: "2026-09-01" })]);
-    // Same count (1 overdue), different identity — the AI names specifics, so
-    // the summary must be allowed to regenerate.
-    expect(a.overdue).toBe(b.overdue);
-    expect(factsFingerprint(a)).not.toBe(factsFingerprint(b));
-  });
-});
-
-describe("buildTldrDetail", () => {
-  it("names overdue tasks most-overdue-first with priority + days, excluding closed", () => {
-    const detail = buildTldrDetail(
-      [
-        detailTask({ id: "1", title: "Old", status: "Todo", priority: "High", dueAt: daysAgo(10) }),
-        detailTask({ id: "2", title: "Older", status: "InProgress", priority: "Urgent", dueAt: daysAgo(30) }),
-        detailTask({ id: "3", title: "Shipped", status: "Done", priority: "High", dueAt: daysAgo(50) }),
-      ],
-      NOW,
-    );
-    expect(detail.overdue.map((o) => o.title)).toEqual(["Older", "Old"]);
-    expect(detail.overdue[0]).toMatchObject({ priority: "Urgent", daysOver: 30 });
-  });
-
-  it("counts open priority mix, distinct team size, and unscheduled high-priority", () => {
-    const detail = buildTldrDetail(
-      [
-        detailTask({ id: "1", status: "InProgress", priority: "Urgent", startsAt: null, dueAt: null, assigneeIds: ["u1", "u2"] }),
-        detailTask({ id: "2", status: "Todo", priority: "High", startsAt: null, dueAt: null, assigneeIds: ["u2"] }),
-        detailTask({ id: "3", status: "Todo", priority: "High", startsAt: NOW, assigneeIds: ["u3"] }), // dated
-        detailTask({ id: "4", status: "Done", priority: "Urgent", assigneeIds: ["u4"] }),
-      ],
-      NOW,
-    );
-    expect(detail.urgentOpen).toBe(1);
-    expect(detail.highOpen).toBe(2);
-    expect(detail.unscheduledHighPriority).toBe(2);
-    expect(detail.teamSize).toBe(4);
-  });
-
-  it("lists only stalled InProgress tasks (longest-first) and in-review titles", () => {
-    const detail = buildTldrDetail(
-      [
-        detailTask({ id: "1", title: "Stuck", status: "InProgress", activityAt: daysAgo(STALE_DAYS + 5) }),
-        detailTask({ id: "2", title: "Fresh", status: "InProgress", activityAt: daysAgo(2) }),
-        detailTask({ id: "3", title: "Reviewing", status: "InReview" }),
-      ],
-      NOW,
-    );
-    expect(detail.stale.map((s) => s.title)).toEqual(["Stuck"]);
-    expect(detail.inReview).toEqual(["Reviewing"]);
   });
 });
 

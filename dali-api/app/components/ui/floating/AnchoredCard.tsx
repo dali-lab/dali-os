@@ -14,6 +14,7 @@ import {
 } from "@floating-ui/react";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
+import { useIsMobile } from "~/hooks/useIsMobile";
 import { isInFloatingLayer } from "./outside";
 
 /** Where a card opens from: a rect, or the element itself so the card follows it when the page scrolls. */
@@ -21,6 +22,13 @@ export type CardAnchor = DOMRect | Element;
 
 const MARGIN = 8;
 const UNANCHORED_TOP = 72;
+
+// The focus manager marks everything outside the card with an attribute, and
+// ProseMirror rebuilds any block it sees change, dropping the state of the one that opened the card.
+function editorAround(node: HTMLElement | null | undefined): Element[] {
+  const editor = node?.closest(".ProseMirror");
+  return editor ? [editor] : [];
+}
 
 export function AnchoredCard({
   anchor,
@@ -30,7 +38,7 @@ export function AnchoredCard({
   draggable = false,
   excludeRef,
   placement = "right-start",
-  fallbackPlacement = "left-start",
+  fallbackPlacement,
   grow = false,
   children,
 }: {
@@ -42,29 +50,63 @@ export function AnchoredCard({
   draggable?: boolean;
   /** A press on this node (usually the trigger) is not an outside press. */
   excludeRef?: RefObject<HTMLElement | null>;
-  /** Which side of the anchor the card opens on, and where it flips to when there is no room. */
-  placement?: Placement;
+  /** Which side of the anchor the card opens on. "over" opens it on top of the
+   *  anchor rect itself (clamped to the viewport) instead of beside it, for
+   *  continuity when one card replaces another in place. */
+  placement?: Placement | "over";
+  /** Where it flips to when there is no room. */
   fallbackPlacement?: Placement;
   /** Opens by growing out of the anchor (a hover preview becoming the full card) instead of appearing. */
   grow?: boolean;
   children: ReactNode;
 }) {
   const [dragPos, setDragPos] = useState<{ left: number; top: number } | null>(null);
+  const [overPos, setOverPos] = useState<{ left: number; top: number } | null>(null);
+  const over = placement === "over";
+  const narrow = useIsMobile();
+  const anchored = !!anchor && !narrow;
 
-  const { refs, floatingStyles, context, isPositioned } = useFloating({
+  const { refs, floatingStyles, context, elements, isPositioned } = useFloating({
     open: true,
     onOpenChange: (open) => {
       if (!open) onClose();
     },
     strategy: "fixed",
-    placement,
+    placement: over ? "right-start" : placement,
     whileElementsMounted: autoUpdate,
     middleware: [
       offset(MARGIN),
-      flip({ padding: MARGIN, fallbackPlacements: [fallbackPlacement] }),
+      flip({ padding: MARGIN, fallbackPlacements: [fallbackPlacement ?? (placement === "bottom-start" ? "top-start" : "left-start")] }),
       shift({ padding: MARGIN }),
     ],
   });
+
+  // Keyed on the stateful element, not the ref: FloatingPortal mounts the
+  // card a beat after the first render, and a ref would miss that.
+  const floatingEl = elements.floating;
+  useLayoutEffect(() => {
+    if (!over || !anchored || !anchor) {
+      setOverPos(null);
+      return;
+    }
+    const el = floatingEl;
+    if (!el) return;
+    const place = () => {
+      const at = anchor instanceof Element ? anchor.getBoundingClientRect() : anchor;
+      setOverPos({
+        left: Math.max(MARGIN, Math.min(at.left, window.innerWidth - el.offsetWidth - MARGIN)),
+        top: Math.max(MARGIN, Math.min(at.top, window.innerHeight - el.offsetHeight - MARGIN)),
+      });
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    window.addEventListener("resize", place);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [over, anchored, anchor, floatingEl]);
 
   useLayoutEffect(() => {
     if (!anchor) refs.setPositionReference(null);
@@ -134,13 +176,17 @@ export function AnchoredCard({
 
   const style = dragPos
     ? { position: "fixed" as const, left: dragPos.left, top: dragPos.top }
-    : anchor
-      ? floatingStyles
-      : { position: "fixed" as const, left: "50%", top: UNANCHORED_TOP, transform: "translateX(-50%)" };
+    : over && anchored
+      ? overPos
+        ? { position: "fixed" as const, left: overPos.left, top: overPos.top }
+        : { position: "fixed" as const, left: 0, top: 0, visibility: "hidden" as const }
+      : anchored
+        ? floatingStyles
+        : { position: "fixed" as const, left: "50%", top: UNANCHORED_TOP, transform: "translateX(-50%)" };
 
   return (
     <FloatingPortal>
-      <FloatingFocusManager context={context} modal={false} initialFocus={-1}>
+      <FloatingFocusManager context={context} modal={false} initialFocus={-1} getInsideElements={() => editorAround(excludeRef?.current)}>
         <div
           ref={refs.setFloating}
           data-calendar-popover
@@ -151,7 +197,12 @@ export function AnchoredCard({
               startDrag(e);
             },
           })}
-          className={cn("fixed", Z.modal, className)}
+          className={cn(
+            "fixed",
+            Z.modal,
+            className,
+            "max-md:max-h-[calc(100dvh-80px)] max-md:max-w-[calc(100vw-16px)] max-md:overflow-y-auto",
+          )}
           style={style}
         >
           {grow && anchor ? (

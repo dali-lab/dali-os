@@ -73,5 +73,6 @@ export async function driveRevealHref(
   }
 
   const where = await driveLocation(anchor, page, viewerSub, request);
-  return driveHref(where.scope, where.folders.at(-1)?.id ?? where.workspaceFolderId, select);
+  const href = driveHref(where.scope, where.folders.at(-1)?.id ?? where.workspaceFolderId, select);
+  return where.scope === "projects" || where.scope === "education" ? `${href}&term=all` : href;
 }

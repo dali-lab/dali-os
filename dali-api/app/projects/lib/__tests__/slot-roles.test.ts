@@ -335,7 +335,7 @@ describe("validateMapping (project-bids)", () => {
       ]),
     );
     expect(r).toMatchObject({ ok: false });
-    if (!r.ok) expect(r.reason).toMatch(/out of date/);
+    if (!r.ok) expect(r.reason).toBe("This form's questions changed since its columns were matched.");
   });
 
   it("accepts a display column backed by any question type", () => {

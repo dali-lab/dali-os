@@ -12,10 +12,11 @@ import { TargetDomainsCard } from "~/hiring/components/cycle-setup/TargetDomains
 import { TermDatesCard } from "~/hiring/components/cycle-setup/TermDatesCard";
 import { ApplicationEventsCard } from "~/hiring/components/cycle-setup/ApplicationEventsCard";
 import { AudienceCard } from "~/hiring/components/cycle-setup/AudienceCard";
-import { NavSection } from "~/hiring/components/cycle-setup/SectionNav";
+import { NavSection } from "~/components/SectionNav";
 import { type DomainChallenge } from "~/hiring/components/cycle-setup/ChallengeLine";
 import { TimelineCard } from "~/hiring/components/cycle-setup/TimelineCard";
-import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
+import { SetupSaveBar } from "~/hiring/components/cycle-setup/SetupSaveBar";
+import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { ConfidentialityAgreementPicker } from "~/hiring/components/ConfidentialityAgreementPicker";
 import { CloseDateCard } from "~/hiring/components/lead-cycle/CloseDateCard";
 import { BlindReviewToggle, CycleFormRow, GeneralApplicationSection } from "~/hiring/components/lead-cycle/CycleFormSettings";
@@ -50,6 +51,7 @@ export function SetupTab({
 
   return (
     <div className="flex flex-col gap-6">
+      <SetupSaveBar>
       <NavSection id="term-dates" title="Term and dates">
       <TermDatesCard
         termId={cycle.termId ?? null}
@@ -152,14 +154,15 @@ export function SetupTab({
                   name="domainId"
                   defaultValue=""
                   placeholder="Pick a domain"
+                  emptyLabel="Every domain is already added"
                   options={(data.allDomains ?? [])
                     .filter((d) => !(cycle.domains ?? []).some((cd) => cd.domainId === d.id))
                     .map((d): SelectOption => ({ value: d.id, label: d.name }))}
-                  buttonClassName={rowTrigger(os.formTrigger)}
+                  buttonClassName="w-full"
                 />
               </div>
-              <button type="submit" className={buttonClasses('primary', 'md', 'h-9')}>
-                <Plus className="w-4 h-4" aria-hidden /> Add
+              <button type="submit" className={buttonClasses('secondary')}>
+                <Plus className="size-icon" aria-hidden /> Add
               </button>
             </Form>
           )}
@@ -185,7 +188,7 @@ export function SetupTab({
             title="Continued interest"
             description="Returning waitlisters can reuse their waitlisted application and fill out this form with it. Without a form, reuse isn't offered."
           >
-            <div className="flex flex-col gap-3 rounded-os-item bg-os-well p-4">
+            <div className="flex flex-col gap-3 rounded-os-item bg-popover p-4 border border-border">
               <CycleFormRow
                 form={cycle.continuedInterestForm ?? null}
                 allForms={data.allForms ?? []}
@@ -194,16 +197,13 @@ export function SetupTab({
                 swappable
                 createIntent="create-continued-interest-form"
                 setIntent="set-continued-interest-form"
-                ariaLabel="Continued interest form"
+                title="Continued interest form"
+                description="Returning waitlisters fill this in with their waitlisted application."
               />
             </div>
           </SetupCard>
         </NavSection>
       )}
-
-
-
-
 
       {/* Blind review */}
       <NavSection id="blind-review" title="Blind review">
@@ -226,6 +226,12 @@ export function SetupTab({
         description="The email each released decision sends."
         hiringEmails={data.hiringEmails ?? {}}
         canEdit={!!data.viewerIsCore}
+        dates={{
+          startTermCode:
+            data.startTermCandidates?.find((t) => t.id === (cycle.startTermIds?.[0] ?? cycle.termId))?.code ?? null,
+          offerRespondBy: cycle.offerRespondBy ? new Date(cycle.offerRespondBy) : null,
+          waitlistRespondBy: cycle.waitlistRespondBy ? new Date(cycle.waitlistRespondBy) : null,
+        }}
         slots={[
           ...DECISION_EMAIL_SLOTS.filter(
             (slot) => hasInterviews || slot.type !== "InvitedToInterview",
@@ -251,6 +257,7 @@ export function SetupTab({
         />
         </NavSection>
       )}
+      </SetupSaveBar>
     </div>
   );
 }

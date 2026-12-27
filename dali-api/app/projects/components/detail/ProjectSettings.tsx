@@ -1,8 +1,11 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
+import { Checkbox } from "~/components/ui/Checkbox";
 import { Form, useNavigate } from "react-router";
 import { Trash2 } from "lucide-react";
 import { useDialog } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/Button";
+import { TextInput } from "~/components/ui/TextInput";
 import {
   DomainScopesSegment,
   DomainsSegment,
@@ -40,18 +43,15 @@ export function SaveAsTemplateSection({
         <input type="hidden" name="projectId" value={projectId} />
         <label className="flex flex-1 flex-col gap-1 text-xs">
           <span className="text-muted-foreground">Template name</span>
-          <input
-            name="templateName"
-            required
-            defaultValue={`${projectName} template`}
-            className="px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
-          />
+          <TextInput size="sm" name="templateName" required defaultValue={`${projectName} template`} />
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground pb-2">
-          <input type="checkbox" name="includeOverviewPage" className="accent-os-accent" />
-          Include Overview page
-        </label>
-        <Button type="submit" size="sm">
+        <Checkbox
+          name="includeOverviewPage"
+          tone="os"
+          label="Include Overview page"
+          className="pb-2 text-xs text-muted-foreground"
+        />
+        <Button type="submit">
           Save template
         </Button>
       </Form>
@@ -76,12 +76,12 @@ export function DeleteProjectSection({
     setError(null);
 
     const typed = await dialog.prompt({
-      title: `Delete "${projectName}"?`,
+      title: `Delete “${projectName}”?`,
       description:
         "This permanently removes the project. It can't be undone. Archiving keeps the project and its history instead.",
       label: `Type the project name to confirm`,
       placeholder: projectName,
-      confirmLabel: "Delete project",
+      confirmLabel: "Delete",
       tone: "destructive",
       validate: (value) =>
         value.trim() === projectName ? null : "That doesn't match the project name.",
@@ -120,7 +120,7 @@ export function DeleteProjectSection({
       </p>
 
       {blocked && (
-        <div className="mt-3 rounded-md border border-border bg-muted/40 p-3">
+        <div className="mt-3 rounded-lg border border-border bg-os-well p-3">
           <p className="text-xs font-medium text-foreground">
             Still attached to this project:
           </p>
@@ -135,15 +135,10 @@ export function DeleteProjectSection({
       )}
       {error && <p className="mt-3 text-xs text-destructive">{error}</p>}
 
-      <button
-        type="button"
-        onClick={onDelete}
-        disabled={busy}
-        className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-destructive/40 px-3 py-1.5 text-sm font-medium text-destructive hover:bg-destructive/10 disabled:opacity-50"
-      >
-        <Trash2 className="h-4 w-4" aria-hidden />
-        {busy ? "Deleting…" : "Delete project"}
-      </button>
+      <Button onClick={onDelete} pending={busy} variant="secondary" tone="danger" className="mt-3">
+        <Trash2 className="size-icon" aria-hidden />
+        Delete project
+      </Button>
     </section>
   );
 }
@@ -167,9 +162,9 @@ export function ScopeTab({
   return (
     <div className="flex flex-col gap-4">
       {actionError && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
+        <Notice tone="danger">
           {actionError}
-        </div>
+        </Notice>
       )}
 
       <StatusSegment status={project.status} canEdit={canEdit} />

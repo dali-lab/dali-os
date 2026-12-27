@@ -1,7 +1,10 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link } from "react-router";
 import { OfferingApplyForm } from "~/education/components/OfferingApplyForm";
 import { MyStatusChip, TypeBadge } from "~/education/components/OfferingCard";
 import { buttonClasses } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { applicationNotice } from "~/education/components/ApplicationStatusNotice";
 import type { OfferingSurface } from "~/education/lib/offering-surface";
 
 type ApplyViewProps = {
@@ -17,14 +20,14 @@ type ApplyViewProps = {
 
 const FRAME = {
   member: {
-    wrapper: "flex flex-col gap-4 max-w-2xl",
-    h1: "mt-1 font-heading text-2xl font-bold text-foreground",
-    card: "bg-card border border-border rounded-lg",
+    wrapper: "flex max-w-reading flex-col gap-4",
+    h1: "mt-1",
+    card: "bg-card rounded-os-card border border-border",
   },
   portal: {
-    wrapper: "max-w-2xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-4",
-    h1: "mt-1 font-heading text-4xl font-medium text-foreground",
-    card: "bg-os-card rounded-os-card",
+    wrapper: "max-w-reading px-4 sm:px-6 py-8 flex flex-col gap-4",
+    h1: "mt-1",
+    card: "bg-card rounded-os-card border border-border",
   },
 } as const;
 
@@ -39,6 +42,7 @@ export function ApplyView({
   versionUpdatedAt,
 }: ApplyViewProps) {
   const frame = FRAME[surface.kind];
+  const notice = myStatus ? applicationNotice(myStatus) : null;
   return (
     <div className={frame.wrapper}>
       <header>
@@ -46,9 +50,9 @@ export function ApplyView({
           <TypeBadge type={offering.type} />
           <MyStatusChip status={myStatus} />
         </div>
-        <h1 className={frame.h1}>
-          {offering.requiresReview ? "Apply to" : "RSVP for"} {offering.title}
-        </h1>
+        <PageTitle className={frame.h1}>
+          {offering.requiresReview ? "Apply to" : "Sign up for"} {offering.title}
+        </PageTitle>
       </header>
 
       {open ? (
@@ -63,28 +67,30 @@ export function ApplyView({
                 ? "Update application"
                 : offering.requiresReview
                   ? "Submit application"
-                  : "RSVP"
+                  : "Sign up"
             }
           />
         </div>
       ) : (
-        <div className={`${frame.card} p-8 text-center`}>
-          <p className="font-heading font-semibold text-foreground">
-            {myStatus ? "Your application is in" : "Registration isn't open"}
-          </p>
-          <p className="text-sm text-muted-foreground mt-1">
-            {myStatus
-              ? "Check the offering page for your current status."
-              : "Check back when the registration window opens."}
-          </p>
-          {surface.kind === "portal" && (
-            <Link
-              to={`${surface.base}/${offering.id}`}
-              className={buttonClasses("secondary", "sm") + " mt-4 inline-flex"}
-            >
-              Back to offering
-            </Link>
-          )}
+        <div className={frame.card}>
+          <EmptyState
+            art={notice ? "application-stack" : "term-calendar"}
+            title={notice?.title ?? "Sign-up isn't open"}
+            actions={
+              <>
+                {myStatus === "Approved" && (
+                  <Link to={`${surface.base}/${offering.id}`} className={buttonClasses("primary")}>
+                    Open course
+                  </Link>
+                )}
+                <Link to={`${surface.base}/${offering.id}`} className={buttonClasses("secondary")}>
+                  Back to course
+                </Link>
+              </>
+            }
+          >
+            {notice?.body ?? "The course page shows when sign-up opens."}
+          </EmptyState>
         </div>
       )}
     </div>

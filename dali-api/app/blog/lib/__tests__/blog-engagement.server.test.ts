@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
+  $transaction: vi.fn(),
   blogPost: { findFirst: vi.fn() },
   blogReaction: {
     deleteMany: vi.fn(),
@@ -21,12 +22,17 @@ const mentions = vi.hoisted(() => ({
 const rateLimit = vi.hoisted(() => vi.fn((): unknown => null));
 
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/notify.server", () => ({ notify }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (url: string | null) => url) }));
 vi.mock("~/lib/s3.server", () => ({ isS3Configured: () => false, getDownloadUrl: vi.fn() }));
 vi.mock("~/lib/mentions.server", () => mentions);
 vi.mock("~/lib/rate-limit", () => ({ checkRateLimit: rateLimit }));
 
+import { emit } from "~/lib/events/emit.server";
 import {
   blogEngagementAction,
   loadBlogEngagement,
@@ -39,7 +45,7 @@ const core: BlogReader = { id: "core1", core: true, name: "Grace Hopper" };
 async function run(fields: Record<string, string>, viewer = member) {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.set(k, v);
-  const request = new Request("http://x/resources/blog/p1", { method: "POST", body: form });
+  const request = new Request("http://x/stories/p1", { method: "POST", body: form });
   const res = await blogEngagementAction(request, viewer, "p1");
   // data() wraps failures; successes are plain objects.
   return "init" in (res as object)
@@ -52,6 +58,9 @@ beforeEach(() => {
   db.blogPost.findFirst.mockResolvedValue({ authorId: "author", title: "Demo day" });
   db.blogReaction.deleteMany.mockResolvedValue({ count: 0 });
   db.blogReaction.findMany.mockResolvedValue([]);
+  db.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(db));
+  db.blogComment.create.mockResolvedValue({ id: "c9" });
+  db.blogComment.deleteMany.mockResolvedValue({ count: 1 });
   rateLimit.mockReturnValue(null);
 });
 
@@ -67,7 +76,7 @@ describe("react", () => {
         recipients: [{ userId: "author" }],
         message: {
           vars: { personName: "Ada Lovelace", itemDetail: '🔥 "Demo day"' },
-          link: "/resources/blog/p1",
+          link: "/stories/p1",
         },
       }),
     );
@@ -123,12 +132,20 @@ describe("comment", () => {
     expect(await run({ intent: "comment", body: "  great read  " })).toMatchObject({ ok: true });
     expect(db.blogComment.create).toHaveBeenCalledWith({
       data: { postId: "p1", authorId: "me", body: "great read" },
+      select: { id: true },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "blog_comment.created",
+      entityId: "p1",
+      actor: { kind: "member", userId: "me" },
+      data: { commentId: "c9" },
+      request: expect.any(Request),
     });
     expect(notify).toHaveBeenCalledWith(
       expect.objectContaining({
         eventType: "blog.comment",
         recipients: [{ userId: "author" }],
-        message: { vars: { personName: "Ada Lovelace", itemDetail: "great read" }, link: "/resources/blog/p1" },
+        message: { vars: { personName: "Ada Lovelace", itemDetail: "great read" }, link: "/stories/p1" },
       }),
     );
   });
@@ -139,7 +156,7 @@ describe("comment", () => {
     expect(mentions.notifyMentions).toHaveBeenCalledWith({
       recipientUserIds: ["leo"],
       actorId: "me",
-      link: "/resources/blog/p1",
+      link: "/stories/p1",
       copyKey: "mention.comment",
       preview: "@leo look, and @ada",
     });
@@ -165,6 +182,7 @@ describe("comment", () => {
     expect(await run({ intent: "comment", body: "  " })).toMatchObject({ status: 400 });
     expect(await run({ intent: "comment", body: "x".repeat(1001) })).toMatchObject({ status: 400 });
     expect(db.blogComment.create).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("only comments on a published story", async () => {
@@ -180,6 +198,23 @@ describe("comment", () => {
     });
     await run({ intent: "delete-comment", commentId: "c1" }, core);
     expect(db.blogComment.deleteMany).toHaveBeenLastCalledWith({ where: { id: "c1", postId: "p1" } });
+  });
+
+  it("emits blog_comment.deleted for the post when a comment is removed", async () => {
+    await run({ intent: "delete-comment", commentId: "c1" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "blog_comment.deleted",
+      entityId: "p1",
+      actor: { kind: "member", userId: "me" },
+      data: { commentId: "c1" },
+      request: expect.any(Request),
+    });
+  });
+
+  it("emits nothing when no comment matched the delete", async () => {
+    db.blogComment.deleteMany.mockResolvedValue({ count: 0 });
+    await run({ intent: "delete-comment", commentId: "someone-elses" });
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 

@@ -1,12 +1,15 @@
 import { useState } from "react";
-import { CalendarDays, Clock3, GraduationCap, X, type LucideIcon } from "lucide-react";
+import type { SettingsSectionId } from "~/calendar/lib/settings-section";
+import { CalendarDays, Clock3, GraduationCap, type LucideIcon } from "lucide-react";
 import { cn } from "~/lib/cn";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalClose } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import { CalendarsPanel } from "~/calendar/components/CalendarsPanel";
 import { ClassesManagerBody } from "~/calendar/components/ClassesManager";
 import { WorkingHoursCard } from "~/calendar/components/settings-cards";
+import { useDialog } from "~/components/ui/dialog";
+import { DISCARD_CHANGES } from "~/components/ui/dialog-context";
 import type { LoaderData } from "~/calendar/lib/types";
 
 // Everything that configures the Calendar page, behind the toolbar's one
@@ -19,7 +22,7 @@ import type { LoaderData } from "~/calendar/lib/types";
 
 const TITLE_ID = "calendar-settings-title";
 
-type SectionId = "calendars" | "classes" | "hours";
+type SectionId = SettingsSectionId;
 
 const SECTIONS: { id: SectionId; label: string; icon: LucideIcon; blurb: string }[] = [
   {
@@ -47,34 +50,38 @@ export function CalendarSettingsModal({
   hiddenCals,
   toggleHiddenCal,
   onClose,
+  initialSection = "calendars",
 }: {
   data: LoaderData;
   hiddenCals: Set<string>;
   toggleHiddenCal: (id: string) => void;
   onClose: () => void;
+  initialSection?: SectionId;
 }) {
-  const [section, setSection] = useState<SectionId>("calendars");
+  const [section, setSection] = useState<SectionId>(initialSection);
+  const [hoursDirty, setHoursDirty] = useState(false);
+  const { confirm } = useDialog();
   const { panel, cardPad } = useOsChrome();
   const active = SECTIONS.find((s) => s.id === section)!;
+  const openSection = async (id: SectionId) => {
+    if (id !== section && (!hoursDirty || (await confirm(DISCARD_CHANGES)))) setSection(id);
+  };
 
   return (
     <Modal
       open
       onClose={onClose}
       labelledBy={TITLE_ID}
+      isDirty={hoursDirty || undefined}
       // `!p-0` + flex column: the split pane owns its own padding, and the
       // rail has to reach the card's edges to read as a rail.
-      containerClassName={modalCardClass(
-        "max-w-5xl h-[80vh] max-h-[calc(100vh-3rem)] flex flex-col overflow-hidden !p-0",
-      )}
+      containerClassName={modalCardClass("full", "h-[80vh] max-h-[calc(100vh-3rem)] flex flex-col overflow-hidden os-modal-card--flush")}
     >
       <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
-        <h2 id={TITLE_ID} className="font-heading text-xl font-medium text-foreground">
+        <h2 id={TITLE_ID} className="text-lg font-medium text-foreground">
           Calendar settings
         </h2>
-        <button type="button" onClick={onClose} aria-label="Close" className="os-icon-btn">
-          <X className="h-5 w-5" aria-hidden />
-        </button>
+        <ModalClose onClose={onClose} />
       </div>
 
       <div className="flex min-h-0 flex-1">
@@ -90,16 +97,16 @@ export function CalendarSettingsModal({
               <button
                 key={s.id}
                 type="button"
-                onClick={() => setSection(s.id)}
+                onClick={() => void openSection(s.id)}
                 aria-current={s.id === section}
                 className={cn(
                   "flex w-full items-center gap-2 rounded-os-item px-2.5 py-2 text-left text-sm transition-colors",
                   s.id === section
-                    ? "bg-os-container text-foreground"
+                    ? "bg-muted text-foreground"
                     : "text-foreground/80 hover:bg-muted",
                 )}
               >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                <Icon className="size-icon shrink-0" aria-hidden />
                 <span className="truncate">{s.label}</span>
               </button>
             );
@@ -107,19 +114,19 @@ export function CalendarSettingsModal({
         </nav>
 
         <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-5 py-5 sm:px-6">
-          <SegmentedTabButtons
+          <Tabs
+            size="sm"
             className="mb-4 sm:hidden"
             label="Settings section"
             items={SECTIONS.map((s) => ({
               label: s.label,
-              icon: s.icon,
               active: s.id === section,
-              onClick: () => setSection(s.id),
+              onClick: () => void openSection(s.id),
             }))}
           />
 
           <header className="mb-4">
-            <h3 className="font-heading text-base font-semibold text-foreground">{active.label}</h3>
+            <h3 className="text-base font-semibold text-foreground">{active.label}</h3>
             <p className="mt-0.5 text-sm text-muted-foreground">{active.blurb}</p>
           </header>
 
@@ -135,6 +142,7 @@ export function CalendarSettingsModal({
             <WorkingHoursCard
               workingHours={data.workingHours}
               hasPersisted={data.hasPersistedWorkingHours}
+              onDirtyChange={setHoursDirty}
             />
           )}
         </div>

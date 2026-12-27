@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { withEvents } from "~/lib/events/emit.server";
+import { recordCycleStatus } from "~/hiring/lib/cycle-status.server";
 import { cachedForTtl, clearTtlCache } from "~/lib/ttl-cache";
 import type { ApplicationCycleStatus, CycleApplicants } from "~/generated/prisma/enums";
 import { cycleCloseDate } from "./domain-windows";
@@ -107,14 +109,12 @@ export async function autoCloseIfExpired(cycleId: string): Promise<void> {
   if (currentStatus !== "Open") return;
   if (!isPastClose(cycle)) return;
 
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     const alreadyClosed = await tx.applicationCycleStatusUpdate.findFirst({
       where: { applicationCycleId: cycleId, newStatus: "UnderReview" },
     });
     if (!alreadyClosed) {
-      await tx.applicationCycleStatusUpdate.create({
-        data: { applicationCycleId: cycleId, newStatus: "UnderReview", userId: null },
-      });
+      await recordCycleStatus(tx, { cycleId, newStatus: "UnderReview", userId: null });
     }
   });
   invalidateActiveCycles();

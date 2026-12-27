@@ -11,6 +11,7 @@ import { createReactBlockSpec } from "@blocknote/react";
 import { Globe } from "lucide-react";
 import { useState } from "react";
 import { embedConfig } from "./configs";
+import { parseEmbed } from "./html-parse";
 
 function domainOf(url: string): string {
   try {
@@ -27,6 +28,13 @@ function normalizeUrl(raw: string): string {
 }
 
 const createEmbedBlock = createReactBlockSpec(embedConfig, {
+  parse: parseEmbed,
+  // A div, because ProseMirror tries link rules before block rules on an <a>.
+  toExternalHTML: ({ block }) => (
+    <div className="dali-embed">
+      {block.props.url ? <a href={block.props.url}>{block.props.title || block.props.url}</a> : null}
+    </div>
+  ),
   render: (props) => {
     const { url, title } = props.block.props;
     const editable = props.editor.isEditable;
@@ -56,7 +64,7 @@ const createEmbedBlock = createReactBlockSpec(embedConfig, {
         contentEditable={false}
       >
         <span className="dali-embed__icon" aria-hidden>
-          <Globe className="w-4 h-4" />
+          <Globe className="size-icon" />
         </span>
         <span className="dali-embed__meta">
           <span className="dali-embed__title">{title || domain}</span>
@@ -75,7 +83,7 @@ function EmbedInput({ onSubmit }: { onSubmit: (url: string) => void }) {
   };
   return (
     <div className="dali-embed dali-embed--input" contentEditable={false}>
-      <Globe className="w-4 h-4 shrink-0" aria-hidden />
+      <Globe className="size-icon shrink-0" aria-hidden />
       <input
         className="dali-embed__field"
         placeholder="Paste a link and press Enter…"

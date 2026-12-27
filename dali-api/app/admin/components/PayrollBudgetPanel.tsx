@@ -1,31 +1,32 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
+import { Table } from "~/components/ui/Table";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Trash2, StickyNote } from "lucide-react";
-import { adminTable } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { PayrollEmpty } from "~/admin/components/AdminEmptyStates";
 import { useOsChrome } from "~/components/os-chrome";
 import { useConfirmSubmit } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
 import { formatUsd } from "~/lib/money";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 import { PROJECT_TYPES } from "~/admin/lib/budget.shared";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { Select } from "~/components/ui/floating";
 import type {
   BudgetData,
   BudgetGroup,
   BudgetRow,
 } from "~/admin/lib/budget.shared";
 import type { BudgetLoaderData } from "~/admin/routes/admin.payroll.budget";
+import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
-const TH = adminTable.th;
-const TH_NUM = cn(adminTable.th, "text-right");
-const TD = cn(adminTable.td, "text-os-grey");
-const TD_NUM = cn(adminTable.td, "text-right tabular-nums text-foreground");
 
 function PanelMessage({ children }: { children: React.ReactNode }) {
   const { panel } = useOsChrome();
   return (
     <div className={panel}>
-      <EmptyState>{children}</EmptyState>
+      <p className="py-8 text-center text-sm text-os-muted">{children}</p>
     </div>
   );
 }
@@ -33,6 +34,7 @@ function PanelMessage({ children }: { children: React.ReactNode }) {
 const BUDGET_ROUTE = "/admin/payroll/budget";
 
 export function PayrollBudgetPanel({ term }: { term: string }) {
+  const { panel } = useOsChrome();
   const fetcher = useFetcher<BudgetLoaderData>();
 
   useEffect(() => {
@@ -40,11 +42,12 @@ export function PayrollBudgetPanel({ term }: { term: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [term]);
 
-  if (fetcher.state === "loading" && !fetcher.data) {
-    return <PanelMessage>Loading budget…</PanelMessage>;
-  }
-  if (!fetcher.data) {
-    return <PanelMessage>Loading budget…</PanelMessage>;
+  if (!fetcher.data || (fetcher.data.ok && fetcher.data.termId !== term)) {
+    return (
+      <div className={`${panel} px-5`}>
+        <SkeletonRows rows={5} label="Loading budget" />
+      </div>
+    );
   }
   if (!fetcher.data.ok) {
     return (
@@ -53,65 +56,72 @@ export function PayrollBudgetPanel({ term }: { term: string }) {
   }
 
   const { budget, termId } = fetcher.data;
-  return <BudgetTable budget={budget} termId={termId} />;
+  return <BudgetTable key={termId} budget={budget} termId={termId} />;
 }
 
 function BudgetTable({ budget, termId }: { budget: BudgetData; termId: string }) {
+  const { panel } = useOsChrome();
   const anyPateo = budget.groups.some((g) => g.rows.some((r) => r.isPateo));
+  const showPurchases = budget.grandTotalPurchases !== 0;
 
   if (budget.groups.length === 0) {
     return (
-      <PanelMessage>
-        No budget lines for this term yet. Revenue and expense appear here once
-        timesheets are uploaded or revenue is entered.
-      </PanelMessage>
+      <div className={panel}>
+        <PayrollEmpty title="No budget lines for this term yet">
+          Revenue and expense show up here once timesheets are uploaded or revenue is entered.
+        </PayrollEmpty>
+      </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-3">
-      <div className={adminTable.wrap}>
-        <table className="w-full min-w-[960px]">
+      <Table dense minWidth={960}>
           <thead>
             <tr>
-              <th className={TH}>Project</th>
-              <th className={TH}>Chart string</th>
-              <th className={TH}>Type</th>
-              <th className={TH_NUM}>Revenue</th>
-              <th className={TH_NUM}>Adj. revenue</th>
-              <th className={TH_NUM}>Expense</th>
-              <th className={TH_NUM}>Net</th>
-              <th className={TH}>Notes</th>
-              <th className={TH}>
+              <th>Project</th>
+              <th>Chart string</th>
+              <th>Type</th>
+              <th className="text-right">Revenue</th>
+              <th className="text-right">Adj. revenue</th>
+              <th className="text-right">Expense</th>
+              {showPurchases && <th className="text-right">Purchases</th>}
+              <th className="text-right">Net</th>
+              <th>Notes</th>
+              <th>
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {budget.groups.map((g) => (
-              <GroupRows key={g.projectId ?? "__none__"} group={g} termId={termId} />
+              <GroupRows key={g.projectId ?? "__none__"} group={g} termId={termId} showPurchases={showPurchases} />
             ))}
-            <tr className="border-t border-os-container font-semibold text-foreground">
-              <td className={adminTable.td} colSpan={3}>
+            <tr className="font-semibold text-foreground">
+              <td colSpan={3}>
                 Grand total
               </td>
-              <td className={cn(TD_NUM, "font-semibold")}>
+              <td className="text-right font-semibold">
                 {formatUsd(budget.grandTotalRevenue)}
               </td>
-              <td className={cn(TD_NUM, "font-semibold")}>
+              <td className="text-right font-semibold">
                 {formatUsd(budget.grandTotalAdjustedRevenue)}
               </td>
-              <td className={cn(TD_NUM, "font-semibold")}>
+              <td className="text-right font-semibold">
                 {formatUsd(budget.grandTotalExpense)}
               </td>
-              <td className={cn(TD_NUM, netClass(budget.grandTotalNet), "font-semibold")}>
+              {showPurchases && (
+                <td className="text-right font-semibold">
+                  {formatUsd(budget.grandTotalPurchases)}
+                </td>
+              )}
+              <td className={cn("text-right", netClass(budget.grandTotalNet), "font-semibold")}>
                 {formatNet(budget.grandTotalNet)}
               </td>
               <td colSpan={2}></td>
             </tr>
           </tbody>
-        </table>
-      </div>
+        </Table>
       {anyPateo && (
         <p className="text-xs text-os-muted">
           * DALI PATEO revenue adjusted at 90.29% (Dartmouth F&amp;A 63.5%, 75%
@@ -123,12 +133,12 @@ function BudgetTable({ budget, termId }: { budget: BudgetData; termId: string })
   );
 }
 
-function GroupRows({ group, termId }: { group: BudgetGroup; termId: string }) {
+function GroupRows({ group, termId, showPurchases }: { group: BudgetGroup; termId: string; showPurchases: boolean }) {
   const isBucket = group.projectId === null;
   return (
     <>
-      <tr className={cn(adminTable.row, "bg-os-well/60")}>
-        <td className="px-6 py-2 text-xs font-semibold text-foreground" colSpan={9}>
+      <tr>
+        <td className="font-semibold text-foreground" colSpan={showPurchases ? 10 : 9}>
           {group.projectName}
         </td>
       </tr>
@@ -138,22 +148,28 @@ function GroupRows({ group, termId }: { group: BudgetGroup; termId: string }) {
           row={row}
           termId={termId}
           isBucket={isBucket}
+          showPurchases={showPurchases}
         />
       ))}
-      <tr className={cn(adminTable.row, "text-foreground")}>
-        <td className={cn(adminTable.td, "text-xs text-os-grey")} colSpan={3}>
+      <tr className="text-foreground">
+        <td className="text-muted-foreground" colSpan={3}>
           {group.projectName} subtotal
         </td>
-        <td className={cn(TD_NUM, "text-xs font-semibold")}>
+        <td className="text-right font-semibold">
           {formatUsd(group.totalRevenue)}
         </td>
-        <td className={cn(TD_NUM, "text-xs font-semibold")}>
+        <td className="text-right font-semibold">
           {formatUsd(group.totalAdjustedRevenue)}
         </td>
-        <td className={cn(TD_NUM, "text-xs font-semibold")}>
+        <td className="text-right font-semibold">
           {formatUsd(group.totalExpense)}
         </td>
-        <td className={cn(TD_NUM, "text-xs font-semibold", netClass(group.totalNet))}>
+        {showPurchases && (
+          <td className="text-right font-semibold">
+            {formatUsd(group.totalPurchases)}
+          </td>
+        )}
+        <td className={cn("text-right", "font-semibold", netClass(group.totalNet))}>
           {formatNet(group.totalNet)}
         </td>
         <td colSpan={2}></td>
@@ -166,12 +182,13 @@ function BudgetRowView({
   row,
   termId,
   isBucket,
+  showPurchases,
 }: {
   row: BudgetRow;
   termId: string;
   isBucket: boolean;
+  showPurchases: boolean;
 }) {
-  const { iconBtn } = useOsChrome();
   const [notesOpen, setNotesOpen] = useState(false);
   const keyInputs = (
     <>
@@ -183,51 +200,49 @@ function BudgetRowView({
 
   return (
     <>
-      <tr className={adminTable.row}>
-        <td className={cn(TD, isBucket && "text-xs italic")}></td>
-        <td className={cn(adminTable.td, "font-mono text-xs text-foreground")}>
+      <tr>
+        <td className={cn(isBucket && "text-xs italic")}></td>
+        <td className="font-mono text-foreground">
           {row.chartString}
         </td>
-        <td className={adminTable.td}>
+        <td>
           <ProjectTypeSelect row={row} termId={termId} keyInputs={keyInputs} />
         </td>
-        <td className={cn(adminTable.td, "text-right")}>
+        <td className="text-right">
           <RevenueEdit row={row} termId={termId} keyInputs={keyInputs} />
         </td>
-        <td className={TD_NUM}>
+        <td className="text-right">
           {row.adjustedRevenue > 0 || row.revenue > 0 ? (
             <>
               {formatUsd(row.adjustedRevenue)}
-              {row.isPateo && <span className="ml-0.5 text-os-accent">*</span>}
+              {row.isPateo && <span className="ml-0.5 text-os-accent-ink">*</span>}
             </>
           ) : (
             "—"
           )}
         </td>
-        <td className={TD_NUM}>{formatUsd(row.expense)}</td>
-        <td className={cn(TD_NUM, netClass(row.net), "font-semibold")}>
+        <td className="text-right">{formatUsd(row.expense)}</td>
+        {showPurchases && <td className="text-right">{formatUsd(row.purchases)}</td>}
+        <td className={cn("text-right", netClass(row.net), "font-semibold")}>
           {formatNet(row.net)}
         </td>
-        <td className={adminTable.td}>
-          <Tooltip content={row.note ? row.note : "Add note"}>
-            <button
-              type="button"
-              onClick={() => setNotesOpen((o) => !o)}
-              aria-label={`${row.note ? "Edit" : "Add"} note for ${row.chartString}`}
-              aria-expanded={notesOpen}
-              className={cn(iconBtn, row.note && "text-os-accent")}
-            >
-              <StickyNote className="h-4 w-4" />
-            </button>
-          </Tooltip>
+        <td>
+          <IconButton
+            label={`${row.note ? "Edit" : "Add"} note for ${row.chartString}`}
+            tooltip={row.note ? row.note : "Add note"}
+            icon={StickyNote}
+            className={row.note ? "text-os-accent-ink" : undefined}
+            onClick={() => setNotesOpen((o) => !o)}
+            aria-expanded={notesOpen}
+          />
         </td>
-        <td className={cn(adminTable.td, "text-right")}>
+        <td className="text-right">
           {row.entryId && <DeleteButton entryId={row.entryId} />}
         </td>
       </tr>
       {notesOpen && (
-        <tr className="bg-os-well/60">
-          <td colSpan={9} className="px-6 py-3">
+        <tr>
+          <td colSpan={showPurchases ? 10 : 9}>
             <NoteEditor
               row={row}
               termId={termId}
@@ -243,6 +258,18 @@ function BudgetRowView({
 
 // ─── inline editors ──────────────────────────────────────────────────────────
 
+type BudgetActionResult = { ok: true } | { ok: false; error: string };
+
+const refusal = (result: BudgetActionResult | undefined) => (result && !result.ok ? result.error : null);
+
+function useRefusalToast(fetcher: { state: string; data: BudgetActionResult | undefined }) {
+  const toast = useToast();
+  useEffect(() => {
+    const error = fetcher.state === "idle" ? refusal(fetcher.data) : null;
+    if (error) toast.error(error);
+  }, [fetcher.state, fetcher.data, toast]);
+}
+
 function RevenueEdit({
   row,
   termId: _termId,
@@ -252,39 +279,42 @@ function RevenueEdit({
   termId: string;
   keyInputs: React.ReactNode;
 }) {
-  const { compactField } = useOsChrome();
-  const fetcher = useFetcher();
-  const [value, setValue] = useState(row.revenue.toFixed(2));
-  const submitting = fetcher.state !== "idle";
-  const wasSubmitting = useRef(false);
+  const fetcher = useFetcher<BudgetActionResult>();
+  const saved = row.revenue.toFixed(2);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
+  const error = fetcher.state === "idle" && typed !== null && typed === sent ? refusal(fetcher.data) : null;
 
-  // Re-sync the input when the server value changes after a save.
   useEffect(() => {
-    if (submitting) wasSubmitting.current = true;
-    else if (wasSubmitting.current) {
-      wasSubmitting.current = false;
-      setValue(row.revenue.toFixed(2));
-    }
-  }, [submitting, row.revenue]);
+    if (fetcher.state === "idle" && fetcher.data?.ok) setTyped((t) => (t === sent ? null : t));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetcher.state, fetcher.data]);
 
   return (
-    <fetcher.Form method="post" action={BUDGET_ROUTE} className="inline-flex">
+    <fetcher.Form method="post" action={BUDGET_ROUTE} className="inline-flex flex-col items-end gap-1" onSubmit={() => setSent(typed)}>
       <input type="hidden" name="intent" value="upsert-revenue" />
       {keyInputs}
-      <input
-        type="text"
+      <TextInput
+        size="sm"
+        align="right"
         inputMode="decimal"
         name="revenue"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
+        value={typed ?? saved}
+        onChange={(e) => setTyped(e.target.value)}
         onBlur={(e) => {
-          if (e.target.value !== row.revenue.toFixed(2)) {
-            fetcher.submit(e.target.form);
-          }
+          if (typed === null) return;
+          if (typed === saved) setTyped(null);
+          else e.target.form?.requestSubmit();
         }}
+        invalid={!!error}
         aria-label={`Revenue for ${row.chartString}`}
-        className={cn(compactField, "w-28 border border-os-container px-2.5 py-1.5 text-right text-xs tabular-nums focus:outline-none")}
+        className="w-28"
       />
+      {error && (
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
+      )}
     </fetcher.Form>
   );
 }
@@ -298,8 +328,8 @@ function ProjectTypeSelect({
   termId: string;
   keyInputs: React.ReactNode;
 }) {
-  const { compactField } = useOsChrome();
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<BudgetActionResult>();
+  useRefusalToast(fetcher);
   const formRef = useRef<HTMLFormElement>(null);
   return (
     <fetcher.Form method="post" action={BUDGET_ROUTE} ref={formRef}>
@@ -307,7 +337,7 @@ function ProjectTypeSelect({
       {keyInputs}
       <Select
         name="projectType"
-        defaultValue={row.projectType ?? ""}
+        value={String(fetcher.formData?.get("projectType") ?? row.projectType ?? "")}
         ariaLabel={`Project type for ${row.chartString}`}
         // Submit the picked value explicitly — override the (same-tick still
         // stale) projectType field rather than re-submitting the form's DOM.
@@ -320,7 +350,8 @@ function ProjectTypeSelect({
           { value: "", label: "—" },
           ...PROJECT_TYPES.map((t) => ({ value: t, label: t })),
         ]}
-        buttonClassName={cn(compactField, "inline-flex min-w-[8rem] items-center justify-between gap-1 border border-os-container px-2.5 py-1.5 text-xs transition-colors hover:border-os-container-hi")}
+        size="sm"
+        buttonClassName="min-w-[8rem]"
       />
     </fetcher.Form>
   );
@@ -337,18 +368,14 @@ function NoteEditor({
   keyInputs: React.ReactNode;
   onDone: () => void;
 }) {
-  const { compactField, actionBtnPrimary } = useOsChrome();
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<BudgetActionResult>();
   const submitting = fetcher.state !== "idle";
-  const wasSubmitting = useRef(false);
+  useRefusalToast(fetcher);
 
   useEffect(() => {
-    if (submitting) wasSubmitting.current = true;
-    else if (wasSubmitting.current) {
-      wasSubmitting.current = false;
-      onDone();
-    }
-  }, [submitting, onDone]);
+    if (fetcher.state === "idle" && fetcher.data?.ok) onDone();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetcher.state, fetcher.data]);
 
   return (
     <fetcher.Form
@@ -358,25 +385,25 @@ function NoteEditor({
     >
       <input type="hidden" name="intent" value="upsert-note" />
       {keyInputs}
-      <input
-        type="text"
+      <TextInput
+        size="sm"
         name="note"
         defaultValue={row.note ?? ""}
         placeholder="Add a note"
         autoFocus
         aria-label={`Note for ${row.chartString}`}
-        className={cn(compactField, "flex-1 border border-os-container px-3 py-1.5 text-sm focus:outline-none")}
+        className="flex-1"
       />
-      <button type="submit" disabled={submitting} className={cn(actionBtnPrimary, "disabled:opacity-50")}>
-        {submitting ? "Saving…" : "Save"}
-      </button>
+      <Button variant="primary" type="submit" pending={submitting}>
+        Save
+      </Button>
     </fetcher.Form>
   );
 }
 
 function DeleteButton({ entryId }: { entryId: string }) {
-  const { iconBtn } = useOsChrome();
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<BudgetActionResult>();
+  useRefusalToast(fetcher);
   const confirmSubmit = useConfirmSubmit();
   return (
     <fetcher.Form
@@ -392,15 +419,7 @@ function DeleteButton({ entryId }: { entryId: string }) {
     >
       <input type="hidden" name="intent" value="delete-entry" />
       <input type="hidden" name="entryId" value={entryId} />
-      <Tooltip content="Delete budget line">
-        <button
-          type="submit"
-          aria-label="Delete budget line"
-          className={cn(iconBtn, "hover:text-destructive")}
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
-      </Tooltip>
+      <IconButton label="Delete budget line" icon={Trash2} tone="destructive" type="submit" />
     </fetcher.Form>
   );
 }

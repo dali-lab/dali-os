@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
+import { modalCardClass } from "~/components/os-chrome";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { TemplateLibrary } from "./TemplateLibrary";
 import { fetchScopeTemplates, type TemplateRow } from "./templates-client";
 
 /** Lists the saved decks a new deck can start from. */
-export function NewDeckFromTemplate({ open, projectId, onPick, onClose }: { open: boolean; projectId: string | null; onPick: (row: TemplateRow) => void; onClose: () => void }) {
+export function NewDeckFromTemplate({ open, projectId, core = false, onPick, onClose }: { open: boolean; projectId: string | null; core?: boolean; onPick: (row: TemplateRow) => void; onClose: () => void }) {
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
     setLoaded(false);
-    void fetchScopeTemplates(projectId).then((rows) => {
+    void fetchScopeTemplates(projectId, core).then((rows) => {
       if (cancelled) return;
       setTemplates(rows);
       setLoaded(true);
@@ -19,10 +20,10 @@ export function NewDeckFromTemplate({ open, projectId, onPick, onClose }: { open
     return () => {
       cancelled = true;
     };
-  }, [open, projectId]);
+  }, [open, projectId, core]);
   return (
-    <Modal open={open} onClose={onClose} labelledBy="deck-template-title" containerClassName="w-full max-w-md rounded-os-card bg-os-card p-5 shadow-xl">
-      <ModalHeader titleId="deck-template-title" title="New deck from template" onClose={onClose} className="mb-3" />
+    <Modal open={open} onClose={onClose} labelledBy="deck-template-title" containerClassName={modalCardClass("small")}>
+      <ModalHeader titleId="deck-template-title" title="New deck from template" onClose={onClose} />
       <TemplateLibrary templates={templates} loaded={loaded} kind="Deck" onPick={onPick} />
     </Modal>
   );

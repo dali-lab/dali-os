@@ -1,7 +1,7 @@
 import rrulePkg from "rrule";
 import type { RRule as RRuleType } from "rrule";
 import { prisma } from "~/lib/db.server";
-import { fetchBusyEvents } from "~/calendar/lib/google-calendar.server";
+import { fetchBusyFromLinks, type EventReadReport } from "~/calendar/lib/google-calendar.server";
 import { APPLICATION_TZ as DEFAULT_TIMEZONE, getZonedYMD, pickUserTimezone, zonedWallTimeUtc } from "~/lib/timezone";
 
 const { RRule, rrulestr } = rrulePkg as unknown as {
@@ -195,24 +195,12 @@ function formatDtstart(d: Date): string {
 // ─── Multi-user mutual-availability helpers ─────────────────────────────────
 //
 // These power the in-app meeting scheduler (api.calendar.group-availability)
-// and the MCP `find_mutual_freebusy` tool. The route still owns its own
+// and the MCP `find_free_times` tool. The route still owns its own
 // per-day grid bucketing; this module owns the cross-user math.
 
 const DEFAULT_BUFFER_MIN = 15;
 
-/**
- * Load + compute free/busy for a single user across the given window.
- * Pulls UserAvailabilitySettings, WorkingHoursDay segments, ManualBlock rows
- * (incl. RRULE expansion), and external Google Calendar busy events.
- *
- * `fallbackTimezone` is used only if the user has no display zone (User.timeZone).
- */
-export async function computeUserFreeBusy(
-  userId: string,
-  windowStart: Date,
-  windowEnd: Date,
-  fallbackTimezone: string = DEFAULT_TIMEZONE,
-): Promise<{
+export type UserFreeBusy = {
   userId: string;
   free: Interval[];
   busy: Interval[];
@@ -231,23 +219,81 @@ export async function computeUserFreeBusy(
    * incomplete. Treated like `!hasCalendar` for display purposes.
    */
   calendarError: boolean;
-}> {
-  const [settings, userRow, whRows, busyRaw, calLinks] = await Promise.all([
-    prisma.userAvailabilitySettings.findUnique({ where: { userId } }),
-    prisma.user.findUnique({ where: { id: userId }, select: { timeZone: true } }),
-    prisma.workingHoursDay.findMany({ where: { userId } }),
-    fetchBusyEvents(userId, windowStart, windowEnd).catch(
-      () => [] as { start: string; end: string }[],
-    ),
-    // Coverage signal. Read concurrently with the fetch above: `hasCalendar`
-    // (link count) is race-free; `syncError` reflects the prior sync's state,
-    // which is fine as a "data may be stale" hint.
+};
+
+/** Free/busy for one person. For several, `computeGroupFreeBusy` asks the database once for all of them. */
+export async function computeUserFreeBusy(
+  userId: string,
+  windowStart: Date,
+  windowEnd: Date,
+  fallbackTimezone: string = DEFAULT_TIMEZONE,
+  report?: EventReadReport,
+): Promise<UserFreeBusy> {
+  const [person] = await computeGroupFreeBusy([userId], windowStart, windowEnd, fallbackTimezone, report);
+  return person!;
+}
+
+/**
+ * Free/busy for each person, in the order given. `fallbackTimezone` is used
+ * only for someone with no display zone (User.timeZone).
+ */
+export async function computeGroupFreeBusy(
+  userIds: string[],
+  windowStart: Date,
+  windowEnd: Date,
+  fallbackTimezone: string = DEFAULT_TIMEZONE,
+  report?: EventReadReport,
+): Promise<UserFreeBusy[]> {
+  const where = { userId: { in: userIds } };
+  const [settings, users, hours, links] = await Promise.all([
+    prisma.userAvailabilitySettings.findMany({ where, select: { userId: true, defaultEventBufferMin: true } }),
+    prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, timeZone: true } }),
+    prisma.workingHoursDay.findMany({ where }),
     prisma.userCalendarLink.findMany({
-      where: { userId, provider: "Google", enabled: true },
-      select: { syncError: true },
+      where: { ...where, provider: "Google", enabled: true },
+      select: { id: true, userId: true, subCalendarIds: true, oauthTokens: true, syncError: true },
     }),
   ]);
+  const settingsOf = new Map(settings.map((s) => [s.userId, s]));
+  const zoneOf = new Map(users.map((u) => [u.id, u.timeZone]));
 
+  return Promise.all(
+    userIds.map(async (userId) => {
+      const calLinks = links.filter((l) => l.userId === userId);
+      const busyRaw = await fetchBusyFromLinks(calLinks, windowStart, windowEnd, report);
+      return toFreeBusy(userId, {
+        bufferMin: settingsOf.get(userId)?.defaultEventBufferMin ?? DEFAULT_BUFFER_MIN,
+        timezone: pickUserTimezone(zoneOf.get(userId), fallbackTimezone),
+        whRows: hours.filter((h) => h.userId === userId),
+        calLinks,
+        busyRaw,
+        windowStart,
+        windowEnd,
+      });
+    }),
+  );
+}
+
+function toFreeBusy(
+  userId: string,
+  {
+    bufferMin,
+    timezone,
+    whRows,
+    calLinks,
+    busyRaw,
+    windowStart,
+    windowEnd,
+  }: {
+    bufferMin: number;
+    timezone: string;
+    whRows: WorkingHoursDayInput[];
+    calLinks: { syncError: string | null }[];
+    busyRaw: { start: string; end: string }[];
+    windowStart: Date;
+    windowEnd: Date;
+  },
+): UserFreeBusy {
   // Working-hours policy:
   //   • No persisted rows at all  → feature is OFF → the user is available
   //     all day, every day (a single 00:00–24:00 "working" segment per dow).
@@ -255,9 +301,6 @@ export async function computeUserFreeBusy(
   //   • Any persisted rows         → feature is ON → trust the saved segments
   //     verbatim (including enabled weekend days). Days the user never saved a
   //     row for stay unavailable, matching what they see in the editor.
-  // Interpret the user's day in their own display zone (User.timeZone); with no
-  // stored zone, use the caller's fallback (e.g. the requester's zone).
-  const timezone = pickUserTimezone(userRow?.timeZone, fallbackTimezone);
   const hasPersisted = whRows.length > 0;
   const workingHours: WorkingHoursDayInput[] = hasPersisted
     ? whRows.map((r) => ({
@@ -283,7 +326,7 @@ export async function computeUserFreeBusy(
     windowEnd,
     workingHours,
     externalBusy,
-    bufferMin: settings?.defaultEventBufferMin ?? DEFAULT_BUFFER_MIN,
+    bufferMin,
     timezone,
   });
   const hasCalendar = calLinks.length > 0;
@@ -331,9 +374,7 @@ export async function findMutualFreeSlots(
 ): Promise<Interval[]> {
   if (participantUserIds.length === 0) return [];
   const uniq = Array.from(new Set(participantUserIds));
-  const perUser = await Promise.all(
-    uniq.map((uid) => computeUserFreeBusy(uid, windowStart, windowEnd)),
-  );
+  const perUser = await computeGroupFreeBusy(uniq, windowStart, windowEnd);
   const minMs = Math.max(1, slotMinutes) * 60_000;
   return intersectFreeIntervals(perUser.map((u) => u.free)).filter(
     (iv) => iv.end.getTime() - iv.start.getTime() >= minMs,

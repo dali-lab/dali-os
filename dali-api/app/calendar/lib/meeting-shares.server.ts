@@ -1,5 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { resolveGroupMembers } from "~/lib/groups.server";
+import { runAfterCommit } from "~/lib/db-transaction-hooks.server";
+import { invalidateFavoritesForShares } from "~/lib/layout-cache.server";
 import { getPageAccess, PAGE_ACCESS_SELECT, type PageShape } from "~/lib/pageAccess.server";
 import type { SharePrincipalType } from "~/generated/prisma/client";
 
@@ -153,7 +155,14 @@ async function applyMeetingShares(meetingId: string, request?: Request): Promise
         });
         const inUse = new Set(stillGranted.map((g) => g.pageShareId));
         const deletable = candidateShareIds.filter((id) => !inUse.has(id));
-        if (deletable.length > 0) await tx.pageShare.deleteMany({ where: { id: { in: deletable } } });
+        if (deletable.length > 0) {
+          const removed = await tx.pageShare.findMany({
+            where: { id: { in: deletable } },
+            select: { principalType: true, principalId: true },
+          });
+          await tx.pageShare.deleteMany({ where: { id: { in: deletable } } });
+          runAfterCommit(() => invalidateFavoritesForShares(removed));
+        }
       }
     }
   });

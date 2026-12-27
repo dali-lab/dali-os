@@ -32,6 +32,7 @@ import {
   Minimize2,
   AlignLeft,
 } from "lucide-react";
+import { isComposing } from "~/components/ui/composing";
 import type { DocEditorInstance, DocPartialBlock } from "../schema/build";
 import type { DialogApi } from "~/components/ui/dialog";
 import {
@@ -51,6 +52,7 @@ import {
   updateAiPluginState,
 } from "./AiCursorPlugin";
 import { AiSparkleIcon } from "./AiSparkleIcon";
+import { TextInput } from "~/components/ui/TextInput";
 
 // ── Config / Props ────────────────────────────────────────────────────────────
 
@@ -597,8 +599,8 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
 
   const suggestions: SuggestionEntry[] = isSelection
     ? [
-        { label: "Improve Writing", action: () => void runTemplate("improve"), Icon: WandSparkles },
-        { label: "Fix Spelling & Grammar", action: () => void runTemplate("fix-spelling"), Icon: Check },
+        { label: "Improve writing", action: () => void runTemplate("improve"), Icon: WandSparkles },
+        { label: "Fix spelling and grammar", action: () => void runTemplate("fix-spelling"), Icon: Check },
         {
           label: "Translate…",
           action: () => {
@@ -616,11 +618,11 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
         { label: "Simplify", action: () => void runTemplate("simplify"), Icon: Minimize2 },
       ]
     : [
-        { label: "Continue Writing", action: () => void runTemplate("continue"), Icon: PenLine },
+        { label: "Continue writing", action: () => void runTemplate("continue"), Icon: PenLine },
         { label: "Summarize", action: () => void runTemplate("summarize"), Icon: AlignLeft },
-        { label: "Add Action Items", action: () => void runTemplate("action-items"), Icon: ListChecks },
+        { label: "Add action items", action: () => void runTemplate("action-items"), Icon: ListChecks },
         {
-          label: "Write Anything…",
+          label: "Write anything…",
           action: () => {
             setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 0);
           },
@@ -635,6 +637,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
   const isResult = phase === "result";
 
   function handleInputKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (isComposing(e)) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       const text = inputValue.trim();
@@ -670,7 +673,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
             }
             setPhase("result");
           }}
-          className="text-xs text-muted-foreground hover:text-foreground transition-colors px-1 py-0.5 rounded"
+          className="text-xs text-muted-foreground hover:text-foreground transition-colors px-1 py-0.5 rounded-md"
         >
           Stop
         </button>
@@ -683,11 +686,11 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
   return (
     <div className="flex flex-col gap-1.5">
       {/* Card 1: Input */}
-      <div className="flex items-center gap-2 bg-card border border-border rounded-xl shadow-sm px-4 py-3">
+      <div className="flex items-center gap-2 bg-card border border-border rounded-xl px-4 py-3 text-sm text-foreground">
         <AiSparkleIcon size={16} className="text-muted-foreground shrink-0" />
-        <input
+        <TextInput
           ref={inputRef}
-          type="text"
+          variant="bare"
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={handleInputKeyDown}
@@ -698,7 +701,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
                 ? "Ask AI to transform selection…"
                 : "Ask AI anything…"
           }
-          className="flex-1 min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="flex-1"
         />
         {inputValue.trim() && (
           <button
@@ -709,14 +712,14 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
             className="shrink-0 flex items-center justify-center w-6 h-6 rounded-md bg-foreground text-background hover:bg-foreground/90 transition-colors"
             aria-label="Submit"
           >
-            <CornerDownLeft size={12} />
+            <CornerDownLeft className="size-icon-sm" />
           </button>
         )}
       </div>
 
       {/* Card 2: suggestions (idle) or accept/revert (result) */}
       {(isIdle || isResult) && (
-        <div className="self-start min-w-[200px] bg-card border border-border rounded-lg shadow-sm overflow-hidden">
+        <div className="self-start min-w-[200px] bg-card border border-border rounded-lg overflow-hidden">
           {isResult ? (
             <>
               <button
@@ -724,7 +727,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
                 onClick={handleAccept}
                 className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors text-left"
               >
-                <Check size={14} className="text-os-green shrink-0" />
+                <Check className="size-icon-sm text-os-green shrink-0" />
                 Accept
               </button>
               <button
@@ -732,7 +735,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
                 onClick={() => void handleRevertAndClose()}
                 className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors text-left"
               >
-                <Undo2 size={14} className="text-muted-foreground shrink-0" />
+                <Undo2 className="size-icon-sm text-muted-foreground shrink-0" />
                 Revert
               </button>
             </>

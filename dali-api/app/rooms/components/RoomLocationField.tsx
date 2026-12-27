@@ -15,6 +15,7 @@ import {
 import { Check } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { usePanelClass } from "~/components/ui/floating/os-styles";
+import { TextInput } from "~/components/ui/TextInput";
 
 type Room = {
   id: string;
@@ -59,7 +60,7 @@ export function RoomLocationField({
   recurrenceRule,
   excludeMeetingId,
   placeholder,
-  className,
+  variant,
 }: {
   enabled: boolean;
   id: string;
@@ -76,7 +77,7 @@ export function RoomLocationField({
   /** The meeting being edited, so its own hold doesn't read as a conflict. */
   excludeMeetingId?: string;
   placeholder?: string;
-  className?: string;
+  variant?: "field" | "quiet";
 }) {
   const panelClass = usePanelClass();
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -164,14 +165,13 @@ export function RoomLocationField({
 
   return (
     <div>
-      <input
+      <TextInput
         ref={refs.setReference}
         id={id}
         name={name}
-        type="text"
         placeholder={placeholder}
+        variant={variant}
         value={value}
-        className={className}
         autoComplete="off"
         role={enabled ? "combobox" : undefined}
         aria-expanded={enabled ? showList : undefined}
@@ -247,8 +247,8 @@ export function RoomLocationField({
                     }}
                     className={cn(
                       "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors",
-                      blocked ? "cursor-not-allowed opacity-50" : "hover:bg-os-container",
-                      i === activeIndex && "bg-os-container",
+                      blocked ? "cursor-not-allowed opacity-50" : "hover:bg-muted",
+                      i === activeIndex && "bg-muted",
                     )}
                     {...getItemProps({
                       // The input's blur would otherwise close the list before
@@ -258,7 +258,7 @@ export function RoomLocationField({
                     })}
                   >
                     <Check
-                      className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", picked ? "text-os-accent" : "opacity-0")}
+                      className={cn("mt-0.5 size-icon-sm shrink-0", picked ? "text-os-accent-ink" : "opacity-0")}
                     />
                     <span className="flex min-w-0 flex-col">
                       <span className="font-medium text-foreground">{room.name}</span>

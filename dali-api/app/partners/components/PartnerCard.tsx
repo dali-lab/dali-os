@@ -2,6 +2,7 @@
 // read as one system. Terms and domains read as pills; the time-sensitive
 // facts (next step, meetings, staleness) stay labeled rows.
 
+import { formatDateShort } from "~/lib/display";
 import type { ReactNode } from "react";
 import { BoardCard, BoardCardChip } from "~/components/board/BoardCard";
 import { cn } from "~/lib/cn";
@@ -18,17 +19,6 @@ function isOverdue(dueIso: string | null): boolean {
   );
 }
 
-function formatShortDate(iso: string): string {
-  const d = new Date(iso);
-  const sameYear = d.getUTCFullYear() === new Date().getUTCFullYear();
-  return d.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-    ...(sameYear ? {} : { year: "numeric" }),
-  });
-}
-
 function staleDaysCount(lastActivityAt: string): number {
   return Math.max(0, Math.floor((Date.now() - new Date(lastActivityAt).getTime()) / 86_400_000));
 }
@@ -38,7 +28,7 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 function Field({ label, warn, children }: { label: string; warn?: boolean; children: ReactNode }) {
   return (
     <>
-      <dt className="text-os-grey">{label}</dt>
+      <dt className="text-muted-foreground">{label}</dt>
       <dd className={cn("min-w-0 break-words", warn ? "text-os-amber" : "text-foreground")}>{children}</dd>
     </>
   );
@@ -46,14 +36,12 @@ function Field({ label, warn, children }: { label: string; warn?: boolean; child
 
 export function PartnerCard({
   card,
-  accentEdge,
   staleDays,
   dragHandleProps = {},
   isDragging,
   onOpen,
 }: {
   card: PartnerCardModel;
-  accentEdge: string;
   staleDays: number;
   dragHandleProps?: Record<string, unknown>;
   isDragging: boolean;
@@ -72,7 +60,6 @@ export function PartnerCard({
 
   return (
     <BoardCard
-      accentEdge={accentEdge}
       dragHandleProps={dragHandleProps}
       isDragging={isDragging}
       onOpen={onOpen}
@@ -91,7 +78,7 @@ export function PartnerCard({
       {(card.targetTerms.length > 0 || card.domains.length > 0) && (
         <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
           {card.targetTerms.map((t) => (
-            <BoardCardChip key={t.id} tone="accent">
+            <BoardCardChip key={t.id}>
               {t.code}
             </BoardCardChip>
           ))}
@@ -109,7 +96,7 @@ export function PartnerCard({
         {card.nextStep && (
           <Field label="Next step" warn={isOverdue(card.nextStepDueAt)}>
             {card.nextStep}
-            {card.nextStepDueAt && `, ${formatShortDate(card.nextStepDueAt)}`}
+            {card.nextStepDueAt && `, ${formatDateShort(card.nextStepDueAt, "UTC")}`}
           </Field>
         )}
         {meetings.length > 0 && <Field label="Meetings">{meetings.join(", ")}</Field>}
@@ -118,7 +105,7 @@ export function PartnerCard({
             {quietDays} {plural(quietDays, "day", "days")} ago
           </Field>
         )}
-        {paused && card.holdUntil && <Field label="Paused">Until {formatShortDate(card.holdUntil)}</Field>}
+        {paused && card.holdUntil && <Field label="Paused">Until {formatDateShort(card.holdUntil, "UTC")}</Field>}
       </dl>
       )}
     </BoardCard>

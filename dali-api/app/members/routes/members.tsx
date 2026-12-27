@@ -1,19 +1,21 @@
-import { useMemo, useState } from "react";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { PageTitle } from "~/components/PageTitle";
+import { Button } from "~/components/ui/Button";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { canEditGroup } from "~/members/lib/group-access";
 import {
-  Form,
   redirect,
-  useActionData,
   useLoaderData,
-  useSearchParams,
 } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import type { Route } from "./+types/members";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import { openWarningMemberIds, warningsEnabledFor } from "~/mentorship/lib/warnings.server";
+import { canGrantRoles as viewerCanGrantRoles } from "~/admin/lib/role-grants.server";
 import { graduateProgramLabel } from "~/lib/dartmouth-people";
 import { prisma } from "~/lib/db.server";
 import {
@@ -36,7 +38,8 @@ import {
   MapPin,
   Plus,
 } from "lucide-react";
-import { SearchInput } from "~/components/ui/SearchInput";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { Segmented } from "~/components/ui/Segmented";
 import {
   ColumnFilters,
@@ -44,12 +47,14 @@ import {
   type FilterColumn,
 } from "~/projects/components/ColumnFilters";
 import type { ColumnFilter } from "~/projects/lib/submission-filters";
-import { cn } from "~/lib/cn";
 import {
   MembersTable,
   type MemberRow,
   type MemberStatus,
 } from "~/members/components/MembersTable";
+import { MembersBulkBar } from "~/members/components/MembersBulkBar";
+import { rangeIds, selectedRows } from "~/members/lib/bulk-export";
+import { NewMemberDialog } from "~/members/components/NewMemberDialog";
 export const meta: Route.MetaFunction = () => [{ title: "Directory · People · DALI OS" }];
 
 
@@ -79,7 +84,7 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
 
   const url = new URL(request.url);
@@ -97,7 +102,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // domain/project lookups only need the parsed url params and canEdit only
   // needs the viewer id — so they run as one wave instead of a chain of
   // sequential round-trips.
-  const [linkedDomain, linkedProject, canEdit] = await Promise.all([
+  const [linkedDomain, linkedProject, canEdit, canGrantRoles, groupRows] = await Promise.all([
     domainParam
       ? prisma.domain.findUnique({ where: { id: domainParam }, select: { displayName: true } })
       : null,
@@ -105,7 +110,20 @@ export async function loader({ request }: Route.LoaderArgs) {
       ? prisma.project.findUnique({ where: { id: projectParam }, select: { name: true } })
       : null,
     isCore(auth.user.sub, request),
+    viewerCanGrantRoles(auth.user.sub),
+    prisma.groupDefinition.findMany({
+      where: { type: "Static", systemKey: null, archivedAt: null },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, staticMemberIds: true, createdById: true },
+    }),
   ]);
+  const domainRows = canEdit
+    ? await prisma.domain.findMany({
+        where: { id: { not: LEGACY_DOMAIN_ID } },
+        orderBy: { displayName: "asc" },
+        select: { id: true, displayName: true },
+      })
+    : [];
 
   const classParam = Number(url.searchParams.get("class"));
   const initialFilters: ColumnFilter[] = [
@@ -151,7 +169,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       daliMember: { select: { onboardedAt: true } },
       adminMembership: { select: { isStaff: true } },
       coreAssignments: { select: { leadTitle: true } },
-      major: true,
+      majors: true,
       hometown: true,
       currentLocation: true,
       // Every term's assignments: the Project filter matches anyone who was
@@ -203,7 +221,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         project: [...new Set(u.projectAssignments.map((a) => a.project.name))],
         classYear: u.classYear?.toString() ?? "",
         role: [...coreTitles, ...(isStaff ? ["Staff"] : [])],
-        major: u.major ?? "",
+        major: u.majors,
         basedIn: u.currentLocation ?? "",
         company: [...new Set(u.workExperiences.map((w) => w.company))],
         hometown: u.hometown ?? "",
@@ -215,14 +233,24 @@ export async function loader({ request }: Route.LoaderArgs) {
     rows,
     initialFilters,
     canEdit,
+    canGrantRoles,
     status,
+    groups: groupRows
+      .filter((g) =>
+        canEditGroup(
+          { type: "Static", systemKey: null, staticMemberIds: g.staticMemberIds, createdById: g.createdById },
+          { userId: auth.user.sub, manageAll: canEdit },
+        ),
+      )
+      .map((g) => ({ id: g.id, name: g.name, memberCount: g.staticMemberIds.length })),
+    domains: domainRows.map((d) => ({ id: d.id, name: d.displayName })),
   };
 }
 
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
   if (!(await isCore(auth.user.sub))) {
     return { error: "You don't have permission to add members." };
@@ -241,6 +269,7 @@ export async function action({ request }: Route.ActionArgs) {
         ...Object.fromEntries(PROFILE_TEXT_FIELDS.map((f) => [f, text(f)])),
       },
       auth.user.sub,
+      { request },
     );
     return redirect(`/members/${id}`);
   } catch (err) {
@@ -254,11 +283,20 @@ export default function MembersList() {
     rows,
     initialFilters,
     canEdit,
+    canGrantRoles,
     status,
+    groups,
+    domains,
   } = useLoaderData<typeof loader>();
-  const actionData = useActionData<typeof action>();
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
+
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const lastToggled = useRef<string | null>(null);
+  useEffect(() => {
+    setSelectedIds(new Set());
+    lastToggled.current = null;
+  }, [status]);
 
   const columnFilters = useColumnFilters(FILTER_COLUMNS, initialFilters, { inUrl: true });
 
@@ -274,132 +312,94 @@ export default function MembersList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, query, columnFilters.active]);
 
+  const selection = {
+    ids: selectedIds,
+    onToggle(id: string, shiftKey: boolean) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        const anchor = lastToggled.current;
+        if (shiftKey && anchor && anchor !== id) {
+          const turnOn = !prev.has(id);
+          for (const rid of rangeIds(filtered.map((r) => r.id), anchor, id)) {
+            if (turnOn) next.add(rid);
+            else next.delete(rid);
+          }
+        } else if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+      lastToggled.current = id;
+    },
+    onToggleAll(checked: boolean) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const r of filtered) {
+          if (checked) next.add(r.id);
+          else next.delete(r.id);
+        }
+        return next;
+      });
+    },
+  };
+
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h1
-            className={cn(
-              "font-heading text-foreground",
-              "text-4xl font-medium",
-            )}
-          >
-            People
-          </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          {canEdit && !creating && (
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              className="os-add-btn !font-medium"
-            >
-              <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
+      <PageTitle hidden>People</PageTitle>
+
+      {creating && canEdit && <NewMemberDialog onClose={() => setCreating(false)} />}
+
+      <ColumnFilters
+        lead={<StatusTabs status={status} />}
+        search={{
+          value: query,
+          onChange: setQuery,
+          placeholder: status === "alumni" ? "Search alumni by name or email" : "Search by name or email",
+        }}
+        columns={FILTER_COLUMNS}
+        rows={rows}
+        filters={columnFilters.filters}
+        onChange={columnFilters.setFilters}
+        shownCount={filtered.length}
+        noun={status === "alumni" ? ["alum", "alumni"] : ["member", "members"]}
+        end={
+          canEdit && (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              <Plus className="size-icon" aria-hidden />
               New member
-            </button>
-          )}
-        </div>
-      </header>
-
-      {actionData?.error && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
-          {actionData.error}
-        </div>
-      )}
-
-      {creating && canEdit && (
-        <Form
-          method="post"
-          onSubmit={() => setCreating(false)}
-          className="bg-card border border-border rounded-lg p-4 flex flex-col gap-3"
-        >
-          <h2 className="text-sm font-semibold text-foreground">New member</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <CreateField name="firstName" label="First name" required autoFocus />
-            <CreateField name="lastName" label="Last name" required />
-            <CreateField
-              name="email"
-              label="Email"
-              type="email"
-              required
-              placeholder="name@dali.dartmouth.edu"
-            />
-            <CreateField
-              name="dartmouthEmail"
-              label="Dartmouth email (optional)"
-              type="email"
-              placeholder="name@dartmouth.edu"
-            />
-            <CreateField
-              name="classYear"
-              label="Class year"
-              type="number"
-              placeholder="2026"
-            />
-            <CreateField name="pronouns" label="Pronouns" />
-            <CreateField name="major" label="Major" />
-            <CreateField name="hometown" label="Hometown" />
-            <CreateField name="linkedinUrl" label="LinkedIn URL" />
-            <CreateField name="personalSite" label="Personal site" />
-          </div>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setCreating(false)}
-              className="os-btn-ghost"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="os-btn-primary"
-            >
-              Create
-            </button>
-          </div>
-        </Form>
-      )}
-
-      {/* Active/Alumni is a scope switch, not a filter, but it belongs with the
-          rest of the controls rather than on a row of its own — a lone segmented
-          control above the toolbar read as a second, competing tab bar, which is
-          exactly what the design does away with. Leading the row keeps it first
-          in reading order and first in the tab order. */}
-      <div className={cn("flex items-center gap-3 flex-wrap", "gap-4 pt-2")}>
-        <StatusTabs status={status} />
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={status === "alumni" ? "Search alumni by name or email" : "Search by name or email"}
-          containerClassName="flex-1 min-w-[200px] max-w-[420px]"
-        />
-        <div className="min-w-[220px] flex-1">
-          <ColumnFilters
-            columns={FILTER_COLUMNS}
-            rows={rows}
-            filters={columnFilters.filters}
-            onChange={columnFilters.setFilters}
-            shownCount={filtered.length}
-            noun={status === "alumni" ? ["alum", "alumni"] : ["member", "members"]}
-          />
-        </div>
-      </div>
+            </Button>
+          )
+        }
+      />
 
       {filtered.length === 0 ? (
-        <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-          {status === "alumni"
-            ? rows.length === 0
-              ? "No alumni yet."
-              : "No alumni match."
-            : "No members match."}
-        </div>
+        status === "alumni" && rows.length === 0 ? (
+          <EmptyState art="grad-cap" title="No alumni yet">
+            Members who finish their time at DALI show up here.
+          </EmptyState>
+        ) : (
+          <NoResults title={status === "alumni" ? "No alumni match" : "No members match"} onClear={() => {
+              setQuery("");
+              columnFilters.setFilters([]);
+            }}>
+            Nothing fits the search and filters.
+          </NoResults>
+        )
       ) : (
         <MembersTable
           rows={filtered}
           status={status}
           resetKey={JSON.stringify([status, query, columnFilters.active])}
+          selection={selection}
         />
       )}
+      <MembersBulkBar
+        selected={selectedRows(rows, selectedIds)}
+        canEdit={canEdit}
+        canGrantRoles={canGrantRoles}
+        groups={groups}
+        domains={domains}
+        onClear={() => setSelectedIds(new Set())}
+      />
     </div>
   );
 }
@@ -407,60 +407,26 @@ export default function MembersList() {
 // Active ↔ Alumni segmented tab. Drives the loader via `?status=`: Alumni
 // scopes the list to members whose stored membershipStatus is Alumni.
 function StatusTabs({ status }: { status: MemberStatus }) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [, setSearchParams] = useQueuedSearchParams();
   function set(next: MemberStatus) {
-    const params = new URLSearchParams(searchParams);
-    if (next === "alumni") {
-      params.set("status", "alumni");
-    } else {
-      params.delete("status");
-    }
-    setSearchParams(params);
+    setSearchParams((params) => {
+      if (next === "alumni") {
+        params.set("status", "alumni");
+      } else {
+        params.delete("status");
+      }
+      return params;
+    });
   }
   return (
     <Segmented<MemberStatus>
       value={status}
       onChange={set}
       ariaLabel="Member status"
-      size="md"
-      pill
       options={[
         { value: "active", label: "Active" },
         { value: "alumni", label: "Alumni" },
       ]}
     />
-  );
-}
-
-function CreateField({
-  name,
-  label,
-  type = "text",
-  required = false,
-  autoFocus = false,
-  placeholder,
-}: {
-  name: string;
-  label: string;
-  type?: string;
-  required?: boolean;
-  autoFocus?: boolean;
-  placeholder?: string;
-}) {
-  return (
-    <label className="flex flex-col gap-1 text-xs">
-      <span className="text-muted-foreground">
-        {label}
-        {required && <span className="text-destructive"> *</span>}
-      </span>
-      <input
-        name={name}
-        type={type}
-        required={required}
-        autoFocus={autoFocus}
-        placeholder={placeholder}
-        className="px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
-      />
-    </label>
   );
 }

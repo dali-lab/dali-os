@@ -16,16 +16,22 @@ describe("isPortalNavActive", () => {
     expect(isPortalNavActive("/portal/calendar", row("Home"))).toBe(false);
   });
 
+  it("lights Home on the pages Home says it owns", () => {
+    const home = { ...row("Home"), matches: ["/portal/projects"] };
+    expect(isPortalNavActive("/portal/projects/p1", home)).toBe(true);
+    expect(isPortalNavActive("/portal/education", home)).toBe(false);
+  });
+
   it("keeps a row active on its own sub-paths", () => {
     expect(isPortalNavActive("/portal/education/abc/hub", row("Education"))).toBe(true);
     expect(isPortalNavActive("/portal/calendar?view=week", row("Calendar"))).toBe(true);
   });
 
-  it("gives the Application row the surfaces that belong to it", () => {
+  it("gives the My applications row the surfaces that belong to it", () => {
     for (const path of ["/portal/applications", "/portal/apply", "/portal/hiring", "/portal/application"]) {
-      expect(isPortalNavActive(path, row("Application"))).toBe(true);
+      expect(isPortalNavActive(path, row("My applications"))).toBe(true);
     }
-    expect(isPortalNavActive("/portal/education", row("Application"))).toBe(false);
+    expect(isPortalNavActive("/portal/education", row("My applications"))).toBe(false);
   });
 
   it("does not match a path that merely shares a prefix", () => {

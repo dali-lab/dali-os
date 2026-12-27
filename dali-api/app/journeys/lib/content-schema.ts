@@ -27,12 +27,14 @@ const question = z.discriminatedUnion("type", [
   }),
 ]);
 
+export const labFilesSchema = z
+  .record(z.string().min(1).max(300), z.string().max(200_000))
+  .refine((files) => Object.keys(files).length <= 100, "A lab can have at most 100 files.");
+
 const lab = z.object({
   title: shortText,
   intro: longText,
-  files: z
-    .record(z.string().min(1).max(300), z.string().max(200_000))
-    .refine((files) => Object.keys(files).length <= 100, "A lab can have at most 100 files."),
+  files: labFilesSchema,
   defaultFile: z.string().max(300).optional(),
   steps: z
     .array(
@@ -56,6 +58,8 @@ const journeyModule = z.object({
   position: z.object({ x: z.number().finite(), y: z.number().finite() }),
   pages: z.array(z.object({ id, title: shortText, content: richDocSchema })).max(100),
   slides: z.array(slideSchema).max(100).optional(),
+  // Only publishing writes a deck's copy, so a copy sent with an edit is dropped.
+  deck: z.object({ pageId: id, title: shortText }).optional(),
   lab: lab.optional(),
   studio: studioLabSchema.optional(),
   quiz: z

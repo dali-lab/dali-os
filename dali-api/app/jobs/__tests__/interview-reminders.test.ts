@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/hiring/lib/interview-emails", () => ({
-  sendInterviewReminderEmails: vi.fn().mockResolvedValue(2),
+  sendInterviewReminderEmails: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
@@ -27,9 +27,11 @@ function run() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockSend.mockResolvedValue(2);
+  mockSend.mockResolvedValue({ enqueued: 2, missingSlots: [] });
   mockPrisma.interview.findMany.mockResolvedValue([]);
   mockPrisma.interviewReminderLog.create.mockResolvedValue({});
+  mockPrisma.interviewReminderLog.deleteMany.mockResolvedValue({ count: 1 });
+  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("interview-reminders", () => {
@@ -94,10 +96,44 @@ describe("interview-reminders", () => {
 
   it("sums sent counts across interviews", async () => {
     mockPrisma.interview.findMany.mockResolvedValue([{ id: "i1" }, { id: "i2" }]);
-    mockSend.mockResolvedValueOnce(2).mockResolvedValueOnce(3);
+    mockSend
+      .mockResolvedValueOnce({ enqueued: 2, missingSlots: [] })
+      .mockResolvedValueOnce({ enqueued: 3, missingSlots: [] });
 
     const result = await run();
 
     expect(result.items).toBe(5);
+    expect(result.failed).toBe(0);
+    expect(result.note).toBeUndefined();
+  });
+
+  it("releases the claim and counts a failed send so the next run retries it", async () => {
+    mockPrisma.interview.findMany.mockResolvedValue([{ id: "i1" }, { id: "i2" }]);
+    mockSend.mockRejectedValueOnce(new Error("outbox down")).mockResolvedValueOnce({ enqueued: 2, missingSlots: [] });
+
+    const result = await run();
+
+    expect(mockPrisma.interviewReminderLog.deleteMany).toHaveBeenCalledExactlyOnceWith({
+      where: { interviewId: "i1", kind: "HourBefore" },
+    });
+    expect(result).toMatchObject({ items: 2, failed: 1, errors: ["interview i1: outbox down"] });
+  });
+
+  it("still reports the failed send when releasing the claim also fails", async () => {
+    mockPrisma.interview.findMany.mockResolvedValue([{ id: "i1" }]);
+    mockSend.mockRejectedValue(new Error("outbox down"));
+    mockPrisma.interviewReminderLog.deleteMany.mockRejectedValue(new Error("db down"));
+
+    expect(await run()).toMatchObject({ items: 0, failed: 1 });
+  });
+
+  it("notes audiences with no hiring email set", async () => {
+    mockPrisma.interview.findMany.mockResolvedValue([{ id: "i1" }, { id: "i2" }]);
+    mockSend.mockResolvedValue({ enqueued: 1, missingSlots: ["InterviewReminderInterviewer"] });
+
+    const result = await run();
+
+    expect(result.items).toBe(2);
+    expect(result.note).toBe("No hiring email set for the interviewer reminder");
   });
 });

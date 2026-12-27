@@ -49,6 +49,13 @@ describe("StandingCard", () => {
     expect(items.map((i) => i.action !== null)).toEqual([false, true, true]);
   });
 
+  it("asks for the reflection once the course is done", async () => {
+    const reflecting = { ce: { termCode: "26F", credits: 1, compliant: false, reflected: false }, agreements: [], staffingForms: [] } as never;
+    await render(createElement(StandingCard, { compliance: reflecting, isSelf: true, termCode: "26F" }));
+    expect(container.textContent).toContain("Reflection not submitted");
+    expect(container.querySelector('a[href="/education/ce-credit"]')?.textContent).toBe("Write your reflection");
+  });
+
   it("lets Core open a submitted response in a popup", async () => {
     const withResponse = {
       ce: null,
@@ -126,10 +133,17 @@ describe("HistoryTimeline", () => {
     expect(container.querySelector("section")!.className).not.toContain("overflow-y-auto");
   });
 
-  it("labels each term with the quiet eyebrow, not a filled band, and nothing in bold", async () => {
+  it("labels each term with a plain heading, not a filled band or an uppercase label, and nothing in bold", async () => {
     await render(createElement(HistoryTimeline, { groups }));
-    expect(container.querySelector("h4")!.className).toContain("uppercase");
+    const term = container.querySelector("h4")!;
+    expect(term.className).not.toMatch(/uppercase|\bbg-/);
     expect(container.innerHTML).not.toMatch(/font-(bold|extrabold)/);
+  });
+
+  it("links a signed agreement to its signed copy only when it has somewhere to go", async () => {
+    const signed = { key: "signed-1", date: "2026-04-02T12:00:00.000Z", verb: "Signed", title: "Member agreement", meta: "26S", strong: false };
+    await render(createElement(HistoryTimeline, { groups: [{ termCode: "26S", events: [{ ...signed, href: "/sign/b1" }, { ...signed, key: "signed-2" }] }] }));
+    expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/sign/b1"]);
   });
 
   it("lets Core put a level editor beside a project", async () => {

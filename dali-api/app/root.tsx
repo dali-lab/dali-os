@@ -6,7 +6,9 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
+import { PixelTransitionHost } from "~/components/pixel-transition/PixelTransition";
 import { useEffect, useState } from "react";
+import { useOsShellRoot } from "~/lib/os-shell";
 
 import type { Route } from "./+types/root";
 import "./app.css";
@@ -20,6 +22,7 @@ import { PasskeyEnrollmentPrompt } from "~/components/passkey/PasskeyEnrollmentP
 import { ErrorScreen } from "~/components/ErrorScreen";
 import { StaleBuildWatcher } from "~/components/StaleBuildWatcher";
 import { buttonClasses } from "~/components/ui/Button";
+import { LeaveGuard } from "~/components/leave-guard";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import { MeetingNoteOpenWatcher } from "~/calendar/components/MeetingNoteOpenWatcher";
@@ -27,6 +30,13 @@ import { PresenceStatusProvider } from "~/components/presence/PresenceStatusProv
 import { useBackspaceNavigationGuard } from "~/hooks/useBackspaceNavigationGuard";
 import { THEME_BOOT_SRC } from "~/lib/theme";
 import { isBuildStale, isChunkLoadError, reloadForNewBuild } from "~/lib/stale-build";
+import { rejectCrossOriginRequest } from "~/lib/request-origin.server";
+import { withRefreshedSessionCookies } from "~/lib/session-cookie-refresh.server";
+
+export const middleware: Route.MiddlewareFunction[] = [
+  async ({ request }, next) =>
+    rejectCrossOriginRequest(request) ?? withRefreshedSessionCookies(request, await next()),
+];
 
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -115,8 +125,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <StaleBuildWatcher />
         <ScrollRestoration />
         <Scripts />
-        {/* Local-only DevStudio annotation overlay; stripped from prod builds. */}
-        {import.meta.env.DEV && <script src="/devstudio.js" />}
       </body>
     </html>
   );
@@ -124,7 +132,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   useBackspaceNavigationGuard();
-  return <Outlet />
+  return (
+    <>
+      <Outlet />
+      <LeaveGuard />
+      <PixelTransitionHost />
+    </>
+  )
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
@@ -160,6 +174,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   // Before showing the error card, check for that and quietly reload onto the
   // new build instead. Blank while checking so the card doesn't flash.
   const [recovering, setRecovering] = useState(Boolean(reportable));
+  useOsShellRoot(true);
   useEffect(() => {
     if (!reportable) return;
     if (typeof window === "undefined") return;
@@ -180,11 +195,16 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 
   // No layout route rendered, so nothing else supplies the os shell here.
   return (
-    <div className="os-shell min-h-screen bg-os-bg text-foreground">
+    <div className="os-shell min-h-screen bg-background text-foreground">
+      <nav aria-label="Home" className="os-nav-edge-b flex h-16 items-center bg-os-nav px-4 sm:px-6">
+        <a href="/" className="font-os-logo text-2xl font-semibold text-os-accent-ink">
+          dali.os
+        </a>
+      </nav>
       <ErrorScreen heading={heading} description={description} stack={stack}>
         {/* Plain anchors, not <Link>: a full-document load is the robust way out
             even when a render crash has wedged the client router. */}
-        <a href="/" className={buttonClasses("primary", "md")}>
+        <a href="/" className={buttonClasses("primary")}>
           Go to home
         </a>
         {!notFound && (
@@ -193,7 +213,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
             onClick={() => {
               if (typeof window !== "undefined") window.location.reload();
             }}
-            className={buttonClasses("secondary", "md")}
+            className={buttonClasses("secondary")}
           >
             Reload page
           </button>

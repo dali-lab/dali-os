@@ -4,6 +4,7 @@
 // the application detail route's action (unchanged by this feature) — this
 // panel is just a reusable, consistently-styled editor for those same fields.
 
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { useState } from "react";
 import { Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
@@ -11,6 +12,7 @@ import { PROJECT_FUNDING_TYPES, PROJECT_FUNDING_TYPE_LABELS, type ProjectFunding
 import { formatUsd } from "~/lib/money";
 import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
 import { RAIL_CONTROL, RailFact, RailField } from "./rail";
+import { TextInput } from "~/components/ui/TextInput";
 
 export function FinancePanel({
   applicationId,
@@ -37,6 +39,8 @@ export function FinancePanel({
   const [entityAddress, setEntityAddress] = useState(legalEntityAddress ?? "");
   const [schedule, setSchedule] = useState(paymentSchedule ?? "");
   const [saving, setSaving] = useState(false);
+  // Remounts the saved fields, so the dialog stops counting their text as unsaved.
+  const [saves, setSaves] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
@@ -61,6 +65,7 @@ export function FinancePanel({
       setError(res.error ?? "Couldn't save deal terms.");
       return;
     }
+    setSaves((n) => n + 1);
     onChanged();
   }
 
@@ -75,59 +80,67 @@ export function FinancePanel({
               options={PROJECT_FUNDING_TYPES.map((t) => ({ value: t, label: PROJECT_FUNDING_TYPE_LABELS[t] }))}
               placeholder="Choose"
               ariaLabel="Funding type"
-              buttonClassName={RAIL_CONTROL}
+              buttonClassName={RAIL_CONTROL} bare
             />
           </RailField>
           <RailField label="Fee (USD)">
-            <input
+            <TextInput
+              key={saves}
+              size="sm"
+              variant="quiet"
               type="number"
               min="0"
               step="0.01"
               value={feeDollars}
               onChange={(e) => setFeeDollars(e.target.value)}
               aria-label="Fee (USD)"
-              className={RAIL_CONTROL}
             />
           </RailField>
           <RailField label="Legal entity">
-            <input
+            <TextInput
+              key={saves}
+              size="sm"
+              variant="quiet"
               type="text"
               value={entityName}
               onChange={(e) => setEntityName(e.target.value)}
               aria-label="Legal entity name"
-              className={RAIL_CONTROL}
             />
           </RailField>
           <RailField label="Entity address">
-            <input
+            <TextInput
+              key={saves}
+              size="sm"
+              variant="quiet"
               type="text"
               value={entityAddress}
               onChange={(e) => setEntityAddress(e.target.value)}
               aria-label="Legal entity address"
-              className={RAIL_CONTROL}
             />
           </RailField>
           <RailField label="Payment schedule">
-            <input
+            <TextInput
+              key={saves}
+              size="sm"
+              variant="quiet"
               type="text"
               value={schedule}
               onChange={(e) => setSchedule(e.target.value)}
               placeholder="e.g. Net 30 on invoice"
               aria-label="Payment schedule"
-              className={RAIL_CONTROL}
             />
           </RailField>
           <div className="flex items-center gap-2">
-            <Button variant="secondary" size="xs" onClick={() => void save()} disabled={saving}>
-              {saving ? "Saving…" : "Save deal terms"}
+            <Button variant="secondary" size="sm" onClick={() => void save()} pending={saving}>
+              Save deal terms
             </Button>
             {error && <p className="text-xs text-destructive">{error}</p>}
           </div>
         </>
       ) : (
         <>
-          <RailFact label="Funding type">{fundingType ? PROJECT_FUNDING_TYPE_LABELS[fundingType] : "Not set"}</RailFact>
-          <RailFact label="Fee">{feeCents != null ? formatUsd(feeCents / 100) : "Not set"}</RailFact>
+          <RailFact label="Funding type">{fundingType ? PROJECT_FUNDING_TYPE_LABELS[fundingType] : EMPTY_VALUE}</RailFact>
+          <RailFact label="Fee">{feeCents != null ? formatUsd(feeCents / 100) : EMPTY_VALUE}</RailFact>
         </>
       )}
     </div>

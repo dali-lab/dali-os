@@ -1,10 +1,14 @@
+import { formatDateShort } from "~/lib/display";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { useId, useState } from "react";
 import { Check, X } from "lucide-react";
-import { useFetcher } from "react-router";
+import { FormBindingRow } from "~/forms/components/FormBindingRow";
 import { Modal, ModalHeader } from "~/components/Modal";
-import { Pill } from "~/components/ui/Pill";
-import { Select } from "~/components/ui/floating";
-import { modalCardClass, useOsChrome } from "~/components/os-chrome";
+import { AnswerValue } from "~/forms/components/AnswerValue";
+import { Drawer } from "~/components/ui/Drawer";
+import { ResponseAnswers } from "~/forms/components/ResponseAnswers";
+import { StatusTag } from "~/components/ui/Pill";
+import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import {
   domainTermForms,
@@ -25,12 +29,10 @@ export function TermFormStatus({
   personName: string;
 }) {
   const [open, setOpen] = useState(false);
-  const titleId = useId();
+  const timeZone = useUserTimeZone();
   if (!response) {
     return (
-      <Pill size="sm" dot="neutral">
-        Not submitted
-      </Pill>
+      <StatusTag word="Not submitted" />
     );
   }
   return (
@@ -40,26 +42,16 @@ export function TermFormStatus({
         onClick={() => setOpen(true)}
         className="rounded-full transition-opacity hover:opacity-80"
       >
-        <Pill size="sm" dot="success">
-          Submitted
-        </Pill>
+        <StatusTag word="Done" />
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} labelledBy={titleId} containerClassName={modalCardClass("max-w-lg")}>
-        <ModalHeader
-          titleId={titleId}
-          title={formName}
-          subtitle={`${personName} · ${new Date(response.submittedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
-          onClose={() => setOpen(false)}
-        />
-        <dl className="flex flex-col gap-3">
-          {response.rows.map((row) => (
-            <div key={row.key}>
-              <dt className="text-xs font-medium text-muted-foreground mb-0.5">{row.label}</dt>
-              <dd className="text-sm text-foreground whitespace-pre-wrap">{row.value || "None"}</dd>
-            </div>
-          ))}
-        </dl>
-      </Modal>
+      <Drawer open={open} onClose={() => setOpen(false)} title={formName}>
+        <p className="shrink-0 px-6 pb-4 text-xs text-muted-foreground">
+          {personName} · {formatDateShort(response.submittedAt, timeZone)}
+        </p>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+          <ResponseAnswers fields={response.rows} />
+        </div>
+      </Drawer>
     </>
   );
 }
@@ -76,10 +68,6 @@ export type WeekFormSide = {
 
 const ROLE_FORM_LABEL = { mentor: "Mentor Form", mentee: "Mentee Form" } as const;
 
-function formDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-
 // A small submitted / not-submitted marker: the pastel green of the "Good" week
 // dots with a check, or a white disc with an x. The words stay for screen readers.
 export function FormStateBadge({ done, label, size = "md" }: { done: boolean; label: string; size?: "sm" | "md" }) {
@@ -90,13 +78,13 @@ export function FormStateBadge({ done, label, size = "md" }: { done: boolean; la
         className={cn(
           "flex shrink-0 items-center justify-center rounded-full",
           size === "sm" ? "h-3 w-3" : "h-4 w-4",
-          done ? "bg-[#9fe0a8]" : "bg-white ring-1 ring-os-container",
+          done ? "bg-os-green text-card" : "bg-card text-muted-foreground ring-1 ring-border",
         )}
       >
         {done ? (
-          <Check className={size === "sm" ? "h-2 w-2 text-black/70" : "h-2.5 w-2.5 text-black/70"} strokeWidth={3} />
+          <Check className="size-icon-sm" strokeWidth={3} />
         ) : (
-          <X className={size === "sm" ? "h-2 w-2 text-black/50" : "h-2.5 w-2.5 text-black/50"} strokeWidth={3} />
+          <X className="size-icon-sm" strokeWidth={3} />
         )}
       </span>
       <span className="sr-only">{label}, {done ? "submitted" : "not submitted"}</span>
@@ -118,12 +106,13 @@ export function WeekFormsDialog({
   sides: WeekFormSide[];
 }) {
   const titleId = useId();
+  const timeZone = useUserTimeZone();
   return (
     <Modal
       open={open}
       onClose={onClose}
       labelledBy={titleId}
-      containerClassName={modalCardClass(sides.length > 2 ? "max-w-6xl" : sides.length > 1 ? "max-w-4xl" : "max-w-lg")}
+      containerClassName={modalCardClass(sides.length > 2 ? "full" : sides.length > 1 ? "wide" : "medium")}
     >
       <ModalHeader titleId={titleId} title={`Week ${week} Forms`} onClose={onClose} />
       <div
@@ -134,12 +123,12 @@ export function WeekFormsDialog({
           <section
             key={`${s.role}-${s.personId}`}
             aria-label={ROLE_FORM_LABEL[s.role]}
-            className="flex min-w-0 flex-col gap-3 rounded-xl bg-os-container/40 p-4"
+            className="flex min-w-0 flex-col gap-3 rounded-xl bg-os-well p-4"
           >
-            <header className="flex flex-col gap-0.5 border-b border-os-container pb-3">
+            <header className="flex flex-col gap-0.5 border-b border-border pb-3">
               <span className="text-sm font-semibold text-foreground">{s.formName ?? ROLE_FORM_LABEL[s.role]}</span>
               <span className="text-xs text-muted-foreground">
-                {[s.personName, s.role === "mentor" ? "Mentor" : "Mentee", s.response && formDate(s.response.submittedAt)]
+                {[s.personName, s.role === "mentor" ? "Mentor" : "Mentee", s.response && formatDateShort(s.response.submittedAt, timeZone)]
                   .filter(Boolean)
                   .join(" · ")}
               </span>
@@ -153,12 +142,14 @@ export function WeekFormsDialog({
                 {s.response.rows.map((row) => (
                   <div key={row.key}>
                     {row.label && <dt className="text-xs font-medium text-muted-foreground mb-0.5">{row.label}</dt>}
-                    <dd className="text-sm text-foreground whitespace-pre-wrap">{row.value || "None"}</dd>
+                    <dd className="text-sm text-foreground whitespace-pre-wrap">
+                      <AnswerValue value={row.value} files={row.files} kind={row.kind} />
+                    </dd>
                   </div>
                 ))}
               </dl>
             ) : (
-              <p className="text-sm text-os-grey">Not submitted yet.</p>
+              <p className="text-sm text-muted-foreground">Not submitted yet.</p>
             )}
           </section>
         ))}
@@ -168,6 +159,10 @@ export function WeekFormsDialog({
 }
 
 const ROLE_LABELS: Record<TermFormRole, string> = { mentee: "Mentee form", mentor: "Mentor form" };
+const ROLE_DESCRIPTIONS: Record<TermFormRole, string> = {
+  mentee: "What mentees in this domain fill in for the term.",
+  mentor: "What mentors in this domain fill in for the term.",
+};
 
 // Core picks which form each side fills for the term's week 5 check-in. Domains
 // are tabs on the left; the selected domain's forms are on the right.
@@ -186,11 +181,9 @@ export function LinkFormsModal({
   domains: { id: string; label: string }[];
   initialDomainId: string;
   termForms: TermForms;
-  forms: { id: string; name: string }[];
+  forms: { id: string; name: string; published: boolean }[];
 }) {
   const titleId = useId();
-  const fetcher = useFetcher();
-  const { fieldLabel, formTrigger } = useOsChrome();
   const [domainId, setDomainId] = useState(initialDomainId || domains[0]?.id || "");
   const linked = domainTermForms(termForms, domainId);
   return (
@@ -198,7 +191,7 @@ export function LinkFormsModal({
       open={open}
       onClose={onClose}
       labelledBy={titleId}
-      containerClassName={modalCardClass("max-w-2xl")}
+      containerClassName={modalCardClass("large")}
     >
       <ModalHeader
         titleId={titleId}
@@ -209,12 +202,12 @@ export function LinkFormsModal({
       {domains.length === 0 ? (
         <p className="text-sm text-muted-foreground">No domains have pairs yet.</p>
       ) : (
-        <div className="flex gap-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
           <div
             role="tablist"
             aria-label="Domains"
             aria-orientation="vertical"
-            className="flex w-44 shrink-0 flex-col gap-0.5 border-r border-os-container pr-3"
+            className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-border pb-2 sm:w-44 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r sm:pb-0 sm:pr-3"
           >
             {domains.map((d) => (
               <button
@@ -224,10 +217,10 @@ export function LinkFormsModal({
                 aria-selected={d.id === domainId}
                 onClick={() => setDomainId(d.id)}
                 className={cn(
-                  "rounded-lg px-3 py-2 text-left text-sm transition-colors",
+                  "shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors sm:whitespace-normal",
                   d.id === domainId
-                    ? "bg-os-container font-semibold text-foreground"
-                    : "text-os-grey hover:text-foreground",
+                    ? "bg-muted font-semibold text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {d.label}
@@ -235,27 +228,26 @@ export function LinkFormsModal({
             ))}
           </div>
           <div role="tabpanel" className="flex min-w-0 flex-1 flex-col gap-4">
-            {(["mentee", "mentor"] as const).map((role) => (
-              <label key={role} className={fieldLabel}>
-                {ROLE_LABELS[role]}
-                <Select
-                  ariaLabel={ROLE_LABELS[role]}
-                  value={linked[role].form?.id ?? ""}
-                  disabled={fetcher.state !== "idle"}
-                  onChange={(formId) =>
-                    fetcher.submit(
-                      { intent: "link-form", termId, domainId, role, formId },
-                      { method: "post" },
-                    )
+            {(["mentee", "mentor"] as const).map((role) => {
+              const form = linked[role].form;
+              return (
+                <FormBindingRow
+                  key={`${domainId}:${role}`}
+                  title={ROLE_LABELS[role]}
+                  description={ROLE_DESCRIPTIONS[role]}
+                  binding={
+                    form
+                      ? { formId: form.id, published: forms.find((f) => f.id === form.id)?.published ?? true, hasVersion: true }
+                      : null
                   }
-                  options={[
-                    { value: "", label: "None" },
-                    ...forms.map((f) => ({ value: f.id, label: f.name })),
-                  ]}
-                  buttonClassName={formTrigger}
+                  forms={forms}
+                  bindIntent="link-form"
+                  clearIntent="link-form"
+                  fields={{ termId, domainId, role }}
+                  removeDescription="Responses already submitted are kept with this term."
                 />
-              </label>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

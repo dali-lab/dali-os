@@ -1,8 +1,6 @@
-import { expect, setFeatureFlag, test } from './lib/demo';
+import { expect, test } from './lib/demo';
 
 test('Edit a slide deck together', async ({ page, stage, loginAs }) => {
-  await setFeatureFlag('drive-slides', true);
-  await setFeatureFlag('slides-collab', true);
   await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
 
   const created = await page.request.post('/api/lab-documents', { data: { title: 'Demo day deck', kind: 'Slides' } });
@@ -23,7 +21,7 @@ test('Edit a slide deck together', async ({ page, stage, loginAs }) => {
   await page.keyboard.type('Demo day', { delay: 70 });
   await page.waitForTimeout(600);
 
-  await stage.click(page.getByRole('radio', { name: 'Deck' }));
+  await stage.click(page.getByRole('tab', { name: 'Deck' }));
   await stage.click(page.getByRole('button', { name: 'DALI Light' }));
   await page.waitForTimeout(1000);
 

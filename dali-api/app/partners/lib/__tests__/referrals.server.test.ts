@@ -1,21 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/partners/lib/partner-notify.server", () => ({
   notifyPartners: vi.fn().mockResolvedValue({ inApp: 0, emailed: 0, slackDmed: 0 }),
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { notifyPartners } from "~/partners/lib/partner-notify.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { getUserRoles } from "~/lib/roles";
 import {
   createPartnerReferral,
   hasPassedReferralQuiz,
   recordReferralQuizPass,
-  requireReferralsEnabled,
+  restoreReferralReachedOut,
   setReferralReachedOut,
 } from "../referrals.server";
 
@@ -23,6 +24,7 @@ const db = prisma as unknown as Record<string, any>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction = vi.fn((fn: (t: unknown) => unknown) => fn(db));
   db.partnerReferralQuizPass = {
     findUnique: vi.fn(),
     upsert: vi.fn().mockResolvedValue({}),
@@ -30,31 +32,11 @@ beforeEach(() => {
   db.partnerReferral = {
     create: vi.fn().mockResolvedValue({ id: "r1" }),
     update: vi.fn().mockResolvedValue({}),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
   db.user = {
     findUnique: vi.fn().mockResolvedValue({ firstName: "Pat", lastName: "Doe" }),
   };
-});
-
-describe("requireReferralsEnabled", () => {
-  const request = new Request("http://localhost/refer");
-  const roles = { isLabMemberOrAlum: true, isAlumni: false };
-
-  beforeEach(() => {
-    (getUserRoles as any).mockResolvedValue(roles);
-  });
-
-  it("checks the refer-a-partner flag against the viewer's roles", async () => {
-    (isFeatureEnabled as any).mockResolvedValue(true);
-    await expect(requireReferralsEnabled("u1", request)).resolves.toBeUndefined();
-    expect(getUserRoles).toHaveBeenCalledWith("u1", request);
-    expect(isFeatureEnabled).toHaveBeenCalledWith("refer-a-partner", "u1", roles, request);
-  });
-
-  it("throws a 404 when the flag is off for the viewer", async () => {
-    (isFeatureEnabled as any).mockResolvedValue(false);
-    await expect(requireReferralsEnabled("u1", request)).rejects.toMatchObject({ status: 404 });
-  });
 });
 
 describe("hasPassedReferralQuiz", () => {
@@ -124,6 +106,19 @@ describe("createPartnerReferral", () => {
         createdByUserId: "u1",
       }),
     );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "partner.referral.submitted",
+      entityId: "r1",
+      actor: { kind: "member", userId: "u1" },
+      data: { tier: "Warm" },
+    });
+  });
+
+  it("emits and notifies nothing when the row can't be written", async () => {
+    db.partnerReferral.create.mockRejectedValue(new Error("boom"));
+    await expect(createPartnerReferral(baseInput)).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+    expect(notifyPartners).not.toHaveBeenCalled();
   });
 
   it("coerces pitchBody to null on non-FullPitch tiers so a stray payload does not leak into the record", async () => {
@@ -170,6 +165,12 @@ describe("setReferralReachedOut", () => {
         reachedOutAt: expect.any(Date),
       }),
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "partner.referral.updated",
+      entityId: "r1",
+      actor: { kind: "member", userId: "u1" },
+      data: { reachedOut: true },
+    });
   });
 
   it("clears both fields when undoing a misclick", async () => {
@@ -178,5 +179,46 @@ describe("setReferralReachedOut", () => {
       where: { id: "r1" },
       data: { reachedOutAt: null, reachedOutByUserId: null },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, expect.objectContaining({ data: { reachedOut: false } }));
+  });
+
+  it("emits nothing when the update throws", async () => {
+    db.partnerReferral.update.mockRejectedValue(new Error("boom"));
+    await expect(setReferralReachedOut({ id: "r1", reached: true, actorUserId: "u1" })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("restoreReferralReachedOut", () => {
+  const before = { id: "r1", reachedOutAt: new Date("2026-11-02T00:00:00Z"), reachedOutByUserId: "alex", actorUserId: "sam" };
+
+  it("puts back the original date and person, and only on a referral nobody has marked since", async () => {
+    db.user.findUnique.mockResolvedValue({ id: "alex" });
+    expect(await restoreReferralReachedOut(before)).toEqual({ ok: true });
+    expect(db.partnerReferral.updateMany).toHaveBeenCalledWith({
+      where: { id: "r1", reachedOutAt: null },
+      data: { reachedOutAt: before.reachedOutAt, reachedOutByUserId: "alex" },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "partner.referral.updated",
+      entityId: "r1",
+      actor: { kind: "member", userId: "sam" },
+      data: { reachedOut: true },
+    });
+  });
+
+  it("keeps the date when the person no longer has an account", async () => {
+    db.user.findUnique.mockResolvedValue(null);
+    expect(await restoreReferralReachedOut(before)).toEqual({ ok: true });
+    expect(db.partnerReferral.updateMany.mock.calls[0][0].data).toEqual({
+      reachedOutAt: before.reachedOutAt,
+      reachedOutByUserId: null,
+    });
+  });
+
+  it("refuses and emits nothing when the referral was marked again", async () => {
+    db.partnerReferral.updateMany.mockResolvedValue({ count: 0 });
+    expect(await restoreReferralReachedOut(before)).toMatchObject({ ok: false });
+    expect(emit).not.toHaveBeenCalled();
   });
 });

@@ -9,10 +9,16 @@
 // (see pickDomain) just to give the board a column and satisfy the row's unique
 // key; the domains a member is actually available for are shown separately from
 // their DomainEligibility. preferenceRank carries the bid's 1-based rank.
-// (ProjectRoleRequest is headcount display only; it never gates bids.)
+// Which projects a member may pick is the form's job: the
+// "projects:need-my-roles-in-term" source offers only projects with planned
+// spots in the member's hired domains, and submit validation enforces it.
 
 import { prisma } from "~/lib/db.server";
 import type { Level } from "~/lib/level";
+import type { Question } from "~/types";
+import { interpretBidForm } from "./bid-form-interpreter";
+import { LEVEL_RANK } from "./level-rules";
+import { validateMapping, type ColumnMapping } from "./slot-roles";
 
 // Re-export under the legacy name for callers that still import `BidLevel`.
 export type BidLevel = Level;
@@ -91,14 +97,21 @@ export async function validateBids(
   // available for separately (DomainEligibility chips); the bid itself is one
   // entry per project. We still pick a single domainId to satisfy the row's
   // unique key + give the board a column to place it in.
-  const projectDomains = await prisma.projectDomain.findMany({
-    where: { projectId: { in: effectiveBids.map((b) => b.projectId) } },
-    select: { projectId: true, domainId: true },
-  });
+  const bidProjectIds = effectiveBids.map((b) => b.projectId);
+  const [projectDomains, plannedDomains] = await Promise.all([
+    prisma.projectDomain.findMany({
+      where: { projectId: { in: bidProjectIds } },
+      select: { projectId: true, domainId: true },
+    }),
+    prisma.projectRoleRequest.findMany({
+      where: { projectId: { in: bidProjectIds }, termId: cycle.termId, slots: { gt: 0 } },
+      select: { projectId: true, domainId: true },
+    }),
+  ]);
   const domainsByProject = new Map<string, string[]>();
-  for (const d of projectDomains) {
+  for (const d of [...projectDomains, ...plannedDomains]) {
     const list = domainsByProject.get(d.projectId) ?? [];
-    list.push(d.domainId);
+    if (!list.includes(d.domainId)) list.push(d.domainId);
     domainsByProject.set(d.projectId, list);
   }
 
@@ -117,7 +130,6 @@ export async function validateBids(
   //      row instead of vanishing.
   //   4. else null — no domain anywhere; the bid produces no row (only when the
   //      member has zero eligibility AND the project declares zero domains).
-  const LEVEL_RANK: Record<BidLevel, number> = { P1: 1, P2: 2, P3: 3 };
   const memberDomainsByLevelDesc = [...levelByDomain.entries()].sort(
     (a, b) => LEVEL_RANK[b[1] as BidLevel] - LEVEL_RANK[a[1] as BidLevel],
   );
@@ -195,4 +207,34 @@ export async function replaceBidSet(
       })),
     });
   }
+}
+
+// Bids submitted before the board's columns were complete fed nothing; once
+// they are, rebuild every member's set from their stored answers.
+export async function resyncBidSets(
+  staffingCycleId: string,
+  mapping: ColumnMapping,
+  questions: Question[],
+): Promise<{ synced: number } | null> {
+  if (!validateMapping("project-bids", questions, mapping).ok) return null;
+  const [cycle, submissions] = await Promise.all([
+    prisma.staffingCycle.findUnique({
+      where: { id: staffingCycleId },
+      select: { id: true, termId: true, maxPreferencesPerMember: true },
+    }),
+    prisma.formSubmission.findMany({
+      where: { staffingCycleId, slot: "project-bids", userId: { not: null } },
+      select: { userId: true, answers: true },
+    }),
+  ]);
+  if (!cycle) return null;
+  for (const s of submissions) {
+    const interpreted = interpretBidForm((s.answers ?? {}) as Record<string, unknown>, mapping);
+    const raw = interpreted.ok ? interpreted.bids : [];
+    const validated = raw.length > 0 ? await validateBids(s.userId!, cycle, raw) : { ok: true as const, bids: [] };
+    await prisma.$transaction((tx) =>
+      replaceBidSet(tx, s.userId!, staffingCycleId, validated.ok ? validated.bids : []),
+    );
+  }
+  return { synced: submissions.length };
 }

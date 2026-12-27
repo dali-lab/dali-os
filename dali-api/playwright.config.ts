@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const PROJECT_BOARD_SPECS = /(^|[\\/])(projects|epic-story-management|progress-blocked|progress-layout)\.spec\.ts$/;
+
 export default defineConfig({
   globalSetup: './e2e/global-setup.ts',
   testDir: './e2e',
@@ -15,9 +17,14 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      // Exclude both the reviewer spec (handled by chromium-reviewer) and the
-      // mobile-audit spec (handled by mobile-pixel7) from the desktop run.
-      testIgnore: /reviewer\.spec|mobile-audit\.spec/,
+      testIgnore: [/reviewer\.spec|mobile-[\w-]+\.spec/, PROJECT_BOARD_SPECS],
+    },
+    {
+      // These specs staff the same member on the same seeded project, so two of them at once collide.
+      name: 'chromium-project-board',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: PROJECT_BOARD_SPECS,
+      workers: 1,
     },
     {
       name: 'chromium-reviewer',
@@ -35,7 +42,7 @@ export default defineConfig({
         // 375-wide is the strict audit width for the overflow check.
         viewport: { width: 375, height: 812 },
       },
-      testMatch: /mobile-audit\.spec\.ts$/,
+      testMatch: /mobile-[\w-]+\.spec\.ts$/,
     },
   ],
   webServer: {
@@ -52,7 +59,12 @@ export default defineConfig({
     // "flags default on outside production" behavior the suite is written
     // against — react-router-serve honors a pre-set NODE_ENV.
     command: process.env.CI ? 'npm run start' : 'npm run dev',
-    env: process.env.CI ? { PORT: '3001', NODE_ENV: 'test' } : {},
+    env: {
+      ...(process.env.CI ? { PORT: '3001', NODE_ENV: 'test' } : {}),
+      WEBHOOK_SECRET_KEY: process.env.WEBHOOK_SECRET_KEY ?? 'e2e0000000000000000000000000000000000000000000000000000000000000',
+      WEBHOOKS_ALLOW_LOCAL: '1',
+      WEBHOOKS_DELIVER: '1',
+    },
     url: 'http://localhost:3001',
     reuseExistingServer: !process.env.CI,
     timeout: process.env.CI ? 120_000 : 60_000,

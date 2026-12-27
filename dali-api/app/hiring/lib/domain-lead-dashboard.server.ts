@@ -1,6 +1,8 @@
 import { delibsQualifier } from "~/hiring/lib/cycle-stages.server";
+import { HIRING_APPLICANT_USER_SELECT, HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
+import { listBindableForms } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
-import { getUserRoles } from "~/lib/roles";
+import { activeDomainLeadWhere, getUserRoles } from "~/lib/roles";
 import { requireAuth } from "~/lib/auth";
 import { inferDomainApplicationStatus } from "~/hiring/lib/domain-application-status";
 import { buildCriteriaList } from "~/hiring/lib/rubric-criteria";
@@ -12,20 +14,25 @@ import { selectActiveCycleForDomainLead } from "~/hiring/lib/cycle-picker";
 import { interviewerCalendars } from "~/hiring/lib/interview-availability.server";
 import { FIRST_INTERVIEW_ROUND_ID, delibRounds, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { getEngagementSummaries } from "~/hiring/lib/email-engagement.server";
-import { inReviewPipelineFilter } from "~/hiring/lib/application-pipeline-filter";
+import { inReviewWhere } from "~/hiring/lib/application-pipeline.server";
 import type { DomainRoundSummary } from "~/hiring/lib/domain-lead-types";
 
 export async function loadDomainLeadDashboard({ request }: { request: Request }) {
   const auth = await requireAuth(request);
   if (!auth.ok) return { domainData: [], pillRoles: null };
 
-  const [roles, assignments] = await Promise.all([
+  const [roles, allAssignments] = await Promise.all([
     getUserRoles(auth.user.sub, request),
     prisma.domainLeadAssignment.findMany({
-      where: { userId: auth.user.sub },
+      where: { userId: auth.user.sub, ...(await activeDomainLeadWhere(request)) },
       include: { domain: true },
+      orderBy: [{ domain: { name: "asc" } }, { createdAt: "desc" }],
     }),
   ]);
+  // Assignments are per term but the dashboard is per domain.
+  const assignments = allAssignments.filter(
+    (a, i) => allAssignments.findIndex((b) => b.domainId === a.domainId) === i,
+  );
   const pillRoles = {
     isCore: roles.isCore,
     isDomainLead: roles.isDomainLead,
@@ -45,13 +52,14 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
   const allCyclesShared = await prisma.applicationCycle.findMany({
     where: {
       domains: { some: { domainId: { in: domainIds } } },
+      ...(roles.isAdmin ? {} : { applicants: { not: "LabMembers" as const } }),
     },
     include: {
       statusUpdates: { orderBy: { createdAt: "desc" }, take: 1 },
       domains: { where: { domainId: { in: domainIds } } },
       applications: {
         include: {
-          user: true,
+          user: { select: HIRING_APPLICANT_USER_SELECT },
           statusUpdates: { orderBy: { createdAt: "desc" }, take: 1 },
           domainApplications: {
             where: {
@@ -81,7 +89,7 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
   });
 
   const [allForms, domainData] = await Promise.all([
-    prisma.form.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    listBindableForms(),
     Promise.all(
     assignments.map(async (assignment) => {
       // Narrow the shared fetch to exactly what a per-domain query would
@@ -197,7 +205,7 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
                   where: { status: "Active" },
                   include: {
                     cycleInterviewer: {
-                      include: { user: true, domain: true },
+                      include: { user: { select: HIRING_STAFF_USER_SELECT }, domain: true },
                     },
                   },
                 },
@@ -210,7 +218,7 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
         cycle
           ? prisma.cycleReviewer.findMany({
               where: { applicationCycleId: cycle.id, domainId: assignment.domainId },
-              include: { user: true, domain: true },
+              include: { user: { select: HIRING_STAFF_USER_SELECT }, domain: true },
             })
           : Promise.resolve([] as never[]),
 
@@ -235,7 +243,7 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
                   where: {
                     selected: true,
                     ...daDomainMatch,
-                    application: { applicationCycleId: cycle.id, ...inReviewPipelineFilter },
+                    application: await inReviewWhere({ applicationCycleId: cycle.id }),
                     ...(await delibsQualifier(cycle, r.id, assignment.domainId)),
                   },
                 }),

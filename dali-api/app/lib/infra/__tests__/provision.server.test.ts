@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { logError, prismaMock, audit, refresh, flyMock, neonMock, infraMock } = vi.hoisted(() => ({
   logError: vi.fn(),
-  prismaMock: { project: { update: vi.fn() } },
+  prismaMock: { project: { update: vi.fn() }, infraFlyOrgToken: { findMany: vi.fn() } },
   audit: vi.fn(),
   refresh: vi.fn(),
   flyMock: { createApp: vi.fn() },
   neonMock: { createProject: vi.fn(), pollOperations: vi.fn(), neonConfigured: vi.fn() },
-  infraMock: { listInfraProjects: vi.fn(), getProjectInfraCreds: vi.fn(), inheritFlyTokens: vi.fn() },
+  infraMock: { listInfraProjects: vi.fn(), getFlyWriteTokenForOrg: vi.fn() },
 }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
@@ -47,8 +47,8 @@ beforeEach(() => {
   infraMock.listInfraProjects.mockResolvedValue([
     info({ projectId: "p0", flyOrgSlug: "dali-os", hasFlyWriteToken: true, neonOrgId: "org-dali-1" }),
   ]);
-  infraMock.getProjectInfraCreds.mockResolvedValue({ flyWriteToken: "write-tok" });
-  infraMock.inheritFlyTokens.mockImplementation(async (_id: string, d: object) => ({ ...d, flyReadTokenEnc: "enc" }));
+  prismaMock.infraFlyOrgToken.findMany.mockResolvedValue([]);
+  infraMock.getFlyWriteTokenForOrg.mockImplementation(async (org: string) => (org === "dali-os" ? "write-tok" : null));
 });
 
 describe("listProvisionTargets", () => {
@@ -58,6 +58,11 @@ describe("listProvisionTargets", () => {
       info({ flyOrgSlug: "read-only-org", hasFlyWriteToken: false, neonOrgId: "org-dali-1" }),
     ]);
     expect(await listProvisionTargets()).toEqual({ neonOrgs: ["org-dali-1"], flyOrgs: ["dali-os"] });
+  });
+
+  it("offers Fly orgs that have an org token, even with no project in them", async () => {
+    prismaMock.infraFlyOrgToken.findMany.mockResolvedValue([{ orgSlug: "ultrasound" }, { orgSlug: "dali-os" }]);
+    expect((await listProvisionTargets()).flyOrgs).toEqual(["dali-os", "ultrasound"]);
   });
 
   it("offers no Neon org without the Neon key", async () => {
@@ -136,7 +141,7 @@ describe("provisionProjectInfra", () => {
     expect(prismaMock.project.update).toHaveBeenCalled();
   });
 
-  it("creates a Fly app with an org member's write token and links it", async () => {
+  it("creates a Fly app with the org's token and links it", async () => {
     const out = await provisionProjectInfra({
       userId: "u1",
       projectId: "p1",
@@ -144,11 +149,11 @@ describe("provisionProjectInfra", () => {
       want: { fly: { orgSlug: "dali-os", appName: "ultrasound" } },
     });
     expect(out).toEqual({ errors: [] });
-    expect(infraMock.getProjectInfraCreds).toHaveBeenCalledWith("p0");
+    expect(infraMock.getFlyWriteTokenForOrg).toHaveBeenCalledWith("dali-os");
     expect(flyMock.createApp).toHaveBeenCalledWith("write-tok", "dali-os", "ultrasound");
     expect(prismaMock.project.update).toHaveBeenCalledWith({
       where: { id: "p1" },
-      data: { flyOrgSlug: "dali-os", flyReadTokenEnc: "enc", flyAppNames: { push: "ultrasound" } },
+      data: { flyOrgSlug: "dali-os", flyAppNames: { push: "ultrasound" } },
     });
     expect(audit.mock.calls[0][0]).toMatchObject({ action: "infra.fly.app.create", targetId: "ultrasound" });
   });
@@ -164,14 +169,15 @@ describe("provisionProjectInfra", () => {
     expect(flyMock.createApp).not.toHaveBeenCalled();
   });
 
-  it("reports a Fly org with no write token", async () => {
+  it("reports a Fly org with no token", async () => {
     const out = await provisionProjectInfra({
       userId: "u1",
       projectId: "p1",
       request,
       want: { fly: { orgSlug: "unknown-org", appName: "ultrasound" } },
     });
-    expect(out.errors).toEqual(["Fly app: no project has a Fly write token for unknown-org"]);
+    expect(out.errors).toEqual(["Fly app: no Fly token for unknown-org"]);
+    expect(flyMock.createApp).not.toHaveBeenCalled();
   });
 
   it("keeps going when one step fails", async () => {

@@ -1,10 +1,11 @@
-import { type CSSProperties, type ReactNode, useState } from 'react'
-import { buttonClasses } from "~/components/ui/Button";
+import { Pill } from "~/components/ui/Pill";
+import { Spinner } from "~/components/ui/Spinner";
+import { quoted } from "~/lib/confirm-copy";
+import { type CSSProperties, type ReactNode, useId, useState } from 'react'
+import { Button } from "~/components/ui/Button";
 import { Form, useLoaderData } from 'react-router'
 import {
   Plus,
-  Clock,
-  UserIcon,
   Trash2,
   GripVertical,
   Pencil,
@@ -22,19 +23,23 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Tooltip } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import type { loader } from '~/hiring/routes/rubrics.$id'
 import type { RubricCriterion } from '~/types'
-import { formatDateTime } from '~/lib/display'
+import { formatDateTime, fullName } from '~/lib/display'
 import { useUserTimeZone } from '~/hooks/useUserTimeZone'
 import { useSharedArray } from '~/components/collab/useSharedCollection'
 import { useUndoKeys } from '~/hooks/useUndoKeys'
 import { rubricDraftName } from '~/collab/roomName'
+import { TextInput } from "~/components/ui/TextInput"
 import {
   ManagedEditorShell,
   RestoreVersionButton,
 } from '~/components/editor/ManagedEditorShell'
+import { VersionList, nextVersionNumber } from '~/hiring/components/VersionList'
+import { SectionHeading } from '~/components/SectionHeading'
+import { EmptyState } from '~/components/ui/empty-state/EmptyState'
+import { IconButton } from "~/components/ui/IconButton";
 
 // ─── SortableCriterionRow ────────────────────────────────────────────────────
 
@@ -62,7 +67,9 @@ function SortableCriterionRow({
   )
 }
 
-// ─── RubricDetail ────────────────────────────────────────────────────────────
+const LOADING_DRAFT = "Loading the draft"
+
+const criteriaCount = (n: number) => `${n} ${n === 1 ? "criterion" : "criteria"}`;
 
 export function RubricDetail() {
   const { rubric, collabToken } = useLoaderData<typeof loader>()
@@ -73,26 +80,24 @@ export function RubricDetail() {
   )
   const [isCreatingVersion, setIsCreatingVersion] = useState(false)
 
-  // ── Add-criterion form state ─────────────────────────────────────────────
   const [newLabel, setNewLabel] = useState('')
   const [newDescription, setNewDescription] = useState('')
   const [newMaxScore, setNewMaxScore] = useState(5)
 
-  // ── Inline edit state ────────────────────────────────────────────────────
   const [editingKey, setEditingKey] = useState<string | null>(null)
   const dialog = useDialog()
   const [editLabel, setEditLabel] = useState('')
   const [editDescription, setEditDescription] = useState('')
   const [editMaxScore, setEditMaxScore] = useState(5)
 
-  // ── Drag state ───────────────────────────────────────────────────────────
   const [activeId, setActiveId] = useState<string | null>(null)
+  const dndId = useId()
   const dragSensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
   )
 
-  const selectedVersion = rubric.versions.find((v) => v.id === selectedVersionId)
+  const selectedVersion = rubric.versions.find((v) => v.id === selectedVersionId) ?? rubric.versions.at(-1)
 
   // Bootstrap the collab room from the selected version's criteria so a new
   // room opens with the current saved snapshot (mirrors FormBuilder's pattern).
@@ -103,7 +108,7 @@ export function RubricDetail() {
   // Collab substrate: backed by a Hocuspocus Y.Array room when collabToken is
   // provided. Always called (stable hook call count); only active when drafting.
   // We pass collabToken only while isCreatingVersion so the room activates on
-  // "New Version" and disconnects when the user cancels / saves.
+  // "New version" and disconnects when the user cancels / saves.
   const collabActive = isCreatingVersion && !!collabToken
   const roomName = rubricDraftName(rubric.id)
   const {
@@ -112,6 +117,8 @@ export function RubricDetail() {
     remove: collabRemove,
     move: collabMove,
     setItems: collabSetItems,
+    replace: collabReplace,
+    synced,
     undo,
     redo,
     canUndo,
@@ -121,20 +128,15 @@ export function RubricDetail() {
     collabActive ? collabToken : null,
     'items',
     initialCriteria,
+    'key',
   )
+  const ready = !collabActive || synced
   useUndoKeys({ undo, redo, canUndo, canRedo })
 
-  // ── Criterion mutators ───────────────────────────────────────────────────
-
-  const handleStartCreate = () => {
-    // Seed the room from the currently selected version before opening the editor.
-    // The hook's bootstrap logic seeds an empty room; if the room already has
-    // content (a peer edited it), we leave it as-is and the user can restore.
-    setIsCreatingVersion(true)
-  }
+  const handleStartCreate = () => setIsCreatingVersion(true)
 
   const handleAddCriterion = () => {
-    if (!newLabel.trim()) return
+    if (!ready || !newLabel.trim()) return
     const item: RubricCriterion = {
       key: `crit-${Date.now()}`,
       label: newLabel.trim(),
@@ -153,7 +155,7 @@ export function RubricDetail() {
     const idx = criteria.findIndex((c) => c.key === key)
     if (idx === -1) return
     const ok = await dialog.confirm({
-      title: 'Remove this criterion?',
+      title: `Remove ${quoted(criteria[idx].label, "this criterion")}?`,
       description:
         'It disappears for everyone editing this rubric. Scores already given against it in past reviews are kept.',
       confirmLabel: 'Remove',
@@ -182,14 +184,14 @@ export function RubricDetail() {
     setEditMaxScore(c.maxScore)
   }
 
+  const withEdit = (c: RubricCriterion): RubricCriterion =>
+    c.key === editingKey
+      ? { ...c, label: editLabel.trim() || c.label, description: editDescription.trim() || undefined, maxScore: editMaxScore }
+      : c
+
   const commitEdit = () => {
-    if (!editingKey) return
-    const next = criteria.map((c) =>
-      c.key === editingKey
-        ? { ...c, label: editLabel.trim() || c.label, description: editDescription.trim() || undefined, maxScore: editMaxScore }
-        : c,
-    )
-    collabSetItems(next)
+    const idx = criteria.findIndex((c) => c.key === editingKey)
+    if (idx !== -1) collabReplace(idx, withEdit(criteria[idx]))
     setEditingKey(null)
   }
 
@@ -198,150 +200,80 @@ export function RubricDetail() {
     setIsCreatingVersion(true)
   }
 
-  const nextVersionNumber =
-    rubric.versions.length > 0
-      ? Math.max(...rubric.versions.map((v) => v.versionNumber)) + 1
-      : 1
-
-  // ── Version sidebar (shared by ManagedEditorShell) ───────────────────────
+  const stopDrafting = () => {
+    setIsCreatingVersion(false)
+    setEditingKey(null)
+  }
 
   const versionSidebar = (
-    <>
-      <h2 className="text-sm font-semibold text-foreground/80 uppercase tracking-wide">
-        Version History
-      </h2>
-      {isCreatingVersion && (
-        <button className="w-full text-left rounded-lg border border-os-accent bg-os-accent/5 px-3 py-2">
-          <span className="font-medium text-foreground">v{nextVersionNumber}</span>
-          <span className="block text-xs text-os-accent mt-0.5">Unsaved draft</span>
-        </button>
-      )}
-      {rubric.versions
-        .slice()
-        .reverse()
-        .map((version) => {
-          const vCriteria = version.criteria as unknown as RubricCriterion[]
-          const active = !isCreatingVersion && selectedVersionId === version.id
-          return (
-            <div key={version.id} className="group">
-              <button
-                onClick={() => {
-                  setSelectedVersionId(version.id)
-                  setIsCreatingVersion(false)
-                  setEditingKey(null)
-                }}
-                className={`w-full text-left rounded-lg border px-3 py-2 transition ${
-                  active
-                    ? 'border-os-accent bg-os-accent/5 text-foreground'
-                    : 'border-border bg-card hover:bg-muted/40 text-foreground'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-medium">Version {version.versionNumber}</span>
-                </div>
-                <div className="flex items-center text-xs text-muted-foreground mt-1 gap-1">
-                  <Clock className="w-3 h-3" />
-                  {formatDateTime(version.createdAt, tz)}
-                </div>
-                <div className="flex items-center text-xs text-muted-foreground mt-1 gap-1">
-                  <UserIcon className="w-3 h-3" />
-                  {version.createdBy.firstName} {version.createdBy.lastName}
-                </div>
-              </button>
-              {/* Restore affordance: seeds the working draft from this version. */}
-              {isCreatingVersion && (
-                <div className="px-3 pb-1 opacity-0 group-hover:opacity-100 touch:opacity-100 focus-within:opacity-100 transition-opacity">
-                  <RestoreVersionButton onRestore={() => handleRestoreVersion(vCriteria)} />
-                </div>
-              )}
-            </div>
-          )
-        })}
-      {rubric.versions.length === 0 && !isCreatingVersion && (
-        <p className="text-sm text-muted-foreground italic">No versions yet.</p>
-      )}
-    </>
+    <VersionList
+      versions={rubric.versions}
+      selectedId={selectedVersion?.id ?? null}
+      drafting={isCreatingVersion}
+      onSelect={(id) => {
+        setSelectedVersionId(id)
+        stopDrafting()
+      }}
+      draftAction={(version) =>
+        ready && (
+          <RestoreVersionButton onRestore={() => handleRestoreVersion(version.criteria as unknown as RubricCriterion[])} />
+        )
+      }
+    />
   )
 
   return (
     <ManagedEditorShell
       name={rubric.name}
+      rename={{ name: rubric.name, renameIntent: 'rename' }}
       isDrafting={isCreatingVersion}
-      headerActions={
-        !isCreatingVersion ? (
-          <button
-            onClick={handleStartCreate}
-            className={buttonClasses("primary", "sm")}
-          >
-            <Plus className="w-4 h-4" />
-            New Version
-          </button>
-        ) : null
+      primaryAction={
+        !isCreatingVersion && rubric.versions.length > 0 && (
+          <Button onClick={handleStartCreate}>
+            <Plus className="size-icon" />
+            New version
+          </Button>
+        )
       }
       versionSidebar={versionSidebar}
     >
       {isCreatingVersion ? (
-        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-          {/* Editor toolbar */}
-          <div className="p-4 border-b border-border bg-muted/50 flex justify-between items-center flex-wrap gap-2">
+        <div className="bg-card rounded-xl border border-border overflow-hidden flex flex-col min-h-[500px]">
+          <div className="p-4 border-b border-border flex justify-between items-center flex-wrap gap-2">
             <div className="flex items-center gap-3">
-              <h2 className="font-bold text-foreground">Drafting Version {nextVersionNumber}</h2>
-              {/* Undo/Redo: backed by native Y.UndoManager — no y-prosemirror bug class. */}
+              <h2 className="text-base font-semibold text-foreground">Version {nextVersionNumber(rubric.versions)}</h2>
               {collabToken && (
                 <div className="flex items-center gap-1">
-                  <Tooltip content="Undo (⌘Z)">
-                    <button
-                      type="button"
-                      onClick={undo}
-                      disabled={!canUndo}
-                      aria-label="Undo"
-                      className="inline-flex items-center justify-center p-1.5 rounded-md text-foreground/70 hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      <Undo2 className="w-4 h-4" />
-                    </button>
-                  </Tooltip>
-                  <Tooltip content="Redo (⌘⇧Z)">
-                    <button
-                      type="button"
-                      onClick={redo}
-                      disabled={!canRedo}
-                      aria-label="Redo"
-                      className="inline-flex items-center justify-center p-1.5 rounded-md text-foreground/70 hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      <Redo2 className="w-4 h-4" />
-                    </button>
-                  </Tooltip>
+                  <IconButton label="Undo" tooltip="Undo (⌘Z)" icon={Undo2} onClick={undo} disabled={!canUndo} />
+                  <IconButton label="Redo" tooltip="Redo (⌘⇧Z)" icon={Redo2} onClick={redo} disabled={!canRedo} />
                 </div>
               )}
             </div>
             <div className="flex gap-2">
-              <button
-                onClick={() => {
-                  setIsCreatingVersion(false)
-                  setEditingKey(null)
-                }}
-                className="px-3 py-1.5 text-sm font-medium text-foreground/80 hover:bg-muted rounded-md"
-              >
+              <Button variant="ghost" onClick={stopDrafting}>
                 Cancel
-              </button>
-              {/* Snapshot: client posts current Y.Array contents to create-version. */}
-              <Form method="post">
+              </Button>
+              <Form
+                method="post"
+                onSubmit={() => {
+                  commitEdit()
+                  stopDrafting()
+                  setSelectedVersionId(null)
+                }}
+              >
                 <input type="hidden" name="intent" value="create-version" />
-                <input type="hidden" name="criteria" value={JSON.stringify(criteria)} />
-                <button
-                  type="submit"
-                  className={buttonClasses("primary", "sm")}
-                >
-                  Save Version
-                </button>
+                <input type="hidden" name="criteria" value={JSON.stringify(criteria.map(withEdit))} />
+                <Button type="submit" disabledReason={!ready && LOADING_DRAFT}>
+                  Save version
+                </Button>
               </Form>
             </div>
           </div>
 
-          {/* Criteria list */}
           <div className="p-6 flex-1 bg-muted/50">
             <div className="max-w-2xl mx-auto space-y-3">
               <DndContext
+                id={dndId}
                 sensors={dragSensors}
                 collisionDetection={closestCenter}
                 onDragStart={(e) => setActiveId(String(e.active.id))}
@@ -356,103 +288,86 @@ export function RubricDetail() {
                     <SortableCriterionRow
                       key={c.key}
                       id={c.key}
-                      disabled={editingKey === c.key}
+                      disabled={!ready || editingKey === c.key}
                     >
                       {(dragHandleProps, isDragging) =>
                         editingKey === c.key ? (
-                          // Inline edit form — no separate panel; edits commit on "Done".
-                          <div className="bg-os-accent/5 border border-os-accent/30 rounded-lg p-4 space-y-3">
+                          <div className="rounded-lg bg-os-well p-4 space-y-3">
                             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                               <div className="col-span-3">
                                 <label className="block text-xs font-medium text-foreground/70 mb-1">Label</label>
-                                <input
+                                <TextInput
+                                  size="sm"
                                   type="text"
                                   value={editLabel}
                                   onChange={(e) => setEditLabel(e.target.value)}
-                                  className="w-full border border-border rounded-md p-2 text-sm text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-os-accent/30"
                                   autoFocus
                                 />
                               </div>
                               <div className="col-span-1">
-                                <label className="block text-xs font-medium text-foreground/70 mb-1">Max Score</label>
-                                <input
+                                <label className="block text-xs font-medium text-foreground/70 mb-1">Max score</label>
+                                <TextInput
+                                  size="sm"
                                   type="number"
                                   min="1"
                                   max="100"
                                   value={editMaxScore}
                                   onChange={(e) => setEditMaxScore(parseInt(e.target.value) || 1)}
-                                  className="w-full border border-border rounded-md p-2 text-sm text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-os-accent/30"
                                 />
                               </div>
                             </div>
-                            <input
+                            <TextInput
+                              size="sm"
                               type="text"
                               placeholder="Description (optional)"
                               value={editDescription}
                               onChange={(e) => setEditDescription(e.target.value)}
-                              className="w-full border border-border rounded-md p-2 text-sm text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-os-accent/30"
                             />
                             <div className="flex justify-between">
-                              <Tooltip content="Remove criterion">
-                                <button
-                                  type="button"
-                                  aria-label="Remove criterion"
-                                  onClick={() => void handleRemoveCriterion(c.key)}
-                                  className="p-1.5 text-os-red hover:bg-os-red/10 rounded-md"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </Tooltip>
-                              <button
-                                type="button"
-                                onClick={commitEdit}
-                                className={buttonClasses("primary", "sm")}
-                              >
+                              <IconButton
+                                label="Remove criterion"
+                                icon={Trash2}
+                                tone="destructive"
+                                onClick={() => void handleRemoveCriterion(c.key)}
+                              />
+                              <Button variant="secondary" onClick={commitEdit}>
                                 Done
-                              </button>
+                              </Button>
                             </div>
                           </div>
                         ) : (
                           <div
-                            className={`bg-card border border-border rounded-lg p-4 flex gap-3 group transition-opacity ${isDragging ? 'opacity-40' : ''} ${activeId ? 'border-border/60' : ''}`}
+                            className={`bg-card border border-border rounded-lg p-4 flex gap-3 group transition-opacity ${isDragging ? 'opacity-40' : ''} ${activeId ? 'border-border' : ''}`}
                           >
-                            {/* Drag handle */}
-                            <div
-                              {...dragHandleProps}
-                              aria-label={`Reorder ${c.label}`}
-                              className="mt-1 cursor-grab active:cursor-grabbing text-muted-foreground/70 hover:text-muted-foreground select-none touch-none dnd-touch-handle"
-                            >
-                              <GripVertical className="w-5 h-5" />
-                            </div>
+                            {ready && (
+                              <div
+                                {...dragHandleProps}
+                                aria-label={`Reorder ${c.label}`}
+                                className="mt-1 cursor-grab active:cursor-grabbing text-os-muted hover:text-muted-foreground select-none touch-none dnd-touch-handle"
+                              >
+                                <GripVertical className="size-icon-lg" />
+                              </div>
+                            )}
                             <div className="flex-1">
                               <div className="flex justify-between items-start">
-                                <h4 className="font-bold text-foreground">{c.label}</h4>
-                                <span className="text-xs font-medium bg-muted text-muted-foreground px-2 py-1 rounded">
-                                  Max: {c.maxScore}
-                                </span>
+                                <h3 className="text-sm font-semibold text-foreground">{c.label}</h3>
+                                <Pill>Max {c.maxScore}</Pill>
                               </div>
                               {c.description && (
                                 <p className="text-sm text-muted-foreground mt-1">{c.description}</p>
                               )}
                             </div>
-                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 touch:opacity-100 focus-within:opacity-100 transition-opacity">
-                              <button
-                                type="button"
-                                aria-label="Edit criterion"
-                                onClick={() => startEditing(c)}
-                                className="p-1.5 text-muted-foreground/70 hover:text-foreground rounded-md hover:bg-muted"
-                              >
-                                <Pencil className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                aria-label="Remove criterion"
-                                onClick={() => void handleRemoveCriterion(c.key)}
-                                className="p-1.5 text-muted-foreground/70 hover:text-os-red rounded-md hover:bg-os-red/10"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
+                            {ready && (
+                              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 touch:opacity-100 focus-within:opacity-100 transition-opacity">
+                                <IconButton label="Edit criterion" icon={Pencil} onClick={() => startEditing(c)} />
+                                <IconButton
+                                  label="Remove criterion"
+                                  icon={Trash2}
+                                  tone="destructive"
+                                  onClick={() => void handleRemoveCriterion(c.key)}
+                                />
+                              </div>
+                            )}
                           </div>
                         )
                       }
@@ -462,95 +377,72 @@ export function RubricDetail() {
               </DndContext>
 
               {criteria.length === 0 && (
-                <div className="text-center py-8 border-2 border-dashed border-border rounded-lg">
-                  <p className="text-muted-foreground">No criteria added yet.</p>
+                <div className="py-8 text-center text-sm text-muted-foreground">
+                  {ready ? 'No criteria yet. Add the first one below.' : <Spinner label={LOADING_DRAFT} />}
                 </div>
               )}
 
-              {/* Add-criterion form */}
               <div className="bg-card border border-border rounded-lg p-4">
-                <h4 className="text-sm font-bold text-foreground mb-3">Add Criterion</h4>
+                <h4 className="text-sm font-semibold text-foreground mb-3">New criterion</h4>
                 <div className="space-y-3">
                   <div className="grid grid-cols-4 gap-3">
                     <div className="col-span-3">
-                      <input
+                      <TextInput
+                        size="sm"
                         type="text"
                         placeholder="Label (e.g. Communication)"
                         value={newLabel}
                         onChange={(e) => setNewLabel(e.target.value)}
-                        className="w-full border border-border rounded-md p-2 text-sm text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-os-accent/30"
                       />
                     </div>
                     <div className="col-span-1">
-                      <input
+                      <TextInput
+                        size="sm"
                         type="number"
                         min="1"
                         max="100"
-                        placeholder="Max Score"
+                        placeholder="Max score"
                         value={newMaxScore}
                         onChange={(e) => setNewMaxScore(parseInt(e.target.value) || 5)}
-                        className="w-full border border-border rounded-md p-2 text-sm text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-os-accent/30"
                       />
                     </div>
                   </div>
-                  <input
+                  <TextInput
+                    size="sm"
                     type="text"
                     placeholder="Description (optional)"
                     value={newDescription}
                     onChange={(e) => setNewDescription(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleAddCriterion()}
-                    className="w-full border border-border rounded-md p-2 text-sm text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-os-accent/30"
                   />
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
                     onClick={handleAddCriterion}
-                    disabled={!newLabel.trim()}
-                    className="w-full py-2 bg-muted text-foreground/80 font-medium rounded-md text-sm hover:bg-muted/80 disabled:opacity-50"
+                    disabledReason={ready ? !newLabel.trim() && "Give the criterion a label first." : LOADING_DRAFT}
+                    className="w-full"
                   >
-                    Add Criterion
-                  </button>
+                    Add criterion
+                  </Button>
                 </div>
               </div>
             </div>
           </div>
         </div>
       ) : selectedVersion ? (
-        // Read-only view of a saved version
-        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden min-h-[500px]">
-          <div className="p-6 border-b border-border flex justify-between items-start">
-            <div>
-              <h2 className="text-xl font-bold text-foreground mb-2">
-                Version {selectedVersion.versionNumber}
-              </h2>
-              <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                <span className="flex items-center gap-1">
-                  <Clock className="w-4 h-4" />
-                  {formatDateTime(selectedVersion.createdAt, tz)}
-                </span>
-                <span className="flex items-center gap-1">
-                  <UserIcon className="w-4 h-4" />
-                  {selectedVersion.createdBy.firstName} {selectedVersion.createdBy.lastName}
-                </span>
-              </div>
-            </div>
-            <div className="bg-muted/50 px-4 py-2 rounded-lg border border-border text-center">
-              <span className="block text-2xl font-bold text-foreground">
-                {(selectedVersion.criteria as unknown as RubricCriterion[]).length}
-              </span>
-              <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                Criteria
-              </span>
-            </div>
+        <div className="bg-card rounded-xl border border-border overflow-hidden">
+          <div className="p-6 border-b border-border">
+            <SectionHeading title={`Version ${selectedVersion.versionNumber}`} hint={criteriaCount((selectedVersion.criteria as unknown as RubricCriterion[]).length)} />
+            <p className="text-sm text-muted-foreground">
+              Saved {formatDateTime(selectedVersion.createdAt, tz)} by {fullName(selectedVersion.createdBy)}
+            </p>
           </div>
           <div className="p-6 bg-muted/50">
             <div className="max-w-2xl mx-auto space-y-4">
               {(selectedVersion.criteria as unknown as RubricCriterion[]).map((c) => (
                 <div key={c.key} className="bg-card border border-border rounded-lg p-4">
                   <div className="flex justify-between items-start">
-                    <h4 className="font-bold text-foreground">{c.label}</h4>
-                    <span className="text-xs font-medium bg-muted text-muted-foreground px-2 py-1 rounded">
-                      Max: {c.maxScore}
-                    </span>
+                    <h3 className="text-sm font-semibold text-foreground">{c.label}</h3>
+                    <Pill>Max {c.maxScore}</Pill>
                   </div>
                   {c.description && (
                     <p className="text-sm text-muted-foreground mt-1">{c.description}</p>
@@ -566,9 +458,18 @@ export function RubricDetail() {
           </div>
         </div>
       ) : (
-        <div className="bg-card rounded-xl border border-border shadow-sm flex items-center justify-center min-h-[500px] text-muted-foreground">
-          Select a version to view details
-        </div>
+        <EmptyState
+          art="graded-sheet"
+          title="No versions yet"
+          actions={
+            <Button onClick={handleStartCreate}>
+              <Plus className="size-icon" />
+              New version
+            </Button>
+          }
+        >
+          Reviewers score applicants on the criteria in a saved version.
+        </EmptyState>
       )}
     </ManagedEditorShell>
   )

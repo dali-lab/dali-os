@@ -8,6 +8,7 @@ describe("groupKind", () => {
     expect(groupKind({ systemKey: "hiring" })).toBe("lab");
     expect(groupKind({ systemKey: "mentors" })).toBe("lab");
     expect(groupKind({ systemKey: "alumni" })).toBe("lab");
+    expect(groupKind({ systemKey: "first_term" })).toBe("lab");
     expect(groupKind({ systemKey: "project:abc" })).toBe("project");
     expect(groupKind({ systemKey: "domain:abc" })).toBe("domain");
     expect(groupKind({ systemKey: "term:abc" })).toBe("term");

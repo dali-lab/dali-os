@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+vi.mock("~/lib/space-access.server", async () => (await import("~/lib/__tests__/space-access.mock")).openSpaceMock());
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     page: { findUnique: vi.fn(), findMany: vi.fn(), aggregate: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
@@ -13,7 +14,8 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   isProjectMember: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
+  getUserRoles: vi.fn().mockResolvedValue({ hasAlumniView: false }),
 }));
 vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
@@ -24,6 +26,10 @@ vi.mock("~/drive/lib/page-ancestry.server", async (importActual) => ({
   loadAncestorChain: vi.fn(),
 }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
@@ -47,16 +53,12 @@ vi.mock("~/drive/lib/notebook-access.server", () => {
     addToNotebook: vi.fn(),
   };
 });
-vi.mock("~/drive/lib/page-names.server", async (importActual) => ({
-  ...(await importActual<typeof import("~/drive/lib/page-names.server")>()),
-  findNameConflict: vi.fn(),
-  assertUniqueName: vi.fn(),
-}));
+vi.mock("~/drive/lib/page-names.server", () => ({ uniqueTitle: vi.fn() }));
 vi.mock("~/drive/lib/drive-receivers.server", () => ({ clearTypeIfLeavingRoot: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMember, getUserRoles } from "~/lib/roles";
 import { canManageSharing } from "~/lib/page-share-access.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { loadAncestorChain } from "~/drive/lib/page-ancestry.server";
@@ -64,7 +66,7 @@ import { isOfferingManager } from "~/lib/offering-manager.server";
 import { logAuditEvent } from "~/lib/audit";
 import { NotebookError, addToNotebook } from "~/drive/lib/notebook-access.server";
 import { clearTypeIfLeavingRoot } from "~/drive/lib/drive-receivers.server";
-import { findNameConflict } from "~/drive/lib/page-names.server";
+import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { action } from "../api.pages.$id.move";
 
 const m = prisma as any;
@@ -119,7 +121,7 @@ beforeEach(() => {
   vi.mocked(canManageSharing).mockResolvedValue(true);
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(false);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+  vi.mocked(isLabMember).mockResolvedValue(false);
   vi.mocked(isOfferingManager).mockResolvedValue(false);
   vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true });
   childrenByParent = {};
@@ -141,8 +143,9 @@ beforeEach(() => {
   m.projectFile.findMany.mockResolvedValue([]);
   m.signingDocument.count.mockResolvedValue(0);
   m.rubric.count.mockResolvedValue(0);
-  m.$transaction.mockResolvedValue([]);
+  m.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(m));
   vi.mocked(clearTypeIfLeavingRoot).mockResolvedValue([]);
+  vi.mocked(uniqueTitle).mockImplementation(async ({ title }) => title);
 });
 
 /** Data passed to the FIRST prisma.page.update — the moved page. */
@@ -185,7 +188,7 @@ describe("POST /api/pages/:id/move — receiver lifecycle", () => {
     m.page.findUnique.mockResolvedValue(labPage({ kind: "Folder", folderType: "HiringForms" }));
     childrenByParent = { p1: ["c1"], c1: ["g1"] };
     await call({ parentPageId: null });
-    expect(clearTypeIfLeavingRoot).toHaveBeenCalledWith(["p1", "c1", "g1"]);
+    expect(clearTypeIfLeavingRoot).toHaveBeenCalledWith(["p1", "c1", "g1"], "u1");
     expect(vi.mocked(clearTypeIfLeavingRoot).mock.invocationCallOrder[0]).toBeGreaterThan(
       m.$transaction.mock.invocationCallOrder[0],
     );
@@ -213,7 +216,7 @@ describe("POST /api/pages/:id/move — receiver lifecycle", () => {
   it("has no folders to check when a plain document moves", async () => {
     m.page.findUnique.mockResolvedValue(labPage());
     await call({ parentPageId: null });
-    expect(clearTypeIfLeavingRoot).toHaveBeenCalledWith([]);
+    expect(clearTypeIfLeavingRoot).toHaveBeenCalledWith([], "u1");
   });
 });
 
@@ -237,8 +240,8 @@ describe("POST /api/pages/:id/move", () => {
     expect(data.workspaceType).toBe("Project");
     expect(data.workspaceId).toBe("projA");
     expect(data.pinnedAt).toBeNull();
-    // Leaving the lab shelf drops lab-wide access so it can't follow the doc.
-    expect(data.linkAccess).toBe("Restricted");
+    // Leaving the lab shelf drops explicit lab-wide access; the doc follows its new place.
+    expect(data.linkAccess).toBe("Inherit");
     expect(data.linkPermission).toBe("View");
     expect(logAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: "page.move-workspace" }),
@@ -247,16 +250,16 @@ describe("POST /api/pages/:id/move", () => {
 
   it("resets partner/public sharing when a doc leaves a project", async () => {
     m.page.findUnique.mockResolvedValue(projectPage({ partnerVisible: true, publicVisible: true }));
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const res = await call({ parentPageId: null, workspaceType: "Lab", workspaceId: null });
     expect(res.status).toBe(200);
     const data = movedUpdateData();
     expect(data.workspaceType).toBe("Lab");
     expect(data.partnerVisible).toBe(false);
     expect(data.publicVisible).toBe(false);
-    // Landing on the lab shelf opens it to the whole lab (edit), the shelf default.
-    expect(data.linkAccess).toBe("LabMembers");
-    expect(data.linkPermission).toBe("Edit");
+    // Landing in the Lab follows its new place; at the top level that is the shelf default.
+    expect(data.linkAccess).toBe("Inherit");
+    expect(data.linkPermission).toBe("View");
   });
 
   it("403 when the actor can't manage the source", async () => {
@@ -276,7 +279,7 @@ describe("POST /api/pages/:id/move", () => {
 
   it("400 when moving the Overview/PRD doc out of its project", async () => {
     m.page.findUnique.mockResolvedValue(projectPage({ projectAsOverview: { id: "projA" } }));
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const res = await call({ parentPageId: null, workspaceType: "Lab", workspaceId: null });
     expect(res.status).toBe(400);
   });
@@ -319,19 +322,19 @@ describe("POST /api/pages/:id/move", () => {
 
   it("moves a personal note onto the lab shelf", async () => {
     m.page.findUnique.mockResolvedValue(notePage());
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const res = await call({ parentPageId: null, workspaceType: "Lab", workspaceId: null });
     expect(res.status).toBe(200);
     const data = movedUpdateData();
     expect(data.workspaceType).toBe("Lab");
     expect(data.workspaceId).toBeNull();
-    expect(data.linkAccess).toBe("LabMembers");
+    expect(data.linkAccess).toBe("Inherit");
   });
 
   it("403 when the actor doesn't own the note being moved out of My Drive", async () => {
     m.page.findUnique.mockResolvedValue(notePage({ workspaceId: "u2" }));
     vi.mocked(canManageSharing).mockResolvedValue(false);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const res = await call({ parentPageId: null, workspaceType: "Lab", workspaceId: null });
     expect(res.status).toBe(403);
   });
@@ -362,7 +365,7 @@ describe("POST /api/pages/:id/move", () => {
   it("carries grandchildren, not only direct children", async () => {
     m.page.findUnique.mockResolvedValue(projectPage({ kind: "Folder" }));
     vi.mocked(isProjectMember).mockResolvedValue(true);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     childrenByParent = { p1: ["sub"], sub: ["deep"], deep: ["deeper"] };
     const res = await call({ parentPageId: null, workspaceType: "Lab", workspaceId: null });
     expect(res.status).toBe(200);
@@ -372,7 +375,7 @@ describe("POST /api/pages/:id/move", () => {
   it("carries files filed anywhere in the subtree and re-scopes them", async () => {
     m.page.findUnique.mockResolvedValue(projectPage({ kind: "Folder" }));
     vi.mocked(isProjectMember).mockResolvedValue(true);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     childrenByParent = { p1: ["sub"] };
     m.projectFile.findMany.mockResolvedValue([{ id: "f1" }, { id: "f2" }]);
 
@@ -398,7 +401,7 @@ describe("POST /api/pages/:id/move", () => {
   it("carries a notebook's tabs by its kind, without needing a notebookKey", async () => {
     m.page.findUnique.mockResolvedValue(projectPage({ kind: "Notebook", notebookKey: null }));
     vi.mocked(isProjectMember).mockResolvedValue(true);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     childrenByParent = { p1: ["tab1", "tab2"] };
     const res = await call({ parentPageId: null, workspaceType: "Lab", workspaceId: null });
     expect(res.status).toBe(200);
@@ -408,7 +411,7 @@ describe("POST /api/pages/:id/move", () => {
   it("does not collect a subtree for a plain document", async () => {
     m.page.findUnique.mockResolvedValue(projectPage({ kind: "FreeForm", notebookKey: null }));
     vi.mocked(isProjectMember).mockResolvedValue(true);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     childrenByParent = { p1: ["stray"] };
     const res = await call({ parentPageId: null, workspaceType: "Lab", workspaceId: null });
     expect(res.status).toBe(200);
@@ -436,8 +439,8 @@ describe("POST /api/pages/:id/move", () => {
     expect(m.projectFile.updateMany).not.toHaveBeenCalled();
   });
 
-  it("refuses to move a Lab folder holding an agreement out of the Lab drive", async () => {
-    m.page.findUnique.mockResolvedValue(labPage({ kind: "Folder" }));
+  it("refuses to move a Core folder holding an agreement out of the Core drive", async () => {
+    m.page.findUnique.mockResolvedValue(labPage({ kind: "Folder", workspaceType: "Core" }));
     vi.mocked(isCore).mockResolvedValue(true);
     m.signingDocument.count.mockResolvedValue(1);
     const res = await call({ parentPageId: null, workspaceType: "Project", workspaceId: "projB" });
@@ -495,7 +498,11 @@ describe("POST /api/pages/:id/move", () => {
     pagesById = {
       core: { workspaceType: "Lab", workspaceId: null, parentPageId: null, kind: "Folder", archivedAt: null },
     };
-    vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: false, canComment: true });
+    vi.mocked(getPageAccess).mockImplementation((async (_u: string, id: string) => ({
+      canView: true,
+      canEdit: id === "p1",
+      canComment: true,
+    })) as never);
 
     const res = await call({ parentPageId: "core" });
     expect(res.status).toBe(403);
@@ -514,11 +521,26 @@ describe("POST /api/pages/:id/move", () => {
     expect(res.status).toBe(200);
   });
 
+  it("lets an editor reorganise within the drive without manage-sharing rights", async () => {
+    m.page.findUnique.mockResolvedValue(labPage());
+    vi.mocked(canManageSharing).mockResolvedValue(false);
+    expect((await call({ parentPageId: null })).status).toBe(200);
+  });
+
+  it("refuses an alumnus a move inside the Lab drive, whatever general access says", async () => {
+    m.page.findUnique.mockResolvedValue(labPage());
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as never);
+    const res = await call({ parentPageId: null });
+    expect(res.status).toBe(403);
+    expect(m.$transaction).not.toHaveBeenCalled();
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
+  });
+
   it("needs no folder check when moving to a drive's top level", async () => {
     m.page.findUnique.mockResolvedValue(labPage());
     const res = await call({ parentPageId: null });
     expect(res.status).toBe(200);
-    expect(getPageAccess).not.toHaveBeenCalled();
+    expect(vi.mocked(getPageAccess).mock.calls.map((c) => c[1])).toEqual(["p1"]);
   });
 });
 describe("POST /api/pages/:id/move — into a notebook", () => {
@@ -587,13 +609,12 @@ describe("POST /api/pages/:id/move — into a notebook", () => {
 });
 
 describe("POST /api/pages/:id/move — names", () => {
-  it("409s with the clash message and writes nothing", async () => {
+  it("numbers the title instead of refusing, and still moves", async () => {
     m.page.findUnique.mockResolvedValue(labPage({ kind: "Folder" }));
-    vi.mocked(findNameConflict).mockResolvedValueOnce("A folder named “Plans” already exists here");
+    vi.mocked(uniqueTitle).mockResolvedValueOnce("Plans 2");
     pagesById = { dest: { id: "dest", parentPageId: null, kind: "Folder", workspaceType: "Lab", workspaceId: null, archivedAt: null } };
     const res = await call({ parentPageId: "dest" });
-    expect(res.status).toBe(409);
-    expect((await res.json()).error).toBe("A folder named “Plans” already exists here");
-    expect(m.page.update).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(m.page.update.mock.calls[0][0].data).toMatchObject({ parentPageId: "dest", title: "Plans 2" });
   });
 });

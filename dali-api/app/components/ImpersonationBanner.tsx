@@ -17,7 +17,7 @@ export function ImpersonationBanner({
 }) {
   return (
     <div className="flex-none flex items-center gap-3 border-b border-os-amber/40 bg-os-amber/10 px-4 py-2 text-os-amber">
-      <UserCog className="h-4 w-4 shrink-0" />
+      <UserCog className="size-icon shrink-0" />
       <span className="text-sm flex-1 min-w-0">
         You're viewing DALI OS as{" "}
         <span className="font-semibold">{userName}</span>.{" "}
@@ -26,7 +26,7 @@ export function ImpersonationBanner({
           : "Everything you do is recorded against your admin account."}
       </span>
       <form method="post" action="/admin/stop-impersonating" className="shrink-0">
-        <button type="submit" className={buttonClasses("secondary", "sm")}>
+        <button type="submit" className={buttonClasses("secondary")}>
           Stop impersonating
         </button>
       </form>

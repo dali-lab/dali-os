@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { FileText, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, FileText, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { DocEditor } from "~/components/doc";
 import { buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
+import { Menu, MenuItem, Select } from "~/components/ui/floating";
 import { LESSON_FEATURES } from "~/journeys/lib/doc-features";
 import { createPage, moveItem } from "~/journeys/lib/journey-edit";
 import type { LessonPage, RichDoc } from "~/journeys/lib/types";
 import { PageListItem } from "./PageListItem";
+import { TextInput } from "~/components/ui/TextInput";
 
 export function PageDocumentWorkspace({
   pages,
@@ -20,6 +23,7 @@ export function PageDocumentWorkspace({
 }) {
   const [activeId, setActiveId] = useState<string | null>(initialPageId ?? pages[0]?.id ?? null);
   const page = pages.find((p) => p.id === activeId) ?? null;
+  const pageIndex = page ? pages.indexOf(page) : -1;
 
   const updatePage = (id: string, patch: Partial<LessonPage>) =>
     onChangePages((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
@@ -38,11 +42,11 @@ export function PageDocumentWorkspace({
 
   return (
     <div className="flex h-full">
-      <aside aria-label="Pages" className="hidden w-72 shrink-0 flex-col border-r border-os-container md:flex">
+      <aside aria-label="Pages" className="hidden w-72 shrink-0 flex-col border-r border-border md:flex">
         <div className="flex h-12 shrink-0 items-center justify-between pl-5 pr-3">
-          <h3 className="text-xs font-medium text-os-grey">Pages, in reading order</h3>
-          <button type="button" onClick={addPage} className={buttonClasses("ghost", "xs")}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+          <h3 className="text-xs font-medium text-muted-foreground">Pages, in reading order</h3>
+          <button type="button" onClick={addPage} className={buttonClasses("ghost", "sm")}>
+            <Plus className="size-icon-sm" aria-hidden />
             Add
           </button>
         </div>
@@ -63,15 +67,48 @@ export function PageDocumentWorkspace({
       </aside>
 
       <div className="min-w-0 flex-1 overflow-y-auto">
+        {page && (
+          <div className="flex items-center gap-2 border-b border-border px-4 py-2 md:hidden">
+            <div className="min-w-0 flex-1">
+              <Select
+                ariaLabel="Page"
+                value={page.id}
+                onChange={setActiveId}
+                options={pages.map((p, i) => ({ value: p.id, label: `${i + 1}. ${p.title.trim() || "Untitled page"}` }))}
+                buttonClassName="w-full"
+              />
+            </div>
+            <IconButton label="Add page" icon={Plus} onClick={addPage} />
+            <Menu align="right" ariaLabel="Page actions" trigger={<IconButton label="Page actions" icon={MoreHorizontal} />}>
+              <MenuItem
+                icon={<ArrowUp className="size-icon-sm" />}
+                disabled={pageIndex === 0}
+                onSelect={() => onChangePages((ps) => moveItem(ps, pageIndex, -1))}
+              >
+                Move page up
+              </MenuItem>
+              <MenuItem
+                icon={<ArrowDown className="size-icon-sm" />}
+                disabled={pageIndex === pages.length - 1}
+                onSelect={() => onChangePages((ps) => moveItem(ps, pageIndex, 1))}
+              >
+                Move page down
+              </MenuItem>
+              <MenuItem icon={<Trash2 className="size-icon-sm" />} destructive onSelect={() => deletePage(page)}>
+                Delete page
+              </MenuItem>
+            </Menu>
+          </div>
+        )}
         {page ? (
           <div className="max-w-3xl px-6 pb-24 pt-10 lg:px-12">
-            <input
-              type="text"
+            <TextInput
+              variant="bare"
               aria-label="Page title"
               value={page.title}
               placeholder="Page title"
               onChange={(e) => updatePage(page.id, { title: e.target.value })}
-              className="mb-6 w-full bg-transparent font-heading text-4xl font-semibold text-foreground outline-none placeholder:text-os-muted"
+              className="mb-6 text-2xl font-bold text-foreground"
             />
             <DocEditor
               key={page.id}
@@ -85,10 +122,10 @@ export function PageDocumentWorkspace({
         ) : (
           <div className="grid h-full place-items-center p-6 text-center">
             <div>
-              <FileText className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
-              <p className="mt-3 text-os-grey">This module has no pages yet.</p>
+              <FileText className="mx-auto size-icon-xl text-os-muted" aria-hidden />
+              <p className="mt-3 text-muted-foreground">This module has no pages yet.</p>
               <button type="button" onClick={addPage} className={buttonClasses("primary", "md", "mt-5")}>
-                <Plus className="h-4 w-4" aria-hidden />
+                <Plus className="size-icon" aria-hidden />
                 Add the first page
               </button>
             </div>

@@ -90,6 +90,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         ...(body.startsAt !== undefined ? { startsAt: new Date(body.startsAt) } : {}),
         ...(body.endsAt !== undefined ? { endsAt: new Date(body.endsAt) } : {}),
         ...(body.location !== undefined ? { location: body.location } : {}),
+        request,
       });
       if ("error" in result) {
         return withCors(request, Response.json({ error: result.error }, { status: result.status }));
@@ -97,7 +98,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       return withCors(request, Response.json(result.event));
     }
     case "delete": {
-      const result = await deleteHiringEvent({ eventId, actorId });
+      const result = await deleteHiringEvent({ eventId, actorId, request });
       if ("error" in result) {
         return withCors(request, Response.json({ error: result.error }, { status: result.status }));
       }
@@ -107,7 +108,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (body.open === undefined) {
         return withCors(request, Response.json({ error: "Missing 'open'" }, { status: 400 }));
       }
-      const result = await setEventCheckInOpen({ eventId, open: body.open, actorId });
+      const result = await setEventCheckInOpen({ eventId, open: body.open, actorId, request });
       if ("error" in result) {
         return withCors(request, Response.json({ error: result.error }, { status: result.status }));
       }
@@ -117,7 +118,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (body.on === undefined) {
         return withCors(request, Response.json({ error: "Missing 'on'" }, { status: 400 }));
       }
-      const result = await setEventBroadcast({ eventId, on: body.on, actorId });
+      const result = await setEventBroadcast({ eventId, on: body.on, actorId, request });
       if ("error" in result) {
         return withCors(request, Response.json({ error: result.error }, { status: result.status }));
       }
@@ -127,7 +128,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (body.userId === undefined || body.present === undefined) {
         return withCors(request, Response.json({ error: "Missing 'userId'/'present'" }, { status: 400 }));
       }
-      const result = await markEventAttendance({ eventId, actorId, userId: body.userId, present: body.present });
+      const result = await markEventAttendance({ eventId, actorId, userId: body.userId, present: body.present, request });
       if ("error" in result) {
         return withCors(request, Response.json({ error: result.error }, { status: result.status }));
       }

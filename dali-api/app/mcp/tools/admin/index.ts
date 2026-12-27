@@ -26,8 +26,13 @@ import {
   MANAGE_OUTBOUND_MESSAGE_TOOL,
   runManageOutboundMessage,
 } from "./manage-outbound-message";
+import { LIST_ACTIVITIES_TOOL, runListActivities } from "./list-activities";
+import { GET_ACTIVITY_TOOL, runGetActivity } from "./get-activity";
+import { LIST_FEATURE_FLAGS_TOOL, runListFeatureFlags } from "./list-feature-flags";
+import { LIST_JOBS_TOOL, runListJobs } from "./list-jobs";
 import { MANAGE_ACTIVITY_TOOL, runManageActivity } from "./manage-activity";
 import { LIST_AI_USAGE_TOOL, runListAiUsage } from "./list-ai-usage";
+import { LIST_API_KEY_USAGE_TOOL, runListApiKeyUsage } from "./list-api-key-usage";
 import {
   GET_ATTENDANCE_OVERVIEW_TOOL,
   runGetAttendanceOverview,
@@ -97,7 +102,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   },
   {
     def: LIST_EMAIL_TEMPLATES_TOOL,
-    run: (ctx) => runListEmailTemplates(ctx),
+    run: (ctx, args) => runListEmailTemplates(ctx, args as Parameters<typeof runListEmailTemplates>[1]),
   },
   {
     def: MANAGE_EMAIL_TEMPLATE_TOOL,
@@ -123,6 +128,10 @@ export const ADMIN_TOOLS: McpTool[] = [
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     run: (ctx, args) => runManageOutboundMessage(ctx, args as any),
   },
+  { def: LIST_ACTIVITIES_TOOL, run: (ctx, args) => runListActivities(ctx, args as Parameters<typeof runListActivities>[1]) },
+  { def: GET_ACTIVITY_TOOL, run: (ctx, args) => runGetActivity(ctx, args as { activityId: string }) },
+  { def: LIST_FEATURE_FLAGS_TOOL, run: (ctx) => runListFeatureFlags(ctx) },
+  { def: LIST_JOBS_TOOL, run: (ctx) => runListJobs(ctx) },
   {
     def: MANAGE_ACTIVITY_TOOL,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -132,6 +141,10 @@ export const ADMIN_TOOLS: McpTool[] = [
     def: LIST_AI_USAGE_TOOL,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     run: (ctx, args) => runListAiUsage(ctx, args as any),
+  },
+  {
+    def: LIST_API_KEY_USAGE_TOOL,
+    run: (ctx, args) => runListApiKeyUsage(ctx, args as Parameters<typeof runListApiKeyUsage>[1]),
   },
   {
     def: GET_ATTENDANCE_OVERVIEW_TOOL,

@@ -3,10 +3,9 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent } from "~/lib/audit";
 import { canViewMentorship, canViewMentorNote } from "../lib/visibility";
 import { readMentorNoteBlocks } from "../lib/note-body.server";
-import { archiveMentorNotePage } from "../lib/pair-notebook.server";
+import { deleteMentorNote, setMentorNoteVibe } from "../lib/mentor-notes.server";
 
 // GET    /api/mentorship/notes/:id  — read one (author, any lab mentor, or Core/Admin).
 //                                     contentJson is the page's body as block JSON.
@@ -107,20 +106,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (request.method === "DELETE") {
-    await prisma.mentorNote.delete({ where: { id: note.id } });
-    await archiveMentorNotePage(note.pageId);
-    await logAuditEvent({
-      action: "mentorship.note.delete",
-      userId: auth.user.sub,
-      targetId: note.id,
-      metadata: {
-        mentorId: note.mentorId,
-        menteeId: note.menteeId,
-        projectId: note.projectId,
-        termId: note.termId,
-      },
-      request,
-    });
+    await deleteMentorNote({ id: note.id, actorId: auth.user.sub, request });
     return withCors(request, Response.json({ ok: true }));
   }
 
@@ -133,9 +119,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!isPatchBody(body)) {
     return withCors(request, Response.json({ error: "Invalid body" }, { status: 400 }));
   }
-  await prisma.mentorNote.update({
-    where: { id: note.id },
-    data: { vibe: body.vibe ?? null },
-  });
+  await setMentorNoteVibe({ id: note.id, vibe: body.vibe ?? null, actorId: auth.user.sub, request });
   return withCors(request, Response.json({ ok: true }));
 }

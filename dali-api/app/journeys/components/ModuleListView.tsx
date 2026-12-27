@@ -1,0 +1,193 @@
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
+import { ChevronDown, FileText, Folder, ListChecks, Lock, PlayCircle, Presentation } from "lucide-react";
+import { StatusTag } from "~/components/ui/Pill";
+import { cn } from "~/lib/cn";
+import { activityKey, getLabInfo, getModuleStatus, hasSlides, moduleItemCount, moduleTitle, richDocHas, slidesLabel } from "~/journeys/lib/journey";
+import type { Journey, JourneyModule } from "~/journeys/lib/types";
+import { StatusChip } from "./StatusChip";
+
+export function SectionLabel({ children }: { children: ReactNode }) {
+  return <h3 className="px-2 pb-1 text-sm font-semibold text-foreground">{children}</h3>;
+}
+
+export function ItemRow({
+  href = null,
+  onSelect,
+  icon,
+  kind,
+  title,
+  meta,
+  done,
+  locked = false,
+}: {
+  href?: string | null;
+  onSelect?: () => void;
+  icon: ReactNode;
+  kind: string;
+  title: string;
+  meta?: string;
+  done?: boolean;
+  locked?: boolean;
+}) {
+  const body = (
+    <>
+      <span className="shrink-0 text-os-muted">{locked ? <Lock className="size-icon" aria-hidden /> : icon}</span>
+      <span className="min-w-0 flex-1 truncate">
+        <span className={cn("font-semibold", locked ? "text-os-muted" : "text-foreground")}>{kind}:</span>{" "}
+        <span className={locked ? "text-os-muted" : href ? "text-foreground" : "text-muted-foreground"}>{title}</span>
+        {meta && <span className="ml-2 text-xs text-os-muted">{meta}</span>}
+      </span>
+      {done && <StatusTag word="Done" />}
+    </>
+  );
+  const cls = "flex items-center gap-3 rounded-os-item px-2 py-2.5 text-sm";
+  if (onSelect) {
+    return (
+      <button type="button" onClick={onSelect} className={cn(cls, "w-full text-left transition-colors hover:bg-os-hover")}>
+        {body}
+      </button>
+    );
+  }
+  return href ? (
+    <Link to={href} className={cn(cls, "transition-colors hover:bg-os-hover")}>
+      {body}
+    </Link>
+  ) : (
+    <span className={cn(cls, locked && "cursor-not-allowed select-none")} aria-disabled={locked || undefined}>
+      {body}
+    </span>
+  );
+}
+
+function ModuleSections({
+  mod,
+  basePath,
+  locked,
+  completed,
+}: {
+  mod: JourneyModule;
+  basePath: string;
+  locked: boolean;
+  completed: ReadonlySet<string>;
+}) {
+  const lab = getLabInfo(mod);
+  const at = (query: string) => (locked ? null : `${basePath}/${mod.id}?${query}`);
+  const hasContent = mod.pages.length > 0 || hasSlides(mod);
+  const hasAssignments = Boolean(lab || mod.quiz);
+  const icon = "size-icon";
+  return (
+    <div className="space-y-5">
+      {hasContent && (
+        <section aria-label="Content">
+          <SectionLabel>Content</SectionLabel>
+          {mod.pages.map((page, i) => (
+            <ItemRow
+              key={page.id}
+              href={at(`page=${i}`)}
+              icon={richDocHas(page.content, "video") ? <PlayCircle className={icon} aria-hidden /> : <FileText className={icon} aria-hidden />}
+              kind="Page"
+              title={page.title}
+              locked={locked}
+            />
+          ))}
+          {hasSlides(mod) && (
+            <ItemRow
+              href={at("view=slides")}
+              icon={<Presentation className={icon} aria-hidden />}
+              kind="Slides"
+              title={slidesLabel(mod)}
+              locked={locked}
+            />
+          )}
+        </section>
+      )}
+      {hasAssignments && (
+        <section aria-label="Assignments">
+          <SectionLabel>Assignments</SectionLabel>
+          {lab && (
+            <ItemRow
+              href={at("view=lab")}
+              icon={<Folder className={icon} aria-hidden />}
+              kind="Assignment"
+              title={lab.title}
+              meta={lab.meta}
+              done={completed.has(activityKey(mod.id, "lab"))}
+              locked={locked}
+            />
+          )}
+          {mod.quiz && (
+            <ItemRow
+              href={at("view=quiz")}
+              icon={<ListChecks className={icon} aria-hidden />}
+              kind="Quiz"
+              title={mod.quiz.title}
+              meta={`${mod.quiz.questions.length} questions`}
+              done={completed.has(activityKey(mod.id, "quiz"))}
+              locked={locked}
+            />
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** The journey's modules as outlined cards with their content and assignments, a separate view from the map. */
+export function ModuleListView({
+  journey,
+  basePath,
+  completed,
+  openAll = false,
+}: {
+  journey: Journey;
+  basePath: string;
+  completed: ReadonlySet<string>;
+  openAll?: boolean;
+}) {
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
+    () => new Set(journey.modules.filter((m) => getModuleStatus(m, completed, openAll) === "locked").map((m) => m.id)),
+  );
+  const toggle = (id: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  return (
+    <ol className="space-y-5">
+      {journey.modules.map((mod, i) => {
+        const status = getModuleStatus(mod, completed, openAll);
+        const open = !collapsed.has(mod.id);
+        const count = moduleItemCount(mod);
+        return (
+          <li key={mod.id} className={cn("overflow-hidden border border-border bg-card rounded-os-card", status === "locked" && "border-dashed bg-transparent opacity-70 saturate-50")}>
+            <button
+              type="button"
+              onClick={() => toggle(mod.id)}
+              aria-expanded={open}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-os-hover"
+            >
+              <ChevronDown className={cn("size-icon shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} aria-hidden />
+              <span className="grid w-6 shrink-0 place-items-center text-center text-sm font-semibold tabular-nums text-muted-foreground">{status === "locked" ? <Lock className="size-icon" aria-hidden /> : i + 1}</span>
+              <span className="h-6 w-px shrink-0 bg-muted" aria-hidden />
+              <span className={cn("min-w-0 flex-1 truncate text-sm font-semibold", status === "locked" && "text-muted-foreground")}>{moduleTitle(mod)}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {count} {count === 1 ? "item" : "items"}
+              </span>
+              <StatusChip status={status} />
+            </button>
+            {open && (
+              <div className="space-y-4 border-t border-border px-4 pb-4 pt-3">
+                {mod.summary && <p className="px-2 text-sm leading-5 text-muted-foreground">{mod.summary}</p>}
+                <ModuleSections mod={mod} basePath={basePath} locked={status === "locked"} completed={completed} />
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

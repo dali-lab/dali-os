@@ -4,6 +4,7 @@
 // other caller that wants the "which agreement → who" preview before it fires.
 // Both confirm the recipient list first — issuance is never silent.
 
+import { fullName } from "~/lib/display";
 import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
 import { AUDIENCE_RESOLVERS } from "./audiences";
@@ -62,6 +63,8 @@ export async function previewTermIssue(
       bindings: {
         where: { scopeKey },
         select: {
+          versionId: true,
+          rescindedAt: true,
           signatures: {
             where: { roleKey: "member" },
             select: { signerUserId: true, versionId: true },
@@ -81,6 +84,7 @@ export async function previewTermIssue(
       audienceGroupId: doc.audienceGroupId,
     });
     const existing = doc.bindings[0];
+    if (existing?.rescindedAt && existing.versionId === versionId) continue;
     // Whoever already signed the version this issue would put in force is not
     // re-notified (activate → notifySignRequest applies the same filter).
     const signed = new Set(
@@ -91,7 +95,7 @@ export async function previewTermIssue(
       documentId: doc.id,
       documentName: doc.name,
       recipientCount: recipients.length,
-      recipientNames: recipients.map((p) => `${p.firstName} ${p.lastName}`.trim()).sort(),
+      recipientNames: recipients.map((p) => fullName(p)).sort(),
       alreadyInForce: !!existing,
     });
   }
@@ -111,13 +115,21 @@ export async function issueTermAgreements(opts: {
 }): Promise<{ issued: number; errors: string[] }> {
   let issued = 0;
   const errors: string[] = [];
+  const term = opts.termId ?? (await currentTerm())?.id;
   for (const documentId of opts.documentIds) {
     const latest = await prisma.signingDocumentVersion.findFirst({
       where: { documentId, publishedAt: { not: null } },
       orderBy: { versionNumber: "desc" },
-      select: { id: true },
+      select: {
+        id: true,
+        bindings: {
+          where: { rescindedAt: { not: null }, ...(term ? { scopeKey: `term:${term}` } : {}) },
+          take: 1,
+          select: { id: true },
+        },
+      },
     });
-    if (!latest) continue;
+    if (!latest || latest.bindings.length > 0) continue;
     const res = await activateVersion({
       documentId,
       versionId: latest.id,

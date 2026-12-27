@@ -4,6 +4,8 @@ import {
   codeHeight,
   codeSrcDoc,
   blankComponentData,
+  isEmptyComponent,
+  kindDef,
   collectionCategories,
   filterCollection,
   parseComponentData,
@@ -13,9 +15,12 @@ import {
 import { resolveFeatures } from "../features";
 
 describe("component library", () => {
-  it("is on for resource surfaces only, so plain documents can't author one", () => {
+  it("is on for documents and resource hubs, and off for simpler surfaces", () => {
     expect(resolveFeatures("resource").components).toBe(true);
-    expect(resolveFeatures("document").components).toBeUndefined();
+    expect(resolveFeatures("document").components).toBe(true);
+    for (const preset of ["field", "notes", "agreement", "slide", "sow"] as const) {
+      expect(resolveFeatures(preset).components).toBeUndefined();
+    }
   });
 
   it("reads bad or empty data as the kind's defaults", () => {
@@ -38,13 +43,27 @@ describe("component library", () => {
     expect(safeHref("/resources")).toBe("/resources");
     expect(safeHref("mailto:a@b.co")).toBe("mailto:a@b.co");
     expect(safeHref("tel:+16035550100")).toBe("tel:+16035550100");
-    expect(safeHref("slack://channel?id=1")).toBe("slack://channel?id=1");
+    expect(safeHref("slack://channel?team=T1&id=C1")).toBe("slack://channel?team=T1&id=C1");
     expect(safeHref("#section")).toBe("#section");
     expect(safeHref("dali.dev/docs")).toBe("https://dali.dev/docs");
+    expect(safeHref("dali.dartmouth.edu")).toBe("https://dali.dartmouth.edu");
+    expect(safeHref("example.com/path?q=1")).toBe("https://example.com/path?q=1");
+    for (const text of ["v1.2", "1.5", "e.g.", "about.", "hello world.com", "a.b1"]) expect(safeHref(text), text).toBeUndefined();
     expect(safeHref("JavaScript:alert(1)")).toBeUndefined();
     expect(safeHref("data:text/html,x")).toBeUndefined();
+    for (const bad of ["ms-msdt:/id PCWDiagnostic", "intent://scan#Intent;end", "vbscript:x", "file:///etc/passwd", "myapp://open"]) {
+      expect(safeHref(bad), bad).toBeUndefined();
+    }
     expect(safeHref("//evil.example")).toBeUndefined();
     expect(safeHref("")).toBeUndefined();
+  });
+
+  it("counts a list component as empty until it holds more than settings", () => {
+    const gallery = kindDef("gallery")!;
+    for (const def of COMPONENT_KINDS) expect(isEmptyComponent(def, blankComponentData(def))).toBe(!!def.itemFields);
+    expect(isEmptyComponent(gallery, { fields: {}, items: [{ tone: "accent", title: " " }] })).toBe(true);
+    expect(isEmptyComponent(gallery, { fields: {}, items: [{ image: "/a.png" }] })).toBe(false);
+    expect(isEmptyComponent(gallery, { fields: { title: "Work" }, items: [] })).toBe(false);
   });
 
   it("starts a new component empty but keeps its settings", () => {

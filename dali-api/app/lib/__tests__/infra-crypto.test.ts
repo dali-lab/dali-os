@@ -39,3 +39,21 @@ describe("infra token crypto", () => {
     expect(() => decryptSecret("not-a-valid-blob")).toThrow();
   });
 });
+
+describe("createSecretBox", () => {
+  it("keys each box by its own env var", async () => {
+    const { createSecretBox } = await import("~/lib/infra/crypto.server");
+    const box = createSecretBox("WEBHOOK_SECRET_KEY");
+    delete process.env.WEBHOOK_SECRET_KEY;
+    expect(box.configured()).toBe(false);
+    expect(() => box.encrypt("x")).toThrow(/WEBHOOK_SECRET_KEY is not set/);
+    process.env.WEBHOOK_SECRET_KEY = "c".repeat(64);
+    expect(box.configured()).toBe(true);
+    const enc = box.encrypt("whsec_x");
+    expect(box.decrypt(enc)).toBe("whsec_x");
+    expect(() => decryptSecret(enc)).toThrow();
+    process.env.WEBHOOK_SECRET_KEY = "short";
+    expect(box.configured()).toBe(false);
+    delete process.env.WEBHOOK_SECRET_KEY;
+  });
+});

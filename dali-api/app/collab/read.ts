@@ -59,14 +59,19 @@ export function ydocToBlocks(live: Y.Doc): YDocBlocks {
   }
 }
 
-/** Decode a persisted CollabDocument state into blocks. */
+export const DECODE_FAILED_LOSS = "stored state failed to decode";
+
+export function isDecodeFailure(result: YDocBlocks): boolean {
+  return result.source === "empty" && result.losses.includes(DECODE_FAILED_LOSS);
+}
+
 export function stateToBlocks(state: Uint8Array): YDocBlocks {
   const ydoc = new Y.Doc();
   try {
     Y.applyUpdate(ydoc, state);
     return decodeOwned(ydoc);
   } catch {
-    return { blocks: [], source: "empty", losses: ["stored state failed to decode"] };
+    return { blocks: [], source: "empty", losses: [DECODE_FAILED_LOSS] };
   } finally {
     ydoc.destroy();
   }

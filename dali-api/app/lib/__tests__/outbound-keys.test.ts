@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { freshKey, sprintClosedSlackKey, staffingFinalizeWelcomeKey } from "~/lib/outbound-keys.server";
+import {
+  freshKey,
+  staffingFinalizeWelcomeFollowUpKey,
+  staffingFinalizeWelcomeKey,
+} from "~/lib/outbound-keys.server";
 
 describe("freshKey", () => {
   it("is unique per call so the (channel, dedupKey) claim never coalesces a resend", () => {
@@ -28,11 +32,16 @@ describe("freshKey", () => {
 });
 
 describe("slack post keys", () => {
-  it("scopes the sprint wrap-up to project and sprint band", () => {
-    expect(sprintClosedSlackKey("p1", 1783000000000)).toBe("slack.sprint_closed:p1:1783000000000");
-  });
-
   it("scopes the staffing welcome to cycle and project", () => {
     expect(staffingFinalizeWelcomeKey("c1", "p1")).toBe("staffing.finalize_welcome:c1:p1");
+  });
+
+  it("nests reposts and edits under the welcome key", () => {
+    expect(staffingFinalizeWelcomeFollowUpKey("c1", "p1", "repost", "n1")).toBe(
+      "staffing.finalize_welcome:c1:p1:repost:n1",
+    );
+    expect(staffingFinalizeWelcomeFollowUpKey("c1", "p1", "edit", "n2")).toBe(
+      "staffing.finalize_welcome:c1:p1:edit:n2",
+    );
   });
 });

@@ -70,9 +70,9 @@ export function FitBox({ children, zoom = 1, onZoom }: { children: (width: numbe
 
 function ZoomControl({ zoom, onZoom }: { zoom: number; onZoom: (zoom: number) => void }) {
   return (
-    <div role="group" aria-label="Zoom" className="absolute bottom-3 right-3 z-10 flex items-center gap-0.5 rounded-os-card border border-os-container bg-os-card p-0.5 shadow-sm">
+    <div role="group" aria-label="Zoom" className="absolute bottom-3 right-3 z-10 flex items-center gap-0.5 rounded-os-card border border-border bg-card p-0.5 shadow-sm">
       <IconButton label="Zoom out" icon={Minus} onClick={() => onZoom(zoomOut(zoom))} />
-      <button type="button" aria-label="Fit to window" onClick={() => onZoom(1)} className="min-w-[3rem] rounded-md px-1 text-center text-xs tabular-nums text-os-grey hover:bg-os-hover">
+      <button type="button" aria-label="Fit to window" onClick={() => onZoom(1)} className="min-w-[3rem] rounded-md px-1 text-center text-xs tabular-nums text-muted-foreground hover:bg-os-hover">
         {zoomLabel(zoom)}
       </button>
       <IconButton label="Zoom in" icon={Plus} onClick={() => onZoom(zoomIn(zoom))} />
@@ -91,7 +91,7 @@ function BuildBadge({ rect, label }: { rect: LayoutSlot["rect"]; label: string }
   return (
     <span
       data-build-badge
-      className="pointer-events-none absolute rounded-full bg-os-accent font-semibold text-os-bg"
+      className="pointer-events-none absolute rounded-full bg-os-accent font-semibold text-os-on-accent"
       style={{ left: u(rect.x + 8), top: u(rect.y + 8), fontSize: u(26), padding: `${u(4)} ${u(16)}`, zIndex: 5 }}
     >
       {label}
@@ -150,7 +150,7 @@ export function CommentableStage({
       ariaLabel="Comment"
       items={
         <MenuItem
-          icon={<MessageSquarePlus className="h-4 w-4" aria-hidden />}
+          icon={<MessageSquarePlus className="size-icon" aria-hidden />}
           onSelect={() => {
             const { x, y } = point.current;
             const elementId = elementAtPoint(slide.layoutId, x, y, slide);
@@ -296,7 +296,7 @@ export function SlideStage({
         aria-label={`Comment on ${elementId}`}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => comments.onStart({ slideId: slide.id, elementId })}
-        className="absolute flex items-center justify-center rounded-full bg-os-accent text-os-bg"
+        className="absolute flex items-center justify-center rounded-full bg-os-accent text-os-on-accent"
         style={{ left: u(placed.x + placed.w - 28), top: u(placed.y - 28), width: u(56), height: u(56), zIndex: 6 }}
       >
         <MessageSquarePlus style={{ width: u(32), height: u(32) }} aria-hidden />
@@ -334,7 +334,7 @@ export function SlideStage({
           <div ref={stageRef} data-agent-stage>
             {agentCss && <style>{agentCss}</style>}
             <SlideRender
-              className="rounded-os-card shadow-sm"
+              className="rounded-os-card shadow-sm ring-1 ring-border"
               slide={slide}
               theme={themeId}
               placeholders={editable}
@@ -448,10 +448,10 @@ export function SlideStage({
 export function DeletedSlideNotice({ by, onRestore }: { by: string | null; onRestore: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center">
-      <div role="status" className="flex items-center gap-3 rounded-os-card border border-os-container bg-os-card px-4 py-3 text-sm">
+      <div role="status" className="flex items-center gap-3 rounded-os-card border border-border bg-card px-4 py-3 text-sm">
         <span>{by ? `Deleted by ${by}` : "This slide was deleted"}</span>
-        <Button variant="secondary" size="sm" onClick={onRestore}>
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+        <Button variant="secondary" onClick={onRestore}>
+          <RotateCcw className="size-icon-sm" aria-hidden />
           Restore
         </Button>
       </div>

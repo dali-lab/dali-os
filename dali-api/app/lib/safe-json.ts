@@ -7,6 +7,7 @@ const DEFAULT_MAX_BODY_BYTES = 1_048_576; // 1 MB
 export async function safeJson<T>(
   request: Request,
   maxBytes = DEFAULT_MAX_BODY_BYTES,
+  opts?: { emptyBody: T },
 ): Promise<T | Response> {
   // Fast-reject via Content-Length header when available.
   const contentLength = request.headers.get("Content-Length");
@@ -20,6 +21,7 @@ export async function safeJson<T>(
   // Stream-read with byte counting for cases where Content-Length is absent or untrusted.
   const reader = request.body?.getReader();
   if (!reader) {
+    if (opts) return opts.emptyBody;
     return new Response(JSON.stringify({ error: "Missing request body" }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
@@ -50,8 +52,10 @@ export async function safeJson<T>(
     offset += chunk.byteLength;
   }
 
+  const text = new TextDecoder().decode(merged);
+  if (opts && text.trim() === "") return opts.emptyBody;
   try {
-    return JSON.parse(new TextDecoder().decode(merged)) as T;
+    return JSON.parse(text) as T;
   } catch {
     return new Response(JSON.stringify({ error: "Invalid JSON" }), {
       status: 400,

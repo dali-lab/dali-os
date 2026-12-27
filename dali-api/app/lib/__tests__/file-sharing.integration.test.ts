@@ -55,8 +55,8 @@ describe("FileShare constraints", () => {
     const rows = await prisma.fileShare.findMany({ where: { fileId } });
     expect(rows).toHaveLength(1);
     expect(rows[0].permission).toBe("Edit");
-    expect(await removeFileShare("someone-elses-file", rows[0].id)).toBe(false);
-    expect(await removeFileShare(fileId, rows[0].id)).toBe(true);
+    expect(await removeFileShare("someone-elses-file", rows[0].id, userId)).toBe(false);
+    expect(await removeFileShare(fileId, rows[0].id, userId)).toBe(true);
     expect(await prisma.fileShare.count()).toBe(0);
   });
 });

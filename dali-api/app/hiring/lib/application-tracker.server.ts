@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { prisma } from "~/lib/db.server";
 import {
   inferDomainApplicationStatus,
@@ -8,8 +9,9 @@ import type { DomainAppData } from "~/hiring/components/ApplicationTracker";
 import { ensureInterviewMeetUrl } from "~/hiring/lib/interview-meet";
 import { applicantDeadline, domainCloseDate, isDomainClosed } from "./domain-windows";
 import { joinNames } from "./tracker-stage";
+import { missingAnswersNote } from "./applicant-status";
+import type { Question } from "~/types";
 import { FIRST_INTERVIEW_ROUND_ID } from "./cycle-timeline";
-import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 import { interviewChangeDeadlines } from "./interview-time";
 
 // The applicant's tracker for one cycle: their application's overall status
@@ -25,11 +27,15 @@ export async function loadApplicationTracker(
       where: { userId, applicationCycleId: cycleId },
       include: {
         statusUpdates: true,
+        applicationFormVersion: { select: { questions: true } },
         domainApplications: {
           where: { selected: true },
           include: {
             ...domainApplicationStatusInclude,
             domain: true,
+            challengeFormVersion: { select: { questions: true } },
+            continuedInterestFormVersion: { select: { questions: true } },
+            feedbackRequest: { select: { requestedAt: true, answeredAt: true } },
           },
         },
       },
@@ -43,7 +49,7 @@ export async function loadApplicationTracker(
         cancelNoticeHours: true,
       },
     }),
-    prisma.applicationCycle.findUnique({ where: { id: cycleId }, select: { closeDate: true } }),
+    prisma.applicationCycle.findUnique({ where: { id: cycleId }, select: { closeDate: true, hasInterviews: true } }),
     prisma.domainApplicationCycle.findMany({
       where: { applicationCycleId: cycleId, isReady: true },
       select: { domainId: true, closeDate: true, domain: { select: { name: true } } },
@@ -56,8 +62,8 @@ export async function loadApplicationTracker(
   const latestStatus = application?.statusUpdates
     .slice()
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]?.newStatus;
-  const applicationStatus = latestStatus === "Withdrawn"
-    ? "Withdrawn"
+  const applicationStatus = latestStatus === "Withdrawn" || latestStatus === "Draft"
+    ? latestStatus
     : application?.statusUpdates.some((u) => u.newStatus === "Submitted")
       ? "Submitted"
       : application
@@ -80,7 +86,24 @@ export async function loadApplicationTracker(
   const selectedDomainIds = new Set(
     (application?.domainApplications ?? []).map((da: any) => da.domainId),
   );
-  const deadline = applicantDeadline(readyDomainRows, cycleWindow, selectedDomainIds);
+  const changeableDomainIds = new Set(
+    (application?.domainApplications ?? []).filter((da) => !da.closureReason).map((da) => da.domainId),
+  );
+  const deadline = applicantDeadline(readyDomainRows, cycleWindow, changeableDomainIds);
+
+  const submitted = application?.statusUpdates
+    .filter((u) => u.newStatus === "Submitted")
+    .reduce<Date | null>((latest, u) => (latest && latest > u.createdAt ? latest : u.createdAt), null);
+  const questionsOf = (version: { questions: unknown } | null | undefined) => (version?.questions ?? []) as Question[];
+  const generalMissing = missingAnswersNote(
+    questionsOf(application?.applicationFormVersion),
+    (application?.answers ?? {}) as Record<string, string>,
+  );
+  const missingFor = (da: any): string | null =>
+    (da.continuedFromId
+      ? missingAnswersNote(questionsOf(da.continuedInterestFormVersion), da.continuedInterestAnswers ?? {})
+      : missingAnswersNote(questionsOf(da.challengeFormVersion), da.answers ?? {})) ??
+    (generalMissing && "General questions aren't finished");
 
   const domainApplications: DomainAppData[] = await Promise.all((application?.domainApplications ?? []).map(async (da: any) => {
     const inferredStatus = inferDomainApplicationStatus(
@@ -92,6 +115,10 @@ export async function loadApplicationTracker(
     const activeInterview = da.interviews?.find(
       (i: any) => i.status === "Scheduled",
     );
+    const released = da.decisions.filter((d: any) => d.stage === "Released");
+    const invited = released.find((d: any) => d.type === "InvitedToInterview");
+    const decision = released[0] && released[0].type !== "InvitedToInterview" ? released[0] : null;
+    const completed = da.interviews?.find((i: any) => i.status === "Completed");
     const deadlines = activeInterview
       ? interviewChangeDeadlines(
           activeInterview.startTime,
@@ -104,9 +131,22 @@ export async function loadApplicationTracker(
       domainName: da.domain?.name ?? "Unknown",
       domainId: da.domainId,
       inferredStatus,
+      withdrawnByApplicant: da.closureReason === "WithdrawnByApplicant",
       closed: isClosed(da.domainId),
+      open: cycleStatus === "Open" && !isClosed(da.domainId),
+      missing: da.submittedAt && applicationStatus !== "Draft" ? null : missingFor(da),
+      hasInterviews: cycle?.hasInterviews ?? true,
+      invitedAt: invited?.createdAt?.toISOString() ?? null,
+      interviewedAt: completed?.startTime?.toISOString() ?? null,
+      decidedAt: decision?.createdAt?.toISOString() ?? null,
       closeDate: closeDateOf(da.domainId)?.toISOString() ?? null,
       submittedAt: da.submittedAt ? da.submittedAt.toISOString() : null,
+      feedbackRequest: da.feedbackRequest
+        ? {
+            requestedAt: da.feedbackRequest.requestedAt.toISOString(),
+            answeredAt: da.feedbackRequest.answeredAt?.toISOString() ?? null,
+          }
+        : null,
       interview: activeInterview
         ? {
             id: activeInterview.id,
@@ -142,12 +182,13 @@ export async function loadApplicationTracker(
   return {
     hasApplication: !!application,
     applicationStatus,
+    submittedAt: submitted?.toISOString() ?? null,
     domainApplications,
     slotDurationMinutes: config?.slotDurationMinutes ?? 30,
     deadline: deadline ? deadline.toISOString() : null,
     allDomainsClosed,
     openDomainsNote: describeOpenDomainsNote(readyDomains),
-    hasOpenSelectedDomain: readyDomains.some((d) => !d.closed && selectedDomainIds.has(d.id)),
+    hasOpenSelectedDomain: readyDomains.some((d) => !d.closed && changeableDomainIds.has(d.id)),
     addableDomainNames: readyDomains.filter((d) => !d.closed && !selectedDomainIds.has(d.id)).map((d) => d.name),
   };
 }
@@ -179,5 +220,5 @@ export function describeOpenDomainsNote(
 }
 
 function formatMonD(iso: string): string {
-  return formatInTimeZone(iso, APPLICATION_TZ, { month: "short", day: "numeric" });
+  return formatDateShort(iso);
 }

@@ -7,7 +7,7 @@ export function ActionMenuItems({ actions }: { actions: ActionSpec[] }) {
   return (
     <>
       {actions.map((a) => {
-        const icon = a.icon ? <a.icon className="h-4 w-4" aria-hidden /> : undefined;
+        const icon = a.icon ? <a.icon className="size-icon" aria-hidden /> : undefined;
         return (
           <Fragment key={a.id}>
             {a.dividerBefore && <MenuSeparator />}

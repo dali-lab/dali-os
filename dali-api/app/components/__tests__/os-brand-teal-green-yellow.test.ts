@@ -6,28 +6,19 @@ const read = (p: string) => readFileSync(resolve(__dirname, "../..", p), "utf8")
 
 describe("status meanings use the os status tokens", () => {
   it.each([
-    ["education/components/RosterMatrix.tsx", "text-os-green"],
-    ["components/ui/Pill.tsx", 'success: "bg-os-green/15 text-os-green"'],
-    ["education/routes/education.tsx", 'Approved: "success"'],
+    ["education/components/manage/OverviewTab.tsx", "text-os-green"],
     ["members/components/ProfileActivity.tsx", "text-os-green"],
+    ["components/ui/Notice.tsx", "text-os-green"],
     ["members/components/ProfileIdCard.tsx", "bg-os-green"],
     ["admin/components/PayrollUploadModal.tsx", "text-os-green"],
-    ["projects/components/FinalizeModal.tsx", 'text-os-green">{savedNote}'],
+    ["projects/components/FinalizeModal.tsx", 'size-icon-sm text-os-green" aria-hidden />\n              {savedNote}'],
   ])("%s marks success with os-green", (file, needle) => {
     expect(read(file)).toContain(needle);
   });
 
-  it("colours task mention dots with the task board's own status edges", () => {
-    const src = read("components/doc/schema/TaskMentionHoverCard.tsx");
-    for (const s of ["backlog", "todo", "progress", "review", "done", "cancelled"]) {
-      expect(src).toContain(`var(--os-status-${s}-edge)`);
-    }
-    expect(src).not.toMatch(/accent-(teal|green|yellow)/);
-  });
-
-  it("draws unread counts in the accent with page-colour text", () => {
+  it("draws unread counts in the accent with the on-accent label", () => {
     expect(read("email/components/UnreadBadge.tsx")).toContain("bg-os-accent px-1.5");
-    expect(read("email/components/UnreadBadge.tsx")).toContain("text-os-bg");
+    expect(read("email/components/UnreadBadge.tsx")).toContain("text-os-on-accent");
   });
 });
 

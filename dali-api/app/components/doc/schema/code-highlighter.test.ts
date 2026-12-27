@@ -11,7 +11,7 @@ const HTML = `<div style="color: red">hi</div>
 async function scopesOf(code: string, lang: string) {
   const h = await codeBlockOptions.createHighlighter();
   await h.loadLanguage(lang as never);
-  const { tokens } = h.codeToTokens(code, { lang: lang as never, theme: "github-dark", includeExplanation: true });
+  const { tokens } = h.codeToTokens(code, { lang: lang as never, theme: "github-dark", includeExplanation: true, tokenizeTimeLimit: 0 });
   return tokens.flat().map((t) => ({
     content: t.content,
     scopes: (t.explanation ?? []).flatMap((e) => e.scopes.map((s) => s.scopeName)),

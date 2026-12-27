@@ -4,6 +4,7 @@ summary: Write weekly mentor notes, see mentees and the lab-wide notes grid, man
 audience: [mentor, core]
 keywords: [mentor, mentee, notes, weekly notes, vibe check, template, nudge, reminder, pairing, pairs]
 paths: [/mentorship, /mentorship/browse, /mentorship/notes/:id]
+questions: ["How do I write a weekly mentor note?","How do I see my mentees?","What counts as an overdue note?"]
 ---
 
 Mentorship is where mentors keep a short weekly note on each mentee. Mentors and Core can open it. Mentees can't see the Mentorship pages or their own mentor's notes.
@@ -12,8 +13,8 @@ Mentorship is where mentors keep a short weekly note on each mentee. Mentors and
 
 Your profile has a **Mentorship** tab once you have a mentor or a mentee.
 
-- **As a mentee**: your mentor, how many check-ins they've written this term, and your weekly 1:1. Use **Reschedule** to change the day and time, or **Message on Slack** to reach them. Below that are your goals for the term (**+ Add goal**, and check one off when it's done) and a notepad you share with your mentor. Only the two of you see the goals and the notepad.
-- **As a mentor**: each mentee's weeks for the term, with a badge when a weekly note is due. Hover a week to read its note, or click it to open the note, with arrows to the weeks before and after. Pick a mentee to see their goals and the notepad you share.
+- As a mentee, you see your mentor, how many check-ins they've written this term, and your weekly 1:1. Use **Reschedule** to change the day and time, or **Message on Slack** to reach them. Below that are your goals for the term (type in **Add a goal**, and check one off when it's done) and a notepad you share with your mentor. Only the two of you see the goals and the notepad.
+- As a mentor, you see each mentee's weeks for the term, with a badge when a weekly note is due. Hover a week to read its note, or click it to open the note, with arrows to the weeks before and after. Pick a mentee to see their goals and the notepad you share.
 
 Core sees the same check-ins and notes on any member's profile. Other mentors see who mentors whom, now and in past terms.
 
@@ -29,6 +30,8 @@ Open [Mentorship](/mentorship). The page shows **My mentees** for the current te
 - A plain ring is a week with no note. Between terms the grid previews the upcoming term, and the page says when notes resume.
 - Click a week to open that week's note, or to create it if it doesn't exist yet. One note exists per mentor, mentee and week.
 - Core also sees a form icon per mentee, the Week 5 check-in. Each half fills in when the mentor or the mentee has submitted it. Core sets which forms are linked.
+
+The number beside **Mentorship** in the sidebar counts your overdue notes: weeks before the current one that have no note, or a note without a vibe check. The current week doesn't count until it ends.
 
 If you have no pairings, the page says you aren't currently paired with any mentees this term. Pairings are created when staffing is finalized. Only Core can reassign or remove a pairing.
 
@@ -47,7 +50,7 @@ New notes start from the default note template, if Core has set one.
 
 On the Mentorship page, click **Weekly notes from every mentor in the lab**, or the arrow beside the notice that replaces it between terms or when Core is shown missing notes. You can also go straight to [Mentorship notes](/mentorship/browse). Every mentor and Core can read every note here.
 
-- Pick a term with the term filter at the top right. It starts on the current term.
+- Pick a term with the term picker, first in the row above the list. It starts on the current term.
 - Search by mentor or mentee name.
 - Use the filter bar to narrow by **Project**, **Domain** or **Status**. Status is the vibe (**Excellent**, **Room for improvement**, **Concerning**) or **Not filled in**.
 - Mentors are shown as collapsible cards, each with a row per mentee.
@@ -67,7 +70,9 @@ Click **Templates** to open **Note templates**. Every new mentor note starts fro
 
 ### Remind mentors who are behind
 
-On [Mentorship](/mentorship), Core sees how many mentors are missing a note this week while a term is running.
+On [Mentorship](/mentorship), Core sees how many mentors are behind on notes while a term is running. The arrow beside it opens the notes page filtered to **Not filled in**.
+
+A week counts as unfilled once it has ended without a note, or with a note that has no vibe check. The current week never counts, so reminders and **Not filled in** don't flag mentors who still have time to write this week's note.
 
 On the notes page, click **Message unfilled** to open **Message mentors who haven't filled in**. It lists each mentor with unfilled notes.
 
@@ -81,8 +86,8 @@ Core can also send one mentor a reminder with the **Nudge** button on their card
 
 ### Link forms
 
-**Link forms** connects a form to each domain for the term, so the form icons in the grid show who has responded. Pick a term first.
+**Link forms** connects a form to each domain for the term, so the form icons in the grid show who has responded. Pick a term first. Each response is recorded under the term the form was linked for when it was filled, so reusing a form in a later term keeps earlier answers with their term, and unlinking a form keeps its responses. The same form can be linked for several domains and sides in mentorship. A form can serve one feature at a time otherwise. If the form is used somewhere else, DALI OS says where and asks before moving it. **Move** takes it off that feature.
 
 ### Fix a pairing
 
-Core can review and change who mentors whom under **Review pairings** when finalizing a project's staffing. Mentors and Core can also see a project's pairings on that project's **Mentorship** tab.
+Core can review and change who mentors whom under **Review pairings** when finalizing a project's staffing. Mentors and Core can also see a project's pairings, with this term's weekly notes, on that project's **Mentorship** tab. **View project notes** there opens [Mentorship notes](/mentorship/browse) for that project. Between terms the tab lists the pairings only.

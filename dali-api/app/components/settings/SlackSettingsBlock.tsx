@@ -1,10 +1,10 @@
 import { useEffect } from "react";
+import { Button } from "~/components/ui/Button";
 import { useFetcher } from "react-router";
 import { Hash } from "lucide-react";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { useOsChrome } from "~/components/os-chrome";
-import { SettingsIconTile, settingsDangerBtn } from "~/components/settings/SettingsSection";
+import { SettingsIconTile } from "~/components/settings/SettingsSection";
 
 const SLACK_ACTION = "/settings/slack";
 
@@ -17,7 +17,6 @@ export function SlackSettingsBlock({
   configured: boolean;
   emails: string[];
 }) {
-  const { actionBtnPrimary } = useOsChrome();
   const fetcher = useFetcher<{ ok?: boolean; slackUserId?: string | null; error?: string | null }>();
   const toast = useToast();
   const confirmSubmit = useConfirmSubmit();
@@ -32,9 +31,9 @@ export function SlackSettingsBlock({
   }, [fetcher.state, fetcher.data, toast]);
 
   return (
-    <div className="flex flex-wrap items-center gap-4 rounded-os-card bg-os-card px-6 py-5">
+    <div className="flex flex-wrap items-center gap-4 rounded-os-card bg-card px-6 py-5 border border-border">
       <SettingsIconTile>
-        <Hash className="h-4 w-4" />
+        <Hash className="size-icon" />
       </SettingsIconTile>
       <div className="min-w-0 flex-1">
         {connectedId ? (
@@ -45,7 +44,7 @@ export function SlackSettingsBlock({
         ) : (
           <>
             <p className="font-semibold text-foreground">Not connected</p>
-            <p className="text-sm text-os-grey">
+            <p className="text-sm text-muted-foreground">
               {configured
                 ? "Slack DMs are paused until you connect."
                 : "Slack isn't set up on this server yet."}
@@ -69,16 +68,16 @@ export function SlackSettingsBlock({
           })}
         >
           <input type="hidden" name="intent" value="disconnect" />
-          <button type="submit" disabled={busy} className={settingsDangerBtn}>
+          <Button type="submit" variant="secondary" tone="danger" pending={busy}>
             Disconnect
-          </button>
+          </Button>
         </fetcher.Form>
       ) : (
         <fetcher.Form method="post" action={SLACK_ACTION}>
           <input type="hidden" name="intent" value="connect" />
-          <button type="submit" disabled={busy || !configured} className={actionBtnPrimary}>
-            {busy ? "Connecting…" : "Connect Slack"}
-          </button>
+          <Button type="submit" variant="primary" pending={busy} disabled={!configured}>
+            Connect Slack
+          </Button>
         </fetcher.Form>
       )}
     </div>

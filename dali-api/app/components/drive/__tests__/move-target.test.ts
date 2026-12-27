@@ -29,6 +29,11 @@ const rows: PickerRows = {
 };
 
 describe("resolveMoveTarget", () => {
+  it.each(["favorites", "shared"])("has no place to put anything in %s", (id) => {
+    const withVirtual = { ...rows, drives: [...rows.drives, { id, label: id }] };
+    expect(resolveMoveTarget({ driveId: id, folderId: null }, withVirtual)).toBeNull();
+  });
+
   it("sends the Lab top level to the Lab workspace root", () => {
     expect(resolveMoveTarget({ driveId: "lab", folderId: null }, rows)).toEqual({
       workspaceType: "Lab",
@@ -46,9 +51,9 @@ describe("resolveMoveTarget", () => {
     });
   });
 
-  it("files a process root's top level under its root folder", () => {
+  it("files Core's top level under its root folder in the Core workspace", () => {
     expect(resolveMoveTarget({ driveId: "core", folderId: null }, rows)).toMatchObject({
-      workspaceType: "Lab",
+      workspaceType: "Core",
       workspaceId: null,
       parentPageId: "core-root",
       label: "Core",

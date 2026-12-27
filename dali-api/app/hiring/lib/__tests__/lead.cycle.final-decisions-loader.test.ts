@@ -22,6 +22,7 @@ vi.mock("~/hiring/lib/cycle-setup.server", async (importOriginal) => ({
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCycleAdmin } from "~/lib/roles";
+import { inReviewWhere } from "~/hiring/lib/application-pipeline.server";
 import { loader } from "~/hiring/routes/lead.cycle.$id";
 
 const USER_ID = "user-hl";
@@ -103,7 +104,7 @@ describe("lead.cycle.$id loader — pending decisions", () => {
   // Drafts belong here on every kind of cycle, not just member ones: a Draft
   // made outside the delibs flow (moved by hand, or left behind when the cycle
   // closed) is otherwise invisible on the one page a lead looks at.
-  it("loads every decision on the cycle and keeps only the rows awaiting the lead", async () => {
+  it("loads the decisions of applications still in review and keeps only the rows awaiting the lead", async () => {
     mockPrisma.decision.findMany.mockResolvedValue([
       dec("rej-d", "da3", "Rejected", "Draft", "2026-10-04"),
       dec("acc-r", "da2", "Accepted", "Released", "2026-10-03"),
@@ -116,7 +117,9 @@ describe("lead.cycle.$id loader — pending decisions", () => {
 
     expect(mockPrisma.decision.findMany).toHaveBeenCalledTimes(1);
     const where = mockPrisma.decision.findMany.mock.calls[0][0].where;
-    expect(where).toEqual({ domainApplication: { application: { applicationCycleId: CYCLE_ID } } });
+    expect(where).toEqual({
+      domainApplication: { closureReason: null, application: await inReviewWhere({ applicationCycleId: CYCLE_ID }) },
+    });
     expect(data.pendingDecisions.map((d: any) => d.id)).toEqual(["rej-d", "inv-f"]);
   });
 

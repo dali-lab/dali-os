@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/db.server", () => ({ prisma: { user: { update: vi.fn() } } }));
+vi.mock("~/members/lib/profile-update.server", () => ({ updateProfileFields: vi.fn() }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), unauthorized: vi.fn(() => new Response(null, { status: 401 })) }));
 
-import { prisma } from "~/lib/db.server";
+import { updateProfileFields } from "~/members/lib/profile-update.server";
 import { requireAuth } from "~/lib/auth";
 import { action } from "../api.timezone.update";
 
@@ -27,7 +27,7 @@ describe("api.timezone.update", () => {
     const res = await post({ timeZone: " America/Chicago " });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
-    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { timeZone: "America/Chicago" } });
+    expect(updateProfileFields).toHaveBeenCalledWith("u1", { timeZone: "America/Chicago" }, { allowNetId: false, request: expect.any(Request) });
   });
 
   it("rejects an unknown zone with the exact message and saves nothing", async () => {
@@ -37,14 +37,14 @@ describe("api.timezone.update", () => {
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({ error: "Unrecognized timezone." });
     }
-    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(updateProfileFields).not.toHaveBeenCalled();
   });
 
   it("dismiss sets the cookie and does not save", async () => {
     const res = await post({ intent: "dismiss", timeZone: "America/Chicago" });
     expect(res.status).toBe(200);
     expect(res.headers.get("Set-Cookie")).toBeTruthy();
-    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(updateProfileFields).not.toHaveBeenCalled();
   });
 
   it("rejects a bad zone on dismiss too", async () => {

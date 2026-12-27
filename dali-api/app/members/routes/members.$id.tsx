@@ -53,6 +53,7 @@ export default function MemberDetail() {
   const actionData = useActionData<typeof action>();
   return (
     <MemberProfileView
+      key={data.member.id}
       data={data}
       actionError={
         actionData && "error" in actionData ? actionData.error : null

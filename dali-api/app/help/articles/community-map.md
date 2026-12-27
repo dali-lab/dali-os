@@ -1,21 +1,23 @@
 ---
-title: Community, events, coffee chats and resume reviews
-summary: Find alumni and students on a map, go to and host alumni events, and ask for or answer anonymous coffee chat and resume review requests.
+title: Map, events, coffee chats and resume reviews
+summary: Find alumni and students on a map, go to and host alumni events, and ask for or answer coffee chat and resume review requests.
+audience: [alumni]
 keywords: [community, connect, alumni map, where alumni are, events, host an event, rsvp, add to calendar, nearby events, active today, coffee chat, resume review, open to, based in]
 paths: [/community, /coffee-chats/:id]
+questions: ["How do I put myself on the alumni map?","How do I ask for a coffee chat?","How do I host an alumni event?"]
 ---
 
-Community shows where DALI alumni and current students are, and the events they are hosting, on one map. It is open to current members and alumni.
+The map shows where DALI alumni and current students are, and the events they are hosting. It is open to current members and alumni.
 
 ## Where to find it
 
-[Community](/community) is under **Lab** in the sidebar. If your workspace has the Community area, it is the first page there instead. Alumni find it under **Lab** too. See [Alumni](/help/articles/alumni).
+[Map](/community) is the first page under **Community** in the sidebar. Alumni find it under **Lab**. See [Alumni](/help/articles/alumni).
 
 ## Set where you are based
 
-On your profile, edit the About card and find **Based in**. Start typing a city and pick it from the list. Cities where other DALI people live show first. Each row shows the city, then its region and country.
+On your profile, click **Edit** on your profile card and find the city field. Start typing a city and pick it from the list. Cities where other DALI people live show first. Each row shows the city, then its region and country.
 
-If your place is not on the list, choose the last row, **Use "your text"**. We then look the text up on the map. Under the field, **On the map as** shows the place we found. If you see **Not found on the map. Try a city and country.**, change the text to a city and country and save again. A city you picked from the list always lands in the right place, so no line shows.
+If your place is not on the list, choose the last row, **Use "your text"**. We then look the text up on the map. If you see **Not found on the map. Try a city and country.**, change the text to a city and country and save again. A city you picked from the list always lands in the right place, so no line shows.
 
 Click **Clear** to remove it. You then leave the map unless you are a student, who shows in Hanover, NH.
 
@@ -34,16 +36,16 @@ The page has a list on the left and the map filling the rest. On a small screen 
 
 ### Filters
 
-Click **Filters** next to the search box. Each tab has its own panel, and a number on the button says how many filters are on. **Reset** in the panel turns them all off.
+Click **Filter** under the search box, pick what to filter by, then choose. Each tab has its own filters. What is on shows as a chip beside the button. Click the **x** on a chip to remove it, or **Clear** to remove them all.
 
 On the **People** tab:
 
-- **Who**: **Everyone**, **Alumni** or **Students**.
+- **Who**: **Alumni** or **Students**. Leave it off to see everyone.
 - **Class**: one or more class years.
 - **Role at DALI**: Design, Development, Product management and Core team, taken from their DALI terms.
 - **Project**: people who were on a project.
 - **Open to**: coffee chats, resume reviews, or both.
-- **Active this week**: people who signed in during the last 7 days.
+- **Active**, then **This week**: people who signed in during the last 7 days.
 
 ### The list follows the map
 
@@ -72,7 +74,7 @@ A person who signed in within the last day shows **Active today** with a filled 
 
 ## Events
 
-The **Events** tab lists upcoming events in the map view, plus those that are **Online**. Times show in your time zone. In **Filters**, narrow the list by date (the next 7 days, 30 days or 3 months), by alumni or DALI events, and by in person or online. While you are on this tab, people on the map are dimmed.
+The **Events** tab lists upcoming events in the map view, plus those that are **Online**. Times show in your time zone. It opens on the next 3 months. Use **Filter** to change the date (the next 7 days, 30 days or 3 months, or any time with the chip removed), or to show only alumni or DALI events, or events in person or online. While you are on this tab, people on the map are dimmed.
 
 - Each row shows the date, title, day, time and place, who is going, and an **RSVP** button. After you RSVP it reads **Going**.
 - Click an event, or its date marker on the map, to open it. You see the full date and time, the place, the host, the description, and who is going, with the people you know first.
@@ -103,28 +105,32 @@ When you turn on **Tell people nearby** for an event, people who live within 50 
 
 Alumni set what they are open to from the **I'm open to** button at the top right of the map. It shows what is on now, such as **Coffee chats**, or **Nothing yet**. Click it to open the switches **Coffee chats** and **Resume reviews**. Both are off until you turn them on. When a switch is on, other members and alumni see the matching **Coffee chat** or **Resume review** button on your profile.
 
-Resume review requests and coffee chat invites are anonymous until the other person says yes. Members can send both.
+Every request shows who sent it, with their name, class and current DALI role. Members can send both kinds.
 
 ### Send a coffee chat invite
 
 1. Open the profile of someone who has coffee chats turned on. A **Coffee chat** button shows in the header only for those people, and never on your own profile.
-2. Click it and read the prompt. The person gets a notification and an email, and sees your name only if they accept.
-3. Click **Send invite**.
+2. Click it and read the prompt. The person gets a notification and an email with your name, class and role.
+3. Click **Send**.
 
-The button then reads **Coffee chat invite sent** and stays that way. The same waiting and declined rules as resume reviews apply.
+The button then reads **Coffee chat invite sent** and stays that way while the request is waiting. The same declined rules as resume reviews apply.
 
 ### Send a resume review request
 
 1. Open the profile of someone who has resume reviews turned on. A **Resume review** button shows in the header only for those people.
-2. Click it and read the prompt. The person gets a notification and an email, and sees your name only if they accept.
-3. Click **Send request**.
+2. Click it and read the prompt. The person gets a notification and an email with your name, class and role.
+3. Click **Send**.
 
-The button then reads **Resume review requested** and stays that way. You can't send another to the same person while one is waiting. If they decline, you can't ask again for 30 days, and you are never told they declined, so it looks like a request that is still waiting.
+The button then reads **Resume review requested** and stays that way. You can't send another to the same person while one is waiting. If they decline, you are told, along with the reason when they gave one. You can't ask again for 30 days, and the button shows the date it opens again, such as "Another coffee chat can be requested on Jan 2." The other kind of request is not affected.
+
+### Requests between you
+
+On a member's profile, under the **Coffee chat** and **Resume review** buttons, **Requests between you** lists every request the two of you have sent each other, newest first. Each line shows the kind, the date and what happened, such as "Sent Dec 6, waiting", "Accepted Oct 12" or "Declined Dec 3", with the reason in quotes when one was given. The section is hidden when there are no requests.
 
 ### Answer a request
 
-A notification links to the request page, titled **Coffee chat** or **Resume review**. You see "Someone wants you to review their resume" (or "Someone wants to grab coffee with you" for a coffee chat). Click **Accept** or **Decline**.
+A notification, the Tasks card, the sender's profile and the request page (titled **Coffee chat** or **Resume review**) all show who is asking, with their name, class and role. Alumni who have a waiting request also see a pop-up the first time they open DALI OS after signing in. Click **Accept** or **Decline**. **Not now** in the pop-up leaves the request in Tasks.
 
-- If you accept, the sender is told and you both see each other's name. You get **View profile** and an **Email** link to arrange a time.
-- If you decline, the sender isn't told.
+- If you accept, you both get a notification, and you get an **Email** link to arrange a time.
+- If you decline, a box asks for an optional reason of up to 500 characters. The sender is told the request was declined, with your reason if you wrote one.
 - A request can only be answered once.

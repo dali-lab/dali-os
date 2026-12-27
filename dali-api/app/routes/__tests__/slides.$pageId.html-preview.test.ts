@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isPartnerAccount: vi.fn(), isNonMember: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isPartnerAccount: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
 vi.mock("~/lib/slide-decks.server", () => ({ deckAccess: vi.fn(), readDeckModel: vi.fn() }));
 vi.mock("~/lib/slide-html-preview.server", () => ({ getHtmlPreview: vi.fn() }));
 
-import { isNonMember, isPartnerAccount, requireAuth } from "~/lib/auth";
+import { isLabMemberSession, isPartnerAccount, requireAuth } from "~/lib/auth";
 import { deckAccess, readDeckModel } from "~/lib/slide-decks.server";
 import { getHtmlPreview } from "~/lib/slide-html-preview.server";
 import { loader } from "~/routes/slides.$pageId.html-preview.$elementId";
@@ -21,7 +21,7 @@ const get = (v = "abc") =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(isPartnerAccount).mockResolvedValue(false as never);
   vi.mocked(deckAccess).mockResolvedValue({ ok: true, page: { id: "p1", title: "Deck", iconEmoji: null }, canEdit: false, canComment: false } as never);
   vi.mocked(readDeckModel).mockResolvedValue(read as never);
@@ -61,7 +61,7 @@ describe("slides html-preview", () => {
   it("rejects signed-out, non-member and partner callers", async () => {
     vi.mocked(requireAuth).mockResolvedValueOnce({ ok: false } as never);
     expect((await get()).status).toBe(401);
-    vi.mocked(isNonMember).mockResolvedValueOnce(true);
+    vi.mocked(isLabMemberSession).mockResolvedValueOnce(false);
     expect((await get()).status).toBe(403);
     vi.mocked(isPartnerAccount).mockResolvedValueOnce(true as never);
     expect((await get()).status).toBe(403);

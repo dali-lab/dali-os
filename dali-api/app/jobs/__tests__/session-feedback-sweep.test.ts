@@ -22,7 +22,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   mockPrisma.educationSession.findMany.mockResolvedValue([]);
   mockPrisma.educationApplication.findMany.mockResolvedValue([]);
-  mockRequest.mockResolvedValue(undefined);
+  mockRequest.mockResolvedValue({ status: "done", asked: 1, skipped: 0, failures: [] });
+  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("runSessionFeedbackSweep", () => {
@@ -59,7 +60,6 @@ describe("runSessionFeedbackSweep", () => {
       sessionId: "s1",
       presentUserIds: ["u1", "u2"],
     });
-    // No enrollee lookup needed when attendance exists.
     expect(mockPrisma.educationApplication.findMany).not.toHaveBeenCalled();
     expect(result.items).toBe(1);
   });
@@ -91,6 +91,7 @@ describe("runSessionFeedbackSweep", () => {
     const result = await runSessionFeedbackSweep({ now: NOW, lastSuccessAt: null, settings: { graceHours: 2, lookbackDays: 14 } });
     expect(mockRequest).not.toHaveBeenCalled();
     expect(result.items).toBe(0);
+    expect(result.note).toBe("1 session(s) have nobody to ask");
   });
 
   it("continues past a failing session", async () => {
@@ -102,5 +103,52 @@ describe("runSessionFeedbackSweep", () => {
     const result = await runSessionFeedbackSweep({ now: NOW, lastSuccessAt: null, settings: { graceHours: 2, lookbackDays: 14 } });
     expect(mockRequest).toHaveBeenCalledTimes(2);
     expect(result.items).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(result.errors).toEqual(["session s1: boom"]);
+  });
+
+  const oneSession = () =>
+    mockPrisma.educationSession.findMany.mockResolvedValue([
+      { id: "s1", offeringId: "o1", attendances: [{ application: { applicantUserId: "u1" } }, { application: { applicantUserId: "u2" } }] },
+    ]);
+  const settings = { now: NOW, lastSuccessAt: null, settings: { graceHours: 2, lookbackDays: 14 } };
+
+  it("counts people asked as items and each failed send as failed", async () => {
+    oneSession();
+    mockRequest.mockResolvedValue({ status: "done", asked: 1, skipped: 0, failures: [{ userId: "u2", error: new Error("smtp") }] });
+    const result = await runSessionFeedbackSweep(settings);
+    expect(result.items).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(result.errors).toEqual(["session s1 user u2: smtp"]);
+  });
+
+  it("reports an all-failed session with zero items", async () => {
+    oneSession();
+    mockRequest.mockResolvedValue({
+      status: "done",
+      asked: 0,
+      skipped: 0,
+      failures: [{ userId: "u1", error: new Error("x") }, { userId: "u2", error: new Error("x") }],
+    });
+    const result = await runSessionFeedbackSweep(settings);
+    expect(result.items).toBe(0);
+    expect(result.failed).toBe(2);
+  });
+
+  it("notes sessions with no published feedback form without failing", async () => {
+    oneSession();
+    mockRequest.mockResolvedValue({ status: "no-form" });
+    const result = await runSessionFeedbackSweep(settings);
+    expect(result.items).toBe(0);
+    expect(result.failed).toBe(0);
+    expect(result.note).toBe("1 session(s) have no published feedback form");
+  });
+
+  it("does not count people already asked", async () => {
+    oneSession();
+    mockRequest.mockResolvedValue({ status: "done", asked: 0, skipped: 2, failures: [] });
+    const result = await runSessionFeedbackSweep(settings);
+    expect(result.items).toBe(0);
+    expect(result.failed).toBe(0);
   });
 });

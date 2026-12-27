@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 // /link — the device-pairing approval page, opened in a real browser tab (the
 // system browser for the Tauri desktop app; a normal tab for the Relay browser
 // extension). Shows the device label + userCode for the user to eyeball-compare
@@ -8,11 +9,13 @@
 
 import { Form, Link, redirect } from "react-router";
 import type { Route } from "./+types/link";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
+import { isMobilePairingLabel } from "~/lib/mobile-auth.server";
 import { prisma } from "~/lib/db.server";
 import { formatUserCode, normalizeUserCode } from "~/lib/pairing.server";
 import { buttonClasses } from "~/components/ui/Button";
 import { useOsShellRoot } from "~/lib/os-shell";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = () => [
   { title: "Link a device · DALI OS" },
@@ -27,6 +30,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (result === "approved") return { view: "approved" as const };
   if (result === "cancelled") return { view: "cancelled" as const };
   if (result === "stale") return { view: "expired" as const };
+  if (result === "members-only") return { view: "members_only" as const };
 
   const auth = await requireAuth(request);
   const email = auth.ok ? auth.user.email : null;
@@ -49,6 +53,9 @@ export async function loader({ request }: Route.LoaderArgs) {
       view: "pending_unauthenticated" as const,
       userCode: formatUserCode(normalized),
     };
+  }
+  if (auth.ok && isMobilePairingLabel(row.deviceLabel) && !(await isLabMemberSession(auth, request))) {
+    return { view: "members_only" as const };
   }
   return {
     view: "pending_authenticated" as const,
@@ -76,15 +83,15 @@ const SSO_BUTTON =
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="os-shell min-h-screen bg-os-bg text-foreground flex items-center justify-center px-4 py-10">
+    <div className="os-shell min-h-screen bg-background text-foreground flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="text-center">
-          <span className="font-os-logo text-2xl font-semibold text-os-accent">dali.os</span>
+          <span className="font-os-logo text-2xl font-semibold text-os-accent-ink">dali.os</span>
         </div>
-        <div className="mt-6 rounded-os-card bg-os-card p-8">
+        <div className="mt-6 rounded-os-card bg-card p-8 border border-border">
           {children}
         </div>
-        <p className="mt-6 text-center text-xs text-os-grey">
+        <p className="mt-6 text-center text-xs text-muted-foreground">
           Manage paired devices under Settings → Your devices.
         </p>
       </div>
@@ -109,7 +116,7 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
       <Shell>
         <h1 className="text-xl font-semibold text-foreground">✅ Device approved</h1>
         <p className="mt-3 text-sm text-muted-foreground">
-          Head back to the app you were linking — it'll finish signing in
+          Head back to the app you were linking. It'll finish signing in
           automatically. You can close this tab.
         </p>
       </Shell>
@@ -123,6 +130,21 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
         <p className="mt-3 text-sm text-muted-foreground">
           No device was linked to your account. You can close this tab.
         </p>
+      </Shell>
+    );
+  }
+
+  if (data.view === "members_only") {
+    return (
+      <Shell>
+        <h1 className="text-xl font-semibold text-foreground">The DALI app is for lab members</h1>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Your account isn't a DALI lab member, so the mobile app can't sign in with it. You can
+          still use DALI OS in your browser.
+        </p>
+        <Link to="/portal" className={buttonClasses("primary", "md", "mt-5")}>
+          Go to DALI OS
+        </Link>
       </Shell>
     );
   }
@@ -173,15 +195,16 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
           Relay extension).
         </p>
         <Form method="post" className="mt-4 flex gap-2">
-          <input
+          <TextInput
             name="code"
             autoFocus
+            mono
             placeholder="WXYZ-1234"
-            className="flex-1 rounded-md border border-border px-3 py-2 font-mono uppercase tracking-widest placeholder:tracking-normal focus:border-os-accent focus:outline-none focus:ring-2 focus:ring-os-accent/30"
+            className="flex-1 uppercase tracking-widest placeholder:tracking-normal"
           />
           <button
             type="submit"
-            className={buttonClasses("primary", "sm")}
+            className={buttonClasses("primary")}
           >
             Continue
           </button>
@@ -203,7 +226,7 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
           your account. Sign in to continue, then you'll confirm the device.
         </div>
         <p className="mt-4 text-sm text-muted-foreground">
-          Pairing code <CodeChip code={data.userCode} /> — after signing in,
+          Pairing code <CodeChip code={data.userCode} />. After signing in,
           return to this page to approve.
         </p>
         <div className="mt-5">
@@ -240,19 +263,16 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
           </dd>
         </div>
       </dl>
-      {/* Security caution gets a coral-tinted callout (the brand's attention
-          color) so it stands out in both themes, rather than a fixed light
-          amber panel that clashed with the dark card. */}
-      <p className="mt-4 rounded-lg border border-os-accent/30 bg-os-accent/10 px-4 py-3 text-xs text-foreground">
-        ⚠️ Confirm this code matches the one shown in the app. Only approve if{" "}
+      <Notice tone="warning" className="mt-4">
+        Confirm this code matches the one shown in the app. Only approve if{" "}
         <em>you</em> just started sign-in from this app on this computer.
         Approving keeps it signed in to your account until you sign out or
         revoke it.
-      </p>
+      </Notice>
       <p className="mt-3 text-xs text-muted-foreground">
-        Approving as <strong>{data.email}</strong> —{" "}
+        Approving as <strong>{data.email}</strong>.{" "}
         <Link to="/logout" className="underline hover:text-foreground">
-          not you? Switch account
+          Not you? Switch account
         </Link>
       </p>
       <Form method="post" action="/auth/pair/approve" className="mt-5 flex gap-3">
@@ -269,7 +289,7 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
           type="submit"
           name="intent"
           value="cancel"
-          className={buttonClasses("secondary", "md")}
+          className={buttonClasses("ghost")}
         >
           Cancel
         </button>

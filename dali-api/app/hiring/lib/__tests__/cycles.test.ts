@@ -1,8 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import {
   autoCloseIfExpired,
   derivedCycleStatus,
@@ -181,6 +186,14 @@ describe("autoCloseIfExpired()", () => {
         newStatus: "UnderReview",
         userId: null,
       },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "hiring.cycle.status_changed",
+      entityId: CYCLE_ID,
+      actor: { kind: "system" },
+      data: { cycleId: CYCLE_ID, newStatus: "UnderReview" },
+      auditMetadata: undefined,
+      request: undefined,
     });
   });
 

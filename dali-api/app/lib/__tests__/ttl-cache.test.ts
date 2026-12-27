@@ -132,6 +132,21 @@ describe("cachedForTtl", () => {
     expect(compute).not.toHaveBeenCalled();
   });
 
+  it("waits for the map to double before scanning again when most entries are live", async () => {
+    for (let i = 0; i < 1000; i++) await cachedForTtl(`live:${i}`, 60_000, async () => i);
+    await cachedForTtl("live:trigger", 60_000, async () => "t");
+    expect(ttlCacheSizeForTests()).toBe(1001);
+
+    for (let i = 0; i < 10; i++) await cachedForTtl(`stale:${i}`, 10, async () => i);
+    vi.advanceTimersByTime(1000);
+    await cachedForTtl("live:after", 60_000, async () => "a");
+    expect(ttlCacheSizeForTests()).toBe(1012);
+
+    for (let i = 1012; i < 2002; i++) await cachedForTtl(`live:${i}`, 60_000, async () => i);
+    await cachedForTtl("live:second-trigger", 60_000, async () => "t");
+    expect(ttlCacheSizeForTests()).toBe(1993);
+  });
+
   it("does not sweep below the threshold", async () => {
     for (let i = 0; i < 10; i++) await cachedForTtl(`small:${i}`, 10, async () => i);
     vi.advanceTimersByTime(1000);

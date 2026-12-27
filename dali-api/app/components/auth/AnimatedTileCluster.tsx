@@ -95,6 +95,10 @@ export function TileMotif({
     return <div className="absolute bottom-0 left-0 h-[60%] w-[60%] rounded-tr-full bg-current" />;
   }
 
+  if (motif === "half") {
+    return <div className="absolute bottom-0 left-0 h-1/2 w-full rounded-t-full bg-current" />;
+  }
+
   if (motif === "dot" || motif === "loose") {
     const size = motif === "loose" ? "h-[40%] w-[40%]" : loop === "orbit" ? "h-[36%] w-[36%]" : "h-1/2 w-1/2";
     return (

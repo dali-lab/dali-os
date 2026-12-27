@@ -24,15 +24,15 @@ export function PersonalInboxConsent({ address, onClose }: { address: string; on
   }, [fetcher.data]);
 
   return (
-    <Modal open onClose={onClose} labelledBy="personal-inbox-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open onClose={onClose} labelledBy="personal-inbox-title" containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId="personal-inbox-title" title="Connect your DALI email" subtitle={address} onClose={onClose} />
       <div
         role="note"
         aria-labelledby="personal-inbox-notice"
-        className="flex flex-col gap-2 rounded-os-item border border-os-amber/50 bg-os-well p-4"
+        className="flex flex-col gap-2 rounded-os-item border border-os-amber/50 bg-popover p-4"
       >
         <p id="personal-inbox-notice" className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <TriangleAlert className="h-4 w-4 shrink-0 text-os-amber" />
+          <TriangleAlert className="size-icon shrink-0 text-os-amber" />
           Notice and assumption of risk
         </p>
         {PERSONAL_MAIL_NOTICE.map((paragraph) => (

@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.projects.$id";
 import { prisma } from "~/lib/db.server";
 import { requireCore } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent } from "~/lib/audit";
+import { deleteProject } from "~/projects/lib/project-delete.server";
 import { pageDocName } from "~/collab/roomName";
 
 // DELETE /api/projects/:id — permanently delete a project. Admin/Core only.
@@ -143,27 +143,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     (p) => p.contentDocId ?? pageDocName(p.id),
   );
 
-  await prisma.$transaction(async (tx) => {
-    // Project references its own overview/PRD pages, so drop those references
-    // before either row can go.
-    await tx.project.update({
-      where: { id: projectId },
-      data: { overviewPageId: null, prdPageId: null },
-    });
-    await tx.project.delete({ where: { id: projectId } });
-    if (excludedPageIds.length) {
-      await tx.page.deleteMany({ where: { id: { in: excludedPageIds } } });
-    }
-    if (docNames.length) {
-      await tx.collabDocument.deleteMany({ where: { name: { in: docNames } } });
-    }
-  });
-
-  await logAuditEvent({
-    action: "project.delete",
-    userId: gate.auth.user.sub,
-    targetId: projectId,
-    metadata: { name: project.name, systemPagesDeleted: excludedPageIds.length },
+  await deleteProject({
+    projectId,
+    name: project.name,
+    excludedPageIds,
+    docNames,
+    actorId: gate.auth.user.sub,
     request,
   });
 

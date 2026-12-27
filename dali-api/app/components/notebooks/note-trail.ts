@@ -1,7 +1,7 @@
 import type { Crumb } from "~/components/Breadcrumbs";
 import { driveScopeLabel, type ItemLocation } from "~/components/drive/location";
 import { formatDateShort } from "~/lib/display";
-import { termWeekNumber } from "~/lib/terms.shared";
+import { labWeekNumber } from "~/lib/lab-weeks.shared";
 import { getZonedYMD } from "~/lib/timezone";
 
 /** An item's place in the Drive for a breadcrumb row: its space, the folders above it, then the item. */
@@ -34,6 +34,20 @@ export function noteTabLabel(tab: { title: string; meetingOccurrenceStart: Date 
   return formatDateShort(tab.meetingOccurrenceStart);
 }
 
+const DATE_ONLY = /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/;
+
+/** A note's name away from its notebook: the notebook's name when its own is blank or only a date. */
+export function standaloneNoteTitle(note: { title: string; parent?: { kind: string; title: string } | null }): string {
+  const title = note.title.trim();
+  const notebook = note.parent?.kind === "Notebook" ? note.parent.title.trim() : "";
+  return ((!title || DATE_ONLY.test(title)) && notebook) || title || "Untitled";
+}
+
+/** The note a notebook opens on: the latest that has started, or the first one coming up. Takes tabs newest first. */
+export function openingTab<T extends { meetingOccurrenceStart: Date | null }>(tabs: T[], now = new Date()): T | undefined {
+  return tabs.find((tab) => (tab.meetingOccurrenceStart ?? now) <= now) ?? tabs.at(-1);
+}
+
 type TermSpan = { code: string; startDate: Date; endDate: Date };
 
 const utcDay = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
@@ -46,7 +60,7 @@ export function tabWeekLabels(starts: Array<Date | null>, terms: TermSpan[], tim
     const ymd = getZonedYMD(start, timeZone);
     const day = Date.UTC(ymd.year, ymd.month - 1, ymd.day);
     const term = terms.find((t) => utcDay(t.startDate) <= day && day <= utcDay(t.endDate));
-    return term ? { code: term.code, week: termWeekNumber(day, utcDay(term.startDate)) } : { code: null, week: 0 };
+    return term ? { code: term.code, week: labWeekNumber(day, { startMs: utcDay(term.startDate), endMs: utcDay(term.endDate) }) } : { code: null, week: 0 };
   });
   const codes = new Set(placed.flatMap((p) => (p?.code ? [p.code] : [])));
   return placed.map((p) => {

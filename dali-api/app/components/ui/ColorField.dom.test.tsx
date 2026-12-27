@@ -85,3 +85,32 @@ describe("ColorField", () => {
     expect(onChange).toHaveBeenCalledWith("#00ff00");
   });
 });
+
+describe("a typed color", () => {
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+  const pressOutside = () => act(async () => void document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })));
+
+  it.each([["#ff8800", "#ff8800"], ["#0f0", "#00ff00"]])("%s is kept on a press outside", async (typed, saved) => {
+    const onChange = await open("#112233");
+    const field = panel().querySelector<HTMLInputElement>("input")!;
+    act(() => field.focus());
+    setText(field, typed);
+    await settle();
+    await pressOutside();
+    expect(panel()).toBeNull();
+    expect(onChange).toHaveBeenCalledWith(saved);
+  });
+
+  it("is dropped on Escape", async () => {
+    const onChange = await open("#112233");
+    const field = panel().querySelector<HTMLInputElement>("input")!;
+    act(() => field.focus());
+    setText(field, "#ff8800");
+    await act(async () => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

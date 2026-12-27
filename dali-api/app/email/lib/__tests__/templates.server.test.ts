@@ -1,10 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import {
   EmailTemplateRequiredVarsError,
   MissingEmailTemplateError,
@@ -124,65 +127,64 @@ describe("saveEmailTemplate required variables", () => {
   });
 });
 
-describe("email template audit trail", () => {
+describe("email template events", () => {
   const request = new Request("http://localhost/admin/email");
 
-  it("logs a save with the key, the new version number and no copy", async () => {
+  it("emits a save with the key and version number and no copy", async () => {
     mockPrisma.emailTemplateVersion.findFirst.mockResolvedValue({ versionNumber: 4 });
 
     await saveEmailTemplate(BLOCKING, { subject: "Private subject", body: "Private body" }, "u1", request);
 
-    const event = vi.mocked(logAuditEvent).mock.calls[0][0];
-    expect(event).toMatchObject({
-      action: "email.template.save",
-      userId: "u1",
-      targetId: BLOCKING,
-      metadata: { cleared: false, versionNumber: 5 },
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "email_template.updated",
+      entityId: BLOCKING,
+      actor: { kind: "member", userId: "u1" },
+      data: { cleared: false, versionNumber: 5 },
       request,
     });
-    expect(JSON.stringify(event.metadata)).not.toContain("Private");
   });
 
-  it("logs turning an email off", async () => {
+  it("emits turning an email off", async () => {
     await saveEmailTemplate(SKIPPING, { subject: "", body: "" }, "u1");
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "email.template.save",
-        targetId: SKIPPING,
-        metadata: { cleared: true, versionNumber: null },
-      }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, expect.objectContaining({
+      type: "email_template.updated",
+      entityId: SKIPPING,
+      data: { cleared: true, versionNumber: null },
+    }));
   });
 
-  it("logs nothing when a save changes nothing", async () => {
+  it("emits nothing when a save changes nothing", async () => {
     mockPrisma.emailTemplate.findUnique.mockResolvedValue({ subject: "s", body: "b" });
     await saveEmailTemplate(BLOCKING, { subject: "s", body: "b" }, "u1");
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
-  it("logs a rollback once, as a rollback and not also as a save", async () => {
+  it("emits nothing when the write throws", async () => {
+    mockPrisma.emailTemplate.upsert.mockRejectedValue(new Error("down"));
+    await expect(saveEmailTemplate(BLOCKING, { subject: "s", body: "b" }, "u1")).rejects.toThrow("down");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits a rollback once, as a rollback and not also as a save", async () => {
     mockPrisma.emailTemplateVersion.findFirst
       .mockResolvedValueOnce({ subject: "Old", body: "Older", versionNumber: 2 })
       .mockResolvedValueOnce({ versionNumber: 6 });
 
     await rollbackEmailTemplate(BLOCKING, "ver-2", "u1", request);
 
-    expect(logAuditEvent).toHaveBeenCalledTimes(1);
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "email.template.rollback",
-        userId: "u1",
-        targetId: BLOCKING,
-        metadata: { restoredVersion: 2, versionNumber: 7 },
-        request,
-      }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "email_template.rolled_back",
+      entityId: BLOCKING,
+      actor: { kind: "member", userId: "u1" },
+      data: { restoredVersion: 2, versionNumber: 7 },
+      request,
+    });
   });
 
-  it("logs nothing for a rollback to a version that is not of that template", async () => {
+  it("emits nothing for a rollback to a version that is not of that template", async () => {
     mockPrisma.emailTemplateVersion.findFirst.mockResolvedValue(null);
     await expect(rollbackEmailTemplate(BLOCKING, "nope", "u1")).rejects.toThrow();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 

@@ -47,6 +47,12 @@ describe("isNewMember", () => {
 // ----------------------------------------------------------------
 
 describe("isBirthdayToday", () => {
+  it("follows the Eastern day, not the UTC one", () => {
+    const birthday = new Date("2000-12-26");
+    expect(isBirthdayToday(birthday, new Date("2026-12-26T02:00:00Z"))).toBe(false);
+    expect(isBirthdayToday(birthday, new Date("2026-12-27T02:00:00Z"))).toBe(true);
+  });
+
   it("is true when birthday month+day matches now", () => {
     const birthday = new Date("2000-08-05T00:00:00Z");
     expect(isBirthdayToday(birthday, NOW)).toBe(true);
@@ -158,5 +164,13 @@ describe("birthdaysThisWeek", () => {
   it("matches year-agnostically (birth year does not matter)", () => {
     const members = [m("old", new Date("1940-08-03T00:00:00Z"))];
     expect(birthdaysThisWeek(members, NOW).map((x) => x.id)).toEqual(["old"]);
+  });
+});
+
+describe("birthdaysThisWeek on a Saturday evening", () => {
+  it("stays on this week until midnight Eastern", () => {
+    const saturdayNight = new Date("2026-08-09T01:00:00Z");
+    const [saturday, nextMonday] = ["2000-08-08", "2000-08-10"].map((d) => ({ birthday: new Date(d) }));
+    expect(birthdaysThisWeek([saturday, nextMonday], saturdayNight)).toEqual([saturday]);
   });
 });

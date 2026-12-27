@@ -1,6 +1,20 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { moveFile, updateFile } from "~/drive/lib/file-lifecycle.server";
+import { emit } from "~/lib/events/emit.server";
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn().mockResolvedValue({ archivedDescendants: 0 }) }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({
+  trashFile: vi.fn().mockResolvedValue(undefined),
+  moveFile: vi.fn().mockResolvedValue(undefined),
+  updateFile: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (u: string | null) => (u ? `resolved:${u}` : null)) }));
 vi.mock("~/collab/export", () => ({
   collabDocToHtml: vi.fn(async (room: string) => `<p>${room}</p>`),
@@ -20,6 +34,8 @@ vi.mock("../session-checkin.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
+import { trashFile } from "~/drive/lib/file-lifecycle.server";
 import { readDocAsBlocks } from "~/collab/read";
 import { listAssignments } from "../assignments.server";
 import { studentVisibleFeedback } from "../student-notes.server";
@@ -69,6 +85,7 @@ describe("listMaterialPages", () => {
       workspaceId: "off-1",
       archivedAt: null,
       studentEditable: false,
+      kind: { in: ["FreeForm", "Folder"] },
     });
     expect(arg.orderBy).toEqual([{ position: "asc" }]);
   });
@@ -258,6 +275,15 @@ describe("moveMaterialPage", () => {
       .mockResolvedValueOnce({ ...inOffering(), kind: "Folder" });
     expect(await moveMaterialPage(args)).toEqual({ ok: true });
     expect(db.page.update).toHaveBeenLastCalledWith({ where: { id: "p" }, data: { parentPageId: "f" } });
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        type: "document.moved",
+        entityId: "p",
+        actor: { kind: "member", userId: "u" },
+        data: expect.objectContaining({ toParentPageId: "f", fromWorkspaceType: "EducationOffering", toWorkspaceType: "EducationOffering" }),
+      }),
+    );
 
     db.page.findUnique.mockResolvedValueOnce({ ...inOffering(), kind: "FreeForm" });
     await moveMaterialPage({ ...args, parentPageId: null });
@@ -279,16 +305,16 @@ describe("moveMaterialFile", () => {
     expect(await moveMaterialFile(args)).toEqual({ error: "Folder not found", status: 404 });
     db.page.findUnique.mockResolvedValueOnce({ ...inOffering(), kind: "FreeForm" });
     expect(await moveMaterialFile(args)).toEqual({ error: "Files only nest in folders", status: 400 });
-    expect(db.projectFile.update).not.toHaveBeenCalled();
+    expect(moveFile).not.toHaveBeenCalled();
   });
 
   it("files into the folder, or back to the root with null", async () => {
     db.projectFile.findUnique.mockResolvedValue(inOffering());
     db.page.findUnique.mockResolvedValue({ ...inOffering(), kind: "Folder" });
     expect(await moveMaterialFile(args)).toEqual({ ok: true });
-    expect(db.projectFile.update).toHaveBeenLastCalledWith({ where: { id: "f" }, data: { folderPageId: "fo" } });
+    expect(moveFile).toHaveBeenLastCalledWith({ fileId: "f", folderPageId: "fo", actorId: "u" });
     await moveMaterialFile({ ...args, folderId: null });
-    expect(db.projectFile.update).toHaveBeenLastCalledWith({ where: { id: "f" }, data: { folderPageId: null } });
+    expect(moveFile).toHaveBeenLastCalledWith({ fileId: "f", folderPageId: null, actorId: "u" });
   });
 });
 
@@ -306,7 +332,7 @@ describe("renameMaterialPage / renameMaterialFile", () => {
     expect(await renameMaterialPage({ offeringId: "off-1", pageId: "p", title: "x", actorId: "u" })).toEqual({ error: "Page not found", status: 404 });
     expect(await renameMaterialFile({ offeringId: "off-1", fileId: "f", title: "x", actorId: "u" })).toEqual({ error: "File not found", status: 404 });
     expect(db.page.update).not.toHaveBeenCalled();
-    expect(db.projectFile.update).not.toHaveBeenCalled();
+    expect(updateFile).not.toHaveBeenCalled();
   });
 
   it("writes the trimmed title, stamping the page editor", async () => {
@@ -315,7 +341,7 @@ describe("renameMaterialPage / renameMaterialFile", () => {
     await renameMaterialPage({ offeringId: "off-1", pageId: "p", title: "  New  ", actorId: "u9" });
     expect(db.page.update).toHaveBeenCalledWith({ where: { id: "p" }, data: { title: "New", lastEditedById: "u9" } });
     await renameMaterialFile({ offeringId: "off-1", fileId: "f", title: " Doc ", actorId: "u9" });
-    expect(db.projectFile.update).toHaveBeenCalledWith({ where: { id: "f" }, data: { title: "Doc" } });
+    expect(updateFile).toHaveBeenCalledWith({ fileId: "f", data: { title: "Doc" }, actorId: "u9" });
   });
 });
 
@@ -342,7 +368,7 @@ describe("archiveMaterialPage / archiveMaterialFile", () => {
   it("soft-archives an empty folder and a plain page without counting children", async () => {
     db.page.findUnique.mockResolvedValue({ ...inOffering(), kind: "Folder" });
     expect(await archiveMaterialPage(pArgs)).toEqual({ ok: true });
-    expect(db.page.update.mock.calls[0][0].data.archivedAt).toBeInstanceOf(Date);
+    expect(trashPage).toHaveBeenCalledWith({ pageId: pArgs.pageId, actorId: pArgs.actorId, subtree: false });
 
     db.page.count.mockClear();
     db.page.findUnique.mockResolvedValue({ ...inOffering(), kind: "FreeForm" });
@@ -353,8 +379,7 @@ describe("archiveMaterialPage / archiveMaterialFile", () => {
   it("soft-archives a file", async () => {
     db.projectFile.findUnique.mockResolvedValue(inOffering());
     expect(await archiveMaterialFile({ offeringId: "off-1", fileId: "f", actorId: "u" })).toEqual({ ok: true });
-    expect(db.projectFile.update.mock.calls[0][0].where).toEqual({ id: "f" });
-    expect(db.projectFile.update.mock.calls[0][0].data.archivedAt).toBeInstanceOf(Date);
+    expect(trashFile).toHaveBeenCalledWith({ fileId: "f", actorId: "u" });
   });
 });
 
@@ -365,8 +390,8 @@ describe("getStudentDashboard", () => {
   const mkOffering = (over: object = {}) => ({
     id: "o1",
     title: "Intro",
-    type: "Course",
-    status: "Active",
+    type: "Miniseries",
+    status: "Published",
     endsAt: null,
     closedOutAt: null,
     sessions: [
@@ -401,6 +426,39 @@ describe("getStudentDashboard", () => {
     db.educationAssignment.findMany.mockResolvedValue([]);
     const out = await getStudentDashboard("u1");
     expect(out.myCourses[0]).toMatchObject({ attended: 1, held: 1, total: 2, nextSessionAt: future, isPast: false });
+  });
+
+  it("counts excused sessions as attended like the certificate rule, except for a workshop", async () => {
+    const attendances = [{ sessionId: "s1", status: "Excused" }];
+    db.educationApplication.findMany.mockResolvedValue([
+      { offeringId: "o1", offering: mkOffering(), attendances },
+      { offeringId: "o2", offering: mkOffering({ id: "o2", type: "Workshop" }), attendances },
+    ]);
+    db.educationAssignment.findMany.mockResolvedValue([]);
+    const out = await getStudentDashboard("u1");
+    expect(out.myCourses.map((c) => [c.offeringId, c.attended])).toEqual([["o1", 1], ["o2", 0]]);
+  });
+
+  it("only asks for submittable assignments in courses still running", async () => {
+    db.educationApplication.findMany.mockResolvedValue([
+      { offeringId: "o1", offering: mkOffering(), attendances: [] },
+      { offeringId: "o2", offering: mkOffering({ id: "o2", status: "Archived", closedOutAt: past, sessions: [] }), attendances: [] },
+      { offeringId: "o3", offering: mkOffering({ id: "o3", endsAt: past, sessions: [] }), attendances: [] },
+    ]);
+    db.educationAssignment.findMany.mockResolvedValue([]);
+    await getStudentDashboard("u1");
+    const where = db.educationAssignment.findMany.mock.calls[0][0].where;
+    expect(where.OR).toEqual([{ offeringId: { in: ["o1"] } }, { sessionId: { in: ["s1", "s2"] } }]);
+    expect(where.AND).toEqual([{ OR: [{ dueAt: null }, { dueAt: { gte: expect.any(Date) } }] }]);
+  });
+
+  it("skips the assignment lookup when every course has ended", async () => {
+    db.educationApplication.findMany.mockResolvedValue([
+      { offeringId: "o1", offering: mkOffering({ closedOutAt: past }), attendances: [] },
+    ]);
+    const out = await getStudentDashboard("u1");
+    expect(out.dueSoon).toEqual([]);
+    expect(db.educationAssignment.findMany).not.toHaveBeenCalled();
   });
 
   it("marks a course past when its end date has passed", async () => {
@@ -529,6 +587,48 @@ describe("getHubData", () => {
     expect(db.educationSubmission.findMany.mock.calls[0][0].where).toEqual({ studentId: "u1" });
   });
 
+  it("marks a submission graded without a label or points", async () => {
+    db.educationSubmission.findMany.mockResolvedValue([
+      { assignmentId: "a1", submittedAt: new Date(), grade: null, score: null, gradedAt: new Date() },
+      { assignmentId: "a2", submittedAt: new Date(), grade: null, score: null, gradedAt: null },
+    ]);
+    const out = (await getHubData(args))!;
+    expect(out.assignments.map((a) => [a.id, a.graded, a.myGrade, a.myScore])).toEqual([
+      ["a1", true, null, null],
+      ["a2", false, null, null],
+    ]);
+  });
+
+  it("flags an assignment resubmitted after grading", async () => {
+    db.educationSubmission.findMany.mockResolvedValue([
+      { assignmentId: "a1", submittedAt: new Date("2026-10-02"), grade: "B", score: null, gradedAt: new Date("2026-10-01") },
+    ]);
+    const out = (await getHubData(args))!;
+    expect(out.assignments[0]).toMatchObject({ myGrade: "B", needsRegrade: true });
+    expect(out.assignments[1]).toMatchObject({ needsRegrade: false });
+  });
+
+  it("counts my attendance over held sessions, with excused counting toward completion", async () => {
+    const DAY = 86_400_000;
+    const session = (id: string, at: Date) => ({
+      id, sequence: 1, title: null, datetime: at, endsAt: at, location: null, notes: null,
+      recordingUrl: null, checkInOpenAt: null, journeyModuleIds: [],
+    });
+    db.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Intro", type: "Miniseries", descriptionDocId: null });
+    db.educationSession.findMany.mockResolvedValue([
+      session("s1", new Date(Date.now() - 2 * DAY)),
+      session("s2", new Date(Date.now() - DAY)),
+      session("s3", new Date(Date.now() + DAY)),
+    ]);
+    db.educationAttendance.findMany.mockResolvedValue([
+      { sessionId: "s1", status: "Present" },
+      { sessionId: "s2", status: "Excused" },
+      { sessionId: "s3", status: "Present" },
+    ]);
+    const out = (await getHubData(args))!;
+    expect(out.myAttendance).toEqual({ attended: 2, held: 2, unmarked: 0, total: 3 });
+  });
+
   it("skips per-application lookups and falls back to a default name when unknown", async () => {
     db.user.findUnique.mockResolvedValue(null);
     const out = (await getHubData({ ...args, applicationId: null, isManager: true }))!;
@@ -544,4 +644,42 @@ describe("getHubData", () => {
     db.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Intro", descriptionDocId: null });
     expect((await getHubData(args))!.offering.descriptionHtml).toBe("");
   });
+
+  it("gives each session its linked journey modules", async () => {
+    db.educationSession.findMany.mockResolvedValue([
+      { id: "s1", sequence: 1, title: null, datetime: new Date(), endsAt: null, location: null, notes: null,
+        recordingUrl: null, checkInOpenAt: null, journeyModuleIds: ["m2"] },
+    ]);
+    const out = (await getHubData(args))!;
+    expect(db.educationSession.findMany.mock.calls[0][0].select.journeyModuleIds).toBe(true);
+    expect(out.sessions[0]!.journeyModuleIds).toEqual(["m2"]);
+  });
+
+  it("lists the paired journey's modules with this student's progress and links", async () => {
+    db.educationOffering.findUnique
+      .mockResolvedValueOnce({ id: "off-1", title: "Intro", descriptionDocId: null })
+      .mockResolvedValueOnce({
+        journey: {
+          id: "j1",
+          published: { title: "Live", modules: [{ id: "m1", title: "Live module" }] },
+          domain: { code: "DESIGN" },
+          progress: [
+            {
+              completed: ["m2"],
+              version: { content: { title: "Pinned", modules: [{ id: "m1", title: "Plan this story" }, { id: "m2", title: " " }] } },
+            },
+          ],
+        },
+      });
+    const out = (await getHubData(args))!;
+    expect(out.journey).toMatchObject({ title: "Pinned", done: 1, total: 2, started: true });
+    expect(out.journey!.modules).toEqual([
+      { id: "m1", title: "Plan this story", href: "/journeys/design/j1/m1", done: false },
+      { id: "m2", title: "Untitled module", href: "/journeys/design/j1/m2", done: true },
+    ]);
+  });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

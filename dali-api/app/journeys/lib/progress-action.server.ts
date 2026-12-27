@@ -1,7 +1,9 @@
 import { data } from "react-router";
 import { z } from "zod";
 import { safeJsonParse } from "./safe-json-field";
-import { completeSteps, resetProgress, startJourney, type JourneyViewer } from "./journeys.server";
+import { adoptLatestVersion, completeSteps, resetProgress, startJourney, type JourneyViewer } from "./journeys.server";
+import { labFilesSchema } from "./content-schema";
+import { saveMyLabSite } from "./lab-site.server";
 import { resetMyWork, saveMyWork, submitMyWork } from "./studio.server";
 import { parseStudioWork } from "./studio-schema";
 
@@ -17,19 +19,26 @@ export async function progressAction(request: Request, viewer: JourneyViewer, jo
   const result = await (async () => {
     switch (form.get("intent")) {
       case "start":
-        return startJourney(viewer, journeyId);
+        return startJourney(viewer, journeyId, request);
       case "complete":
-        return completeSteps(viewer, journeyId, form.getAll("key").map(String));
+        return completeSteps(viewer, journeyId, form.getAll("key").map(String), request);
       case "reset":
-        return resetProgress(viewer, journeyId);
+        return resetProgress(viewer, journeyId, request);
+      case "adopt-version":
+        return adoptLatestVersion(viewer, journeyId);
       case "lab-save": {
         const work = form.has("work") ? parseStudioWork(safeJsonParse(form.get("work"))) : undefined;
         const selfChecks = form.has("selfChecks") ? selfChecksSchema.safeParse(safeJsonParse(form.get("selfChecks"))) : undefined;
         if (work === null || selfChecks?.success === false) return { ok: false as const, status: 400, error: "That work couldn't be read." };
         return saveMyWork(viewer, journeyId, moduleId, { work, selfChecks: selfChecks?.data });
       }
+      case "lab-files-save": {
+        const files = labFilesSchema.safeParse(safeJsonParse(form.get("files")));
+        if (!files.success) return { ok: false as const, status: 400, error: "Those files couldn't be saved." };
+        return saveMyLabSite(viewer, journeyId, moduleId, files.data);
+      }
       case "lab-submit":
-        return submitMyWork(viewer, journeyId, moduleId);
+        return submitMyWork(viewer, journeyId, moduleId, request);
       case "lab-reset":
         return resetMyWork(viewer, journeyId, moduleId);
       default:

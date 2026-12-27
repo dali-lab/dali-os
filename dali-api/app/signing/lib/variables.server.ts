@@ -8,6 +8,7 @@ import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
 import { nextTermCode } from "~/lib/terms.shared";
 import { fullName } from "~/lib/display";
+import { firstSignedMentorSignature } from "./mentorship.server";
 import { resolveSigningVariables, type SigningVariableName } from "~/lib/signing-variables";
 
 // Natural-language join for a name list: "A", "A and B", "A, B, and C".
@@ -19,10 +20,9 @@ function joinNames(names: string[]): string {
   return `${clean.slice(0, -1).join(", ")}, and ${clean[clean.length - 1]}`;
 }
 
-// Resolve {{menteeName}} for one signer's copy. The mentee's own copy names the
-// mentee (they are the signer). A mentor's copy names the mentee(s) they mentor
-// this term — the mentorship agreement is one shared binding, not per-pair, so a
-// mentor with several mentees sees them all. Needs a bound term to have a pair.
+const NO_MENTEE_FALLBACK = "your mentee";
+const NO_MENTOR_FALLBACK = "your mentor";
+
 async function resolveMenteeName(
   signerUserId: string,
   role: "member" | "mentee",
@@ -35,7 +35,17 @@ async function resolveMenteeName(
     where: { mentorUserId: signerUserId, termId },
     select: { mentee: { select: { firstName: true, lastName: true } } },
   });
-  return joinNames(pairs.map((p) => fullName(p.mentee)));
+  return joinNames(pairs.map((p) => fullName(p.mentee))) || NO_MENTEE_FALLBACK;
+}
+
+async function resolveMentorName(
+  menteeUserId: string,
+  binding: { bindingId?: string; versionId?: string; termId?: string },
+): Promise<string> {
+  const { bindingId, versionId, termId } = binding;
+  if (!bindingId || !versionId || !termId) return NO_MENTOR_FALLBACK;
+  const signature = await firstSignedMentorSignature(menteeUserId, { bindingId, versionId, termId });
+  return (signature && fullName(signature.signer).trim()) || NO_MENTOR_FALLBACK;
 }
 
 export async function resolveSigningVariablesForSigner(
@@ -48,6 +58,8 @@ export async function resolveSigningVariablesForSigner(
     // (or a non-mentorship document) leaves {{menteeName}} empty.
     role?: "member" | "mentee";
     termId?: string;
+    bindingId?: string;
+    versionId?: string;
   } = {},
 ): Promise<Record<SigningVariableName, string>> {
   const [term, user] = await Promise.all([
@@ -65,13 +77,12 @@ export async function resolveSigningVariablesForSigner(
     month: "long",
     day: "numeric",
   });
-  const memberName = user ? fullName(user) : "";
-  const menteeName = await resolveMenteeName(
-    signerUserId,
-    opts.role ?? "member",
-    opts.termId,
-    memberName,
-  );
+  const signerName = user ? fullName(user) : "";
+  const role = opts.role ?? "member";
+  const [memberName, menteeName] = await Promise.all([
+    role === "mentee" ? resolveMentorName(signerUserId, opts) : signerName,
+    resolveMenteeName(signerUserId, role, opts.termId, signerName),
+  ]);
   return resolveSigningVariables({
     term: termCode,
     upcomingTerm: termCode ? nextTermCode(termCode) : "",

@@ -5,11 +5,13 @@ import type { NotificationCopyKey } from "~/email/lib/notification-copy";
 import type { EventType } from "~/lib/notification-events";
 import { parseJson } from "~/lib/validate";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
+import { withEvents } from "~/lib/events/emit.server";
+import { recordCycleStatus } from "~/hiring/lib/cycle-status.server";
 import { isCycleAdmin, hasCycleAccess } from "~/lib/roles";
 import { autoCloseIfExpired, invalidateActiveCycles } from "~/hiring/lib/cycles";
 import { applicantGroup, isMemberApplicants } from "~/hiring/lib/applicant-groups.server";
-import { inReviewPipelineFilter } from "~/hiring/lib/application-pipeline-filter";
+import { inReviewDomainApplicationFilter } from "~/hiring/lib/application-pipeline-filter";
+import { inReviewWhere } from "~/hiring/lib/application-pipeline.server";
 import { APPLICATION_TZ } from "~/lib/timezone";
 import type { Route } from "./+types/api.cycles.$cycleId.status";
 
@@ -114,7 +116,8 @@ export async function action({ request, params }: Route.ActionArgs) {
     const undecided = await prisma.domainApplication.count({
       where: {
         selected: true,
-        application: { applicationCycleId: params.cycleId!, ...inReviewPipelineFilter },
+        ...inReviewDomainApplicationFilter,
+        application: await inReviewWhere({ applicationCycleId: params.cycleId! }),
         decisions: {
           none: { stage: "Released", type: { in: ["Accepted", "Waitlisted", "Rejected"] } },
         },
@@ -169,13 +172,13 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.applicationCycleStatusUpdate.create({
-      data: {
-        applicationCycleId: params.cycleId!,
-        newStatus,
-        userId: auth.user.sub,
-      },
+  await withEvents(async (tx) => {
+    await recordCycleStatus(tx, {
+      cycleId: params.cycleId!,
+      newStatus,
+      userId: auth.user.sub,
+      force: force ?? false,
+      request,
     });
 
     if (fanOutPlan) {
@@ -186,14 +189,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   });
   invalidateActiveCycles();
-
-  await logAuditEvent({
-    action: "cycle.status",
-    userId: auth.user.sub,
-    targetId: params.cycleId!,
-    metadata: { newStatus, force: force ?? false },
-    request,
-  });
 
   // Fan out after commit, best-effort (matching the interview-notifications
   // convention: a flaky notification write must not roll back a committed

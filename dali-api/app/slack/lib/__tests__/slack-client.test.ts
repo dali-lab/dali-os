@@ -32,11 +32,14 @@ import {
   getPermalink,
   inviteToWorkspace,
   lookupSlackUserByEmail,
+  findSlackUserByEmail,
   ensureChannel,
   inviteUsersToChannel,
   slackErrorMessage,
   slackMissingScopeMsg,
   __setSlackClientForTests,
+  conversationInfo,
+  unfurlLinks,
 } from "../slack-client";
 
 function fakeClient() {
@@ -47,6 +50,7 @@ function fakeClient() {
       list: vi.fn(),
       unarchive: vi.fn(),
       invite: vi.fn(),
+      members: vi.fn(),
     },
     chat: { postMessage: vi.fn(), getPermalink: vi.fn(), update: vi.fn() },
     users: { lookupByEmail: vi.fn() },
@@ -131,6 +135,35 @@ describe("the bot client", () => {
   });
 });
 
+describe("link cards", () => {
+  it("attaches each preview to its link", async () => {
+    const unfurl = vi.fn().mockResolvedValue({ ok: true });
+    __setSlackClientForTests({ chat: { unfurl } } as never);
+    await unfurlLinks("C1", "1.2", { "https://x.test/a": [{ type: "divider" }] });
+    expect(unfurl).toHaveBeenCalledWith({
+      channel: "C1",
+      ts: "1.2",
+      unfurls: { "https://x.test/a": { blocks: [{ type: "divider" }] } },
+    });
+  });
+
+  it.each([
+    [{ channel: { id: "C1" } }, { isPrivate: false, isShared: false }],
+    [{ channel: { id: "C1", is_private: true } }, { isPrivate: true, isShared: false }],
+    [{ channel: { id: "C1", is_ext_shared: true } }, { isPrivate: false, isShared: true }],
+    [{ channel: { id: "C1", is_pending_ext_shared: true } }, { isPrivate: false, isShared: true }],
+    [{}, null],
+  ])("reads %j as %j", async (res, expected) => {
+    __setSlackClientForTests({ conversations: { info: vi.fn().mockResolvedValue(res) } } as never);
+    expect(await conversationInfo("C1")).toEqual(expected);
+  });
+
+  it("knows nothing about a channel Slack won't describe", async () => {
+    __setSlackClientForTests({ conversations: { info: vi.fn().mockRejectedValue(new Error("channel_not_found")) } } as never);
+    expect(await conversationInfo("C1")).toBeNull();
+  });
+});
+
 describe("lookupSlackUserByEmail", () => {
   it("returns null without calling Slack when the bot token is unset", async () => {
     delete process.env.SLACK_BOT_TOKEN;
@@ -144,6 +177,43 @@ describe("lookupSlackUserByEmail", () => {
     expect(c.users.lookupByEmail).toHaveBeenCalledWith({ email: "ada@example.edu" });
     c.users.lookupByEmail.mockRejectedValue(new Error("users_not_found"));
     expect(await lookupSlackUserByEmail("ada@example.edu")).toBeNull();
+    c.users.lookupByEmail.mockRejectedValue(platformError("invalid_auth"));
+    expect(await lookupSlackUserByEmail("ada@example.edu")).toBeNull();
+  });
+});
+
+function platformError(code: string) {
+  return Object.assign(new Error(`An API error occurred: ${code}`), {
+    code: "slack_webapi_platform_error",
+    data: { ok: false, error: code },
+  });
+}
+
+describe("findSlackUserByEmail", () => {
+  it("resolves the user id", async () => {
+    c.users.lookupByEmail.mockResolvedValue({ user: { id: "U9" } });
+    expect(await findSlackUserByEmail("ada@example.edu")).toBe("U9");
+  });
+
+  it("returns null only when Slack has no user for the email", async () => {
+    c.users.lookupByEmail.mockRejectedValue(platformError("users_not_found"));
+    expect(await findSlackUserByEmail("ada@example.edu")).toBeNull();
+  });
+
+  it.each(["invalid_auth", "missing_scope", "ratelimited", "account_inactive"])("throws on %s", async (code) => {
+    c.users.lookupByEmail.mockRejectedValue(platformError(code));
+    await expect(findSlackUserByEmail("ada@example.edu")).rejects.toThrow(code);
+  });
+
+  it("throws on a network error", async () => {
+    c.users.lookupByEmail.mockRejectedValue(Object.assign(new Error("connect ECONNRESET"), { code: "slack_webapi_request_error" }));
+    await expect(findSlackUserByEmail("ada@example.edu")).rejects.toThrow("ECONNRESET");
+  });
+
+  it("throws when the bot token is unset", async () => {
+    __setSlackClientForTests(null);
+    delete process.env.SLACK_BOT_TOKEN;
+    await expect(findSlackUserByEmail("ada@example.edu")).rejects.toThrow("SLACK_BOT_TOKEN is not set");
   });
 });
 
@@ -255,9 +325,20 @@ describe("inviteUsersToChannel", () => {
 
   it("reports everyone as skipped when all are already in the channel, and rethrows other errors", async () => {
     c.conversations.invite.mockRejectedValue(new Error("already_in_channel"));
+    c.conversations.members.mockResolvedValue({ members: ["U1", "U2"] });
     expect(await inviteUsersToChannel("C1", ["U1", "U2"])).toEqual({ invited: 0, skipped: 2 });
+    expect(c.conversations.invite).toHaveBeenCalledTimes(1);
     c.conversations.invite.mockRejectedValue(new Error("channel_not_found"));
     await expect(inviteUsersToChannel("C1", ["U1"])).rejects.toThrow("channel_not_found");
+  });
+
+  it("still invites the rest when only some are already in the channel", async () => {
+    c.conversations.invite.mockRejectedValueOnce(new Error("already_in_channel")).mockResolvedValueOnce({ ok: true });
+    c.conversations.members
+      .mockResolvedValueOnce({ members: ["U1"], response_metadata: { next_cursor: "p2" } })
+      .mockResolvedValueOnce({ members: ["U3"] });
+    expect(await inviteUsersToChannel("C1", ["U1", "U2", "U3", "U4"])).toEqual({ invited: 2, skipped: 2 });
+    expect(c.conversations.invite).toHaveBeenLastCalledWith({ channel: "C1", users: "U2,U4" });
   });
 });
 

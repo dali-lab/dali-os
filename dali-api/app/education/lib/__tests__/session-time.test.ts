@@ -4,23 +4,13 @@ import {
   isSessionPast,
   isSessionUpcoming,
   summarizeAttendance,
+  summarizeAttended,
   attendanceCopy,
 } from "../session-time";
 
 describe("sessionEnd", () => {
-  it("falls back to datetime when endsAt is missing", () => {
-    expect(sessionEnd({ datetime: "2026-01-01T10:00:00Z" })).toEqual(
-      new Date("2026-01-01T10:00:00Z"),
-    );
-    expect(sessionEnd({ datetime: "2026-01-01T10:00:00Z", endsAt: null })).toEqual(
-      new Date("2026-01-01T10:00:00Z"),
-    );
-  });
-
-  it("uses endsAt when present", () => {
-    expect(
-      sessionEnd({ datetime: "2026-01-01T10:00:00Z", endsAt: "2026-01-01T11:00:00Z" }),
-    ).toEqual(new Date("2026-01-01T11:00:00Z"));
+  it("is the session's end time", () => {
+    expect(sessionEnd({ endsAt: "2026-01-01T11:00:00Z" })).toEqual(new Date("2026-01-01T11:00:00Z"));
   });
 });
 
@@ -28,18 +18,18 @@ describe("isSessionPast / isSessionUpcoming", () => {
   const now = new Date("2026-01-01T12:00:00Z");
 
   it("is not past when the end equals now (boundary)", () => {
-    expect(isSessionPast({ datetime: now }, now)).toBe(false);
-    expect(isSessionUpcoming({ datetime: now }, now)).toBe(true);
+    expect(isSessionPast({ endsAt: now }, now)).toBe(false);
+    expect(isSessionUpcoming({ endsAt: now }, now)).toBe(true);
   });
 
   it("is past when the end is before now", () => {
-    const s = { datetime: "2026-01-01T11:00:00Z" };
+    const s = { endsAt: "2026-01-01T11:00:00Z" };
     expect(isSessionPast(s, now)).toBe(true);
     expect(isSessionUpcoming(s, now)).toBe(false);
   });
 
-  it("is upcoming when the end is after now", () => {
-    const s = { datetime: "2026-01-01T13:00:00Z" };
+  it("is still running, not past, between its start and its end", () => {
+    const s = { datetime: "2026-01-01T11:00:00Z", endsAt: "2026-01-01T13:00:00Z" };
     expect(isSessionPast(s, now)).toBe(false);
     expect(isSessionUpcoming(s, now)).toBe(true);
   });
@@ -48,9 +38,9 @@ describe("isSessionPast / isSessionUpcoming", () => {
 describe("summarizeAttendance", () => {
   const now = new Date("2026-01-15T00:00:00Z");
   const sessions = [
-    { id: "s1", datetime: "2026-01-01T00:00:00Z" }, // past
-    { id: "s2", datetime: "2026-01-02T00:00:00Z" }, // past
-    { id: "s3", datetime: "2026-02-01T00:00:00Z" }, // future
+    { id: "s1", endsAt: "2026-01-01T00:00:00Z" },
+    { id: "s2", endsAt: "2026-01-02T00:00:00Z" },
+    { id: "s3", endsAt: "2026-02-01T00:00:00Z" },
   ];
 
   it("ignores Present marks on future sessions", () => {
@@ -78,6 +68,24 @@ describe("summarizeAttendance", () => {
       held: 2,
       total: 3,
     });
+  });
+});
+
+describe("summarizeAttended", () => {
+  it("counts past sessions with no mark, where Absent is a mark", () => {
+    const now = new Date("2026-01-15T00:00:00Z");
+    const sessions = [
+      { id: "s1", endsAt: "2026-01-01T00:00:00Z" },
+      { id: "s2", endsAt: "2026-01-02T00:00:00Z" },
+      { id: "s3", endsAt: "2026-02-01T00:00:00Z" },
+    ];
+    expect(summarizeAttended(sessions, [{ sessionId: "s1", status: "Absent" }], "Miniseries", now)).toEqual({
+      attended: 0,
+      held: 2,
+      unmarked: 1,
+      total: 3,
+    });
+    expect(summarizeAttended(sessions, [{ sessionId: "s3", status: "Present" }], "Miniseries", now).unmarked).toBe(2);
   });
 });
 

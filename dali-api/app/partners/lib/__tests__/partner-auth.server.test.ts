@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
+vi.mock("../partner-contact-records.server", () => ({ createPartnerContact: vi.fn(), updatePartnerContact: vi.fn() }));
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     partnerContact: {
@@ -15,6 +16,7 @@ vi.mock("~/lib/db.server", () => ({
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
+import { createPartnerContact, updatePartnerContact } from "../partner-contact-records.server";
 import { requirePartner, requirePartnerCandidate } from "../partner-auth.server";
 
 const mockPrisma = prisma as any;
@@ -40,12 +42,7 @@ async function redirectTarget(promise: Promise<unknown>): Promise<string | null>
 beforeEach(() => {
   vi.resetAllMocks();
   mockPrisma.partnerContact.findUnique.mockResolvedValue(null);
-  mockPrisma.partnerContact.create.mockResolvedValue({
-    id: "c1",
-    name: "Ada",
-    email: "ada@acme.com",
-    userId: "u1",
-  });
+  vi.mocked(createPartnerContact).mockResolvedValue({ id: "c1", name: "Ada" });
   mockPrisma.partnerContact.update.mockResolvedValue({
     id: "c1",
     name: "Ada",
@@ -80,7 +77,22 @@ describe("requirePartnerAccount redirect matrix", () => {
     const ctx = await requirePartner(req());
     expect(ctx.contact.id).toBe("c1");
     expect(ctx.memberships).toEqual([]);
-    expect(mockPrisma.partnerContact.create).toHaveBeenCalled();
+    expect(createPartnerContact).toHaveBeenCalledWith(
+      { userId: "u1", email: "ada@acme.com", name: "Ada" },
+      { actorUserId: "u1" },
+    );
+    expect(updatePartnerContact).not.toHaveBeenCalled();
+  });
+
+  it("links an unlinked contact Core logged earlier instead of creating a duplicate", async () => {
+    authedAs("partner");
+    mockPrisma.partnerContact.findUnique.mockImplementation(async ({ where }: { where: { email?: string } }) =>
+      where.email ? { id: "c9", name: "Ada", email: "ada@acme.com", userId: null } : null,
+    );
+    const ctx = await requirePartner(req());
+    expect(ctx.contact).toMatchObject({ id: "c9", userId: "u1" });
+    expect(updatePartnerContact).toHaveBeenCalledWith("c9", { userId: "u1" }, { actorUserId: "u1" });
+    expect(createPartnerContact).not.toHaveBeenCalled();
   });
 
   it("member in the provisioning window (DALIMember, no daliEmail) → /", async () => {

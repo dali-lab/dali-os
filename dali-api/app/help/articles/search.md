@@ -1,8 +1,10 @@
 ---
 title: Search and commands
 summary: Use ⌘K to find people, projects, tasks, documents and help, jump to any page, and run quick commands.
-paths: [/]
+audience: [alumni]
+paths: []
 keywords: [search, command palette, cmd k, find, jump, shortcut, go to, commands, focus mode]
+questions: ["How do I open search?","How do I jump to a page with search?","What commands can I run from search?"]
 ---
 
 The command palette is the fastest way around DALI OS. One box finds people, projects, tasks, documents and help articles, jumps to any page you can open, and runs a few commands.
@@ -30,11 +32,24 @@ Type at least two letters to search. Results are grouped under headings:
 
 You only see results you are allowed to open. If a person or document is missing, you may not have access to it.
 
+## Reading a result
+
+- The words you typed are in bold.
+- On the right, a result shows where it lives, such as its project or its drive and folder. Forms also show how many responses they have, and groups show how many members.
+- The short time at the far right, such as "2d" or "5w", is when the result last changed.
+- If a result matched only on its description or its text, a second line shows the part that matched.
+
+Every word you type has to appear, in any order. "staff design" finds "Design + Staff 26F". Within each heading, title matches come first, then recently changed items.
+
 ## Go to a page
 
-With nothing typed, the palette lists pages under **Go to**. This is the same list as your sidebar: Home, **My Tasks**, **Calendar**, **Email**, **Drive**, **Room booking**, every section and page you can reach, plus **Profile**, **Settings** and **Help**.
+With nothing typed, the palette lists pages under **Go to**. This is the same list as your sidebar: Home, **My tasks**, **Calendar**, **Email**, **Drive**, **Rooms**, every section and page you can reach, plus **Profile**, **Settings** and **Help**.
 
 Type part of a page name to narrow the list. For example, "staff" finds the staffing pages. Core members also get **Core** and **Admin** headings that list each tool in those areas, such as payroll or roles.
+
+## Actions on the page you are on
+
+**On this page** lists what the page's three-dot menu holds, such as **Copy link**, **Rename** or **Version history**. Type to find rows inside its submenus too, such as "pdf" for **Download › PDF**.
 
 ## Commands
 
@@ -42,8 +57,7 @@ Commands appear under **Commands** and match by name as you type.
 
 - **Hide sidebar (focus mode)** or **Show sidebar**: toggles the sidebar. The page reloads.
 - **Start the tour**: replays the intro tour.
-- **Copy link to this page**: copies the address of the page you are on.
-- **Open this page in the desktop app** and **Download the desktop app**: appear when you use DALI OS in a browser on a computer. See [Desktop app](/help/articles/desktop-app).
+- **Download the desktop app**: appears when you use DALI OS in a browser on a computer. See [Desktop app](/help/articles/desktop-app).
 - **Log out**.
 
 ## Open a result beside your page

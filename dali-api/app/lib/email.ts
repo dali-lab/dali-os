@@ -99,19 +99,19 @@ export function sanitizeRichEmailHtml(html: string): string {
 // Remove all tags, keeping text content. DOMPurify (not a hand-rolled regex) so
 // there's no partial-tag bypass — callers decodeEntities() the result, which
 // also undoes DOMPurify's re-encoding of text-node & < >.
-function stripTags(s: string): string {
+export function stripTags(s: string): string {
   return DOMPurify.sanitize(s, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] });
 }
 
 // Decode the entities our own serializers emit. &amp; is decoded LAST so an
 // escaped entity like "&amp;lt;" resolves to "&lt;", not "<".
-function decodeEntities(s: string): string {
+export function decodeEntities(s: string): string {
   return s
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+    .replace(/&#39;|&#x27;/g, "'")
     .replace(/&amp;/g, "&");
 }
 

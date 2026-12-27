@@ -5,6 +5,7 @@ import { ProfilePhotoAvatar } from "~/components/ProfilePhotoAvatar";
 import { cn } from "~/lib/cn";
 import { formatZoneShort } from "~/lib/timezone";
 import type { ProfileMember, ProfilePageData } from "~/members/lib/profile-page.server";
+import { structuredPlace } from "./BasedInField";
 import { MAIN_ROWS, ROW, ROW_ICON, ROW_LABEL, RowIcon, type RowField } from "./profile-rows";
 
 export const ID_CARD_PRESSABLE =
@@ -90,9 +91,9 @@ const VIEW_ROWS: {
   label: string;
   node: (m: ProfileMember, localTime: string | null, email: string | null) => ReactNode;
 }[] = [
-  { field: "major", label: ROW_LABEL.major, node: (m) => m.major },
+  { field: "majors", label: ROW_LABEL.majors, node: (m) => m.majors.join(", ") },
   { field: "classYear", label: ROW_LABEL.classYear, node: (m) => (m.classYear ? `Class of ${m.classYear}` : null) },
-  { field: "currentLocation", label: ROW_LABEL.currentLocation, node: (m) => m.currentLocation },
+  { field: "currentLocation", label: ROW_LABEL.currentLocation, node: (m) => structuredPlace(m) },
   {
     field: "timeZone",
     label: ROW_LABEL.timeZone,
@@ -171,6 +172,7 @@ export function ProfileIdCard({
   more,
   cta,
   pass,
+  pixelSelf,
 }: {
   member: ProfileMember;
   photoUrlResolved: string | null;
@@ -194,6 +196,8 @@ export function ProfileIdCard({
   more?: { field: string; label: string; value: string | null | undefined }[];
   cta?: ReactNode;
   pass?: ReactNode;
+  /** Their pixel character, and on your own card the way into the lab. */
+  pixelSelf?: ReactNode;
 }) {
   const name = `${member.firstName} ${member.lastName}`;
   // A word longer than the narrow desktop card's name column would be chopped
@@ -202,7 +206,7 @@ export function ProfileIdCard({
   const chips = idCardChips({ member, groups, isStaff, isAlumni });
   const links = idCardLinks(member);
   const localTime = useLocalTime(member.timeZone);
-  const email = member.daliEmail ?? member.dartmouthEmail ?? member.personalEmail;
+  const email = member.preferredEmail ?? member.daliEmail ?? member.dartmouthEmail ?? member.personalEmail;
   const subline = [member.pronouns, member.handle ? `@${member.handle}` : null].filter(Boolean).join(" · ");
   const bodyRef = useRef<HTMLDivElement>(null);
   const bodyOverflows = useOverflows(bodyRef);
@@ -328,6 +332,7 @@ export function ProfileIdCard({
             ))}
           </ul>
         )}
+        {pixelSelf}
         {pass}
       </div>
       </div>

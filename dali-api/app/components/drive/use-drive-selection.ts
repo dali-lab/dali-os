@@ -11,7 +11,6 @@ export type DriveSelectionOptions = {
   listing: DriveItem[];
   currentScopeId: string | null;
   currentFolderId: string | null;
-  initialSelectedId?: string;
   revealId?: string;
   /** Called after a row takes focus, so a column view can move its keyboard column to that row. */
   followRow: (id: string) => void;
@@ -24,7 +23,6 @@ export function useDriveSelection({
   listing,
   currentScopeId,
   currentFolderId,
-  initialSelectedId,
   revealId,
   followRow,
 }: DriveSelectionOptions) {
@@ -110,18 +108,9 @@ export function useDriveSelection({
     followRow(id);
   }
 
-  const revealedRef = useRef(false);
-  useEffect(() => {
-    if (!initialSelectedId || revealedRef.current) return;
-    revealedRef.current = true;
-    if (!itemIndex.has(initialSelectedId)) return;
-    focusOnly(initialSelectedId);
-    followRow(initialSelectedId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialSelectedId, itemIndex]);
-
   const revealedIdRef = useRef<string | undefined>(undefined);
   useEffect(() => {
+    if (!revealId) revealedIdRef.current = undefined;
     if (!revealId || revealedIdRef.current === revealId || !itemIndex.has(revealId)) return;
     revealedIdRef.current = revealId;
     focusOnly(revealId);

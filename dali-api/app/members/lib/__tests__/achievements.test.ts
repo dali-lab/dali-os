@@ -90,6 +90,14 @@ describe("domains", () => {
     expect(await earnedKeys()).toContain("multi-domain");
   });
 
+  it("counts being hired into Core as a second domain", async () => {
+    mockPrisma.domainEligibility!.findMany.mockResolvedValue([
+      { domainId: "eng", level: "P3" },
+      { domainId: "domain_core_system", level: "P3" },
+    ]);
+    expect(await earnedKeys()).toContain("multi-domain");
+  });
+
   it("is not earned on a single eligibility, however many projects", async () => {
     mockPrisma.domainEligibility!.findMany.mockResolvedValue([{ domainId: "eng", level: "P1" }]);
     mockPrisma.projectAssignment!.findMany.mockResolvedValue([

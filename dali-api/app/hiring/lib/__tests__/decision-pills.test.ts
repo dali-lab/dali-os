@@ -19,6 +19,8 @@ function row(
     stage,
     createdAt: new Date(createdAtIso),
     waitlistRank: extras.waitlistRank ?? null,
+    interviewRoundId: null as string | null,
+    parentDecisionId: stage === "Draft" ? null : "parent",
   };
 }
 
@@ -175,6 +177,17 @@ describe("synthesizePrePipelinePill", () => {
     ).toBe(null);
   });
 
+  it("returns null for a domain the applicant withdrew from", () => {
+    expect(
+      synthesizePrePipelinePill({
+        closureReason: "WithdrawnByApplicant",
+        application: { statusUpdates: [{ newStatus: "Submitted" }] },
+        interviews: [],
+        decisions: [],
+      }),
+    ).toBe(null);
+  });
+
   it("Reviewing: submitted, no decisions, no interview", () => {
     expect(
       synthesizePrePipelinePill({
@@ -254,6 +267,14 @@ describe("synthesizePrePipelinePill", () => {
       }),
     ).toBe(null);
   });
+
+  it.each([
+    [null, ["Submitted", "Withdrawn", "Draft"]],
+    ["Reviewing", ["Submitted", "Withdrawn", "Draft", "Submitted"]],
+  ])("returns %s after %j", (expected, statuses) => {
+    const statusUpdates = statuses.map((newStatus, i) => ({ newStatus, createdAt: new Date(Date.UTC(2026, 0, i + 1)) }));
+    expect(synthesizePrePipelinePill({ application: { statusUpdates }, interviews: [], decisions: [] })).toBe(expected);
+  });
 });
 
 describe("currentDecisionId", () => {
@@ -290,7 +311,29 @@ describe("currentDecisionId", () => {
   });
 });
 
+describe("findFinalizableDraft with more than one open draft", () => {
+  const open = (type: DecisionType, id: string, createdAt: string) => ({ ...row(type, "Draft", createdAt), id });
+  const rejected = open("Rejected", "old", "2026-01-01T00:00:00Z");
+  const accepted = open("Accepted", "new", "2026-01-05T00:00:00Z");
+
+  it.each([
+    ["oldest first", [rejected, accepted]],
+    ["newest first", [accepted, rejected]],
+  ])("returns the newest when the rows come %s", (_order, rows) => {
+    expect(findFinalizableDraft(rows)?.id).toBe("new");
+  });
+});
+
 describe("findFinalizableDraft", () => {
+  it("doesn't offer an older Draft when a newer decision is already final", () => {
+    const rows = [
+      { ...row("Rejected", "Draft", "2026-01-01T00:00:00Z"), id: "old" },
+      { ...row("Accepted", "Draft", "2026-01-02T00:00:00Z"), id: "new" },
+      { ...row("Accepted", "Final", "2026-01-03T00:00:00Z"), id: "final" },
+    ];
+    expect(findFinalizableDraft(rows)).toBeNull();
+  });
+
   const draft = (type: DecisionType, id: string) => ({
     ...row(type, "Draft", "2026-01-01T00:00:00Z"),
     id,
@@ -357,6 +400,7 @@ describe("pendingForHiringLead", () => {
     domainApplicationId: da,
     type,
     stage,
+    parentDecisionId: stage === "Draft" ? null : "parent",
     createdAt: new Date(at),
   });
   const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
@@ -419,5 +463,54 @@ describe("pendingForHiringLead", () => {
       { ...dec("inv1-f", "da1", "InvitedToInterview", "Final", "2026-10-01"), interviewRoundId: "interviews" },
     ];
     expect(ids(pendingForHiringLead(rows))).toEqual(["inv2"]);
+  });
+
+  it("keeps only the newest decision when an older one was never released", () => {
+    const rows = [
+      dec("acc", "da1", "Accepted", "Draft", "2026-10-03"),
+      dec("rej-f", "da1", "Rejected", "Final", "2026-10-02"),
+      dec("rej-d", "da1", "Rejected", "Draft", "2026-10-01"),
+      dec("other", "da2", "Rejected", "Draft", "2026-10-01"),
+    ];
+    expect(ids(pendingForHiringLead(rows))).toEqual(["acc", "other"]);
+  });
+
+  it("doesn't count finalizing an older decision late as making it newer", () => {
+    const rows = [
+      dec("rej-f", "da1", "Rejected", "Final", "2026-10-04"),
+      dec("acc", "da1", "Accepted", "Draft", "2026-10-03"),
+      dec("rej-d", "da1", "Rejected", "Draft", "2026-10-01"),
+    ];
+    expect(ids(pendingForHiringLead(rows))).toEqual(["acc"]);
+  });
+
+  it("brings back an earlier Final when the board goes back to it", () => {
+    const rows = [
+      dec("acc-d2", "da1", "Accepted", "Draft", "2026-10-05"),
+      dec("rej-d", "da1", "Rejected", "Draft", "2026-10-03"),
+      dec("acc-f", "da1", "Accepted", "Final", "2026-10-02"),
+      dec("acc-d1", "da1", "Accepted", "Draft", "2026-10-01"),
+    ];
+    expect(ids(pendingForHiringLead(rows))).toEqual(["acc-f"]);
+  });
+
+  it.each(["Accepted", "Rejected"] as const)("leaves nothing to release once %s is out", (type) => {
+    const other = type === "Accepted" ? "Rejected" : "Accepted";
+    const rows = [
+      dec("late", "da1", other, "Draft", "2026-10-05"),
+      dec("out", "da1", type, "Released", "2026-10-03"),
+      dec("d", "da1", type, "Draft", "2026-10-01"),
+    ];
+    expect(pendingForHiringLead(rows)).toEqual([]);
+    expect(findFinalizableDraft(rows)).toBeNull();
+  });
+
+  it.each(["Accepted", "Rejected"] as const)("still offers %s after a released waitlist spot", (type) => {
+    const rows = [
+      dec("next", "da1", type, "Draft", "2026-10-05"),
+      dec("w-r", "da1", "Waitlisted", "Released", "2026-10-03"),
+      dec("w-d", "da1", "Waitlisted", "Draft", "2026-10-01"),
+    ];
+    expect(ids(pendingForHiringLead(rows))).toEqual(["next"]);
   });
 });

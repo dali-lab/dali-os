@@ -5,9 +5,13 @@ vi.mock("~/lib/auth", () => ({
   forbidden: vi.fn(() => Response.json({ error: "Forbidden" }, { status: 403 })),
 }));
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   isProjectMember: vi.fn(),
 }));
 vi.mock("~/lib/cors", () => ({
@@ -28,7 +32,6 @@ vi.mock("~/lib/mentions.server", () => ({
   extractHandlesFromText: vi.fn(() => []),
   resolveHandles: vi.fn().mockResolvedValue([]),
   notifyMentions: vi.fn(),
-  pageDocLink: vi.fn(() => "/"),
 }));
 vi.mock("~/partners/lib/partner-access", () => ({
   partnerHasProjectAccess: vi.fn().mockResolvedValue(false),
@@ -42,7 +45,7 @@ vi.mock("~/lib/pageAccess.server", () => ({
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
-import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { isCore, isLabMember, isProjectMember } from "~/lib/roles";
 import { notifyFileComment } from "~/projects/lib/file-notifications.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { hydrateAuthors } from "~/lib/collabAuth.server";
@@ -107,9 +110,10 @@ function partnerAuth(sub = "partner-1") {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (prisma as any).$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma));
   vi.mocked(requireAuth).mockResolvedValue(memberAuth() as any);
   vi.mocked(isCore).mockResolvedValue(true);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+  vi.mocked(isLabMember).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(false);
   // Serves both targetExists gate (archivedAt) and currentVersionId fallback.
   mockPrisma.projectFile.findUnique.mockResolvedValue({

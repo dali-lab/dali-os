@@ -160,15 +160,15 @@ export function ProfilePhotoAvatar({
           <img
             src={previewUrl}
             alt=""
-            className={cn(dim, rounded, "object-cover border border-os-container")}
+            className={cn(dim, rounded, "object-cover border border-border")}
           />
         ) : (
           <div
             className={cn(
               dim,
               rounded,
-              "border border-os-container flex items-center justify-center font-bold",
-              size === "lg" ? "text-5xl" : size === "card" ? "text-2xl" : "text-3xl",
+              "border border-border flex items-center justify-center font-bold",
+              size === "lg" ? "text-3xl" : "text-2xl",
               tint,
             )}
           >
@@ -177,8 +177,8 @@ export function ProfilePhotoAvatar({
         )}
 
         {busy && (
-          <div className={cn("absolute inset-0 bg-black/40 flex items-center justify-center", rounded)}>
-            <span className="inline-block w-6 h-6 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+          <div className={cn("absolute inset-0 bg-[var(--os-on-art-chip)] flex items-center justify-center", rounded)}>
+            <span className="inline-block w-6 h-6 border-2 border-[var(--os-on-art-line)] border-t-[var(--os-on-art-ink)] rounded-full animate-spin" />
           </div>
         )}
 
@@ -190,11 +190,11 @@ export function ProfilePhotoAvatar({
             aria-label={previewUrl ? "Replace profile photo" : "Upload profile photo"}
             title={previewUrl ? "Replace photo" : "Upload photo"}
             className={cn(
-              "absolute bottom-0 right-0 rounded-full bg-os-accent text-os-bg border-2 border-os-bg shadow-sm flex items-center justify-center transition-opacity hover:opacity-90 disabled:opacity-60 touch:before:absolute touch:before:-inset-[9px] touch:before:rounded-full touch:before:content-['']",
+              "absolute bottom-0 right-0 rounded-full bg-os-accent text-os-on-accent border-2 border-background shadow-sm flex items-center justify-center transition-opacity hover:opacity-90 disabled:opacity-60 touch:before:absolute touch:before:-inset-[9px] touch:before:rounded-full touch:before:content-['']",
               size === "card" ? "w-7 h-7" : "w-8 h-8",
             )}
           >
-            <Camera className="w-4 h-4" />
+            <Camera className="size-icon" />
           </button>
         )}
       </div>

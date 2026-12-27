@@ -1,3 +1,4 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import type { ColumnMapping } from "~/projects/lib/slot-roles";
 
 export type PlanningSource = "renewing" | "new";
@@ -63,6 +64,16 @@ const POTENTIAL_STATES: ReadonlySet<PlanningState> = new Set(["Undecided", "New"
 export function isPotentialState(state: PlanningState): boolean {
   return POTENTIAL_STATES.has(state);
 }
+
+export const PLANNING_STATE_MEANING: Record<PlanningState, StatusMeaning> = {
+  Continuing: "done",
+  Undecided: "waiting",
+  Accepted: "done",
+  New: "active",
+  Interview: "queued",
+  Deciding: "waiting",
+  Backlog: "unset",
+};
 
 /** The row's state alone: every table that shows it already groups rows under
  *  a Renewing / New heading, so repeating the source here just added noise. */

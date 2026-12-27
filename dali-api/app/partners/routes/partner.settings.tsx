@@ -1,9 +1,21 @@
+import { formatDateShort } from "~/lib/display";
+import { useFormDirty } from "~/hooks/useFormDirty";
+import { SaveBar } from "~/components/ui/SaveBar";
+import { Notice } from "~/components/ui/Notice";
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useState, type ReactNode } from "react";
+import { cn } from "~/lib/cn";
 import { useFetcher, useLoaderData } from "react-router";
 import { MoreHorizontal } from "lucide-react";
 import type { Route } from "./+types/partner.settings";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { withEvents } from "~/lib/events/emit.server";
+import { updatePartnerContact } from "~/partners/lib/partner-contact-records.server";
+import {
+  removePartnerMember,
+  setPartnerMemberRole,
+  updatePartnerOrg,
+} from "~/partners/lib/partner-org-records.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { isValidTimezone } from "~/lib/timezone";
 import { PhotoUploadField } from "~/components/PhotoUploadField";
@@ -16,6 +28,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { FormField } from "~/components/ui/FormField";
 import { Toggle } from "~/components/ui/Toggle";
 import { useDialog } from "~/components/ui/dialog";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { useToast } from "~/components/ui/toast";
 import { InfoTip, Menu } from "~/components/ui/floating";
 import { saveNotificationSettings } from "~/lib/notification-settings.server";
@@ -31,6 +44,8 @@ import {
 } from "~/partners/lib/invites.server";
 
 export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }];
+
+export const handle = { breadcrumbTrail: [{ label: "Settings" }] };
 
 type ActionResult = { ok: true; intent: string } | { ok: false; error: string };
 
@@ -50,6 +65,12 @@ export async function loader({ request }: Route.LoaderArgs) {
   ]);
   const [contactFirst = "", ...contactRest] = ctx.contact.name.split(" ");
   const dateZone = user?.timeZone ?? "America/New_York";
+
+  const consentRows = await prisma.partnerOrg.findMany({
+    where: { id: { in: ctx.memberships.map((m) => m.orgId) } },
+    select: { id: true, showcaseConsent: true },
+  });
+  const consentByOrg = new Map(consentRows.map((r) => [r.id, r.showcaseConsent]));
 
   const orgs = await Promise.all(
     ctx.memberships
@@ -71,17 +92,14 @@ export async function loader({ request }: Route.LoaderArgs) {
           logoUrl: m.org.logoUrl,
           logoPreviewUrl,
           primaryContactId: m.org.primaryContactId,
+          showcaseConsent: consentByOrg.get(m.orgId) ?? false,
           myMembershipId: m.id,
           myRole: m.role,
           members,
           pendingInvites: invites.map((inv) => ({
             id: inv.id,
             email: inv.email,
-            expires: new Date(inv.expiresAt).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              timeZone: dateZone,
-            }),
+            expires: formatDateShort(inv.expiresAt, dateZone),
           })),
         };
       }),
@@ -150,8 +168,8 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
     if (!firstName) return fail("Enter your name.");
     const timeZone = text(form, "timeZone") || null;
     if (timeZone && !isValidTimezone(timeZone)) return fail("Choose a valid time zone.");
-    await prisma.$transaction([
-      prisma.user.update({
+    await withEvents(async (tx) => {
+      await tx.user.update({
         where: { id: ctx.auth.user.sub },
         data: {
           firstName,
@@ -160,12 +178,14 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
           timeZone,
           photoUrl: text(form, "photoUrl") || null,
         },
-      }),
-      prisma.partnerContact.update({
-        where: { id: ctx.contact.id },
-        data: { name: [firstName, lastName].filter(Boolean).join(" ") },
-      }),
-    ]);
+      });
+      await updatePartnerContact(
+        ctx.contact.id,
+        { name: [firstName, lastName].filter(Boolean).join(" ") },
+        { actorUserId: ctx.auth.user.sub, request },
+        tx,
+      );
+    });
     return done;
   }
 
@@ -179,22 +199,20 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
     if (!name) return fail("Enter the organization's name.");
     const website = normalizeWebsite(text(form, "website"));
     if ("error" in website) return fail(website.error);
-    await prisma.$transaction([
-      prisma.partnerOrg.update({
-        where: { id: org.id },
-        data: { name, website: website.url, logoUrl: text(form, "logoUrl") || null },
-      }),
-      prisma.partnerMembership.update({
-        where: { id: membership.id },
-        data: { role: text(form, "role") || null },
-      }),
-    ]);
-    await logAuditEvent({
-      action: "partner.org.update",
-      userId: ctx.auth.user.sub,
-      targetId: org.id,
-      metadata: { via: "partner-settings" },
-      request,
+    const actor = { actorUserId: ctx.auth.user.sub, request };
+    await withEvents(async (tx) => {
+      await updatePartnerOrg(
+        org.id,
+        {
+          name,
+          website: website.url,
+          logoUrl: text(form, "logoUrl") || null,
+          showcaseConsent: form.get("showcaseConsent") === "on",
+        },
+        { ...actor, via: "partner-settings" },
+        tx,
+      );
+      await setPartnerMemberRole({ orgId: org.id, membershipId: membership.id, role: text(form, "role") || null }, actor, tx);
     });
     return done;
   }
@@ -210,33 +228,20 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
       if (org.primaryContactId && !isPrimary) {
         return fail("Only the primary contact can change this.");
       }
-      await prisma.partnerOrg.update({
-        where: { id: org.id },
-        data: { primaryContactId: target.id },
-      });
-      await logAuditEvent({
-        action: "partner.org.update",
-        userId: ctx.auth.user.sub,
-        targetId: org.id,
-        metadata: { change: "primary-contact" },
-        request,
-      });
+      await updatePartnerOrg(
+        org.id,
+        { primaryContactId: target.id },
+        { actorUserId: ctx.auth.user.sub, request, via: "partner-settings" },
+      );
       return done;
     }
 
     if (!isPrimary) return fail("Only the primary contact can remove members.");
     if (target.id === membership.id) return fail("You can't remove yourself.");
-    await prisma.partnerMembership.update({
-      where: { id: target.id },
-      data: { endedAt: new Date() },
-    });
-    await logAuditEvent({
-      action: "partner.member.remove",
-      userId: ctx.auth.user.sub,
-      targetId: org.id,
-      metadata: { membershipId: target.id },
-      request,
-    });
+    await removePartnerMember(
+      { orgId: org.id, membershipId: target.id },
+      { actorUserId: ctx.auth.user.sub, request },
+    );
     return done;
   }
 
@@ -282,10 +287,11 @@ function useSettingsFetcher(successMessage: string, onSuccess?: () => void) {
 }
 
 function Section({ title, info, action, children }: { title: string; info?: string; action?: ReactNode; children: ReactNode }) {
+  const chrome = useOsChrome();
   return (
-    <section className="flex flex-col gap-4 rounded-os-card bg-os-card p-5">
+    <section className="flex flex-col gap-4 rounded-os-card bg-card p-5 border border-border">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-1.5 font-heading text-[19px] font-semibold text-foreground">
+        <h2 className={cn(chrome.sectionTitle, "flex items-center gap-1.5")}>
           {title}
           {info && <InfoTip content={info} />}
         </h2>
@@ -298,15 +304,16 @@ function Section({ title, info, action, children }: { title: string; info?: stri
 
 function FormError({ error }: { error: string | null }) {
   if (!error) return null;
-  return <p className="rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>;
+  return <Notice tone="danger">{error}</Notice>;
 }
 
 function ProfileSection({ me, photoPreviewUrl }: Pick<LoaderData, "me" | "photoPreviewUrl">) {
   const { fetcher, error, busy } = useSettingsFetcher("Profile saved");
+  const form = useFormDirty({ saving: busy, error });
   const { fieldLabel } = useOsChrome();
   return (
-    <Section title="Profile">
-      <fetcher.Form method="post" className="os-form flex flex-col gap-4">
+      <fetcher.Form key={form.formKey} ref={form.formRef} method="post" className="os-form flex flex-col gap-4">
+      <Section title="Profile">
         <input type="hidden" name="intent" value="profile" />
         <PhotoUploadField
           userId={me.userId}
@@ -329,20 +336,25 @@ function ProfileSection({ me, photoPreviewUrl }: Pick<LoaderData, "me" | "photoP
             <TimeZoneField defaultValue={me.timeZone} />
           </div>
         </div>
-        <FormError error={error} />
-        <Button type="submit" disabled={busy} className="self-start">
-          Save profile
-        </Button>
+        </Section>
+        <SaveBar
+          what="profile"
+          dirty={form.dirty}
+        changed={form.changed}
+          saving={busy}
+          error={form.error}
+          onDiscard={form.discard}
+        />
       </fetcher.Form>
-    </Section>
   );
 }
 
 function OrganizationSection({ org, userId }: { org: OrgData; userId: string }) {
   const { fetcher, error, busy } = useSettingsFetcher("Organization saved");
+  const form = useFormDirty({ saving: busy, error });
   return (
-    <Section title={org.name}>
-      <fetcher.Form method="post" className="os-form flex flex-col gap-4">
+      <fetcher.Form key={form.formKey} ref={form.formRef} method="post" className="os-form flex flex-col gap-4">
+      <Section title={org.name}>
         <input type="hidden" name="intent" value="org" />
         <input type="hidden" name="orgId" value={org.id} />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -360,12 +372,22 @@ function OrganizationSection({ org, userId }: { org: OrgData; userId: string }) 
           initialPreviewUrl={org.logoPreviewUrl}
           readOnly={false}
         />
-        <FormError error={error} />
-        <Button type="submit" disabled={busy} className="self-start">
-          Save organization
-        </Button>
+        <Toggle
+          tone="os"
+          name="showcaseConsent"
+          defaultChecked={org.showcaseConsent}
+          label={`The lab can name ${org.name} and show its projects on the DALI website`}
+        />
+        </Section>
+        <SaveBar
+          what="organization"
+          dirty={form.dirty}
+        changed={form.changed}
+          saving={busy}
+          error={form.error}
+          onDiscard={form.discard}
+        />
       </fetcher.Form>
-    </Section>
   );
 }
 
@@ -416,14 +438,14 @@ function TeamSection({ org }: { org: OrgData }) {
       info="Anyone on the team can edit the organization and invite people. The primary contact manages who is on it."
       action={
         !inviting && (
-          <Button variant="secondary" size="sm" onClick={() => setInviting(true)}>
+          <Button variant="secondary" onClick={() => setInviting(true)}>
             Invite teammate
           </Button>
         )
       }
     >
       {inviting && (
-        <invite.fetcher.Form method="post" className="os-form flex flex-col gap-3 rounded-os-item bg-os-well p-4">
+        <invite.fetcher.Form method="post" className="os-form flex flex-col gap-3 rounded-os-item bg-popover p-4 border border-border">
           <input type="hidden" name="intent" value="invite" />
           <input type="hidden" name="orgId" value={org.id} />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -432,10 +454,10 @@ function TeamSection({ org }: { org: OrgData }) {
           </div>
           <FormError error={invite.error} />
           <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={invite.busy}>
+            <Button type="submit" disabled={invite.busy}>
               Send invite
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setInviting(false)}>
+            <Button variant="ghost" onClick={() => setInviting(false)}>
               Cancel
             </Button>
           </div>
@@ -454,30 +476,27 @@ function TeamSection({ org }: { org: OrgData }) {
             <li key={m.id} className="flex items-center gap-3 py-3">
               <div className="min-w-0 flex-1">
                 <span className="text-sm font-medium text-foreground">{name}</span>
-                {isRowPrimary && (
-                  <span className="ml-2 rounded-full bg-os-accent/15 px-2 py-0.5 text-xs text-os-accent">
-                    Primary contact
-                  </span>
-                )}
-                <div className="text-xs text-muted-foreground">
+                {isRowPrimary && <Pill className="ml-2">Primary contact</Pill>}
+                <div className="break-words text-xs text-muted-foreground">
                   {m.contact.email ?? ""}
                   {m.role ? ` · ${m.role}` : ""}
                 </div>
               </div>
-              {(showMakePrimary || showRemove) && (
+              {showMakePrimary && !showRemove && (
+                <Button size="sm" variant="secondary" disabled={rowAction.busy} onClick={() => void makePrimary(m.id, name)}>
+                  Make primary contact
+                </Button>
+              )}
+              {showMakePrimary && showRemove && (
                 <Menu
                   align="right"
                   ariaLabel={`Actions for ${name}`}
-                  trigger={<IconButton label="More" icon={MoreHorizontal} disabled={rowAction.busy} />}
+                  trigger={<IconButton label={`Actions for ${name}`} icon={MoreHorizontal} disabled={rowAction.busy} />}
                 >
-                  {showMakePrimary && (
-                    <Menu.Item onSelect={() => void makePrimary(m.id, name)}>Make primary contact</Menu.Item>
-                  )}
-                  {showRemove && (
-                    <Menu.Item destructive onSelect={() => void remove(m.id, name)}>
-                      Remove
-                    </Menu.Item>
-                  )}
+                  <Menu.Item onSelect={() => void makePrimary(m.id, name)}>Make primary contact</Menu.Item>
+                  <Menu.Item destructive onSelect={() => void remove(m.id, name)}>
+                    Remove
+                  </Menu.Item>
                 </Menu>
               )}
             </li>
@@ -486,19 +505,23 @@ function TeamSection({ org }: { org: OrgData }) {
         {org.pendingInvites.map((inv) => (
           <li key={inv.id} className="flex items-center gap-3 py-3">
             <div className="min-w-0 flex-1">
-              <span className="text-sm text-foreground">{inv.email}</span>
-              <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Invited</span>
-              <div className="text-xs text-muted-foreground">Expires {inv.expires}</div>
+              <p className="truncate text-sm text-foreground" title={inv.email}>
+                {inv.email}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <StatusTag word="Invited" />
+                Expires {inv.expires}
+              </div>
             </div>
-            <Menu
-              align="right"
-              ariaLabel={`Actions for ${inv.email}`}
-              trigger={<IconButton label="More" icon={MoreHorizontal} disabled={rowAction.busy} />}
+            <Button
+              size="sm"
+              variant="secondary"
+              tone="danger"
+              disabled={rowAction.busy}
+              onClick={() => void revoke(inv.id, inv.email)}
             >
-              <Menu.Item destructive onSelect={() => void revoke(inv.id, inv.email)}>
-                Revoke invite
-              </Menu.Item>
-            </Menu>
+              Revoke invite
+            </Button>
           </li>
         ))}
       </ul>
@@ -524,7 +547,7 @@ function NotificationsSection({ replies }: Pick<LoaderData, "replies">) {
   }
 
   return (
-    <section id="notifications" className="scroll-mt-6">
+    <section id="notifications" className="scroll-mt-[calc(var(--spacing-os-topbar)+var(--os-shell-header-h,0px)+1.5rem)] md:scroll-mt-[calc(var(--os-shell-header-h,0px)+1.5rem)]">
       <Section title="Notifications">
         <Toggle
           tone="os"
@@ -539,10 +562,11 @@ function NotificationsSection({ replies }: Pick<LoaderData, "replies">) {
 }
 
 export default function PartnerSettings() {
+  const chrome = useOsChrome();
   const { me, photoPreviewUrl, orgs, replies } = useLoaderData<typeof loader>();
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-8">
-      <h1 className="font-heading text-4xl font-medium text-foreground">Settings</h1>
+    <div className="flex max-w-reading flex-col gap-8">
+      <PageTitle hidden>Settings</PageTitle>
       <ProfileSection me={me} photoPreviewUrl={photoPreviewUrl} />
       {orgs.map((org) => (
         <div key={org.id} className="flex flex-col gap-8">

@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi, type Mock } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
 vi.mock("~/lib/roles");
+vi.mock("~/lib/s3.server", () => ({ getDownloadUrl: vi.fn(async (key: string) => `https://s3.example.com/signed/${key}`) }));
 vi.mock("~/hiring/lib/anonymization.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/hiring/lib/anonymization.server")>()),
   domainApplicationBlindLabel: vi.fn(),
@@ -12,12 +13,12 @@ vi.mock("~/hiring/lib/anonymization.server", async (importOriginal) => ({
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { getUserRoles, hasCycleAccess } from "~/lib/roles";
+import { getUserRoles, hasCycleAccess, isCoreCycle } from "~/lib/roles";
 import { domainApplicationBlindLabel } from "~/hiring/lib/anonymization.server";
 import { loader } from "~/hiring/routes/api.domain-applications.$id.full-context";
 
 const mockPrisma = prisma as unknown as {
-  domainApplication: { findUnique: ReturnType<typeof vi.fn> };
+  domainApplication: { findUnique: Mock<(...args: unknown[]) => Promise<Record<string, unknown> | null>> };
   domainApplicationCycle: { findUnique: ReturnType<typeof vi.fn> };
   rubricVersion: {
     findUnique: ReturnType<typeof vi.fn>;
@@ -179,6 +180,33 @@ describe("GET /api/hiring/domain-applications/:id/full-context", () => {
     expect(hasCycleAccess).toHaveBeenCalledWith(USER_ID, CYCLE_ID);
   });
 
+  it("returns shared answer rows with presigned links for every uploaded file", async () => {
+    setupHappyPathDomainApp();
+    mockPrisma.domainApplication.findUnique.mockResolvedValue({
+      ...(await mockPrisma.domainApplication.findUnique()),
+      answers: { q1: ["uploads/a/one.pdf", "uploads/a/two.pdf"], hid: "stale" },
+      challengeFormVersion: {
+        questions: [
+          { key: "q1", type: "file", required: false, data: { label: "Samples" } },
+          { key: "brk", type: "pageBreak", required: false, data: { label: "Page 2" } },
+        ],
+      },
+    });
+    const res = await loader({ request: makeRequest(), params: { id: DA_ID } } as any);
+    const json = await res.json();
+    expect(json.domainApplication.answerRows).toEqual([
+      {
+        key: "q1",
+        label: "Samples",
+        value: "one.pdf, two.pdf",
+        files: [
+          { name: "one.pdf", key: "uploads/a/one.pdf", href: "https://s3.example.com/signed/uploads/a/one.pdf" },
+          { name: "two.pdf", key: "uploads/a/two.pdf", href: "https://s3.example.com/signed/uploads/a/two.pdf" },
+        ],
+      },
+    ]);
+  });
+
   it("hides the applicant's name while the application is blinded", async () => {
     setupHappyPathDomainApp();
     vi.mocked(hasCycleAccess).mockResolvedValue(true);
@@ -243,6 +271,65 @@ describe("GET /api/hiring/domain-applications/:id/full-context", () => {
     expect(res.status).toBe(200);
     const json: any = await res.json();
     expect(json.domainApplication.id).toBe(DA_ID);
+  });
+
+  it("holds Core to their assigned domains on a Lab members cycle", async () => {
+    setupHappyPathDomainApp();
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(getUserRoles).mockResolvedValue({ isCore: true, isDomainLead: true, isAdmin: false } as any);
+    vi.mocked(isCoreCycle).mockResolvedValueOnce(true);
+    mockPrisma.cycleReviewer.findFirst.mockResolvedValue(null);
+
+    const res = await loader({ request: makeRequest(), params: { id: DA_ID }, context: {} } as any);
+
+    expect(res.status).toBe(403);
+  });
+
+  it("keeps lead-only sections from an assigned reviewer", async () => {
+    setupHappyPathDomainApp();
+    const base: any = await mockPrisma.domainApplication.findUnique();
+    mockPrisma.domainApplication.findUnique.mockResolvedValue({
+      ...base,
+      interviewPrepNote: "Ask about scaling",
+      reviews: [...base.reviews, { ...base.reviews[0], id: "rev-draft", submittedAt: null }],
+      decisions: [...base.decisions, { ...base.decisions[0], id: "dec-released", stage: "Released" }],
+    });
+    mockPrisma.collabDocumentVersion.findMany.mockImplementation(async ({ where }: any) =>
+      [
+        { name: "interview:iv-1:notes", plainText: "Discussed the rollback plan." },
+        { name: "interview:iv-1:rec-notes-asg-1", plainText: "Would hire again." },
+      ].filter((r) => where.name.in.includes(r.name)),
+    );
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(getUserRoles).mockResolvedValue({ isCore: false, isDomainLead: false } as any);
+    mockPrisma.cycleReviewer.findFirst.mockResolvedValue({ id: "cr-1" });
+
+    const res = await loader({ request: makeRequest(), params: { id: DA_ID }, context: {} } as any);
+
+    expect(res.status).toBe(200);
+    const json: any = await res.json();
+    expect(json.reviews.map((r: any) => r.id)).toEqual(["rev-1"]);
+    expect(json.decisions.map((d: any) => d.id)).toEqual(["dec-released"]);
+    expect(json.domainApplication.interviewPrepNote).toBeNull();
+    expect(json.interviews[0].jointNotes).toBe("Discussed the rollback plan.");
+    expect(json.interviews[0].assignments[0].recNotes).toBeNull();
+  });
+
+  it("gives a lead the in-progress reviews, unreleased decisions and prep note", async () => {
+    setupHappyPathDomainApp();
+    const base: any = await mockPrisma.domainApplication.findUnique();
+    mockPrisma.domainApplication.findUnique.mockResolvedValue({
+      ...base,
+      interviewPrepNote: "Ask about scaling",
+      reviews: [...base.reviews, { ...base.reviews[0], id: "rev-draft", submittedAt: null }],
+    });
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+
+    const json: any = await (await loader({ request: makeRequest(), params: { id: DA_ID }, context: {} } as any)).json();
+
+    expect(json.reviews.map((r: any) => r.id)).toEqual(["rev-1", "rev-draft"]);
+    expect(json.decisions.map((d: any) => d.stage)).toEqual(["Draft"]);
+    expect(json.domainApplication.interviewPrepNote).toBe("Ask about scaling");
   });
 
   it("returns 404 when the domain application does not exist", async () => {

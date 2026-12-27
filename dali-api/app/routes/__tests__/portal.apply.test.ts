@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -10,6 +14,7 @@ vi.mock("~/lib/submission-check", () => ({
   checkFigmaUrl: vi.fn(),
 }));
 vi.mock("~/lib/gmail", () => ({ sendEmail: vi.fn() }));
+vi.mock("~/hiring/lib/latest-form-version.server", () => ({ syncApplicationToLatestForms: vi.fn() }));
 vi.mock("~/lib/outbound.server", () => ({
   enqueueOutbound: vi.fn(),
   drainNow: vi.fn(),
@@ -24,12 +29,13 @@ vi.mock("~/hiring/lib/email-variables", async () => {
   };
 });
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { enqueueOutbound } from "~/lib/outbound.server";
 import { getActiveCycleById } from "~/hiring/lib/cycles";
 import { action } from "~/routes/portal.apply";
-import { buildSections, computeRequiredProgress } from "~/hiring/lib/apply-sections";
+import { buildSections } from "~/hiring/lib/apply-sections";
 
 const mockPrisma = prisma as unknown as {
   application: {
@@ -121,6 +127,7 @@ beforeEach(() => {
     findFirst: vi.fn().mockResolvedValue(null),
     create: vi.fn().mockResolvedValue({}),
   };
+  (mockPrisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   (mockPrisma as any).cycleDomainForm = {
     findMany: vi.fn().mockResolvedValue([]),
   };
@@ -210,6 +217,11 @@ describe("POST /portal/apply (submit) word-count validation", () => {
     expect(mockPrisma.applicationStatusUpdate.create).toHaveBeenCalledWith({
       data: { applicationId: APP_ID, userId: USER_ID, newStatus: "Submitted" },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, expect.objectContaining({
+      type: "hiring.application.submitted",
+      entityId: APP_ID,
+      actor: { kind: "member", userId: USER_ID },
+    }));
   });
 
   it("ignores textarea questions without a maxWords limit", async () => {
@@ -239,11 +251,12 @@ describe("POST /portal/apply (submit) word-count validation", () => {
       applicationFormVersion: { questions: generalQuestions },
     });
     mockPrisma.domainApplication.findMany.mockResolvedValue([
-      { id: DA_ID, challengeFormVersion: { questions: domainQuestions } },
+      { id: DA_ID, domainId: "domain-x", challengeFormVersion: { questions: domainQuestions } },
     ]);
 
     const res = await action({
       request: makeSubmitRequest({
+        selectedDomainIds: ["domain-x"],
         answers: { story: "fine", name: "Ada" },
         domainAnswers: [
           {
@@ -680,7 +693,12 @@ describe("POST /portal/apply (update-domains) — multi-challenge", () => {
 
     expect(mockPrisma.domainApplication.create).toHaveBeenCalledWith({
       data: { applicationId: APP_ID, domainId: DOMAIN_B, challengeFormVersionId: FV_B1, answers: {} },
+      select: { id: true },
     });
+    expect(emit).toHaveBeenCalledWith(
+      mockPrisma,
+      expect.objectContaining({ type: "hiring.domain_application.updated", actor: expect.objectContaining({ userId: expect.any(String) }), request: expect.any(Request) }),
+    );
   });
 
   it("clears answers when the applicant switches the picked challenge for a domain", async () => {
@@ -797,6 +815,7 @@ describe("POST /portal/apply (update-domains) — multi-challenge", () => {
 describe("POST /portal/apply — per-domain application windows", () => {
   const CLOSED_PAST = new Date("2000-01-01T00:00:00Z");
 
+  const SENT_AT = new Date("1999-12-20T00:00:00Z");
   function mockClosedDomain(domainId: string) {
     mockPrisma.domainApplicationCycle.findMany.mockResolvedValue([
       { domainId, closeDate: CLOSED_PAST },
@@ -888,7 +907,7 @@ describe("POST /portal/apply — per-domain application windows", () => {
     mockClosedDomain(DOMAIN_B);
     mockPrisma.domainApplication.findMany.mockResolvedValue([
       { id: "da-1", domainId: DOMAIN_A, selected: true },
-      { id: "da-2", domainId: DOMAIN_B, selected: true },
+      { id: "da-2", domainId: DOMAIN_B, selected: true, submittedAt: SENT_AT, closureReason: null },
     ]);
 
     const body = new URLSearchParams({
@@ -919,6 +938,56 @@ describe("POST /portal/apply — per-domain application windows", () => {
       where: { id: "da-2", applicationId: APP_ID },
       data: { answers: { domain_essay: "frozen answer" } },
     });
+  });
+
+  describe("with a picked domain that closed before it was sent", () => {
+    beforeEach(() => {
+      mockClosedDomain(DOMAIN_B);
+      mockPrisma.application.findUnique.mockResolvedValue({
+        applicationCycleId: CYCLE_ID,
+        applicationFormVersion: { questions: generalQuestions },
+        statusUpdates: [],
+      });
+      mockPrisma.domainApplication.findMany.mockResolvedValue([
+        { id: DA_ID, domainId: DOMAIN_A, selected: true, submittedAt: null, closureReason: null, challengeFormVersion: { questions: [] } },
+        { id: "da-closed", domainId: DOMAIN_B, selected: true, submittedAt: null, closureReason: null, challengeFormVersion: { questions: domainQuestions } },
+      ]);
+    });
+    const submitWith = (answers: Record<string, string>) =>
+      action({ request: makeSubmitRequest({ answers, selectedDomainIds: [DOMAIN_A] }), params: {}, context: {} } as any) as Promise<any>;
+
+    it("still requires the general answers", async () => {
+      expect((await submitWith({})).error).toMatch(/required questions/);
+      expect(mockPrisma.applicationStatusUpdate.create).not.toHaveBeenCalled();
+    });
+
+    it("writes the general answers", async () => {
+      expect((await submitWith({ story: "short", name: "Ada" })).status).toBe(302);
+      expect(mockPrisma.application.update.mock.calls[0][0].data.answers).toEqual({ story: "short", name: "Ada" });
+      expect(emit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ data: { cycleId: CYCLE_ID, domainIds: [DOMAIN_A] } }));
+    });
+  });
+
+  it("submit leaves a withdrawn open domain alone: not checked, stamped, saved or deselected", async () => {
+    mockPrisma.application.findUnique.mockResolvedValue({
+      applicationCycleId: CYCLE_ID,
+      applicationFormVersion: { questions: [] },
+      statusUpdates: [],
+    });
+    mockPrisma.domainApplication.findMany.mockResolvedValue([
+      { id: DA_ID, domainId: DOMAIN_A, selected: true, submittedAt: null, closureReason: null, challengeFormVersion: { questions: [] } },
+      { id: "da-left", domainId: DOMAIN_B, selected: true, submittedAt: SENT_AT, closureReason: "WithdrawnByApplicant", challengeFormVersion: { questions: domainQuestions } },
+    ]);
+    const res = (await action({
+      request: makeSubmitRequest({
+        domainAnswers: [{ domainApplicationId: "da-left", answers: { domain_essay: "" } }],
+        selectedDomainIds: [DOMAIN_A, DOMAIN_B],
+      }),
+      params: {},
+      context: {},
+    } as any)) as Response;
+    expect(res.status).toBe(302);
+    expect(mockPrisma.domainApplication.updateMany.mock.calls.map(([c]: any) => c.where)).toEqual([{ id: { in: [DA_ID] } }]);
   });
 
   it("submit skips required-question validation on a frozen domain, merges it back into the selection, and only stamps submittedAt on the open one", async () => {
@@ -1001,6 +1070,32 @@ describe("POST /portal/apply (submit) — every selected domain closed", () => {
 
     expect(res.error).toMatch(/Every domain you picked has closed/);
     expect(mockPrisma.applicationStatusUpdate.create).not.toHaveBeenCalled();
+  });
+
+  describe("on a reopened application", () => {
+    const reopened = (row: object) => {
+      mockPrisma.application.findUnique.mockResolvedValue({
+        applicationCycleId: CYCLE_ID,
+        applicationFormVersion: { questions: generalQuestions },
+        statusUpdates: ["Submitted", "Withdrawn", "Draft"].map((newStatus, i) => ({ newStatus, createdAt: new Date(Date.UTC(2026, 0, i + 1)) })),
+      });
+      mockPrisma.domainApplication.findMany.mockResolvedValue([
+        { id: "da-closed", domainId: DOMAIN_B, selected: true, submittedAt: new Date(), closureReason: null, challengeFormVersion: { questions: domainQuestions }, ...row },
+      ]);
+      return action({ request: makeSubmitRequest({ selectedDomainIds: [DOMAIN_B] }), params: {}, context: {} } as any) as Promise<any>;
+    };
+
+    it("sends a closed domain back as it was, stamping nothing", async () => {
+      expect((await reopened({})).status).toBe(302);
+      expect(mockPrisma.applicationStatusUpdate.create).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.domainApplication.updateMany).not.toHaveBeenCalled();
+      expect(mockPrisma.application.update.mock.calls[0][0].data).not.toHaveProperty("answers");
+    });
+
+    it.each([{ submittedAt: null }, { closureReason: "WithdrawnByApplicant" }])("still refuses when the closed domain is %j", async (row) => {
+      expect((await reopened(row)).error).toMatch(/Every domain you picked has closed/);
+      expect(mockPrisma.applicationStatusUpdate.create).not.toHaveBeenCalled();
+    });
   });
 
   it("allows the submit once an open domain is added alongside the closed one", async () => {
@@ -1233,8 +1328,6 @@ describe("POST /portal/apply — reused waitlisted application", () => {
   const continuedInterestQuestions = [
     { key: "still_interested", type: "textarea", required: true, data: { label: "Why still?" } },
   ];
-  // A DA reusing a waitlisted application: its challenge answers are a frozen
-  // copy, and the continued interest form is what the applicant fills in.
   const continuedDa = {
     id: DA_ID,
     domainId: DOMAIN_A,
@@ -1253,9 +1346,10 @@ describe("POST /portal/apply — reused waitlisted application", () => {
     mockPrisma.domainApplication.findMany.mockResolvedValue([continuedDa]);
   });
 
-  it("requires the continued interest form, not the frozen application", async () => {
+  it("requires the continued interest form, not the frozen challenge", async () => {
     const res = await action({
       request: makeSubmitRequest({
+        answers: { story: "my story", name: "Ada" },
         domainAnswers: [{ domainApplicationId: DA_ID, answers: {} }],
         selectedDomainIds: [DOMAIN_A],
       }),
@@ -1266,12 +1360,12 @@ describe("POST /portal/apply — reused waitlisted application", () => {
     expect((res as any).error).toMatch(/\(1 unanswered\)/);
   });
 
-  it("saves continued interest answers and never overwrites the frozen ones", async () => {
+  it("saves continued interest and general answers and never overwrites the frozen challenge answers", async () => {
     mockPrisma.applicationStatusUpdate.findFirst.mockResolvedValue({ id: "already-submitted" });
 
     await action({
       request: makeSubmitRequest({
-        answers: { story: "tampered" },
+        answers: { story: "my own", name: "Ada" },
         domainAnswers: [
           {
             domainApplicationId: DA_ID,
@@ -1285,7 +1379,7 @@ describe("POST /portal/apply — reused waitlisted application", () => {
       context: {},
     } as any);
 
-    expect(mockPrisma.application.update.mock.calls[0][0].data).not.toHaveProperty("answers");
+    expect(mockPrisma.application.update.mock.calls[0][0].data.answers).toEqual({ story: "my own", name: "Ada" });
     expect(mockPrisma.domainApplication.updateMany).toHaveBeenCalledWith({
       where: { id: DA_ID, applicationId: APP_ID },
       data: { continuedInterestAnswers: { still_interested: "Yes" } },
@@ -1395,8 +1489,15 @@ describe("POST /portal/apply — form logic", () => {
 
   it("checks the format of a shown question, across the afterDomains split", async () => {
     stage();
-    const res = await submit({ returning: "No", why: "ok", cv: "k", mail: "not an email" });
+    const res = await submit({ returning: "No", why: "ok", cv: "uploads/applications/cv/0b4c-cv.pdf", mail: "not an email" });
     expect((res as any).error).toMatch(/valid email/i);
+  });
+
+  it("refuses a file that wasn't uploaded to its question", async () => {
+    stage();
+    const res = await submit({ returning: "No", why: "ok", cv: "uploads/drive-files/someone-else.pdf", mail: "ada@example.edu" });
+    expect((res as any).error).toBe(`"CV": a file didn't upload. Add it again.`);
+    expect(mockPrisma.application.update).not.toHaveBeenCalled();
   });
 
   it("applies rules to per-domain answers", async () => {
@@ -1436,6 +1537,7 @@ describe("POST /portal/apply — form logic", () => {
     ]);
     const res = await action({
       request: makeSubmitRequest({
+        answers: { returning: "Yes" },
         domainAnswers: [
           { domainApplicationId: DA_ID, answers: {}, continuedInterestAnswers: { still: "Yes", why_not: "stale" } } as any,
         ],
@@ -1508,8 +1610,12 @@ describe("applicant portal progress with form logic", () => {
       },
     ],
   };
+  const total = (list: ReturnType<typeof buildSections>) => ({
+    totalRequired: list.reduce((n, s) => n + s.requiredCount, 0),
+    totalAnswered: list.reduce((n, s) => n + s.answeredRequiredCount, 0),
+  });
   const progress = (answers: Record<string, string>, domainAnswers: Record<string, string> = {}, continued = {}) =>
-    computeRequiredProgress(general, [domain], ["d1"], { d1: "cv1" }, answers, { d1: domainAnswers }, continued, new Set(), false);
+    total(buildSections(general, [domain], ["d1"], { d1: "cv1" }, answers, { d1: domainAnswers }, continued, new Set(), false));
   const sections = (answers: Record<string, string>, domainAnswers: Record<string, string> = {}) =>
     buildSections(general, [domain], ["d1"], { d1: "cv1" }, answers, { d1: domainAnswers }, {}, new Set(), false);
 
@@ -1554,8 +1660,6 @@ describe("applicant portal progress with form logic", () => {
 
   it("matches the old counts when there are no rules", () => {
     const plain = [{ key: "a", type: "text", required: true, data: { label: "A" } }] as any[];
-    expect(
-      computeRequiredProgress(plain, [], [], {}, { a: "x" }, {}, {}, new Set(), false),
-    ).toEqual({ totalRequired: 1, totalAnswered: 1 });
+    expect(total(buildSections(plain, [], [], {}, { a: "x" }, {}, {}, new Set(), false))).toEqual({ totalRequired: 1, totalAnswered: 1 });
   });
 });

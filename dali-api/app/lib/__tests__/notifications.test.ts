@@ -103,15 +103,33 @@ describe("liveMeetingPingClauses age limits", () => {
           { eventType: "meeting.cancelled", createdAt: { lte: hoursAgo(72) } },
           { eventType: "meeting.time_proposed", createdAt: { lte: hoursAgo(168) } },
           { eventType: "meeting.record_prompt", createdAt: { lte: hoursAgo(3) } },
+          { eventType: "meeting.transcript_ready", createdAt: { lte: hoursAgo(168) } },
+          { eventType: "meeting.check_in_closed", createdAt: { lte: hoursAgo(168) } },
+          { eventType: "meeting.attendance_wrap_up", createdAt: { lte: hoursAgo(48) } },
+          { eventType: "meeting.attendance_not_taken", createdAt: { lte: hoursAgo(168) } },
+          { eventType: "meeting.marked_absent", createdAt: { lte: hoursAgo(168) } },
+          { eventType: "task.status_changed", createdAt: { lte: hoursAgo(168) } },
+          { eventType: "blog.reaction", createdAt: { lte: hoursAgo(168) } },
+          { eventType: "gallery.reaction", createdAt: { lte: hoursAgo(168) } },
         ],
       },
     });
   });
 
   it("only covers event types that set staleAfterMs", () => {
-    expect(STALE_AFTER_EVENTS.map(([t]) => t).sort()).toEqual(
-      ["meeting.cancelled", "meeting.record_prompt", "meeting.time_proposed"],
-    );
+    expect(STALE_AFTER_EVENTS.map(([t]) => t).sort()).toEqual([
+      "blog.reaction",
+      "gallery.reaction",
+      "meeting.attendance_not_taken",
+      "meeting.attendance_wrap_up",
+      "meeting.cancelled",
+      "meeting.check_in_closed",
+      "meeting.marked_absent",
+      "meeting.record_prompt",
+      "meeting.time_proposed",
+      "meeting.transcript_ready",
+      "task.status_changed",
+    ]);
   });
 });
 
@@ -186,7 +204,23 @@ describe("listRetiredMeetingPingIds", () => {
       OR: [
         { scheduledMeetingId: { not: null } },
         { interviewAssignmentId: { not: null } },
-        { eventType: { in: ["meeting.cancelled", "meeting.time_proposed", "meeting.record_prompt"] } },
+        {
+          eventType: {
+            in: [
+              "meeting.cancelled",
+              "meeting.time_proposed",
+              "meeting.record_prompt",
+              "meeting.transcript_ready",
+              "meeting.check_in_closed",
+              "meeting.attendance_wrap_up",
+              "meeting.attendance_not_taken",
+              "meeting.marked_absent",
+              "task.status_changed",
+              "blog.reaction",
+              "gallery.reaction",
+            ],
+          },
+        },
       ],
       createdAt: { gte: new Date(NOW.getTime() - 30 * 24 * 3_600_000) },
     });

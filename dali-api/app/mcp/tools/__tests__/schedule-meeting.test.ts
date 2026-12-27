@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/calendar/lib/scheduled-meeting.server", () => ({ createScheduledMeeting: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), canViewForms: vi.fn(), isLabMember: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), canViewForms: vi.fn(), isCurrentMember: vi.fn() }));
 vi.mock("~/lib/groups.server", () => ({ isCoreGroup: vi.fn() }));
 vi.mock("~/rooms/lib/rooms.server", () => ({ assertMeetingRoomsFree: vi.fn() }));
 
 import { createScheduledMeeting } from "~/calendar/lib/scheduled-meeting.server";
-import { isLabMember } from "~/lib/roles";
+import { isCurrentMember } from "~/lib/roles";
 import { assertMeetingRoomsFree } from "~/rooms/lib/rooms.server";
 import { runScheduleMeeting, ScheduleMeetingError, SCHEDULE_MEETING_TOOL } from "~/mcp/tools/schedule-meeting";
 
@@ -92,7 +92,7 @@ describe("schedule_meeting roomIds", () => {
   const startTime = "2026-11-03T14:00:00-05:00";
 
   beforeEach(() => {
-    vi.mocked(isLabMember).mockResolvedValue(true);
+    vi.mocked(isCurrentMember).mockResolvedValue(true);
     vi.mocked(assertMeetingRoomsFree).mockResolvedValue({ ok: true, value: null });
   });
 
@@ -133,7 +133,7 @@ describe("schedule_meeting roomIds", () => {
   });
 
   it("refuses someone who isn't a current member, alumni included", async () => {
-    vi.mocked(isLabMember).mockResolvedValue(false);
+    vi.mocked(isCurrentMember).mockResolvedValue(false);
     await expect(runScheduleMeeting(user, { ...base, startTime, roomIds: ["r1"] })).rejects.toBeInstanceOf(
       ScheduleMeetingError,
     );
@@ -142,7 +142,7 @@ describe("schedule_meeting roomIds", () => {
 
   it("skips the room checks when no rooms are passed", async () => {
     await runScheduleMeeting(user, { ...base, startTime });
-    expect(isLabMember).not.toHaveBeenCalled();
+    expect(isCurrentMember).not.toHaveBeenCalled();
     expect(assertMeetingRoomsFree).not.toHaveBeenCalled();
     expect(created().roomIds).toEqual([]);
   });

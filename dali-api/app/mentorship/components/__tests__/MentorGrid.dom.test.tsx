@@ -79,10 +79,32 @@ describe("MentorGrid cards", () => {
   });
   const week5 = (menteeId: string): GridMenteeRow => ({
     ...row(menteeId, menteeId === "a" ? "Ada" : "Zed", "dev", "DEV"),
-    cells: [5].map((week) => ({ week, weekOfIso: "2026-10-05T00:00:00Z", state: "future" as const, noteId: null, vibe: null, canCreate: false })),
+    cells: [5].map((week) => ({ week, weekOfIso: "2026-10-05T00:00:00Z", state: "future" as const, noteId: null, vibe: null, due: false, canCreate: false })),
   });
   const formPills = () =>
     [...container.querySelectorAll("button")].filter((b) => b.getAttribute("aria-label")?.startsWith("Open Week 5 forms"));
+
+  it("says each week's rating in words and not only in color", () => {
+    const rated = {
+      ...row("a", "Ada", "dev", "DEV"),
+      cells: (["Good", "Bad", null] as const).map((vibe, i) => ({
+        week: i + 1,
+        weekOfIso: "2026-10-05T00:00:00Z",
+        state: "submitted" as const,
+        noteId: `n${i}`,
+        vibe,
+        due: true,
+        canCreate: false,
+      })),
+    };
+    render({ mentor: person("m1", "Mo"), rows: [rated] }, forms({}), [1, 2, 3]);
+    const names = [...container.querySelectorAll('a[href^="/mentorship/notes/"]')].map((a) => a.getAttribute("aria-label"));
+    expect(names).toEqual([
+      "Ada, week 1, Excellent, open note",
+      "Ada, week 2, Concerning, open note",
+      "Ada, week 3, open note",
+    ]);
+  });
 
   it("collapses and re-expands a mentor group, open by default", () => {
     render(twoMentees(), forms({}));

@@ -22,6 +22,20 @@ export function protectedNeonProjectIds(): string[] {
   return splitEnv(getEnv().INFRA_PROTECTED_NEON_PROJECTS);
 }
 
+export function ownNeonEndpointIds(): string[] {
+  const env = getEnv();
+  const ids = [env.DATABASE_URL, env.DIRECT_URL].flatMap((raw) => {
+    try {
+      const host = new URL(raw ?? "").hostname;
+      const label = host.endsWith(".neon.tech") ? host.split(".")[0] : "";
+      return label.startsWith("ep-") ? [label.replace(/-pooler$/, "")] : [];
+    } catch {
+      return [];
+    }
+  });
+  return [...new Set(ids)];
+}
+
 export function isFlyAppProtected(appName: string): boolean {
   return protectedFlyApps().includes(appName);
 }

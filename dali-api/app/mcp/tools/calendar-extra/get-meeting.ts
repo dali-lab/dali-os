@@ -2,7 +2,7 @@
 // roster. Mirrors the calendar.meeting.$id loader. Requires `mcp:read` scope.
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isProjectMember } from "~/lib/roles";
+import { canManageMeeting, canViewMeeting } from "~/calendar/lib/meeting-access.server";
 import { fullName } from "~/lib/display";
 import { noteForOccurrence } from "~/calendar/lib/meeting-occurrences";
 import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
@@ -80,15 +80,11 @@ export async function runGetMeeting(callerId: string, input: Input) {
 
   // Same gate as the web: organizer, Core, or project member can manage;
   // any invited attendee can view.
-  const [core, projectMember] = await Promise.all([
-    isCore(callerId),
-    meeting.projectId ? isProjectMember(callerId, meeting.projectId) : Promise.resolve(false),
-  ]);
-  const canManage = callerId === meeting.organizerId || core || projectMember;
-  const invited =
-    meeting.participantUserIds.includes(callerId) ||
-    meeting.attendance.some((a) => a.userId === callerId);
-  if (!canManage && !invited) throw new McpForbiddenError();
+  const canManage = await canManageMeeting(callerId, meeting);
+  const attendeeUserIds = meeting.attendance.map((a) => a.userId);
+  if (!canManage && !(await canViewMeeting(callerId, { ...meeting, attendeeUserIds }))) {
+    throw new McpForbiddenError();
+  }
 
   const occurrence = await resolveMeetingOccurrence(meeting, parseOccurrenceParam(input.occurrenceStart));
   const key = occurrence.originalStart.getTime();

@@ -1,50 +1,76 @@
+import { quoted } from "~/lib/confirm-copy";
+import { Segmented } from "~/components/ui/Segmented";
 import React, { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useFetcher, useRevalidator } from "react-router";
 import {
   Building2, Wifi, Users, FileText, Pencil, Copy, Trash2,
   Check, HelpCircle, X, Video, ExternalLink, Clock, Shapes,
+  ChevronDown, MoreHorizontal, NotebookPen,
 } from "lucide-react";
-import { Tooltip, isInFloatingLayer } from "~/components/ui/floating";
+import { Tooltip, isInFloatingLayer, Menu } from "~/components/ui/floating";
+import { Avatar } from "~/components/ui/Avatar";
+import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { Toggle } from "~/components/ui/Toggle";
+import { Z } from "~/components/ui/z";
 import { Modal, ModalHeader, ModalFooter } from "~/components/Modal";
 import { DateField } from "~/components/ui/DateField";
 import { TimeField } from "~/components/ui/TimeField";
 import { useToast } from "~/components/ui/toast";
 import { notifyTasksChanged } from "~/components/RsvpButtons";
 import { cn } from "~/lib/cn";
-import { getZonedHourFraction, getZonedYMD } from "~/lib/timezone";
+import { browserZone, getZonedHourFraction, getZonedYMD } from "~/lib/timezone";
+import { isoToZonedFields, zonedLocalToIso } from "~/calendar/lib/composer-fields";
 import { isPayPeriodEnd, isPayPeriodStart } from "~/lib/pay-period";
 import { AddMeetingNoteButton, OpenMeetingNoteButton } from "~/calendar/components/AddMeetingNoteModal";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { isTrackedMeeting, STOP_TRACKING_DESCRIPTION, STOP_TRACKING_LABEL } from "~/calendar/lib/stop-tracking";
 import { AddMeetingWhiteboardButton } from "~/calendar/components/AddMeetingWhiteboardModal";
+import { AddGoogleMeetButton } from "~/calendar/components/AddGoogleMeetButton";
 import { TrackEventButton } from "~/calendar/components/TrackEventButton";
 import { IssueIcon } from "~/calendar/components/IssueIcon";
+import { NowLine } from "~/calendar/components/NowLine";
+import { BookingPopoverInfo } from "~/calendar/components/BookingPopoverInfo";
+import { SeriesEndNotice } from "~/calendar/components/SeriesEndNotice";
+import { LinkArtIcon } from "~/components/LinkArt";
 import { RSVP_STATUS_FROM_RESPONSE } from "~/calendar/lib/optimistic-layer";
 import type {
   EventBlock, EventAttendeeDTO, EventLinkDTO, EventRsvpTarget, RsvpStatus, WhDay,
 } from "~/calendar/lib/types";
 import {
-  HOURS, HOUR_PX, INITIAL_SCROLL_CENTER_HOUR, SUBDIVISIONS_PER_HOUR, SNAP_HOURS,
-  DAY_KEYS, ATTENDEE_DOT, GUESTS_COLLAPSED, OFFHOURS_STYLE,
-  formatHour, formatHourMinute, readableTextColor, computeEventLanes, eventSkin,
+  HOURS, HOUR_PX, INITIAL_SCROLL_CENTER_HOUR, PHONE_DAY_START_HOUR, SUBDIVISIONS_PER_HOUR, SNAP_HOURS,
+  DAY_LABELS, GUESTS_COLLAPSED, OFFHOURS_STYLE,
+  dayHourToLocal, formatHour, formatHourMinute, readableTextColor, computeEventLanes, eventSkin,
 } from "~/calendar/lib/event-block";
 import type { EventLane } from "~/calendar/lib/event-block";
+import { clampMoveStart, hourFromOffsetY, resizeEndEdge, resizeStartEdge, snapHour } from "~/calendar/lib/week-grid-math";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
+
+/** Within this long of the last refresh, coming back to the tab reuses what's on screen. */
+export const REFRESH_ON_FOCUS_MIN_MS = 30_000;
 
 export function useRefreshOnFocus(refresh: () => void) {
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
   useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === "visible") refresh();
+    let last = Date.now();
+    const run = () => {
+      if (Date.now() - last < REFRESH_ON_FOCUS_MIN_MS) return;
+      last = Date.now();
+      refreshRef.current();
     };
-    window.addEventListener("focus", refresh);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") run();
+    };
+    window.addEventListener("focus", run);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", run);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [refresh]);
+  }, []);
 }
 
 // Ticking "current time" used to draw the now-line. Returns null on the first
@@ -66,7 +92,7 @@ export function useNow(intervalMs = 60_000): Date | null {
 const RSVP_CHOICES = [
   { response: "accepted", status: "Accepted", label: "Going", icon: Check },
   { response: "tentative", status: "Tentative", label: "Maybe", icon: HelpCircle },
-  { response: "declined", status: "Declined", label: "Can't make it", icon: X },
+  { response: "declined", status: "Declined", label: "Can't go", icon: X },
 ] as const satisfies readonly {
   response: RsvpResponse;
   status: RsvpStatus;
@@ -88,7 +114,7 @@ function DetailSection({
 }) {
   return (
     <section className="mt-3.5">
-      <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-os-grey">
+      <h4 className="mb-1.5 text-[11px] font-semibold text-foreground">
         {label}
       </h4>
       {children}
@@ -96,54 +122,84 @@ function DetailSection({
   );
 }
 
+const GUEST_STATUS: Record<
+  RsvpStatus,
+  { label: string; icon: React.ComponentType<{ className?: string }>; className: string }
+> = {
+  Accepted: { label: "going", icon: Check, className: "text-os-green" },
+  Declined: { label: "can't go", icon: X, className: "text-destructive" },
+  Tentative: { label: "maybe", icon: HelpCircle, className: "text-os-amber" },
+  Pending: { label: "awaiting", icon: Clock, className: "text-os-muted" },
+};
+
+function GuestStatusIcon({ status }: { status: RsvpStatus }) {
+  const s = GUEST_STATUS[status];
+  return (
+    <Tooltip content={s.label}>
+      <span className="inline-flex" role="img" aria-label={s.label}>
+        <s.icon className={cn("size-icon-sm", s.className)} />
+      </span>
+    </Tooltip>
+  );
+}
+
 export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] }) {
   const [expanded, setExpanded] = useState(false);
   const accepted = attendees.filter((a) => a.status === "Accepted").length;
-  const declined = attendees.filter((a) => a.status === "Declined").length;
-  const pending = attendees.filter((a) => a.status === "Pending").length;
-  const shown = expanded ? attendees : attendees.slice(0, GUESTS_COLLAPSED);
-  const summary = [
-    `${accepted} accepted`,
-    declined > 0 ? `${declined} declined` : null,
-    pending > 0 ? `${pending} awaiting` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   return (
-    <DetailSection label={`${attendees.length} ${attendees.length === 1 ? "guest" : "guests"}`}>
-      <p className="mb-2 text-[13px] text-os-grey">{summary}</p>
-      <ul className="space-y-1.5">
-        {shown.map((a, i) => (
-          <li key={`${a.name}-${i}`} className="flex items-center gap-2 text-[13px]">
-            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${ATTENDEE_DOT[a.status]}`} />
-            <Tooltip content={a.name}>
-              <span
-                className={`truncate ${a.status === "Declined" ? "text-os-grey line-through" : "text-foreground"}`}
-              >
-                {a.name}
+    <section className="mt-3 border-t border-border pt-2">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onPointerDown={(ev) => ev.stopPropagation()}
+        onClick={() => setExpanded((v) => !v)}
+        className="-mx-2 flex h-9 w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 text-left transition-[background-color,transform] hover:bg-os-hover motion-safe:active:scale-[0.98] motion-reduce:transition-none"
+      >
+        <span className="flex shrink-0 -space-x-1.5">
+          {attendees.slice(0, GUESTS_COLLAPSED).map((a, i) => (
+            <span key={`${a.name}-${i}`} className="rounded-full ring-2 ring-card">
+              <Avatar name={a.name} photoUrl={a.photoUrl} size="xs" />
+            </span>
+          ))}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+          <span className="font-semibold text-foreground">
+            {attendees.length} {attendees.length === 1 ? "guest" : "guests"}
+          </span>{" "}
+          · {accepted} going
+        </span>
+        <ChevronDown
+          className={cn("size-icon shrink-0 text-os-muted transition-transform", expanded && "rotate-180")}
+          aria-hidden
+        />
+      </button>
+      {expanded && (
+        <ul className="mb-1 mt-0.5 flex flex-col">
+          {attendees.map((a, i) => (
+            <li key={`${a.name}-${i}`} className="flex h-7 items-center gap-2 text-sm">
+              <Avatar name={a.name} photoUrl={a.photoUrl} size="xs" />
+              <Tooltip content={a.email && a.email !== a.name ? `${a.name} · ${a.email}` : a.name}>
+                <span
+                  data-testid="guest-name"
+                  className={cn(
+                    "min-w-0 flex-1 truncate",
+                    a.status === "Declined" ? "text-os-muted line-through" : "text-foreground",
+                  )}
+                >
+                  {a.name}
+                </span>
+              </Tooltip>
+              <span className="flex shrink-0 items-center justify-end gap-1.5">
+                {a.optional && <span className="text-[11px] text-muted-foreground">optional</span>}
+                {a.organizer && <span className="text-[11px] text-os-muted">organizer</span>}
+                <GuestStatusIcon status={a.status} />
               </span>
-            </Tooltip>
-            {a.organizer && (
-              <span className="shrink-0 text-[11px] text-os-grey">organizer</span>
-            )}
-            {a.optional && (
-              <span className="shrink-0 text-[11px] text-os-grey">optional</span>
-            )}
-          </li>
-        ))}
-      </ul>
-      {attendees.length > GUESTS_COLLAPSED && (
-        <button
-          type="button"
-          onPointerDown={(ev) => ev.stopPropagation()}
-          onClick={() => setExpanded((v) => !v)}
-          className="mt-2 text-[13px] font-medium text-os-accent hover:underline"
-        >
-          {expanded ? "Show fewer" : `Show all ${attendees.length}`}
-        </button>
+            </li>
+          ))}
+        </ul>
       )}
-    </DetailSection>
+    </section>
   );
 }
 
@@ -157,12 +213,15 @@ export function EventRsvpControl({
   rsvp,
   meetingId,
   eventStartIso,
+  timezone = browserZone(),
 }: {
   rsvp: EventRsvpTarget;
   /** When set (DALI meeting, viewer is invitee), shows "Propose new time". */
   meetingId?: string;
   /** ISO string of the event's current start, used to prefill the picker. */
   eventStartIso?: string;
+  /** The zone the picker's date and time are in. */
+  timezone?: string;
 }) {
   const fetcher = useFetcher<{ error?: string }>();
   const revalidator = useRevalidator();
@@ -172,19 +231,12 @@ export function EventRsvpControl({
   const [sending, setSending] = useState<RsvpResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [proposeOpen, setProposeOpen] = useState(false);
-  const [proposeDate, setProposeDate] = useState(() => {
-    if (!eventStartIso) return "";
-    const d = new Date(eventStartIso);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-  });
-  const [proposeTime, setProposeTime] = useState(() => {
-    if (!eventStartIso) return "";
-    const d = new Date(eventStartIso);
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  });
+  const [proposeDate, setProposeDate] = useState(() =>
+    eventStartIso ? isoToZonedFields(eventStartIso, timezone).date : "",
+  );
+  const [proposeTime, setProposeTime] = useState(() =>
+    eventStartIso ? isoToZonedFields(eventStartIso, timezone).time : "",
+  );
   const [proposing, setProposing] = useState(false);
 
   // Revalidation lands a beat after the write, so show the answer being sent —
@@ -204,6 +256,7 @@ export function EventRsvpControl({
           destination: `${rsvp.linkId}:${rsvp.calendarId ?? ""}`,
           eventId: rsvp.eventId,
           recurringEventId: rsvp.recurringEventId ?? "",
+          iCalUID: rsvp.iCalUID ?? "",
           response,
         },
         { method: "post" },
@@ -238,7 +291,7 @@ export function EventRsvpControl({
 
   async function submitProposal() {
     if (!meetingId || !proposeDate || !proposeTime) return;
-    const proposedStart = new Date(`${proposeDate}T${proposeTime}`).toISOString();
+    const proposedStart = zonedLocalToIso(`${proposeDate}T${proposeTime}`, timezone);
     setProposing(true);
     try {
       const res = await fetch(`/api/scheduled-meetings/${meetingId}/propose-time`, {
@@ -264,42 +317,30 @@ export function EventRsvpControl({
   const showPropose = meetingId && rsvp.via === "notification";
 
   return (
-    <DetailSection label="Going?">
-      <div className="flex flex-wrap gap-1.5">
-        {RSVP_CHOICES.map((choice) => {
-          const active = status === choice.status;
-          return (
-            <button
-              key={choice.response}
-              type="button"
-              disabled={busy}
-              onClick={() => answer(choice.response)}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors disabled:opacity-60",
-                active
-                  ? "border-os-accent bg-os-accent/15 text-os-accent"
-                  : "border-os-container bg-os-well text-foreground hover:border-os-container-hi",
-              )}
-            >
-              <choice.icon className="h-3.5 w-3.5" />
-              {choice.label}
-            </button>
-          );
-        })}
-      </div>
-      {status === "Pending" && (
-        <p className="mt-1.5 text-[12px] text-os-grey">You haven&rsquo;t replied yet.</p>
-      )}
+    <section className="mt-3.5">
+      <p className="text-sm font-semibold text-foreground">
+        {status === "Pending" ? "Are you going?" : "Your answer"}
+      </p>
+      <Segmented
+        fullWidth
+        className="mt-2"
+        ariaLabel={status === "Pending" ? "Are you going?" : "Your answer"}
+        activation="manual"
+        disabled={busy}
+        value={RSVP_CHOICES.find((c) => c.status === status)?.response ?? ""}
+        onChange={answer}
+        options={RSVP_CHOICES.map((c) => ({ value: c.response, label: c.label, icon: c.icon }))}
+      />
       {(error ?? fetcher.data?.error) && (
-        <p className="mt-1.5 text-[12px] text-os-red">{error ?? fetcher.data?.error}</p>
+        <p className="mt-1.5 text-xs text-destructive">{error ?? fetcher.data?.error}</p>
       )}
       {showPropose && (
         <button
           type="button"
           onClick={() => setProposeOpen(true)}
-          className="mt-2 inline-flex items-center gap-1 text-[13px] text-os-accent hover:underline"
+          className="mt-2 inline-flex items-center gap-1 text-sm text-os-accent-ink hover:underline"
         >
-          <Clock className="h-3.5 w-3.5" />
+          <Clock className="size-icon-sm" />
           Propose new time
         </button>
       )}
@@ -328,18 +369,17 @@ export function EventRsvpControl({
             </div>
           </div>
           <ModalFooter onCancel={() => setProposeOpen(false)}>
-            <button
+            <Button variant="primary"
               type="button"
-              disabled={proposing || !proposeDate || !proposeTime}
+              pending={proposing} disabled={!proposeDate || !proposeTime}
               onClick={submitProposal}
-              className="os-btn-primary disabled:opacity-60"
             >
-              {proposing ? "Proposing…" : "Propose time"}
-            </button>
+              Propose time
+            </Button>
           </ModalFooter>
         </Modal>
       )}
-    </DetailSection>
+    </section>
   );
 }
 
@@ -360,8 +400,13 @@ type EventDetailBodyProps = {
   meetingId?: string;
   /** ISO start of the event, prefills the propose-time picker. */
   eventStartIso?: string;
+  timezone?: string;
   /** Renders the close button in the header. */
   onClose?: () => void;
+  /** Icon buttons in the header, before Close — edit and the overflow menu. */
+  headerActions?: React.ReactNode;
+  /** Right side of the "Organized by" footer row — the timesheet toggle. */
+  footerEnd?: React.ReactNode;
   footer?: React.ReactNode;
 };
 
@@ -380,7 +425,10 @@ export function EventDetailBody({
   rsvp,
   meetingId,
   eventStartIso,
+  timezone,
   onClose,
+  headerActions,
+  footerEnd,
   footer,
 }: EventDetailBodyProps) {
   const videoLink = links?.find((l) => l.kind === "video");
@@ -391,12 +439,12 @@ export function EventDetailBody({
 
     <div className="flex items-start gap-2">
       <div className="min-w-0 flex-1">
-        <h3 className="font-heading text-[17px] font-semibold leading-snug text-foreground break-words">
+        <h3 className="text-lg font-semibold leading-snug text-foreground break-words">
           {title}
         </h3>
-        <p className="mt-1 text-[13px] text-os-grey">{timeRange}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{timeRange}</p>
         {sourceLabel && (
-          <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-os-grey">
+          <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
             <span
               className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: accentColor || "var(--color-os-accent)" }}
@@ -405,19 +453,14 @@ export function EventDetailBody({
             <span className="truncate">{sourceLabel}</span>
           </p>
         )}
-        {organizerName && (
-          <p className="mt-1 text-[13px] text-os-grey">Organized by {organizerName}</p>
-        )}
       </div>
-      {onClose && (
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close event details"
-          className="-mt-1 -mr-1 shrink-0 rounded-os-item p-1.5 text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
-        >
-          <X className="h-4 w-4" />
-        </button>
+      {(headerActions || onClose) && (
+        <span className="-mt-1 -mr-1 flex shrink-0 items-center">
+          {headerActions}
+          {onClose && (
+            <IconButton label="Close event details" icon={X} onClick={onClose} />
+          )}
+        </span>
       )}
     </div>
 
@@ -427,26 +470,26 @@ export function EventDetailBody({
         target="_blank"
         rel="noreferrer noopener"
         onPointerDown={(ev) => ev.stopPropagation()}
-        className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-os-accent px-4 py-2 text-[13px] font-semibold text-os-bg transition-colors hover:bg-os-accent-hover"
+        className={buttonClasses("primary", "md", "mt-3.5 w-full")}
       >
-        <Video className="h-4 w-4" />
+        <Video className="size-icon" />
         {videoLink.label}
       </a>
     )}
 
     {location && (
       <DetailSection label="Location">
-        <p className="text-[13px] text-foreground whitespace-pre-wrap break-words">{location}</p>
+        <p className="text-sm text-foreground whitespace-pre-wrap break-words">{location}</p>
       </DetailSection>
     )}
 
-    {rsvp && <EventRsvpControl rsvp={rsvp} meetingId={meetingId} eventStartIso={eventStartIso} />}
+    {rsvp && <EventRsvpControl rsvp={rsvp} meetingId={meetingId} eventStartIso={eventStartIso} timezone={timezone} />}
 
     {attendees && attendees.length > 0 && <EventGuestList attendees={attendees} />}
 
     {description && (
       <DetailSection label="Description">
-        <p className="text-[13px] text-foreground whitespace-pre-wrap break-words">
+        <p className="text-sm text-foreground whitespace-pre-wrap break-words">
           {description}
         </p>
       </DetailSection>
@@ -461,12 +504,12 @@ export function EventDetailBody({
             target={l.kind === "notes" ? undefined : "_blank"}
             rel="noreferrer noopener"
             onPointerDown={(ev) => ev.stopPropagation()}
-            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-os-accent hover:underline break-all"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-os-accent-ink hover:underline break-all"
           >
             {l.kind === "notes" ? (
-              <FileText className="h-3.5 w-3.5 shrink-0" />
+              <FileText className="size-icon-sm shrink-0" />
             ) : (
-              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+              <ExternalLink className="size-icon-sm shrink-0" />
             )}
             {l.label}
           </a>
@@ -474,6 +517,18 @@ export function EventDetailBody({
       </div>
     )}
     {footer}
+    {(organizerName || footerEnd) && (
+      <div className="mt-3.5 border-t border-border pt-2">
+        {organizerName && (
+          <Tooltip content={organizerName}>
+            <p data-testid="event-organizer" className="line-clamp-2 text-xs text-os-muted [overflow-wrap:anywhere]">
+              Organized by <span className="font-medium text-muted-foreground">{organizerName}</span>
+            </p>
+          </Tooltip>
+        )}
+        {footerEnd && <div className={cn("flex min-h-7 items-center justify-end", organizerName && "mt-1.5")}>{footerEnd}</div>}
+      </div>
+    )}
     </>
   );
 }
@@ -530,6 +585,28 @@ export function CalendarEventDetailPopover({
     };
   }, [anchorEl, title, timeRange, location, description, attendees, links]);
 
+  // Springs in from the anchored side once placed, like the rest of the
+  // floating layer.
+  const entered = useRef(false);
+  const placed = pos != null;
+  useEffect(() => {
+    if (!placed || entered.current) return;
+    entered.current = true;
+    const card = cardRef.current;
+    if (!card || typeof card.animate !== "function") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const fromLeft = anchorEl ? card.getBoundingClientRect().left >= anchorEl.getBoundingClientRect().left : true;
+    card.style.transformOrigin = fromLeft ? "left center" : "right center";
+    card.animate(
+      [
+        { opacity: 0, transform: "scale(0.96)" },
+        { opacity: 1, transform: "scale(1)" },
+      ],
+      { duration: 180, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placed]);
+
   if (typeof document === "undefined") return null;
 
   const measured = pos != null;
@@ -554,7 +631,7 @@ export function CalendarEventDetailPopover({
     <>
       {onClose && (
         <div
-          className="fixed inset-0 z-40"
+          className={`fixed inset-0 ${Z.chromeTop}`}
           onPointerDown={onClose}
           onClick={(ev) => ev.stopPropagation()}
         />
@@ -568,7 +645,7 @@ export function CalendarEventDetailPopover({
         // every click inside it.
         onClick={(ev) => ev.stopPropagation()}
         onPointerDown={(ev) => ev.stopPropagation()}
-        className="cal-surface fixed z-50 w-[22rem] max-h-[32rem] overflow-y-auto rounded-os-item p-4 text-sm"
+        className={`${OS_SURFACE_CLASS} fixed ${Z.modal} w-[22rem] max-h-[32rem] overflow-y-auto p-4 text-sm`}
         style={{
           left,
           top,
@@ -587,7 +664,12 @@ export function CalendarEventDetailPopover({
  *  than a control on the popover's raised dark surface, so these carry a filled
  *  ground of their own in both themes. */
 export const popoverActionBtn =
-  "inline-flex items-center gap-1.5 rounded-full border border-os-container bg-os-well px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:border-os-container-hi";
+  buttonClasses("secondary");
+
+/** A full-width row in the detail popover's meeting section — the note,
+ *  attendance and whiteboard entries all wear it. */
+export const popoverRowBtn =
+  "-mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 py-1 text-left text-sm font-medium leading-5 text-foreground transition-[background-color,transform] hover:bg-os-hover motion-safe:active:scale-[0.98] motion-reduce:transition-none";
 
 // Per-meeting controls in the event detail popover: log the meeting on your own
 // timesheet. The timesheet toggle writes
@@ -602,7 +684,7 @@ export function MeetingDetailToggles({ meeting }: { meeting: NonNullable<EventBl
     : meeting.onTimesheet;
 
   return (
-    <div className="mt-3 flex flex-col gap-2.5 rounded-os-item bg-os-well px-3 py-2.5 text-[13px]">
+    <div className="flex shrink-0 flex-col items-end gap-1" onPointerDown={(ev) => ev.stopPropagation()}>
       <Toggle
         checked={onTimesheet}
         disabled={timesheetFetcher.state === "submitting"}
@@ -617,10 +699,10 @@ export function MeetingDetailToggles({ meeting }: { meeting: NonNullable<EventBl
             { method: "post", action: meeting.actionPath },
           )
         }
-        label="Add to timesheet"
+        label="Timesheet"
       />
       {timesheetFetcher.data?.error && (
-        <p className="text-[12px] text-os-red">{timesheetFetcher.data.error}</p>
+        <p className="text-xs text-destructive">{timesheetFetcher.data.error}</p>
       )}
     </div>
   );
@@ -652,25 +734,17 @@ type BlockDragState =
   | { kind: "resize-top"; fixed: number; colEl: HTMLElement }
   | { kind: "resize-bottom"; fixed: number; colEl: HTMLElement };
 
-// Snap + clamp helpers — mirror WeekGrid's `hourFromY` exactly.
-const BLOCK_MIN_HOUR = HOURS[0];
-const BLOCK_MAX_HOUR = HOURS[HOURS.length - 1] + 1;
-const BLOCK_MIN_DURATION = SNAP_HOURS; // one snap step minimum
+// Under this a block has room for its title and nothing else.
+const SHORT_EVENT_PX = 24;
+const LONG_PRESS_MS = 400;
+const LONG_PRESS_SLOP_PX = 8;
 // Empty strip kept clear on the right of each day column when drag-to-create is
 // on (Google-Calendar style), so a slot covered by events can still be dragged
 // to open the scheduling popover.
 const CREATE_GUTTER_PX = 12;
 
-function snapHour(raw: number): number {
-  return Math.round(raw / SNAP_HOURS) * SNAP_HOURS;
-}
-function clampHour(h: number): number {
-  return Math.max(BLOCK_MIN_HOUR, Math.min(BLOCK_MAX_HOUR, h));
-}
 function hourFromColY(clientY: number, colEl: HTMLElement): number {
-  const rect = colEl.getBoundingClientRect();
-  const raw = BLOCK_MIN_HOUR + (clientY - rect.top) / HOUR_PX;
-  return clampHour(snapHour(raw));
+  return hourFromOffsetY(clientY - colEl.getBoundingClientRect().top);
 }
 
 export function WeekGridEvent({
@@ -678,6 +752,7 @@ export function WeekGridEvent({
   lane,
   dayIdx,
   dayDateUtc,
+  timezone = browserZone(),
   hitTestDay,
   rightGutterPx = 0,
 }: {
@@ -689,6 +764,7 @@ export function WeekGridEvent({
   // so a body-move drag can cross columns to another date.
   dayIdx?: number;
   dayDateUtc?: Date;
+  timezone?: string;
   hitTestDay?: (clientX: number) => number | null;
 }) {
   const [detailOpen, setDetailOpen] = useState(false);
@@ -704,11 +780,7 @@ export function WeekGridEvent({
     setDetailOpen(false);
     if (!e.recurring) {
       const ok = await dialog.confirm({
-        title: e.label
-          ? `${tracked ? STOP_TRACKING_LABEL : "Delete"} "${e.label}"?`
-          : tracked
-            ? "Stop tracking this meeting?"
-            : "Delete this event?",
+        title: `${tracked ? STOP_TRACKING_LABEL : "Delete"} ${quoted(e.label, tracked ? "this meeting" : "this event")}?`,
         description: tracked ? STOP_TRACKING_DESCRIPTION : "The event is removed from the calendar. This can't be undone.",
         confirmLabel: tracked ? STOP_TRACKING_LABEL : "Delete",
         tone: "destructive",
@@ -732,15 +804,8 @@ export function WeekGridEvent({
   const bufferBg = e.bufferClassName ?? "";
   const bodyHeight = e.duration * HOUR_PX;
   const timeRange = `${formatHourMinute(e.startHour)} – ${formatHourMinute(e.startHour + e.duration)}`;
-  // ISO start for the propose-time flow — built from the day date + fractional startHour.
   const eventStartIso = dayDateUtc
-    ? (() => {
-        const d = new Date(dayDateUtc);
-        const wholeHour = Math.floor(e.startHour);
-        const minutes = Math.round((e.startHour - wholeHour) * 60);
-        d.setUTCHours(wholeHour, minutes, 0, 0);
-        return d.toISOString();
-      })()
+    ? zonedLocalToIso(dayHourToLocal(dayDateUtc, e.startHour), timezone)
     : undefined;
   const isMeeting = Boolean(e.meeting);
   // An answered invite says so on the block itself, in place of the location —
@@ -758,6 +823,7 @@ export function WeekGridEvent({
     (isMeeting ||
       hasDetails ||
       Boolean(e.rsvp) ||
+      Boolean(e.addMeet) ||
       Boolean(e.onEdit) ||
       Boolean(e.onDuplicate) ||
       Boolean(e.onDelete));
@@ -800,15 +866,24 @@ export function WeekGridEvent({
     onMove: (ev: PointerEvent) => void,
     onUp: (ev: PointerEvent) => void,
   ) => {
+    const onCancel = () => {
+      cleanup();
+      dragRef.current = null;
+      setIsDragging(false);
+      setLiveDayShift(null);
+      setLivePos(null);
+    };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
     const cleanup = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
     };
     cleanupRef.current = cleanup;
     return cleanup;
-  }, []);
+  }, [setLivePos]);
 
   // Body pointerdown: starts a move drag. Pointer events fire for both mouse and touch.
   const onBodyMouseDown = useCallback((ev: React.PointerEvent<HTMLElement>) => {
@@ -849,10 +924,7 @@ export function WeekGridEvent({
       }
       const ph = hourFromColY(mev.clientY, ds.colEl);
       const rawStart = ph - ds.grabOffset;
-      const start = Math.min(
-        Math.max(BLOCK_MIN_HOUR, snapHour(rawStart)),
-        BLOCK_MAX_HOUR - ds.duration,
-      );
+      const start = clampMoveStart(snapHour(rawStart), ds.duration);
       setLivePos({ startHour: start, endHour: start + ds.duration });
       // Horizontal: which day column is the pointer over? Shift the block there.
       if (hitTestDay && dayIdx != null) {
@@ -920,15 +992,8 @@ export function WeekGridEvent({
       const ds = dragRef.current;
       if (!ds || (ds.kind !== "resize-top" && ds.kind !== "resize-bottom")) return;
       const h = hourFromColY(mev.clientY, ds.colEl);
-      if (ds.kind === "resize-top") {
-        // Moving the start edge; end is fixed.
-        const newStart = Math.min(h, ds.fixed - BLOCK_MIN_DURATION);
-        setLivePos({ startHour: Math.max(BLOCK_MIN_HOUR, newStart), endHour: ds.fixed });
-      } else {
-        // Moving the end edge; start is fixed.
-        const newEnd = Math.max(h, ds.fixed + BLOCK_MIN_DURATION);
-        setLivePos({ startHour: ds.fixed, endHour: Math.min(BLOCK_MAX_HOUR, newEnd) });
-      }
+      const next = ds.kind === "resize-top" ? resizeStartEdge(h, ds.fixed) : resizeEndEdge(h, ds.fixed);
+      setLivePos({ startHour: next.start, endHour: next.end });
     };
 
     const onUp = () => {
@@ -967,7 +1032,9 @@ export function WeekGridEvent({
         displayBufferAfter === 0 ? "rounded-b-md" : ""
       } ${border} ${bufferBg} overflow-hidden ${
         movable ? (isDragging ? "cursor-grabbing" : "cursor-grab") : clickable ? "cursor-pointer" : ""
-      }${livePos ? " z-40 opacity-95 shadow-lg" : ""}${e.pending ? " pointer-events-none opacity-60" : ""}${
+      }${livePos ? " z-[4] opacity-95 shadow-lg" : ""}${clickable || movable ? " hover:z-[3]" : ""}${
+        detailOpen && opensDetail ? " z-[3]" : ""
+      }${e.pending ? " pointer-events-none opacity-60" : ""}${
         e.dimmed ? " opacity-30" : ""
       } transition-opacity`}
       style={{
@@ -1030,26 +1097,48 @@ export function WeekGridEvent({
       {movable && (
         <div
           onPointerDown={onHandleMouseDown("top")}
-          className="absolute top-0 left-0 right-0 h-1.5 cursor-ns-resize z-10 dnd-touch-handle"
+          className="absolute top-0 left-0 right-0 h-1.5 cursor-ns-resize z-[1] dnd-touch-handle"
           aria-label="Adjust start time"
         />
       )}
       <div
         ref={setAnchorEl}
         className={cn(
-          "absolute left-0 right-0 px-1.5 py-1 text-xs font-semibold leading-tight overflow-hidden transition-shadow",
+          "absolute left-0 right-0 px-1.5 font-semibold overflow-hidden",
+          displayBodyHeight < SHORT_EVENT_PX ? "flex items-center text-[11px] leading-none" : "py-1 text-xs leading-tight",
+          "transition-[box-shadow,transform,filter] motion-reduce:transition-none",
           displayBufferBefore === 0 && "rounded-t-md",
           displayBufferAfter === 0 && "rounded-b-md",
-          // The inset left bar reads as a stray grey stripe on a hollow block,
-          // and a white hover ring is invisible on one — both swap out.
+          // The inset left bar reads as a stray grey stripe on a hollow block
+          // and doubles the pastel skin's own strip, and a white hover ring is
+          // invisible on a hollow or pastel body — all swap out.
           skin.outlined
-            ? "border shadow-[0_1px_2px_-1px_rgba(0,0,0,0.15)]"
-            : "shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_1px_2px_-1px_rgba(0,0,0,0.15)]",
+            ? "border shadow-[0_1px_2px_-1px_color-mix(in_srgb,var(--color-os-shadow)_30%,transparent)]"
+            : skin.pastel
+              ? "shadow-[0_1px_2px_-1px_color-mix(in_srgb,var(--color-os-shadow)_30%,transparent)]"
+              : "shadow-[inset_3px_0_0_0_color-mix(in_srgb,var(--color-os-shadow)_36%,transparent),0_1px_2px_-1px_color-mix(in_srgb,var(--color-os-shadow)_30%,transparent)]",
           skin.className,
           (clickable || movable) &&
-            (skin.outlined
-              ? "hover:ring-2 hover:ring-inset hover:ring-foreground/20"
-              : "hover:ring-2 hover:ring-inset hover:ring-white/60 hover:shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_2px_5px_-1px_rgba(0,0,0,0.25)]"),
+            cn(
+              "motion-safe:hover:-translate-y-px motion-safe:hover:brightness-[1.04] motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]",
+              skin.outlined
+                ? "hover:ring-2 hover:ring-inset hover:ring-foreground/20 hover:shadow-[0_4px_10px_-3px_color-mix(in_srgb,var(--color-os-shadow)_60%,transparent)]"
+                : skin.pastel
+                  ? "hover:ring-2 hover:ring-inset hover:ring-foreground/15 hover:shadow-[0_4px_10px_-3px_color-mix(in_srgb,var(--color-os-shadow)_60%,transparent)]"
+                  : "hover:ring-2 hover:ring-inset hover:ring-white/60 hover:shadow-[inset_3px_0_0_0_color-mix(in_srgb,var(--color-os-shadow)_36%,transparent),0_4px_10px_-3px_color-mix(in_srgb,var(--color-os-shadow)_60%,transparent)]",
+            ),
+          // The open block stays lifted while its popover is up, so the pair
+          // reads as one raised surface.
+          detailOpen &&
+            opensDetail &&
+            cn(
+              "motion-safe:-translate-y-px",
+              skin.outlined
+                ? "ring-2 ring-inset ring-foreground/20 shadow-[0_6px_14px_-4px_color-mix(in_srgb,var(--color-os-shadow)_70%,transparent)]"
+                : skin.pastel
+                  ? "ring-2 ring-inset ring-foreground/15 shadow-[0_6px_14px_-4px_color-mix(in_srgb,var(--color-os-shadow)_70%,transparent)]"
+                  : "ring-2 ring-inset ring-white/60 shadow-[inset_3px_0_0_0_color-mix(in_srgb,var(--color-os-shadow)_36%,transparent),0_6px_14px_-4px_color-mix(in_srgb,var(--color-os-shadow)_70%,transparent)]",
+            ),
         )}
         style={{
           top: displayBufferBefore * HOUR_PX,
@@ -1068,6 +1157,13 @@ export function WeekGridEvent({
           <span className="flex items-start gap-1" title={e.issue || undefined}>
             {e.issue && (
               <IssueIcon className="mt-px" />
+            )}
+            {e.meeting?.bookings?.[0] && (
+              <LinkArtIcon
+                linkId={e.meeting.bookings[0].linkId}
+                artSalt={e.meeting.bookings[0].artSalt}
+                size={12}
+              />
             )}
             <span className="truncate block">{e.label}</span>
           </span>
@@ -1089,7 +1185,7 @@ export function WeekGridEvent({
       {movable && (
         <div
           onPointerDown={onHandleMouseDown("bottom")}
-          className="absolute bottom-0 left-0 right-0 h-1.5 cursor-ns-resize z-10 dnd-touch-handle"
+          className="absolute bottom-0 left-0 right-0 h-1.5 cursor-ns-resize z-[1] dnd-touch-handle"
           aria-label="Adjust end time"
         />
       )}
@@ -1108,122 +1204,123 @@ export function WeekGridEvent({
           rsvp={e.rsvp}
           meetingId={e.meeting?.meetingId}
           eventStartIso={eventStartIso}
+          timezone={timezone}
           onClose={() => setDetailOpen(false)}
-          footer={
-            <>
-              {e.meeting && (
-                <div
-                  className="mt-3.5 border-t border-os-container pt-3"
-                  onPointerDown={(ev) => ev.stopPropagation()}
-                >
-                  <div className="flex flex-wrap gap-2">
-                    <Link
-                      to={meetingOccurrenceHref(e.meeting.meetingId, e.meeting.occurrenceStart)}
-                      className={popoverActionBtn}
-                    >
-                      <Users className="h-3.5 w-3.5 text-os-grey" /> Attendance
-                    </Link>
-                    {e.meeting.notePageId ? (
-                      <Link
-                        to={`/documents/${e.meeting.notePageId}`}
-                        className={popoverActionBtn}
-                      >
-                        <FileText className="h-3.5 w-3.5 text-os-grey" /> Meeting note
-                      </Link>
-                    ) : e.meeting.canOpenNote ? (
-                      <OpenMeetingNoteButton
-                        meetingId={e.meeting.meetingId}
-                        occurrenceStart={e.meeting.occurrenceStart}
-                        actionPath={e.meeting.actionPath}
-                        className={popoverActionBtn}
-                      />
-                    ) : e.meeting.canAddNote ? (
-                      <AddMeetingNoteButton
-                        meetingId={e.meeting.meetingId}
-                        meetingTitle={e.label}
-                        occurrenceStart={e.meeting.occurrenceStart}
-                        isCoreMeeting={e.meeting.isCoreMeeting}
-                        actionPath={e.meeting.actionPath}
-                        className={popoverActionBtn}
-                      />
-                    ) : null}
-                    {e.meeting.whiteboardPageId ? (
-                      <Link
-                        to={`/whiteboard/${e.meeting.whiteboardPageId}`}
-                        className={popoverActionBtn}
-                      >
-                        <Shapes className="h-3.5 w-3.5 text-os-grey" /> Whiteboard
-                      </Link>
-                    ) : e.meeting.canAddWhiteboard ? (
-                      <AddMeetingWhiteboardButton
-                        meetingId={e.meeting.meetingId}
-                        isCoreMeeting={e.meeting.isCoreMeeting}
-                        hasType={e.meeting.hasType}
-                        actionPath={e.meeting.actionPath}
-                        className={popoverActionBtn}
-                      />
-                    ) : null}
-                  </div>
-                  <MeetingDetailToggles meeting={e.meeting} />
-                </div>
-              )}
-              {!e.meeting && e.trackable && (
-                // An external event with nothing behind it yet. Tracking it is
-                // what gives the popover the note + attendance row above.
-                <div
-                  className="mt-3.5 border-t border-os-container pt-3"
-                  onPointerDown={(ev) => ev.stopPropagation()}
-                >
-                  <TrackEventButton trackable={e.trackable} className={popoverActionBtn} />
-                </div>
-              )}
-              {(e.onEdit || e.onDuplicate || e.onDelete) && (
-              <div
-                className="mt-3.5 flex items-center gap-1.5 border-t border-os-container pt-3"
-                onPointerDown={(ev) => ev.stopPropagation()}
-              >
+          headerActions={
+            (e.onEdit || e.onDuplicate || e.onDelete) && (
+              <span onPointerDown={(ev) => ev.stopPropagation()} className="flex items-center">
                 {e.onEdit && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const anchor = anchorEl?.getBoundingClientRect();
+                  <IconButton
+                    label="Edit event"
+                    icon={Pencil}
+                    disabledReason={e.editLockedReason}
+                    onClick={(ev) => {
+                      // The composer opens where this popover card sits, so
+                      // editing reads as the card flipping into edit mode.
+                      const card = (ev.currentTarget as HTMLElement).closest("[role=dialog]");
+                      const anchor = card?.getBoundingClientRect() ?? anchorEl?.getBoundingClientRect();
                       setDetailOpen(false);
                       e.onEdit?.(anchor);
                     }}
-                    className={popoverActionBtn}
+                  />
+                )}
+                {(e.onDuplicate || e.onDelete) && (
+                  <Menu align="right" ariaLabel="Actions for this event" trigger={<IconButton label="Actions for this event" icon={MoreHorizontal} />}>
+                    {e.onDuplicate && (
+                      <Menu.Item
+                        onSelect={() => {
+                          const anchor = anchorEl?.getBoundingClientRect();
+                          setDetailOpen(false);
+                          e.onDuplicate?.(anchor);
+                        }}
+                      >
+                        <Copy className="size-icon-sm text-muted-foreground" /> Duplicate
+                      </Menu.Item>
+                    )}
+                    {e.onDelete && (
+                      // Recurring events route to the composer, which asks for the
+                      // scope and confirms there. One-off deletes confirm here.
+                      <Menu.Item onSelect={() => void requestDelete()}>
+                        <span className="flex items-center gap-2 text-destructive">
+                          <Trash2 className="size-icon-sm" /> {tracked ? STOP_TRACKING_LABEL : "Delete"}
+                          {e.recurring ? "…" : ""}
+                        </span>
+                      </Menu.Item>
+                    )}
+                  </Menu>
+                )}
+              </span>
+            )
+          }
+          footerEnd={e.meeting ? <MeetingDetailToggles meeting={e.meeting} /> : undefined}
+          footer={
+            <>
+              <BookingPopoverInfo bookings={e.meeting?.bookings} />
+              {e.meeting && <SeriesEndNotice meeting={e.meeting} />}
+              {e.meeting && (
+                <div
+                  className="mt-3 border-t border-border pt-2"
+                  onPointerDown={(ev) => ev.stopPropagation()}
+                >
+                  {e.meeting.notePageId ? (
+                    <Link to={`/documents/${e.meeting.notePageId}`} className={popoverRowBtn}>
+                      <NotebookPen className="size-icon shrink-0 text-muted-foreground" /> Meeting note
+                    </Link>
+                  ) : e.meeting.canOpenNote ? (
+                    <OpenMeetingNoteButton
+                      meetingId={e.meeting.meetingId}
+                      occurrenceStart={e.meeting.occurrenceStart}
+                      actionPath={e.meeting.actionPath}
+                      className={popoverRowBtn}
+                    />
+                  ) : e.meeting.canAddNote ? (
+                    <AddMeetingNoteButton
+                      meetingId={e.meeting.meetingId}
+                      meetingTitle={e.label}
+                      occurrenceStart={e.meeting.occurrenceStart}
+                      isCoreMeeting={e.meeting.isCoreMeeting}
+                      actionPath={e.meeting.actionPath}
+                      className={popoverRowBtn}
+                    />
+                  ) : null}
+                  {e.addMeet && (
+                    <AddGoogleMeetButton
+                      target={e.addMeet}
+                      actionPath={e.meeting.actionPath}
+                      className={popoverRowBtn}
+                    />
+                  )}
+                  <Link
+                    to={meetingOccurrenceHref(e.meeting.meetingId, e.meeting.occurrenceStart)}
+                    className={popoverRowBtn}
                   >
-                    <Pencil className="h-3.5 w-3.5 text-os-grey" /> Edit
-                  </button>
-                )}
-                {e.onDuplicate && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const anchor = anchorEl?.getBoundingClientRect();
-                      setDetailOpen(false);
-                      e.onDuplicate?.(anchor);
-                    }}
-                    className={popoverActionBtn}
-                  >
-                    <Copy className="h-3.5 w-3.5 text-os-grey" /> Duplicate
-                  </button>
-                )}
-                {e.onDelete && (
-                  <div className="ml-auto">
-                    {/* Recurring events route to the composer, which asks for the
-                        scope and confirms there. One-off deletes confirm here. */}
-                    <button
-                      type="button"
-                      onClick={() => void requestDelete()}
-                      className={cn(popoverActionBtn, "text-destructive hover:border-destructive/40")}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />{" "}
-                      {tracked ? STOP_TRACKING_LABEL : "Delete"}
-                      {e.recurring ? "…" : ""}
-                    </button>
-                  </div>
-                )}
-              </div>
+                    <Users className="size-icon shrink-0 text-muted-foreground" /> Attendance
+                  </Link>
+                  {e.meeting.whiteboardPageId ? (
+                    <Link to={`/whiteboard/${e.meeting.whiteboardPageId}`} className={popoverRowBtn}>
+                      <Shapes className="size-icon shrink-0 text-muted-foreground" /> Whiteboard
+                    </Link>
+                  ) : e.meeting.canAddWhiteboard ? (
+                    <AddMeetingWhiteboardButton
+                      meetingId={e.meeting.meetingId}
+                      isCoreMeeting={e.meeting.isCoreMeeting}
+                      hasType={e.meeting.hasType}
+                      actionPath={e.meeting.actionPath}
+                      className={popoverRowBtn}
+                    />
+                  ) : null}
+                </div>
+              )}
+              {!e.meeting && (e.trackable || e.addMeet) && (
+                // An external event with nothing behind it yet. Tracking it is
+                // what gives the popover the note + attendance rows.
+                <div
+                  className="mt-3 border-t border-border pt-2"
+                  onPointerDown={(ev) => ev.stopPropagation()}
+                >
+                  {e.trackable && <TrackEventButton trackable={e.trackable} className={popoverRowBtn} />}
+                  {e.addMeet && <AddGoogleMeetButton target={e.addMeet} className={popoverRowBtn} />}
+                </div>
               )}
             </>
           }
@@ -1256,6 +1353,8 @@ function tzAbbrev(timezone: string): string {
   }
 }
 
+const PHONE_DAY_CLASS = "max-md:h-[calc(100dvh-23rem)] max-md:min-h-[320px] max-md:items-start max-md:overflow-y-auto";
+
 export function WeekGrid({
   days,
   eventsByDay,
@@ -1275,6 +1374,7 @@ export function WeekGrid({
   stickyHeader = false,
   allDayByDay,
   clickDurationHours,
+  fitWidth = false,
 }: {
   days: { dayOfWeek: number; num: number; dateUtc: Date }[];
   eventsByDay: Record<number, EventBlock[]>;
@@ -1291,7 +1391,7 @@ export function WeekGrid({
   // accent block. selectionPopover renders the editor in a viewport-clamped
   // portal; onSelectionDismiss fires when the user clicks the grid backdrop.
   // onSelectionResize fires while dragging the block's top/bottom handles.
-  selection?: { dayIdx: number; startHour: number; endHour: number } | null;
+  selection?: { dayIdx: number; startHour: number; endHour: number; color?: string } | null;
   selectionPopover?: () => React.ReactNode;
   onSelectionDismiss?: () => void;
   onSelectionResize?: (startHour: number, endHour: number) => void;
@@ -1321,6 +1421,8 @@ export function WeekGrid({
   // Optional all-day events band. Keyed by day-column index (matching
   // eventsByDay). Only rendered when at least one day has events.
   allDayByDay?: Record<number, AllDayBlock[]>;
+  // Shrink to the container instead of holding the 640px minimum, for grids set inside a form column.
+  fitWidth?: boolean;
 }) {
   // Current time, in this timezone, for the today-highlight + now-line. Both are
   // skipped until `now` is set (post-mount) and when no timezone is provided.
@@ -1349,8 +1451,28 @@ export function WeekGrid({
   // hour range. dragAnchor is where mousedown happened; dragHover is where the
   // pointer currently is — both are stored as fractional hours.
   const [drag, setDrag] = useState<
-    null | { dayIdx: number; anchor: number; hover: number }
+    null | { dayIdx: number; anchor: number; hover: number; touch?: boolean }
   >(null);
+  const touchPressRef = useRef<(() => void) | null>(null);
+  const cancelTouchPress = useCallback(() => {
+    touchPressRef.current?.();
+    touchPressRef.current = null;
+  }, []);
+  useEffect(() => cancelTouchPress, [cancelTouchPress]);
+  const gridRootRef = useRef<HTMLDivElement | null>(null);
+  const touchDragActive = useRef(false);
+  useEffect(() => {
+    touchDragActive.current = Boolean(drag?.touch);
+  }, [drag]);
+  useEffect(() => {
+    const el = gridRootRef.current;
+    if (!el || !onDayPointerSelect) return;
+    const holdScroll = (e: TouchEvent) => {
+      if (touchDragActive.current) e.preventDefault();
+    };
+    el.addEventListener("touchmove", holdScroll, { passive: false });
+    return () => el.removeEventListener("touchmove", holdScroll);
+  }, [onDayPointerSelect]);
 
   // Resize-drag state for the committed selection's top/bottom handles. `edge`
   // says which end is moving; `fixed` is the opposite end's hour (held still).
@@ -1398,6 +1520,8 @@ export function WeekGrid({
   // scroll isn't yanked back). Assigning scrollTop in the ref callback runs on
   // the client before paint — no midnight-then-jump flash, no SSR effect.
   const didInitScroll = useRef(false);
+  const didInitPhoneScroll = useRef(false);
+  const phoneDay = fillAndScroll && fitWidth;
   const scrollElRef = useRef<HTMLDivElement | null>(null);
 
   // Width of the scrollable grid's vertical scrollbar, measured live. The header
@@ -1421,7 +1545,10 @@ export function WeekGrid({
   const scrollRef = useCallback(
     (el: HTMLDivElement | null) => {
       scrollElRef.current = el;
-      if (fillAndScroll && el && !didInitScroll.current) {
+      if (phoneDay && el) {
+        if (!didInitPhoneScroll.current) el.scrollTop = PHONE_DAY_START_HOUR * HOUR_PX;
+        didInitPhoneScroll.current = true;
+      } else if (fillAndScroll && el && !didInitScroll.current) {
         // Centre midday in whatever height the grid actually got, rather than
         // parking a fixed hour at the top: on a short window that put the whole
         // afternoon below the fold. Reading clientHeight here forces layout, so
@@ -1432,7 +1559,7 @@ export function WeekGrid({
       }
       if (el) measureScrollbar();
     },
-    [fillAndScroll, measureScrollbar],
+    [fillAndScroll, phoneDay, measureScrollbar],
   );
 
   // Re-measure on any width change (viewport resize, breakpoint crossing, the
@@ -1446,12 +1573,6 @@ export function WeekGrid({
     return () => ro.disconnect();
   }, [fillAndScroll, measureScrollbar]);
 
-  const hourFromY = (offsetY: number): number => {
-    const raw = MIN_HOUR + offsetY / HOUR_PX;
-    const snapped = Math.round(raw / SNAP_HOURS) * SNAP_HOURS;
-    return Math.max(MIN_HOUR, Math.min(MAX_HOUR, snapped));
-  };
-
   const onDayMouseDown = (dayIdx: number) => (e: React.PointerEvent<HTMLDivElement>) => {
     if (!onDayPointerSelect) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -1461,9 +1582,37 @@ export function WeekGrid({
     // only guards clicks on the grid behind/around it.)
     if (selection) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const h = hourFromY(e.clientY - rect.top);
+    const h = hourFromOffsetY(e.clientY - rect.top);
+    if (e.pointerType === "touch") {
+      startTouchPress(dayIdx, h, e.pointerId, e.clientX, e.clientY);
+      return;
+    }
     setDrag({ dayIdx, anchor: h, hover: h });
     e.preventDefault();
+  };
+
+  const startTouchPress = (dayIdx: number, hour: number, pointerId: number, x: number, y: number) => {
+    cancelTouchPress();
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      if (Math.hypot(ev.clientX - x, ev.clientY - y) > LONG_PRESS_SLOP_PX) cancelTouchPress();
+    };
+    const onEnd = (ev: PointerEvent) => {
+      if (ev.pointerId === pointerId) cancelTouchPress();
+    };
+    const timer = setTimeout(() => {
+      cancelTouchPress();
+      setDrag({ dayIdx, anchor: hour, hover: hour, touch: true });
+    }, LONG_PRESS_MS);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+    touchPressRef.current = () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+    };
   };
 
   // Window-level pointermove + pointerup so the drag keeps tracking even when the
@@ -1474,9 +1623,8 @@ export function WeekGrid({
     const onMove = (e: PointerEvent) => {
       if (!col) return;
       const rect = col.getBoundingClientRect();
-      setDrag((prev) =>
-        prev ? { ...prev, hover: hourFromY(e.clientY - rect.top) } : prev,
-      );
+      const hover = hourFromOffsetY(e.clientY - rect.top);
+      setDrag((prev) => (prev && prev.hover !== hover ? { ...prev, hover } : prev));
     };
     const onUp = () => {
       const lo = Math.min(drag.anchor, drag.hover);
@@ -1493,11 +1641,14 @@ export function WeekGrid({
       onDayPointerSelect(drag.dayIdx, start, end, anchorRect);
       setDrag(null);
     };
+    const onCancel = () => setDrag(null);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
     };
   }, [drag, onDayPointerSelect, MAX_HOUR, clickDurationHours]);
 
@@ -1519,22 +1670,18 @@ export function WeekGrid({
     const onMove = (e: PointerEvent) => {
       if (!col) return;
       const rect = col.getBoundingClientRect();
-      const h = hourFromY(e.clientY - rect.top);
-      // Keep at least one snap-step of height and don't let edges cross.
-      if (resize.edge === "start") {
-        const start = Math.min(h, resize.fixed - SNAP_HOURS);
-        onSelectionResize(Math.max(MIN_HOUR, start), resize.fixed);
-      } else {
-        const end = Math.max(h, resize.fixed + SNAP_HOURS);
-        onSelectionResize(resize.fixed, Math.min(MAX_HOUR, end));
-      }
+      const h = hourFromOffsetY(e.clientY - rect.top);
+      const next = resize.edge === "start" ? resizeStartEdge(h, resize.fixed) : resizeEndEdge(h, resize.fixed);
+      if (next.start !== selection.startHour || next.end !== selection.endHour) onSelectionResize(next.start, next.end);
     };
     const onUp = () => setResize(null);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
     };
   }, [resize, selection, onSelectionResize, MIN_HOUR, MAX_HOUR]);
 
@@ -1549,7 +1696,7 @@ export function WeekGrid({
     const col = columnRefs.current[selection.dayIdx];
     if (!col) return;
     const rect = col.getBoundingClientRect();
-    const pointerHour = hourFromY(e.clientY - rect.top);
+    const pointerHour = hourFromOffsetY(e.clientY - rect.top);
     setMove({
       grabOffset: pointerHour - selection.startHour,
       duration: selection.endHour - selection.startHour,
@@ -1562,19 +1709,18 @@ export function WeekGrid({
     const onPointerMove = (e: PointerEvent) => {
       if (!col) return;
       const rect = col.getBoundingClientRect();
-      const pointerHour = hourFromY(e.clientY - rect.top);
-      const start = Math.min(
-        Math.max(MIN_HOUR, pointerHour - move.grabOffset),
-        MAX_HOUR - move.duration,
-      );
-      onSelectionResize(start, start + move.duration);
+      const pointerHour = hourFromOffsetY(e.clientY - rect.top);
+      const start = clampMoveStart(pointerHour - move.grabOffset, move.duration);
+      if (start !== selection.startHour) onSelectionResize(start, start + move.duration);
     };
     const onUp = () => setMove(null);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
     return () => {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
     };
   }, [move, selection, onSelectionResize, MIN_HOUR, MAX_HOUR]);
 
@@ -1584,26 +1730,24 @@ export function WeekGrid({
     Object.values(allDayByDay).some((blocks) => blocks.length > 0);
 
   return (
-    <div className={`relative min-w-[640px] ${fillAndScroll ? "md:flex md:flex-col md:flex-1 md:min-h-0" : ""}`}>
+    <div ref={gridRootRef} data-week-grid className={`relative isolate ${fitWidth ? "min-w-0" : "min-w-[640px]"} ${fillAndScroll ? "md:flex md:flex-col md:flex-1 md:min-h-0" : ""}`}>
     {/* Weekday header. Its own row above the grid (and above the all-day band,
         which is what puts the band under the dates the way Google's week view
         reads). Sitting outside the scroll container is also what keeps it in
         view in fillAndScroll mode — no sticky needed. Same scrollbar-width
         reservation as the band so its columns line up with the grid's. */}
     <div
-      className={`flex border-x border-t border-border rounded-t-md bg-card select-none ${
-        // z-40 clears the grid's z-30 event/selection blocks so they scroll
-        // under the (opaque) header rather than over it.
-        stickyHeader ? "sticky top-0 z-40" : ""
+      className={`flex border-b border-border bg-card select-none ${
+        stickyHeader ? "sticky top-0 z-[4]" : ""
       }`}
       style={fillAndScroll ? { paddingRight: scrollbarWidth } : undefined}
     >
       {/* Left gutter — matches the hour-axis width */}
       <div
-        className={`sticky left-0 z-[45] bg-card w-14 shrink-0 border-r border-b border-border flex items-center justify-center ${showProviderRow ? "h-20" : "h-12"}`}
+        className={`sticky left-0 z-[5] bg-card w-14 shrink-0 border-r border-border flex items-center justify-center ${showProviderRow ? "h-20" : "h-12"}`}
       >
         {timezone && (
-          <span className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground leading-none">
+          <span className="text-[10px] font-semibold text-muted-foreground leading-none">
             {tzAbbrev(timezone)}
           </span>
         )}
@@ -1615,24 +1759,30 @@ export function WeekGrid({
         return (
           <div
             key={idx}
-            className={`flex-1 min-w-0 flex flex-col items-center justify-center border-b ${
-              showProviderRow ? "h-20" : "h-12"
-            } ${
-              periodEnd
-                ? // No last:border-r-0 here — periods end on a Saturday, which is
-                  // the week's last column, and the edge has to survive there.
-                  "border-r-2 border-r-accent-teal"
-                : "border-r last:border-r-0 border-border"
-            } ${periodStart ? "border-l-2 border-l-accent-teal" : ""} ${
-              isToday ? "bg-os-accent/10" : periodStart || periodEnd ? "bg-accent-teal/10" : ""
-            }`}
+            aria-current={isToday ? "date" : undefined}
+            className={cn(
+              "flex min-w-0 flex-1 flex-col items-center justify-center border-border",
+              showProviderRow ? "h-20" : "h-12",
+              periodEnd ? "border-r-2 border-r-os-accent-ink" : "border-r last:border-r-0",
+              periodStart && "border-l-2 border-l-os-accent-ink",
+              (periodStart || periodEnd) && "bg-os-accent-ink/10",
+            )}
           >
-            <div className={`mb-0.5 text-[10px] font-semibold tracking-wide ${isToday ? "text-os-accent" : "text-muted-foreground"}`}>{DAY_KEYS[d.dayOfWeek]}</div>
-            <div className={isToday ? "flex items-center justify-center w-6 h-6 rounded-full bg-os-accent text-sm font-bold text-os-bg" : "text-sm font-bold text-foreground"}>{d.num}</div>
+            <span className={cn("text-[10px] font-semibold", isToday ? "text-os-accent-ink" : "text-muted-foreground")}>
+              {DAY_LABELS[d.dayOfWeek]}
+            </span>{" "}
+            <span
+              className={cn(
+                "flex h-6 min-w-6 items-center justify-center text-sm font-bold",
+                isToday ? "rounded-full bg-os-accent text-os-on-accent" : "text-foreground",
+              )}
+            >
+              {d.num}
+            </span>
             {periodStart && !showProviderRow && (
               <Tooltip content="First day of this pay period" placement="bottom">
                 <span
-                  className="text-[8px] font-semibold uppercase tracking-wide text-accent-teal leading-none"
+                  className="text-[10px] font-semibold text-os-accent-ink leading-none"
                 >
                   Pay starts
                 </span>
@@ -1641,16 +1791,16 @@ export function WeekGrid({
             {periodEnd && !showProviderRow && (
               <Tooltip content="Last day of this pay period" placement="bottom">
                 <span
-                  className="text-[8px] font-semibold uppercase tracking-wide text-accent-teal leading-none"
+                  className="text-[10px] font-semibold text-os-accent-ink leading-none"
                 >
                   Pay ends
                 </span>
               </Tooltip>
             )}
             {showProviderRow && (
-              <div className="flex items-center gap-0.5 mt-0.5 text-muted-foreground/50">
-                <Building2 className="w-2.5 h-2.5" />
-                <Wifi className="w-2.5 h-2.5" />
+              <div className="flex items-center gap-0.5 mt-0.5 text-os-muted">
+                <Building2 className="size-icon-sm" />
+                <Wifi className="size-icon-sm" />
               </div>
             )}
           </div>
@@ -1664,13 +1814,13 @@ export function WeekGrid({
         // Measured live (scrollbarWidth) rather than via CSS scrollbar-gutter,
         // which the desktop WKWebView doesn't honor on this band — see the
         // measureScrollbar note above.
-        className="flex border-x border-b border-border bg-card select-none"
+        className="flex border-b border-border bg-card select-none"
         style={fillAndScroll ? { paddingRight: scrollbarWidth } : undefined}
       >
         {/* Left gutter — matches the hour-axis width */}
-        <div className="sticky left-0 z-[45] bg-card w-14 shrink-0 border-r border-border flex items-center justify-end pr-2">
-          <span className="text-[9px] font-medium uppercase tracking-wide text-muted-foreground leading-none">
-            all-day
+        <div className="sticky left-0 z-[5] bg-card w-14 shrink-0 border-r border-border flex items-center justify-end pr-2">
+          <span className="text-[10px] font-semibold text-muted-foreground leading-none">
+            All day
           </span>
         </div>
         {/* One cell per day column */}
@@ -1685,8 +1835,8 @@ export function WeekGrid({
             <div
               key={idx}
               className={`flex-1 min-w-0 py-0.5 px-0.5 flex flex-col gap-0.5 ${
-                periodEnd ? "border-r-2 border-r-accent-teal" : "border-r last:border-r-0 border-border"
-              } ${periodStart ? "border-l-2 border-l-accent-teal" : ""}`}
+                periodEnd ? "border-r-2 border-r-os-accent-ink" : "border-r last:border-r-0 border-border"
+              } ${periodStart ? "border-l-2 border-l-os-accent-ink" : ""}`}
             >
               {visible.map((block, bi) => {
                 const hasColor = Boolean(block.color);
@@ -1733,7 +1883,7 @@ export function WeekGrid({
       // overflow-clip rather than hidden when not self-scrolling: hidden would make
       // this row its own scroll container and pin the sticky hour axis to it, so
       // the axis would slide away when an outer container scrolls sideways.
-      className={`flex border-x border-b border-border rounded-b-md select-none ${fillAndScroll ? "overflow-hidden" : "overflow-clip"} ${
+      className={`isolate flex select-none ${fillAndScroll ? "overflow-hidden" : "overflow-clip"} ${
         // items-start: size the hour-axis + day columns to their full 24h
         // content height and scroll, instead of stretching (align-items:stretch)
         // them to the shorter viewport. Stretch clipped each column's box to the
@@ -1743,10 +1893,10 @@ export function WeekGrid({
         // the scrollbar toggles; the all-day band above matches its columns to
         // ours by measuring our real scrollbar width (see measureScrollbar).
         fillAndScroll ? "md:flex-1 md:min-h-0 md:items-start md:overflow-y-auto md:overflow-x-hidden md:[scrollbar-gutter:stable]" : ""
-      }`}
+      } ${phoneDay ? PHONE_DAY_CLASS : ""}`}
     >
       {/* Hour axis */}
-      <div className="sticky left-0 z-[45] flex flex-col w-14 shrink-0 border-r border-border bg-card text-[11px] text-muted-foreground">
+      <div className="sticky left-0 z-[5] flex flex-col w-14 shrink-0 border-r border-border bg-card text-[11px] text-muted-foreground">
         {HOURS.map((h) => (
           <div key={h} style={{ height: HOUR_PX }} className="shrink-0 px-2 pt-1 text-right">
             {formatHour(h)}
@@ -1765,16 +1915,19 @@ export function WeekGrid({
             // A solid accent edge on the period's first and last columns, rather
             // than a badge: each boundary sits on a seam between two days, so it
             // wants to be drawn there.
-            periodEnd ? "border-r-2 border-r-accent-teal" : "border-r last:border-r-0 border-border"
-          } ${periodStart ? "border-l-2 border-l-accent-teal" : ""}`}
+            periodEnd ? "border-r-2 border-r-os-accent-ink" : "border-r last:border-r-0 border-border"
+          } ${periodStart ? "border-l-2 border-l-os-accent-ink" : ""}`}
         >
           <div
             ref={(el) => {
               columnRefs.current[idx] = el;
             }}
-            className={`relative shrink-0 ${onDayPointerSelect ? "cursor-crosshair dnd-touch-handle" : ""}`}
+            className={`relative shrink-0 ${onDayPointerSelect ? "cursor-crosshair [-webkit-touch-callout:none]" : ""}`}
             style={{ height: HOURS.length * HOUR_PX }}
             onPointerDown={onDayPointerSelect ? onDayMouseDown(idx) : undefined}
+            onContextMenu={(e) => {
+              if (drag?.touch || touchPressRef.current) e.preventDefault();
+            }}
           >
             {HOURS.map((_, i) => (
               <Fragment key={i}>
@@ -1827,15 +1980,7 @@ export function WeekGrid({
                     ))}
                 </Fragment>
               ))}
-            {isToday && nowLineTop != null && (
-              <div
-                className="absolute left-0 right-0 h-0.5 bg-os-accent pointer-events-none z-30"
-                style={{ top: nowLineTop }}
-                aria-label="Current time"
-              >
-                <div className="absolute left-0 -top-[3px] w-2 h-2 rounded-full bg-os-accent" />
-              </div>
-            )}
+            {isToday && nowLineTop != null && <NowLine top={nowLineTop} />}
             {drag && drag.dayIdx === idx && (() => {
               const lo = Math.min(drag.anchor, drag.hover);
               const hi = Math.max(drag.anchor, drag.hover);
@@ -1848,11 +1993,11 @@ export function WeekGrid({
               const captionBelow = top < 16;
               return (
                 <div
-                  className="absolute left-0 right-0 border-2 border-os-accent bg-os-accent/15 pointer-events-none rounded-sm z-30 shadow-md"
+                  className="absolute left-0 right-0 border-2 border-os-accent-ink bg-os-accent-ink/15 pointer-events-none rounded-md z-[3] shadow-md"
                   style={{ top, height: heightHours * HOUR_PX }}
                 >
                   <div
-                    className={`absolute left-0 px-1 py-0.5 rounded bg-white/75 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent ${
+                    className={`absolute left-0 px-1 py-0.5 rounded-md bg-card/90 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent-ink ${
                       captionBelow ? "top-1" : "bottom-full mb-1"
                     }`}
                   >
@@ -1870,20 +2015,22 @@ export function WeekGrid({
               const top = (lo - MIN_HOUR) * HOUR_PX;
               const height = Math.max(SNAP_HOURS, hi - lo) * HOUR_PX;
               const resizable = !!onSelectionResize;
+              const entryColor = selection.color;
               return (
                 <div
                   ref={setAnchorEl}
+                  data-testid="grid-selection"
                   // Body drag moves the whole block; the edge handles below
                   // resize it (they stopPropagation so they win over this).
                   onPointerDown={resizable ? startMove : undefined}
-                  className={`absolute left-0 right-0 border-2 border-os-accent bg-os-accent/15 rounded-sm z-30 ${
+                  className={`absolute left-0 right-0 rounded-md z-[3] ${entryColor ? "" : "border-2 border-os-accent-ink bg-os-accent-ink/15"} ${
                     resizable ? (move ? "cursor-grabbing" : "cursor-grab") : "pointer-events-none"
                   }`}
                   style={{ top, height }}
                 >
                   {/* Caption above the top edge — see drag-preview note. */}
                   <div
-                    className={`absolute left-0 px-1 py-0.5 rounded bg-white/75 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent pointer-events-none ${
+                    className={`absolute left-0 px-1 py-0.5 rounded-md bg-card/90 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent-ink pointer-events-none ${
                       top < 16 ? "top-1" : "bottom-full mb-1"
                     }`}
                   >
@@ -1897,7 +2044,11 @@ export function WeekGrid({
                         className="absolute -top-1 left-0 right-0 h-2 cursor-ns-resize flex items-center justify-center group dnd-touch-handle"
                         aria-label="Adjust start time"
                       >
-                        <span className="w-8 h-1 rounded-full bg-os-accent group-hover:h-1.5 transition-all" />
+                        <span
+                          data-testid="grid-selection-handle"
+                          className={`w-8 h-1 rounded-full group-hover:h-1.5 transition-all ${entryColor ? "" : "bg-os-accent"}`}
+                          style={entryColor ? { backgroundColor: entryColor } : undefined}
+                        />
                       </div>
                       {/* Bottom handle */}
                       <div
@@ -1905,7 +2056,11 @@ export function WeekGrid({
                         className="absolute -bottom-1 left-0 right-0 h-2 cursor-ns-resize flex items-center justify-center group dnd-touch-handle"
                         aria-label="Adjust end time"
                       >
-                        <span className="w-8 h-1 rounded-full bg-os-accent group-hover:h-1.5 transition-all" />
+                        <span
+                          data-testid="grid-selection-handle"
+                          className={`w-8 h-1 rounded-full group-hover:h-1.5 transition-all ${entryColor ? "" : "bg-os-accent"}`}
+                          style={entryColor ? { backgroundColor: entryColor } : undefined}
+                        />
                       </div>
                     </>
                   )}
@@ -1922,6 +2077,7 @@ export function WeekGrid({
                   lane={eventLanes[i]}
                   dayIdx={idx}
                   dayDateUtc={d.dateUtc}
+                  timezone={timezone}
                   hitTestDay={hitTestDay}
                   rightGutterPx={onDayPointerSelect ? CREATE_GUTTER_PX : 0}
                 />
@@ -2068,7 +2224,7 @@ export function SelectionPopoverPortal({
     <div
       ref={cardRef}
       data-calendar-popover
-      className="pointer-events-none fixed z-50 [&>*]:pointer-events-auto"
+      className={`pointer-events-none fixed ${Z.modal} [&>*]:pointer-events-auto`}
       style={{ left, top }}
       onPointerDown={(e) => e.stopPropagation()}
     >

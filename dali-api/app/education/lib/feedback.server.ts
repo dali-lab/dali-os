@@ -1,8 +1,14 @@
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { notify } from "~/lib/notify.server";
 import { logAuditEvent } from "~/lib/audit";
+import { withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { emitOfferingUpdated } from "~/lib/offering-events.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
+import type { Question } from "~/types";
+import { buildAnswerLabelMaps, buildResponseGrid, unionQuestions } from "~/forms/lib/answer-rows.server";
+import { summarizeResponses } from "~/forms/lib/version-summary";
 
 // Session feedback + instructor exit surveys, built on the shared Forms
 // system via EducationFormBinding (mirrors StaffingCycleFormBinding). Slots:
@@ -77,6 +83,36 @@ export async function educationFillContext(args: {
   return null;
 }
 
+export async function existingEducationSubmission(args: {
+  formId: string;
+  userId: string;
+  context: EducationFillContext;
+}): Promise<{ id: string; createdAt: Date } | null> {
+  return prisma.formSubmission.findFirst({
+    where: {
+      formId: args.formId,
+      userId: args.userId,
+      slot: args.context.slot,
+      educationOfferingId: args.context.offeringId,
+      educationSessionId: args.context.sessionId,
+    },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, createdAt: true },
+  });
+}
+
+export async function educationFillBlock(args: {
+  formId: string;
+  userId: string;
+  sessionId?: string | null;
+  offeringId?: string | null;
+}): Promise<{ at: Date } | null> {
+  const context = await educationFillContext(args);
+  if (!context) return null;
+  const existing = await existingEducationSubmission({ formId: args.formId, userId: args.userId, context });
+  return existing ? { at: existing.createdAt } : null;
+}
+
 /**
  * Loader-side gate for non-members opening /forms/fill/:token with education
  * context. True when the context would validate for this user.
@@ -134,6 +170,11 @@ async function boundPublishedForm(offeringId: string, slot: string) {
   return form;
 }
 
+export type SessionFeedbackOutcome =
+  | { status: "no-form" }
+  | { status: "missing" }
+  | { status: "done"; asked: number; skipped: number; failures: { userId: string; error: unknown }[] };
+
 /**
  * Ask everyone marked Present at a session for feedback. Called after each
  * attendance save; deduped per (user, form, session link) so later-marked
@@ -143,10 +184,10 @@ export async function requestSessionFeedback(args: {
   offeringId: string;
   sessionId: string;
   presentUserIds: string[];
-}): Promise<void> {
-  if (args.presentUserIds.length === 0) return;
+}): Promise<SessionFeedbackOutcome> {
+  if (args.presentUserIds.length === 0) return { status: "done", asked: 0, skipped: 0, failures: [] };
   const form = await boundPublishedForm(args.offeringId, SESSION_FEEDBACK_SLOT);
-  if (!form) return;
+  if (!form) return { status: "no-form" };
 
   const [offering, session, users] = await Promise.all([
     prisma.educationOffering.findUnique({
@@ -162,15 +203,16 @@ export async function requestSessionFeedback(args: {
       select: { id: true },
     }),
   ]);
-  if (!offering || !session) return;
+  if (!offering || !session) return { status: "missing" };
 
   const linkQuery = `?session=${args.sessionId}`;
   const link = `/forms/fill/${form.publicToken}${linkQuery}`;
 
+  let asked = 0;
+  let skipped = 0;
+  const failures: { userId: string; error: unknown }[] = [];
   for (const user of users) {
     try {
-      // Skip anyone already asked for this session (or who already submitted —
-      // their todo is closed but a submission row exists).
       const [existingTodo, existingSubmission] = await Promise.all([
         prisma.notification.findFirst({
           where: {
@@ -189,7 +231,10 @@ export async function requestSessionFeedback(args: {
           select: { id: true },
         }),
       ]);
-      if (existingTodo || existingSubmission) continue;
+      if (existingTodo || existingSubmission) {
+        skipped += 1;
+        continue;
+      }
 
       await notify({
         eventType: "education.feedback_request",
@@ -203,21 +248,25 @@ export async function requestSessionFeedback(args: {
         },
         recipients: [{ userId: user.id }],
       });
+      asked += 1;
     } catch (err) {
       console.error("session feedback request failed", {
         userId: user.id,
         sessionId: args.sessionId,
         error: err instanceof Error ? err.message : String(err),
       });
+      failures.push({ userId: user.id, error: err });
     }
   }
 
-  if (!session.feedbackRequestedAt) {
+  // Left unstamped after a failure so the sweep retries; the per-user dedupe skips anyone already asked.
+  if (!session.feedbackRequestedAt && failures.length === 0) {
     await prisma.educationSession.update({
       where: { id: args.sessionId },
       data: { feedbackRequestedAt: new Date() },
     });
   }
+  return { status: "done", asked, skipped, failures };
 }
 
 /** Exit-survey todos for every instructor, fired from course close-out. */
@@ -287,19 +336,7 @@ export async function listFeedbackResults(args: {
 }) {
   const binding = await prisma.educationFormBinding.findUnique({
     where: { offeringId_slot: { offeringId: args.offeringId, slot: args.slot } },
-    select: {
-      form: {
-        select: {
-          id: true,
-          name: true,
-          versions: {
-            orderBy: { versionNumber: "desc" },
-            take: 1,
-            select: { questions: true },
-          },
-        },
-      },
-    },
+    select: { form: { select: { id: true, name: true } } },
   });
   if (!binding) return null;
 
@@ -313,9 +350,23 @@ export async function listFeedbackResults(args: {
     select: {
       id: true,
       answers: true,
+      formVersion: { select: { versionNumber: true, questions: true } },
       user: { select: { firstName: true, lastName: true } },
     },
   });
+  const graded = submissions.map((s) => ({
+    formVersion: {
+      versionNumber: s.formVersion.versionNumber,
+      questions: (s.formVersion.questions as unknown as Question[]) ?? [],
+    },
+    answers: (s.answers as Record<string, unknown>) ?? {},
+  }));
+  const grid = await buildResponseGrid(graded);
+  const questions = unionQuestions(graded.map((g) => g.formVersion));
+  const refLabels = await buildAnswerLabelMaps(
+    questions,
+    graded.map((g) => g.answers),
+  );
 
   // Response rate: who was asked vs who answered. Session feedback goes to
   // attendees marked Present; the instructor exit survey goes to instructors.
@@ -330,16 +381,19 @@ export async function listFeedbackResults(args: {
     });
   }
 
+  const rowsById = new Map(submissions.map((s, i) => [s.id, grid.rowsBySubmission[i]]));
   return {
     formName: binding.form.name,
     responded: submissions.length,
     eligible,
-    questions: (binding.form.versions[0]?.questions as unknown as
-      | { key: string; type: string; data: { label: string } }[]
-      | undefined) ?? [],
+    summary: summarizeResponses(
+      questions,
+      graded.map((g) => g.answers),
+      refLabels,
+    ),
     submissions: submissions.sort(anonymousOrder).map((s) => ({
       id: s.id,
-      answers: (s.answers as Record<string, unknown>) ?? {},
+      rows: rowsById.get(s.id) ?? [],
       submitterName:
         args.includeIdentities && s.user
           ? `${s.user.firstName} ${s.user.lastName}`.trim()
@@ -348,43 +402,52 @@ export async function listFeedbackResults(args: {
   };
 }
 
-/** Bind/unbind a form to a feedback slot (manager-gated at the route). */
-export async function setFormBinding(args: {
+async function applyFormBinding(args: {
   offeringId: string;
   slot: string;
   formId: string | null;
   actorId: string;
-}): Promise<{ ok: true } | { error: string; status: number }> {
+  allowMove?: boolean;
+  request?: Request;
+}, tx?: EventTx): Promise<{ ok: true } | { error: string; status: number; needsMove?: boolean }> {
   if (args.slot !== SESSION_FEEDBACK_SLOT && args.slot !== INSTRUCTOR_EXIT_SLOT)
     return { error: "Unknown feedback slot", status: 400 };
-  if (!args.formId) {
-    await prisma.educationFormBinding.deleteMany({
-      where: { offeringId: args.offeringId, slot: args.slot },
+  if (args.formId) {
+    const claimed = await claimForm({
+      formId: args.formId,
+      selfKey: `education-feedback:${args.offeringId}:${args.slot}`,
+      allowMove: args.allowMove,
+      actorId: args.actorId,
+      request: args.request,
     });
-  } else {
-    const form = await prisma.form.findUnique({
-      where: { id: args.formId },
-      select: { id: true, published: true, publicToken: true },
-    });
-    if (!form) return { error: "Form not found", status: 404 };
-    if (!form.published || !form.publicToken)
-      return {
-        error: "Publish the form first — feedback links use its public token",
-        status: 400,
-      };
-    await prisma.educationFormBinding.upsert({
-      where: {
-        offeringId_slot: { offeringId: args.offeringId, slot: args.slot },
-      },
-      create: {
-        offeringId: args.offeringId,
-        slot: args.slot,
-        formId: args.formId,
-        updatedById: args.actorId,
-      },
-      update: { formId: args.formId, updatedById: args.actorId },
-    });
+    if (!claimed.ok) return { error: claimed.error, status: claimed.status, needsMove: claimed.needsMove };
   }
+  await withEventsTx(tx, async (db) => {
+    if (!args.formId) {
+      await db.educationFormBinding.deleteMany({
+        where: { offeringId: args.offeringId, slot: args.slot },
+      });
+    } else {
+      await db.educationFormBinding.upsert({
+        where: {
+          offeringId_slot: { offeringId: args.offeringId, slot: args.slot },
+        },
+        create: {
+          offeringId: args.offeringId,
+          slot: args.slot,
+          formId: args.formId,
+          updatedById: args.actorId,
+        },
+        update: { formId: args.formId, updatedById: args.actorId },
+      });
+    }
+    await emitOfferingUpdated(db, {
+      offeringId: args.offeringId,
+      fields: [`formBinding:${args.slot}`],
+      actorId: args.actorId,
+      request: args.request,
+    });
+  });
   await logAuditEvent({
     action: "education.form-binding.set",
     userId: args.actorId,
@@ -392,4 +455,12 @@ export async function setFormBinding(args: {
     metadata: { slot: args.slot, formId: args.formId },
   });
   return { ok: true };
+}
+
+/** Bind/unbind a form to a feedback slot (manager-gated at the route). */
+export async function setFormBinding(
+  ...args: Parameters<typeof applyFormBinding>
+): ReturnType<typeof applyFormBinding> {
+  const formId = args[0].formId;
+  return formId ? withFormLock(formId, () => applyFormBinding(...args)) : applyFormBinding(...args);
 }

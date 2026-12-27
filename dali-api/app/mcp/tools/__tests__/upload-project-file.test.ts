@@ -1,4 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", async (orig) => {
@@ -8,10 +14,14 @@ vi.mock("~/lib/roles", async (orig) => {
 vi.mock("~/lib/s3.server", () => ({
   putObject: vi.fn(),
 }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({
+  createFileWithVersion: vi.fn(),
+}));
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { putObject } from "~/lib/s3.server";
+import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 import {
   runUploadProjectFile,
   UploadProjectFileError,
@@ -30,15 +40,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(isCore).mockResolvedValue(true);
   mockPrisma.project.findUnique.mockResolvedValue({ id: "p1" });
-  mockPrisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) =>
-    fn({
-      projectFile: {
-        create: vi.fn().mockResolvedValue({ id: "f1" }),
-        update: vi.fn(),
-      },
-      projectFileVersion: { create: vi.fn().mockResolvedValue({ id: "v1" }) },
-    }),
-  );
+  vi.mocked(createFileWithVersion).mockResolvedValue({ id: "f1", versionId: "v1" });
 });
 
 describe("upload_project_file", () => {
@@ -118,7 +120,7 @@ describe("upload_project_file", () => {
       "image/png",
     );
     expect(out.src).toMatch(/^\/api\/upload\/raw\?key=uploads%2Fdoc-images%2Fp1%2F/);
-    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(createFileWithVersion).not.toHaveBeenCalled();
   });
 
   it("file purpose registers a ProjectFile with first version", async () => {
@@ -135,6 +137,17 @@ describe("upload_project_file", () => {
       "application/pdf",
     );
     expect(out).toMatchObject({ fileId: "f1", title: "Product spec" });
+    expect(createFileWithVersion).toHaveBeenCalledWith({
+      actorId: "u1",
+      via: "mcp",
+      file: { projectId: "p1", title: "Product spec" },
+      version: {
+        s3Key: expect.stringMatching(/^uploads\/project-files\/p1\//),
+        fileName: "spec.pdf",
+        contentType: "application/pdf",
+        sizeBytes: expect.any(Number),
+      },
+    });
     expect(out.src).toContain("/api/upload/raw?key=");
   });
 
@@ -149,4 +162,8 @@ describe("upload_project_file", () => {
       }),
     ).rejects.toMatchObject({ status: 404 });
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

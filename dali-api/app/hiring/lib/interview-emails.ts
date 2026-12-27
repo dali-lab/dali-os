@@ -10,9 +10,12 @@ import { prisma } from "~/lib/db.server";
 import { type InterpolationVars } from "~/lib/email";
 import { APPLICATION_TZ, APPLICATION_TZ_LABEL } from "~/lib/timezone";
 import { renderForSlot, notificationSlot } from "./email-variables";
+import { hiringKey } from "~/email/lib/registry";
+import { renderTemplateMail } from "~/email/lib/template-mail.server";
 import { buildInviteIcs, buildCancelIcs, type IcsAttendee } from "./interview-ics";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
+import { interviewReminderKey } from "~/lib/outbound-keys.server";
 import { ensureInterviewMeetUrl } from "~/hiring/lib/interview-meet";
 import { interviewJoinUrl, interviewLocationVars, interviewPlace } from "./interview-location";
 
@@ -105,84 +108,65 @@ async function bumpIcsSequence(interviewId: string): Promise<number> {
 async function renderSlot(
   notificationType: NotificationType,
   vars: InterpolationVars,
-): Promise<{ subject: string; html: string } | null> {
-  const email = await getHiringEmail(notificationSlot(notificationType));
+): Promise<{ subject: string; html: string; text: string } | null> {
+  const slot = notificationSlot(notificationType);
+  const email = await getHiringEmail(slot);
   if (!email) return null;
-  return renderForSlot(notificationSlot(notificationType), email, vars);
+  return renderTemplateMail(hiringKey(slot), renderForSlot(slot, email, vars));
 }
 
 // ─── Public API ─────────────────────────────────────────────────────────────
 
-// Reminder emails for the interview-reminders job. Same shared-email flow as
-// every other hiring email: no email for a slot, nothing sent to that
-// audience. No ICS — recipients already hold
-// the calendar event from the invite. Returns the number of emails enqueued.
-export async function sendInterviewReminderEmails(interviewId: string): Promise<number> {
-  try {
-    const interview = await prisma.interview.findUnique({ where: { id: interviewId }, include: { room: { select: { id: true, name: true } } } }).then((iv) => (iv ? withMeetUrl(iv) : null));
-    // Re-check status: the job claims its ledger row first, and the interview
-    // may have been cancelled in between.
-    if (!interview || interview.status !== "Scheduled") return 0;
+export type InterviewReminderOutcome = { enqueued: number; missingSlots: NotificationType[] };
 
-    const da = await prisma.domainApplication.findUnique({
-      where: { id: interview.domainApplicationId },
-      include: { domain: { select: { name: true } } },
-    });
-    const baseVars: Omit<InterpolationVars, "firstName"> = {
-      domain: da?.domain?.name ?? "DALI Lab",
-      time: formatTime(interview.startTime),
-      ...interviewLocationVars(interview),
-    };
+// No ICS: recipients already hold the calendar event from the invite. Throws so the job can release its claim and retry.
+export async function sendInterviewReminderEmails(interviewId: string): Promise<InterviewReminderOutcome> {
+  const interview = await prisma.interview
+    .findUnique({ where: { id: interviewId }, include: { room: { select: { id: true, name: true } } } })
+    .then((iv) => (iv ? withMeetUrl(iv) : null));
+  if (!interview || interview.status !== "Scheduled") return { enqueued: 0, missingSlots: [] };
 
-    const applicant = await getApplicantRecipient(interview.domainApplicationId);
-    const interviewers = await getInterviewerRecipients(interviewId);
+  const da = await prisma.domainApplication.findUnique({
+    where: { id: interview.domainApplicationId },
+    include: { domain: { select: { name: true } } },
+  });
+  const baseVars: Omit<InterpolationVars, "firstName"> = {
+    domain: da?.domain?.name ?? "DALI Lab",
+    time: formatTime(interview.startTime),
+    ...interviewLocationVars(interview),
+  };
 
-    // No dedupKey: the interview-reminders job claims an
-    // InterviewReminderLog(interviewId, kind) row before calling this.
-    const enqueues: Promise<string | null>[] = [];
-    if (applicant) {
-      const rendered = await renderSlot(
-        "InterviewReminderApplicant",
-        { firstName: applicant.firstName, ...baseVars },
-      );
-      if (rendered) {
-        enqueues.push(
-          enqueueOutbound({
-            channel: "email",
-            purpose: "Hiring",
-            target: applicant.email,
-            subject: rendered.subject,
-            bodyHtml: rendered.html,
-            eventType: "hiring.interview.reminder",
-          }).then((r) => r.id),
-        );
+  const applicant = await getApplicantRecipient(interview.domainApplicationId);
+  const interviewers = await getInterviewerRecipients(interviewId);
+  const audiences: { type: NotificationType; recipients: Recipient[] }[] = [
+    { type: "InterviewReminderApplicant", recipients: applicant ? [applicant] : [] },
+    { type: "InterviewReminderInterviewer", recipients: interviewers },
+  ];
+
+  const missingSlots: NotificationType[] = [];
+  const ids: (string | null)[] = [];
+  for (const { type, recipients } of audiences) {
+    for (const recipient of recipients) {
+      const rendered = await renderSlot(type, { firstName: recipient.firstName, ...baseVars });
+      if (!rendered) {
+        if (!missingSlots.includes(type)) missingSlots.push(type);
+        continue;
       }
+      const { id } = await enqueueOutbound({
+        channel: "email",
+        purpose: "Hiring",
+        target: recipient.email,
+        subject: rendered.subject,
+        bodyHtml: rendered.html,
+        bodyText: rendered.text,
+        eventType: "hiring.interview.reminder",
+        dedupKey: interviewReminderKey(interviewId, type, recipient.email),
+      });
+      ids.push(id);
     }
-    for (const interviewer of interviewers) {
-      const rendered = await renderSlot(
-        "InterviewReminderInterviewer",
-        { firstName: interviewer.firstName, ...baseVars },
-      );
-      if (rendered) {
-        enqueues.push(
-          enqueueOutbound({
-            channel: "email",
-            purpose: "Hiring",
-            target: interviewer.email,
-            subject: rendered.subject,
-            bodyHtml: rendered.html,
-            eventType: "hiring.interview.reminder",
-          }).then((r) => r.id),
-        );
-      }
-    }
-    const ids = await Promise.all(enqueues);
-    await drainNow(ids);
-    return ids.filter(Boolean).length;
-  } catch (err) {
-    console.error("Failed to send interview reminder emails:", err);
-    return 0;
   }
+  await drainNow(ids);
+  return { enqueued: ids.filter(Boolean).length, missingSlots };
 }
 
 export async function sendInterviewInviteEmails(
@@ -260,6 +244,7 @@ export async function sendInterviewInviteEmails(
             target: applicant.email,
             subject: rendered.subject,
             bodyHtml: rendered.html,
+            bodyText: rendered.text,
             ics: applicantIcs,
             eventType: "hiring.interview.invite",
           }).then(({ id }) => id),
@@ -283,6 +268,7 @@ export async function sendInterviewInviteEmails(
             target: interviewer.email,
             subject: rendered.subject,
             bodyHtml: rendered.html,
+            bodyText: rendered.text,
             ics: interviewerIcs,
             eventType: "hiring.interview.invite",
           }).then(({ id }) => id),
@@ -369,6 +355,7 @@ export async function sendInterviewCancelEmails(
           target: applicant.email,
           subject: rendered.subject,
           bodyHtml: rendered.html,
+          bodyText: rendered.text,
           ics: applicantIcs,
           eventType: "hiring.interview.cancel",
         }).then((r) => r.id));
@@ -388,6 +375,7 @@ export async function sendInterviewCancelEmails(
           target: interviewer.email,
           subject: rendered.subject,
           bodyHtml: rendered.html,
+          bodyText: rendered.text,
           ics: interviewerIcs,
           eventType: "hiring.interview.cancel",
         }).then((r) => r.id));
@@ -458,6 +446,7 @@ export async function sendReassignmentEmails(
           target: removedCI.user.daliEmail,
           subject: rendered.subject,
           bodyHtml: rendered.html,
+          bodyText: rendered.text,
           ics: cancelIcs,
           eventType: "hiring.interview.reassignment",
         }).then((r) => r.id));
@@ -514,6 +503,7 @@ export async function sendReassignmentEmails(
           target: interviewer.email,
           subject: rendered.subject,
           bodyHtml: rendered.html,
+          bodyText: rendered.text,
           ics: interviewerIcs,
           eventType: "hiring.interview.reassignment",
         }).then((r) => r.id));
@@ -595,6 +585,7 @@ export async function sendLocationChangeEmails(
           target: applicant.email,
           subject: rendered.subject,
           bodyHtml: rendered.html,
+          bodyText: rendered.text,
           ics: applicantIcs,
           eventType: "hiring.interview.location",
         }).then((r) => r.id));
@@ -613,6 +604,7 @@ export async function sendLocationChangeEmails(
           target: interviewer.email,
           subject: rendered.subject,
           bodyHtml: rendered.html,
+          bodyText: rendered.text,
           ics: interviewerIcs,
           eventType: "hiring.interview.location",
         }).then((r) => r.id));

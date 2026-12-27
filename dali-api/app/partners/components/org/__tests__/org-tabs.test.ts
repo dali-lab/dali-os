@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ORG_TAB_LABELS, ORG_TAB_VALUES, isOrgTab, memberName } from "../org-tabs";
+import { ORG_SECTIONS, ORG_TAB_LABELS, ORG_TAB_VALUES, isOrgTab, memberName } from "../org-tabs";
 
 describe("isOrgTab", () => {
   it("accepts every tab and rejects anything else", () => {
@@ -10,8 +10,10 @@ describe("isOrgTab", () => {
     expect(isOrgTab("toString")).toBe(false);
   });
 
-  it("labels every tab", () => {
-    expect(Object.keys(ORG_TAB_LABELS).sort()).toEqual([...ORG_TAB_VALUES].sort());
+  it("labels every section, and settings is a tab but not one of them", () => {
+    expect(Object.keys(ORG_TAB_LABELS).sort()).toEqual([...ORG_SECTIONS].sort());
+    expect(isOrgTab("settings")).toBe(true);
+    expect(ORG_SECTIONS).not.toContain("settings");
   });
 });
 

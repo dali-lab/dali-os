@@ -88,7 +88,7 @@ const inspector = (slide: ReturnType<typeof deck>["slide"], selection: string[],
     onClearImage: noop,
     ...over,
   } as never);
-const tabs = (el: Element) => [...el.querySelectorAll("[role=radiogroup][aria-label=Inspector] button")].map((b) => b.textContent);
+const tabs = (el: Element) => [...el.querySelectorAll("[role=tablist][aria-label=Inspector] [role=tab]")].map((b) => b.textContent);
 const typeInto = (input: HTMLInputElement, value: string) => {
   act(() => {
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
@@ -117,7 +117,7 @@ describe("Inspector element tab", () => {
     const id = addShape(doc, slideId, "rect", { x: 500, y: 400 })!;
     const freeform = api();
     const el = render(inspector(slide, [id], freeform));
-    click([...el.querySelectorAll("[role=radio]")][1]);
+    click([...el.querySelectorAll("[role=tab]")][1]);
     const x = el.querySelector<HTMLInputElement>("input[aria-label=X]")!;
     expect(x.value).toBe("260");
     typeInto(x, "300");
@@ -130,7 +130,7 @@ describe("Inspector element tab", () => {
     const id = addShape(doc, slideId, "rect", { x: 500, y: 400 })!;
     const freeform = api();
     const el = render(inspector(slide, [id], freeform));
-    click([...el.querySelectorAll("[role=radio]")][1]);
+    click([...el.querySelectorAll("[role=tab]")][1]);
     const x = el.querySelector<HTMLInputElement>("input[aria-label=X]")!;
     typeInto(x, "abc");
     expect(freeform.onPlace).not.toHaveBeenCalled();
@@ -265,7 +265,7 @@ describe("EditorToolbar insert tools", () => {
     expect([...el.querySelectorAll("button")].some((b) => ["Text box", "Shape", "Image"].includes(b.textContent?.trim() ?? ""))).toBe(false);
     open(el);
     expect(items()).toEqual([
-      "Text box", "Image", "Video", "Table", "Bar chart", "Line chart", "Pie chart", "Code block", "Custom HTML", "Icon", "Emoji",
+      "Text box", "Image", "Video", "Table", "Bar chart", "Line chart", "Pie chart", "Code block", "Custom HTML", "Icon", "Emoji", "Poll",
       "Rectangle", "Rounded rectangle", "Ellipse", "Line", "Arrow",
     ]);
   });

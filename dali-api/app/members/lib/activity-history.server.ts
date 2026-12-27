@@ -19,7 +19,7 @@ export async function loadActivityHistory({
   onboardedAt: Date | null;
   education: Education;
   /** Signed agreements, when the viewer may see compliance. */
-  agreements?: Array<{ signatureId: string; documentName: string; context: string; signedAt: string }>;
+  agreements?: Array<{ signatureId: string; documentName: string; context: string; signedAt: string; href?: string }>;
 }): Promise<HistoryGroup[]> {
   const [assignments, terms] = await Promise.all([
     prisma.projectAssignment.findMany({
@@ -55,6 +55,7 @@ export async function loadActivityHistory({
       title: a.documentName,
       meta: a.context || "Agreement",
       strong: false,
+      href: a.href,
     })),
     ...(education?.taught ?? []).map((o) => ({
       key: `taught-${o.offeringId}`,

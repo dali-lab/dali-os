@@ -1,4 +1,4 @@
-import { ClipboardCheck, GalleryHorizontal, Mail, Mails, Megaphone, Rocket } from "lucide-react";
+import { ClipboardCheck, FileText, FolderCog, GalleryHorizontal, Hash, Mail, Mails, Megaphone, Shield } from "lucide-react";
 import { ClusterHub } from "~/components/ClusterHub";
 import {
   clusterTrail,
@@ -49,22 +49,12 @@ export const CORE_CLUSTERS: NavCluster[] = [
         to: "/core/communications/banners",
         icon: GalleryHorizontal,
         description: "Full-screen banners shown when members open DALI OS or visit a page.",
-        flag: "banners",
-      },
-      {
-        key: "release-notes",
-        label: "Release notes",
-        to: "/core/communications/release-notes",
-        icon: Rocket,
-        description:
-          "Write, review and publish what shipped, with an optional demo video and audience.",
-        flag: "release-notes",
       },
       {
         key: "email",
         label: "Email templates",
         to: "/core/communications/email",
-        icon: Mail,
+        icon: FileText,
         description:
           "The words in every email the app sends, from hiring decisions to course notices. Edited in place and shared by every cycle and course.",
       },
@@ -72,22 +62,38 @@ export const CORE_CLUSTERS: NavCluster[] = [
   },
 ];
 
+/** The Core settings hub: doors to the setup pages. */
+export const CORE_SETTINGS_CLUSTER: NavCluster = {
+  key: "settings",
+  label: "Core settings",
+  description: "Who holds which role, where Core files things, and the words in every email.",
+  icon: Shield,
+  hubPath: null,
+  sections: [
+    { key: "access", label: "Roles & domains", to: "/core/access", icon: Shield, description: "Who holds which role in each domain." },
+    { key: "drive-folders", label: "Drive folders", to: "/core/drive-folders", icon: FolderCog, description: "Where Core files meeting notes, agreements and templates." },
+    { key: "email", label: "Email templates", to: "/core/communications/email", icon: Mail, description: "The words in every email the app sends." },
+    { key: "slack", label: "Slack", to: "/core/slack", icon: Hash, description: "Where links to Core meeting notes show their text." },
+  ],
+};
+
 // Core's flat sub-tabs — every page that is reached straight from the sidebar
 // rather than through a cluster hub, so its trail is just "Core > <page>".
 // Roles & domains sits here rather than in an Access cluster: a cluster only
 // bought an extra hop between the sidebar and the page.
 const STANDALONE_LABELS: Record<string, string> = {
-  attendance: "Attendance",
   staffing: "Staffing",
-  "intent-to-work": "Intent to Work",
-  "project-bids": "Project Bids",
-  "level-up": "Level Up",
   access: "Roles & domains",
   agreements: "Agreements",
+  "term-forms": "Term forms",
+  settings: "Core settings",
   "drive-folders": "Drive folders",
+  slack: "Slack",
   partners: "Partners",
+  alumni: "Alumni",
   milestones: "Milestones",
   warnings: "Warnings",
+  expenses: "Expense review",
 };
 
 export const CORE_ATTENDANCE_ICON = ClipboardCheck;
@@ -96,12 +102,12 @@ export function coreClusterByKey(key: string): NavCluster | undefined {
   return findCluster(CORE_CLUSTERS, key);
 }
 
-export function coreTrail(active: string, isAdmin: boolean) {
+export function coreTrail(active: string) {
   const standalone = STANDALONE_LABELS[active];
   if (standalone) {
     return [
       { label: "Core", to: "/core" },
-      { label: standalone },
+      { label: standalone, to: `/core/${active}` },
     ];
   }
   return clusterTrail({
@@ -109,7 +115,6 @@ export function coreTrail(active: string, isAdmin: boolean) {
     rootPath: "/core",
     clusters: CORE_CLUSTERS,
     active,
-    isAdmin,
   });
 }
 
@@ -120,20 +125,16 @@ export function coreTrail(active: string, isAdmin: boolean) {
  * files rather than shared route ids.
  *
  * `leafLabel`, when given, resolves an extra trailing crumb from the loader
- * data — e.g. `coreHandle("partners", (data) => data?.trailLabel)` so a
- * record page's trail reads "Core › Partner CRM › <record name>" instead of
- * stopping at the standalone label. Existing call sites that omit it are
- * unchanged.
+ * data or the query string: a record's name, or the open tab.
  */
 export function coreHandle(
   active: string,
-  leafLabel?: (data: unknown) => string | null | undefined,
+  leafLabel?: (data: unknown, params: URLSearchParams) => string | null | undefined,
 ) {
   return {
-    breadcrumbTrail: (data: unknown) => {
-      const d = data as { isAdmin?: boolean; viewerIsAdmin?: boolean } | null;
-      const trail = coreTrail(active, !!d?.isAdmin || !!d?.viewerIsAdmin);
-      const label = leafLabel?.(data);
+    breadcrumbTrail: (data: unknown, params = new URLSearchParams()) => {
+      const trail = coreTrail(active);
+      const label = leafLabel?.(data, params);
       return label ? [...trail, { label }] : trail;
     },
   };

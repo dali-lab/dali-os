@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 // DriveBrowser — the unified Drive's browser, in three views over one model.
 //
 // VIEWS: Miller columns (the default, Finder-style), list and grid. Search
@@ -10,23 +11,29 @@
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
 import { useDraggable, useDroppable } from "@dnd-kit/core";
+import { EmptyFolderLine } from "~/components/drive/EmptyFolderLine";
 import { ChevronDown, ChevronUp, Handshake } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import { ContextMenu, Tooltip } from "~/components/ui/floating";
-import { relativeTime } from "~/lib/relative-time";
 import { SHARED_SPACE_KEY } from "~/drive/lib/drive-spaces";
 import { ProcessLinkPill } from "~/components/drive/ProcessLinkPill";
 import { Truncated } from "~/components/ui/Truncated";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { ItemTitle } from "./inline-rename";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { ModifiedCaption, RowTags, RowAudience } from "./ColumnView";
 import { itemMenuItems, RowActionsMenu } from "./RowActionsMenu";
 import { EmptyLine } from "./SearchResults";
-import { useBeside, BesideMark } from "./beside";
-import { formatSize, type SortKey, type SortDir } from "./browser-items";
+import { useBeside } from "./beside";
+import { formatSize, modifiedLabel, type SortKey, type SortDir } from "./browser-items";
+import { spaceKindForScope, useSpacesLayout } from "./spaces/spaces-layout";
+import { itemSecondLine, whoCanSeeLabel } from "~/drive/lib/space-ui";
 import { useDriveText } from "./drive-text";
-import { GRID_COLUMNS, SHARED_GRID_COLUMNS, GRID_CONTAINER, GRID_TILE, acceptsDrops, dropData, useFileDropFolder, DROP_RING, GRID_LABEL } from "./drop-zone";
+import { LIST_GRID, listColumn, SHARED_LIST_GRID, SPACES_LIST_GRID, GRID_CONTAINER, GRID_TILE, acceptsDrops, canDrag, dropData, useFileDropFolder, DROP_RING, GRID_LABEL } from "./drop-zone";
 import { ItemGlyphTip } from "./item-icons";
+import { cn } from "~/lib/cn";
+import { ROWS_CLASS, ROWS_HEAD_CLASS } from "~/components/ui/Table";
 import type { RowHandlers, RowActions } from "./row-types";
 
 export function ScopeContents({
@@ -43,6 +50,7 @@ export function ScopeContents({
   onToggleFavorite,
   onTogglePartnerVisible,
   dragging,
+  onClearType,
 }: {
   scope: DriveTreeScope;
   /** The space's top level, where folders sit in a band above the files. */
@@ -58,23 +66,30 @@ export function ScopeContents({
   onToggleFavorite?: (item: DriveItem) => void;
   onTogglePartnerVisible?: (item: DriveItem, next: boolean) => void;
   dragging: boolean;
+  /** Set while a type filter narrows the listing. */
+  onClearType?: () => void;
 }) {
   const t = useDriveText();
   const isSharedSpace = scope.id === SHARED_SPACE_KEY;
+  const spaces = useSpacesLayout();
+  if (scope.loaded === false) return <SkeletonRows rows={3} lines={1} className="px-3" />;
   if (listing.length === 0) {
-    return isSharedSpace ? (
+    const empty = onClearType ? (
+      <NoResults title="Nothing of that type here" onClear={onClearType} />
+    ) : isSharedSpace ? (
       <EmptyLine>Documents shared with you by name appear here.</EmptyLine>
     ) : (
-      <EmptyState>This folder is empty. Drop files here to upload.</EmptyState>
+      <EmptyState art="folder-upload" title="This folder is empty"><EmptyFolderLine /></EmptyState>
     );
+    return spaces ? <div className={cn(ROWS_CLASS, "p-1.5")}>{empty}</div> : empty;
   }
 
-  const bandFolders = atScopeTop ? listing.filter((item) => item.type === "folder") : [];
-  const files = atScopeTop ? listing.filter((item) => item.type !== "folder") : listing;
+  const bandFolders = atScopeTop && !spaces ? listing.filter((item) => item.type === "folder") : [];
+  const files = atScopeTop && !spaces ? listing.filter((item) => item.type !== "folder") : listing;
   const band =
     bandFolders.length > 0 ? (
       <section aria-label="Folders" data-testid="drive-folder-band">
-        <h3 className={`px-2 pb-1.5 pt-1 ${t.label} font-medium uppercase tracking-wide text-muted-foreground`}>
+        <h3 className={`px-2 pb-1.5 pt-1 ${t.label} font-semibold text-muted-foreground`}>
           Folders
         </h3>
         <div data-grid-block className="flex gap-3 overflow-x-auto px-2 pb-3">
@@ -96,7 +111,7 @@ export function ScopeContents({
     ) : null;
   const filesHeading =
     band && files.length > 0 ? (
-      <h3 className={`px-2 pb-1 pt-1 ${t.label} font-medium uppercase tracking-wide text-muted-foreground`}>Files</h3>
+      <h3 className={`px-2 pb-1 pt-1 ${t.label} font-semibold text-muted-foreground`}>Files</h3>
     ) : null;
 
   if (viewMode === "grid") {
@@ -126,25 +141,33 @@ export function ScopeContents({
   }
 
   return (
-    <div data-testid="drive-listing">
+    <div className="@container" data-testid="drive-listing">
       {band}
       {filesHeading}
       {files.length > 0 && (
-        <>
+        <div className={spaces ? ROWS_CLASS : undefined}>
           {/* Column header (sortable) */}
           <div
-            className={`grid items-center gap-2 border-b border-border px-2 py-1.5 ${t.label} font-medium uppercase tracking-wide text-muted-foreground`}
-            style={{ gridTemplateColumns: isSharedSpace ? SHARED_GRID_COLUMNS : GRID_COLUMNS }}
+            data-testid="drive-list-header"
+            className={cn(
+              "grid items-center",
+              spaces || isSharedSpace ? "gap-3" : "gap-2.5",
+              spaces ? cn(ROWS_HEAD_CLASS, "border-b border-border px-4") : "border-b border-border px-2.5 py-1.5 text-xs font-semibold text-muted-foreground",
+              isSharedSpace ? SHARED_LIST_GRID : spaces ? SPACES_LIST_GRID : LIST_GRID,
+            )}
           >
             <SortHeader label="Name" active={sort.key === "name"} dir={sort.dir} onClick={() => onToggleSort("name")} testid="drive-sort-name" />
+            {spaces && <span className="hidden @2xl:inline">Type</span>}
             {isSharedSpace && (
-              <SortHeader label="Shared by" active={sort.key === "shared"} dir={sort.dir} onClick={() => onToggleSort("shared")} testid="drive-sort-shared" />
+              <SortHeader label="Shared by" active={sort.key === "shared"} dir={sort.dir} onClick={() => onToggleSort("shared")} testid="drive-sort-shared" className="hidden @2xl:inline-flex" />
             )}
-            <SortHeader label="Modified" active={sort.key === "modified"} dir={sort.dir} onClick={() => onToggleSort("modified")} testid="drive-sort-modified" />
-            <SortHeader label="Size" active={sort.key === "size"} dir={sort.dir} onClick={() => onToggleSort("size")} align="right" testid="drive-sort-size" />
+            {spaces && !isSharedSpace && <span className="hidden @2xl:inline">Owner</span>}
+            {spaces && !isSharedSpace && <span className="hidden @2xl:inline">Who can see it</span>}
+            <SortHeader label="Modified" active={sort.key === "modified"} dir={sort.dir} onClick={() => onToggleSort("modified")} testid="drive-sort-modified" className={listColumn(spaces, isSharedSpace).inlineFlex} />
+            {!spaces && <SortHeader label="Size" active={sort.key === "size"} dir={sort.dir} onClick={() => onToggleSort("size")} align="right" testid="drive-sort-size" className={listColumn(spaces, isSharedSpace).inlineFlex} />}
             <span aria-hidden="true" />
           </div>
-          <div className="flex flex-col divide-y divide-border/50">
+          <div className="flex flex-col divide-y divide-border">
             {files.map((item) => (
               <ListRow
                 key={item.id}
@@ -159,7 +182,7 @@ export function ScopeContents({
               />
             ))}
           </div>
-        </>
+        </div>
       )}
     </div>
   );
@@ -172,6 +195,7 @@ export function SortHeader({
   onClick,
   align = "left",
   testid,
+  className = "inline-flex",
 }: {
   label: string;
   active: boolean;
@@ -179,6 +203,7 @@ export function SortHeader({
   onClick: () => void;
   align?: "left" | "right";
   testid: string;
+  className?: string;
 }) {
   return (
     <button
@@ -188,10 +213,10 @@ export function SortHeader({
         e.stopPropagation();
         onClick();
       }}
-      className={`inline-flex items-center gap-1 hover:text-foreground ${align === "right" ? "justify-end" : ""} ${active ? "text-foreground" : ""}`}
+      className={`${className} items-center gap-1 hover:text-foreground ${align === "right" ? "justify-end" : ""} ${active ? "text-foreground" : ""}`}
     >
       {label}
-      {active && (dir === "asc" ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />)}
+      {active && (dir === "asc" ? <ChevronUp className="size-icon-sm" /> : <ChevronDown className="size-icon-sm" />)}
     </button>
   );
 }
@@ -220,6 +245,7 @@ export function ListRow({
   const drag = useDraggable({
     id: `${scopeId}::${item.id}`,
     data: { item, scopeId },
+    disabled: !canDrag(item),
   });
   const drop = useDroppable({
     id: `${scopeId}::drop::${item.id}`,
@@ -228,10 +254,34 @@ export function ListRow({
   });
   const fileDrop = useFileDropFolder(item);
   const besideActive = useBeside(item).active;
+  const spaces = useSpacesLayout();
   function setRefs(node: HTMLDivElement | null) {
     drag.setNodeRef(node);
     if (acceptsDrops(item)) drop.setNodeRef(node);
   }
+  const who = spaces
+    ? whoCanSeeLabel(item.type === "file" || item.type === "doc" || item.type === "folder" || item.type === "form" ? item.audience : undefined, spaceKindForScope(scopeId), {
+        partnerVisible: (item as { partnerVisible?: boolean | null }).partnerVisible,
+      })
+    : null;
+
+  const kind = itemSecondLine(item, formatSize, spaceKindForScope(scopeId));
+
+  const titleCluster = (
+    <>
+      <ItemTitle item={item} className={spaces ? "font-medium text-foreground" : "text-foreground"} />
+      <RowTags item={item} actions={actions} />
+      {!spaces && <RowAudience item={item} actions={actions} />}
+      {item.linkedProcess && <ProcessLinkPill label={item.linkedProcess.label} href={item.linkedProcess.href} />}
+      {(item.type === "doc" || item.type === "file") && (item as { partnerVisible?: boolean | null }).partnerVisible && (
+        <Tooltip content="Shared with partner">
+          <span className="flex items-center text-accent-teal shrink-0">
+            <Handshake className="size-icon-sm" />
+          </span>
+        </Tooltip>
+      )}
+    </>
+  );
 
   const row = (
     <div
@@ -245,48 +295,54 @@ export function ListRow({
       onDoubleClick={(e) => handlers.onDoubleClick(item.id, e)}
       data-selected={selected}
       onContextMenu={() => handlers.onContext(item.id)}
-      style={{ gridTemplateColumns: scopeId === SHARED_SPACE_KEY ? SHARED_GRID_COLUMNS : GRID_COLUMNS }}
-      className={`group grid items-center dnd-touch-handle ${t.itemRow} rounded-lg ${t.row} cursor-default select-none ${
+      className={`group grid items-center touch-manipulation ${scopeId === SHARED_SPACE_KEY ? SHARED_LIST_GRID : spaces ? SPACES_LIST_GRID : LIST_GRID} ${spaces ? "min-h-[44px] gap-3 px-4 py-1.5" : `${t.itemRow} rounded-lg`} ${t.row} cursor-default select-none ${
         drag.isDragging ? "opacity-40" : ""
       } ${
         (drop.isOver && acceptsDrops(item)) || fileDrop.over
           ? DROP_RING
           : selected
-            ? "bg-os-container"
+            ? "bg-muted"
             : besideActive
-              ? "bg-os-accent/10"
+              ? "bg-os-accent-ink/10"
               : focused
                 ? "bg-os-hover"
                 : "hover:bg-os-hover"
       }`}
     >
-      <span className="flex items-center gap-2 min-w-0">
-        <ItemGlyphTip item={item} />
-        <Truncated text={item.title || "Untitled"} className="font-medium text-foreground" />
-        <BesideMark item={item} />
-<RowTags item={item} actions={actions} />
-        <RowAudience item={item} actions={actions} />
-        {/* Signal ②: process linkage pill. */}
-        {item.linkedProcess && (
-          <ProcessLinkPill label={item.linkedProcess.label} href={item.linkedProcess.href} />
+      <span className={`flex items-center min-w-0 ${spaces ? "gap-3" : "gap-2"}`}>
+        <ItemGlyphTip item={item} scopeId={scopeId} />
+        {spaces ? (
+          <span className="flex min-w-0 flex-col">
+            <span className="flex items-center gap-2 min-w-0">{titleCluster}</span>
+            <span data-testid="drive-item-second-line" className={`${t.meta} truncate text-muted-foreground @2xl:hidden`}>
+              {[kind, who && who.text.charAt(0).toLowerCase() + who.text.slice(1), modifiedLabel(item.updatedAt)].filter(Boolean).join(", ")}
+            </span>
+          </span>
+        ) : (
+          titleCluster
         )}
-        {/* Partner-visible badge: teal handshake when shared with the project's partner. */}
-        {(item.type === "doc" || item.type === "file") &&
-          (item as { partnerVisible?: boolean | null }).partnerVisible && (
-            <Tooltip content="Shared with partner">
-              <span className="flex items-center text-accent-teal shrink-0">
-                <Handshake className="w-3.5 h-3.5" />
-              </span>
-            </Tooltip>
-          )}
       </span>
+      {spaces && (
+        <span data-testid="drive-item-kind" className="hidden truncate text-muted-foreground @2xl:block">
+          {kind}
+        </span>
+      )}
       {scopeId === SHARED_SPACE_KEY && (
-        <span className={`${t.meta} text-muted-foreground truncate`}>
+        <span className={`hidden @2xl:block ${t.meta} text-muted-foreground truncate`}>
           {item.type === "doc" || item.type === "file" ? (item.sharedBy?.name ?? "Unknown") : ""}
         </span>
       )}
-      <span className={`${t.meta} text-muted-foreground tabular-nums truncate`}>{relativeTime(item.updatedAt as unknown as string)}</span>
-      <span className={`${t.meta} text-muted-foreground tabular-nums text-right`}>{formatSize(item.sizeBytes)}</span>
+      {spaces && scopeId !== SHARED_SPACE_KEY && <span data-testid="drive-item-owner" className="hidden truncate text-muted-foreground @2xl:block">{item.ownerName ?? ""}</span>}
+      {who && scopeId !== SHARED_SPACE_KEY && (
+        <span
+          data-testid="drive-item-who"
+          className={`hidden truncate @2xl:block ${who.limited ? "text-os-amber" : "text-muted-foreground"}`}
+        >
+          {who.text}
+        </span>
+      )}
+      <span className={`${listColumn(spaces, scopeId === SHARED_SPACE_KEY).block} ${spaces ? "" : t.meta} text-muted-foreground tabular-nums truncate`}>{modifiedLabel(item.updatedAt)}</span>
+      {!spaces && <span className={`${listColumn(spaces, scopeId === SHARED_SPACE_KEY).block} ${t.meta} text-muted-foreground tabular-nums text-right`}>{formatSize(item.sizeBytes)}</span>}
       <span className="flex items-center justify-end">
         <RowActionsMenu
           item={item}
@@ -333,6 +389,7 @@ export function GridTile({
   const drag = useDraggable({
     id: `${scopeId}::${item.id}`,
     data: { item, scopeId },
+    disabled: !canDrag(item),
   });
   const drop = useDroppable({
     id: `${scopeId}::drop::${item.id}`,
@@ -357,17 +414,13 @@ export function GridTile({
       onDoubleClick={(e) => handlers.onDoubleClick(item.id, e)}
       data-selected={selected}
       onContextMenu={() => handlers.onContext(item.id)}
-      // No card around a tile: the icon is the object, the way a Finder icon
-      // view reads. Selection lives on the label chip below (Finder's blue
-      // rectangle), not on a border, so a grid of files reads as a grid of
-      // files rather than a grid of boxes.
-      className={`${GRID_TILE} dnd-touch-handle ${
+      className={`${GRID_TILE} touch-manipulation ${
         drag.isDragging ? "opacity-40" : ""
       } ${
         (drop.isOver && acceptsDrops(item)) || fileDrop.over
           ? DROP_RING
           : selected
-            ? "bg-os-container/40"
+            ? "bg-muted/40"
             : focused
               ? "bg-os-hover"
               : "hover:bg-os-hover"
@@ -388,19 +441,20 @@ export function GridTile({
         (item as { partnerVisible?: boolean | null }).partnerVisible && (
           <Tooltip content="Shared with partner">
             <span className="absolute left-6 top-1.5 flex items-center text-accent-teal">
-              <Handshake className="w-3 h-3" />
+              <Handshake className="size-icon-sm" />
             </span>
           </Tooltip>
         )}
-      <ItemGlyphTip item={item} size="xl" />
-      <Truncated
-        text={item.title || "Untitled"}
-        className={`${GRID_LABEL} ${
-          selected ? "bg-os-accent text-os-bg" : "text-foreground"
-        }`}
-      />
+      <ItemGlyphTip item={item} scopeId={scopeId} size="xl" />
+      <ItemTitle item={item}>
+        <Truncated
+          text={item.title || "Untitled"}
+          className={`${GRID_LABEL} ${
+            selected ? "bg-os-accent text-os-on-accent" : "text-foreground"
+          }`}
+        />
+      </ItemTitle>
       <ModifiedCaption item={item} />
-      <BesideMark item={item} />
 <RowTags item={item} actions={actions} />
       <RowAudience item={item} actions={actions} />
       {/* Signal ②: process linkage pill. Centered below the title. */}
@@ -441,15 +495,17 @@ export function FolderCard({
   onTogglePartnerVisible?: (item: DriveItem, next: boolean) => void;
 }) {
   const t = useDriveText();
-  const drag = useDraggable({ id: `${scopeId}::${item.id}`, data: { item, scopeId } });
+  const spaces = useSpacesLayout();
+  const drag = useDraggable({ id: `${scopeId}::${item.id}`, data: { item, scopeId }, disabled: !canDrag(item) });
   const drop = useDroppable({
     id: `${scopeId}::drop::${item.id}`,
     data: { destFolderId: item.id, destScopeId: scopeId },
+    disabled: !acceptsDrops(item),
   });
   const fileDrop = useFileDropFolder(item);
   function setRefs(node: HTMLDivElement | null) {
     drag.setNodeRef(node);
-    drop.setNodeRef(node);
+    if (acceptsDrops(item)) drop.setNodeRef(node);
   }
 
   const card = (
@@ -464,16 +520,18 @@ export function FolderCard({
       onDoubleClick={(e) => handlers.onDoubleClick(item.id, e)}
       data-selected={selected}
       onContextMenu={() => handlers.onContext(item.id)}
-      className={`group relative flex w-48 shrink-0 flex-col gap-3 rounded-os-card border border-border p-3 dnd-touch-handle cursor-default select-none transition-colors ${
+      className={`group relative flex w-48 shrink-0 flex-col gap-3 rounded-os-card p-3 touch-manipulation cursor-default select-none transition-colors ${spaces ? "border border-border bg-card" : "border border-border"} ${
         drag.isDragging ? "opacity-40" : ""
       } ${
         drop.isOver || fileDrop.over
           ? DROP_RING
           : selected
-            ? "bg-os-container"
+            ? "bg-muted"
             : focused
               ? "bg-os-hover"
-              : "bg-os-card hover:bg-os-card-hover"
+              : spaces
+                ? "hover:bg-os-hover/40"
+                : "bg-card hover:bg-os-card-hover"
       }`}
     >
       <div className="absolute right-1.5 top-1.5 flex items-center">
@@ -485,12 +543,11 @@ export function FolderCard({
           onTogglePartnerVisible={onTogglePartnerVisible}
         />
       </div>
-      <ItemGlyphTip item={item} size="lg" />
+      <ItemGlyphTip item={item} scopeId={scopeId} size="lg" />
       <div className="flex min-w-0 flex-col gap-1">
-        <Truncated text={item.title || "Untitled"} className={`${t.row} font-medium text-foreground`} />
+        <ItemTitle item={item} className={`${t.row} text-foreground`} />
         <span className="flex items-center gap-2">
           <ModifiedCaption item={item} />
-          <BesideMark item={item} />
 <RowTags item={item} actions={actions} />
           <RowAudience item={item} actions={actions} />
         </span>

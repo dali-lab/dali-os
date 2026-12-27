@@ -28,17 +28,6 @@ export const PARTNER_SOURCE_LABELS: Record<string, string> = {
   Renewal: "Renewal",
 };
 
-// Pill tint per stage (Tailwind classes), shared by lists, the board columns
-// and the modal so a stage looks identical wherever it appears.
-export const PARTNER_STAGE_PILL: Record<PartnerStage, string> = {
-  Backlog: "bg-muted text-muted-foreground",
-  New: "bg-muted text-foreground",
-  Interview: "bg-accent-coral/15 text-accent-coral",
-  Deciding: "bg-accent-coral/25 text-accent-coral",
-  Accepted: "bg-accent-teal/25 text-accent-teal",
-  Rejected: "bg-destructive/10 text-destructive",
-};
-
 // Stages that count toward the projected lab-headcount chart. New is too
 // speculative; Rejected is dead. Accepted stays in until a project exists —
 // callers exclude applications with a resultingProjectId, which already carry
@@ -53,6 +42,8 @@ export const OPEN_STAGES: PartnerStage[] = ["New", "Interview", "Deciding"];
 export const UNDECIDED_STAGES: PartnerStage[] = ["Backlog", ...OPEN_STAGES];
 
 // Stages in which the partner may still edit their own pitch from the portal.
+export const NOT_APPLICANT_ERROR = "Only the person who submitted this application can change it.";
+
 export const PARTNER_EDITABLE_STAGES: PartnerStage[] = ["Backlog", "New"];
 
 export function isPartnerStage(x: unknown): x is PartnerStage {

@@ -12,10 +12,16 @@
 //
 // What is NOT copied: DocComment rows (Notion behaviour — copies start clean).
 
-import { prisma, Prisma } from "~/lib/db.server";
+import { createPage } from "~/drive/lib/page-create.server";
+import { canAddBeside, driveOf, resolveCopyDestination, sameDrive } from "~/drive/lib/copy-destination.server";
+import { memberActor } from "~/lib/events/emit.server";
+import { prisma } from "~/lib/db.server";
+import { isLabMember } from "~/lib/roles";
 import { PAGE_ACCESS_SELECT, getPageAccess } from "~/lib/pageAccess.server";
-import { pageDocName, slidesRoomName } from "~/collab/roomName";
-import type { WorkspaceType, PageKind } from "~/generated/prisma/client";
+import { ForbiddenError, HttpError, NotFoundError } from "~/lib/http-error";
+import { ensureLiveDeck } from "~/lib/live-deck.server";
+import { pageDocName, slidesRoomName, whiteboardRoomName } from "~/collab/roomName";
+import type { LinkAccess, PageKind, SharePermission, WorkspaceType } from "~/generated/prisma/client";
 
 /**
  * Byte-copy `sourcePageId`'s collab body into `destPageId`'s room. Shared by
@@ -36,6 +42,24 @@ export async function copyPageBody(sourcePageId: string, destPageId: string): Pr
   });
 }
 
+/** Copy a page's body (a document's text, a slide deck) into a page that was just created. Folders have none. */
+export async function copyPageContent(source: { id: string; kind: PageKind | string }, destPageId: string, userId: string): Promise<void> {
+  if (source.kind === "Slides") {
+    const state = await prisma.collabDocument.findUnique({ where: { name: slidesRoomName(source.id) }, select: { state: true } });
+    if (state) {
+      await prisma.slideDeck.create({ data: { pageId: destPageId, lastEditedById: userId } });
+      await prisma.collabDocument.create({ data: { name: slidesRoomName(destPageId), state: state.state } });
+    } else {
+      await ensureLiveDeck(destPageId, userId);
+    }
+  } else if (source.kind === "Whiteboard") {
+    const canvas = await prisma.collabDocument.findUnique({ where: { name: whiteboardRoomName(source.id) }, select: { state: true } });
+    if (canvas) await prisma.collabDocument.create({ data: { name: whiteboardRoomName(destPageId), state: canvas.state } });
+  } else if (source.kind !== "Folder") {
+    await copyPageBody(source.id, destPageId);
+  }
+}
+
 export interface DuplicatePageInput {
   sourcePageId: string;
   createdById: string;
@@ -45,10 +69,46 @@ export interface DuplicatePageInput {
   workspaceTypeOverride?: WorkspaceType;
   workspaceIdOverride?: string | null;
   parentPageIdOverride?: string | null;
+  request?: Request;
 }
 
 export interface DuplicatePageResult {
   id: string;
+  /** The copy landed in the caller's My Drive and the original isn't there. */
+  inMyDrive: boolean;
+}
+
+type CopyPlace = {
+  workspaceType: WorkspaceType;
+  workspaceId: string | null;
+  parentPageId: string | null;
+  linkAccess: LinkAccess;
+  linkPermission: SharePermission;
+};
+
+async function copyPlace(
+  input: DuplicatePageInput,
+  source: Omit<CopyPlace, "parentPageId"> & { parentPageId: string | null },
+): Promise<CopyPlace> {
+  const { workspaceTypeOverride, workspaceIdOverride, parentPageIdOverride, createdById, request } = input;
+  if (workspaceTypeOverride === undefined && workspaceIdOverride === undefined && parentPageIdOverride === undefined) {
+    // Never open a copy to more people than the original, which a restricted one filed among open ones would be.
+    const linkAccess = source.linkAccess === "Restricted" ? "Restricted" : "Inherit";
+    const { workspaceType, workspaceId, parentPageId } = source;
+    if (await canAddBeside(createdById, { workspaceType, workspaceId, parentPageId }, request)) {
+      return { workspaceType, workspaceId, parentPageId, linkAccess, linkPermission: "View" };
+    }
+    if (!(await isLabMember(createdById, request))) throw new ForbiddenError("You can't add to the place this is in");
+    return { workspaceType: "Member", workspaceId: createdById, parentPageId: null, linkAccess, linkPermission: "View" };
+  }
+  const drive = {
+    workspaceType: workspaceTypeOverride ?? source.workspaceType,
+    workspaceId: workspaceIdOverride !== undefined ? workspaceIdOverride : source.workspaceId,
+  };
+  const folderId = parentPageIdOverride !== undefined ? parentPageIdOverride : source.parentPageId;
+  const resolved = await resolveCopyDestination(createdById, { folderId, drive }, request);
+  if (!resolved.ok) throw new HttpError(resolved.status, resolved.error);
+  return { ...resolved.dest, parentPageId: resolved.folderId, linkAccess: "Inherit", linkPermission: "View" };
 }
 
 /**
@@ -56,12 +116,13 @@ export interface DuplicatePageResult {
  * titleOverride) and byte-copy the CollabDocument state under the new page's
  * room name. Non-FreeForm pages are rejected — they have no collab body.
  *
- * Permission check: the caller must be able to view the source page and edit
- * the target workspace (the caller is creating a new page there).
+ * The caller must be able to view the source. With no place named, a member who
+ * can't add beside it gets the copy in their My Drive.
  */
 export async function duplicatePage(
   input: DuplicatePageInput,
 ): Promise<DuplicatePageResult> {
+  const { request } = input;
   const source = await prisma.page.findUnique({
     where: { id: input.sourcePageId },
     select: {
@@ -73,40 +134,20 @@ export async function duplicatePage(
     },
   });
   if (!source || source.archivedAt !== null) {
-    throw new Error("Page not found");
+    throw new NotFoundError("Page not found");
   }
-  if (!(await getPageAccess(input.createdById, source)).canView) {
-    throw new Error("Page not found");
+  if (!(await getPageAccess(input.createdById, source, request)).canView) {
+    throw new NotFoundError("Page not found");
   }
 
-  const targetWorkspaceType = input.workspaceTypeOverride ?? source.workspaceType;
-  const targetWorkspaceId =
-    input.workspaceIdOverride !== undefined
-      ? input.workspaceIdOverride
-      : source.workspaceId;
-  const targetParentPageId =
-    input.parentPageIdOverride !== undefined
-      ? input.parentPageIdOverride
-      : source.parentPageId;
-
-  // Verify the user can create pages in the target workspace.
-  const access = await getPageAccess(input.createdById, {
-    id: source.id,
-    workspaceType: targetWorkspaceType,
-    workspaceId: targetWorkspaceId,
-    parentPageId: targetParentPageId,
-    archivedAt: null,
-  });
-  if (!access.canEdit) {
-    throw new Error("Permission denied");
-  }
+  const place = await copyPlace(input, source);
 
   // Determine position: append after current siblings.
   const last = await prisma.page.findFirst({
     where: {
-      workspaceType: targetWorkspaceType,
-      workspaceId: targetWorkspaceId,
-      parentPageId: targetParentPageId,
+      workspaceType: place.workspaceType,
+      workspaceId: place.workspaceId,
+      parentPageId: place.parentPageId,
     },
     orderBy: { position: "desc" },
     select: { position: true },
@@ -119,11 +160,9 @@ export async function duplicatePage(
       : `${source.title} (copy)`;
 
   // Create the new Page row.
-  const newPage = await prisma.page.create({
+  const newPage = await createPage({
     data: {
-      workspaceType: targetWorkspaceType,
-      workspaceId: targetWorkspaceId,
-      parentPageId: targetParentPageId,
+      ...place,
       title: newTitle,
       kind: source.kind as PageKind,
       iconEmoji: source.iconEmoji,
@@ -133,25 +172,12 @@ export async function duplicatePage(
       // Never carry isTemplate forward — a duplicate is a real page.
       isTemplate: false,
     },
-    select: { id: true },
+    actor: memberActor(input.createdById),
+    request,
   });
 
-  if (source.kind === "Slides") {
-    const deck = await prisma.slideDeck.findUnique({ where: { pageId: source.id }, select: { slides: true, storage: true } });
-    if (deck?.storage === "yjs") {
-      const state = await prisma.collabDocument.findUnique({ where: { name: slidesRoomName(source.id) }, select: { state: true } });
-      await prisma.slideDeck.create({
-        data: { pageId: newPage.id, slides: [], storage: state ? "yjs" : "json", lastEditedById: input.createdById },
-      });
-      if (state) await prisma.collabDocument.create({ data: { name: slidesRoomName(newPage.id), state: state.state } });
-    } else if (deck) {
-      await prisma.slideDeck.create({
-        data: { pageId: newPage.id, slides: deck.slides as Prisma.InputJsonValue, lastEditedById: input.createdById },
-      });
-    }
-  } else {
-    await copyPageBody(source.id, newPage.id);
-  }
+  await copyPageContent(source, newPage.id, input.createdById);
 
-  return { id: newPage.id };
+  const inMyDrive = place.workspaceType === "Member" && place.workspaceId === input.createdById && !sameDrive(driveOf(place), driveOf(source));
+  return { id: newPage.id, inMyDrive };
 }

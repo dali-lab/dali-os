@@ -45,6 +45,40 @@ describe("AnswerDisplay file rendering", () => {
   });
 });
 
+describe("AnswerDisplay multi-file answers", () => {
+  it("links every file with its own name", () => {
+    const html = renderToStaticMarkup(
+      createElement(AnswerDisplay, {
+        question: fileQ,
+        answer: JSON.stringify([
+          "https://s3.example.com/a/one.pdf?X-Amz-Signature=1",
+          "https://s3.example.com/a/two.pdf?X-Amz-Signature=2",
+        ]),
+      }),
+    );
+    expect(html.match(/<a /g)).toHaveLength(2);
+    expect(html).toContain("one.pdf");
+    expect(html).toContain("two.pdf");
+    expect(html).not.toContain("[&quot;");
+  });
+});
+
+describe("QuestionList layout and rules", () => {
+  it("drops page breaks, info blocks and rule-hidden questions", () => {
+    const questions: Question[] = [
+      { key: "a", type: "select", required: false, data: { label: "Pick", options: ["x", "y"] } },
+      { key: "brk", type: "pageBreak", required: false, data: { label: "Page two" } },
+      { key: "note", type: "info", required: false, data: { label: "Read this" } },
+      { key: "hid", type: "text", required: false, data: { label: "Only for y", showIf: { questionKey: "a", op: "is", value: "y" } } },
+    ];
+    const html = renderToStaticMarkup(createElement(QuestionList, { questions, answers: { a: "x" } }));
+    expect(html).toContain("Pick");
+    expect(html).not.toContain("Page two");
+    expect(html).not.toContain("Read this");
+    expect(html).not.toContain("Only for y");
+  });
+});
+
 describe("AnswerDisplay non-file types are unaffected by presigned mode", () => {
   it("renders github_url as a link in both modes", () => {
     const q: Question = { key: "gh", type: "github_url", required: false, data: { label: "GH" } };
@@ -139,8 +173,7 @@ describe("QuestionList — review-mode rendering of every question type", () => 
     expect(html).toContain("2026");
     expect(html).toContain("https://github.com/carol/x");
     expect(html).toContain("Resume.pdf");
-    // The unanswered question shows the em-dash placeholder
-    expect(html).toContain("—");
+    expect(html).toContain("No answer");
     // File answer in review mode does NOT render a download link to the raw key.
     expect(html).not.toContain('href="applications/resume/abc-Resume.pdf"');
   });
@@ -163,7 +196,7 @@ describe("AnswerDisplay new question types", () => {
   ] as const)("reads a %s answer as plain text", (type, answer) => {
     const question: Question = { key: "k", type, required: false, data: { label: "Q" } };
     const html = renderToStaticMarkup(createElement(AnswerDisplay, { question, answer }));
-    expect(html).toBe(`<p class="text-sm text-foreground whitespace-pre-wrap">${answer}</p>`);
+    expect(html).toBe(`<div class="text-sm text-foreground whitespace-pre-wrap">${answer}</div>`);
   });
 
   it("shows a dash for an empty answer", () => {
@@ -200,5 +233,43 @@ describe("QuestionList with rules", () => {
       createElement(QuestionList, { questions: [questions[0]], answers: {} }),
     );
     expect(plain).toContain("Returning?");
+  });
+});
+
+describe("AnswerDisplay reference answers", () => {
+  const refQ: Question = {
+    key: "domain",
+    type: "reference",
+    required: false,
+    data: { label: "Domain", referenceSource: "domains:all" },
+  };
+
+  it("renders the label for the stored id, and the id when none resolved", () => {
+    const withLabel = renderToStaticMarkup(
+      createElement(AnswerDisplay, { question: refQ, answer: "d1", referenceLabels: { d1: "Design" } }),
+    );
+    expect(withLabel).toContain("Design");
+    expect(withLabel).not.toContain("d1");
+    const without = renderToStaticMarkup(createElement(AnswerDisplay, { question: refQ, answer: "d1" }));
+    expect(without).toContain("d1");
+  });
+
+  it("passes labels through a question list", () => {
+    const html = renderToStaticMarkup(
+      createElement(QuestionList, { questions: [refQ], answers: { domain: "d1" }, referenceLabels: { d1: "Design" } }),
+    );
+    expect(html).toContain("Design");
+  });
+
+  it("names the answer from the question's own options while the applicant reviews before submitting", () => {
+    const withOptions: Question = {
+      ...refQ,
+      data: { ...refQ.data, referenceOptions: [{ value: "d1", label: "Design" }] },
+    };
+    const html = renderToStaticMarkup(
+      createElement(QuestionList, { questions: [withOptions], answers: { domain: "d1" }, presigned: false }),
+    );
+    expect(html).toContain("Design");
+    expect(html).not.toContain("d1");
   });
 });

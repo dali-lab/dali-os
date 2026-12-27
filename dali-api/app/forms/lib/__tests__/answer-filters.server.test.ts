@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({ prisma: { $queryRawUnsafe: vi.fn() } }));
+vi.mock("~/forms/lib/reference-sources", () => ({ referenceIdsByLabel: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { referenceIdsByLabel } from "~/forms/lib/reference-sources";
 import {
   answerFilterQuery,
   answerTextQuery,
@@ -121,6 +123,36 @@ describe("answerTextQuery", () => {
     expect(sql).toContain("jsonb_each_text");
     expect(sql).toContain(`e."v" ILIKE w."pattern" ESCAPE '\\'`);
     expect(sql).not.toContain(`e."k" ILIKE`);
+  });
+});
+
+describe("answerTextQuery with reference labels", () => {
+  it("also matches answers that store an id whose label contains the word", () => {
+    const { sql, params } = answerTextQuery("v1", ["ripple", "x"], [["p1", "p2"], []]);
+    expect(params).toEqual(["v1", JSON.stringify(["%ripple%", "%x%"]), JSON.stringify([["p1", "p2"], []])]);
+    expect(sql).toContain(`e."v" IN (SELECT jsonb_array_elements_text($3::jsonb -> (w."i"::int - 1)))`);
+  });
+
+  it("adds nothing when no label matched", () => {
+    const { sql, params } = answerTextQuery("v1", ["a"], [[]]);
+    expect(params).toHaveLength(2);
+    expect(sql).not.toContain("IN (SELECT");
+  });
+});
+
+describe("resolveAnswerMatches reference search", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("looks up ids by label only for forms with a reference question", async () => {
+    raw.mockResolvedValue([]);
+    await resolveAnswerMatches("v1", questions, { words: ["ripple"] });
+    expect(referenceIdsByLabel).not.toHaveBeenCalled();
+    vi.mocked(referenceIdsByLabel).mockResolvedValue([["p1"]]);
+    await resolveAnswerMatches("v1", [q("proj", "reference", { referenceSource: "projects:active" })], {
+      words: ["ripple"],
+    });
+    expect(referenceIdsByLabel).toHaveBeenCalledWith(["projects:active"], ["ripple"]);
+    expect(raw.mock.calls[1][3]).toBe(JSON.stringify([["p1"]]));
   });
 });
 

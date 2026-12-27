@@ -57,7 +57,6 @@ describe("Drawer", () => {
     );
     const title = container.querySelector("h2")!;
     for (const cls of MODAL_TITLE_CLASS.split(" ")) expect(title.classList.contains(cls)).toBe(true);
-    expect(title.className).not.toContain("font-bold");
     unmount();
   });
 
@@ -128,4 +127,26 @@ describe("Drawer", () => {
     expect(narrow.container.querySelector(".max-w-\\[360px\\]")).not.toBeNull();
     narrow.unmount();
   });
+
+  it("anchors to the right by default and to the left with side=left", () => {
+    const right = mount(createElement(Drawer, { open: true, onClose: () => {}, title: "Tasks", children: "body" }));
+    expect(right.container.querySelector(".justify-end")).not.toBeNull();
+    expect(right.container.querySelector(".border-l")).not.toBeNull();
+    right.unmount();
+
+    const left = mount(createElement(Drawer, { open: true, onClose: () => {}, title: "Menu", side: "left", children: "body" }));
+    expect(left.container.querySelector(".justify-start")).not.toBeNull();
+    expect(left.container.querySelector(".justify-end")).toBeNull();
+    expect(left.container.querySelector(".border-r")).not.toBeNull();
+    expect(left.container.querySelector(".border-l")).toBeNull();
+    left.unmount();
+  });
+});
+
+it("scrolls a body taller than the window", () => {
+  const { container, unmount } = mount(
+    createElement(Drawer, { open: true, onClose: () => {}, title: "Edit history", children: createElement("ol", { id: "versions" }) }),
+  );
+  expect(container.querySelector("#versions")!.parentElement!.className.split(" ")).toContain("overflow-y-auto");
+  unmount();
 });

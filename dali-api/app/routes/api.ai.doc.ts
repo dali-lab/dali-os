@@ -10,10 +10,9 @@
 
 import type { Route } from "./+types/api.ai.doc";
 import Anthropic from "@anthropic-ai/sdk";
-import { requireAuth } from "~/lib/auth";
-import { modelParams, resolveAiProvider } from "~/lib/ai.server";
+import { gateAiDocRequest } from "~/lib/ai-doc-gate.server";
+import { modelParams } from "~/lib/ai.server";
 import { recordTokenUsage } from "~/lib/ai-usage.server";
-import { checkRateLimit } from "~/lib/rate-limit";
 import { aiQuotaResponse, claimAiQuota } from "~/lib/ai-quota.server";
 import { validateHistory, type AiHistoryEntry } from "~/lib/ai-history";
 
@@ -41,14 +40,6 @@ export interface AiDocDisabledResponse {
 const INSTRUCTION_MAX = 4000;
 const CONTEXT_MAX = 8000;
 
-// ── Rate limits (per user) ────────────────────────────────────────────────────
-// Burst is in-memory (per machine, like every other rate-limited route); the
-// daily quota is Postgres-backed so it holds across prod's 2 machines and
-// survives deploys.
-
-const AI_BURST_MAX = 10;
-const AI_BURST_WINDOW_MS = 60_000;
-
 // ── System prompt ─────────────────────────────────────────────────────────────
 
 const SYSTEM_PROMPT = `You are a concise, helpful writing assistant embedded in a lab-management platform. \
@@ -68,35 +59,9 @@ function sseData(payload: Record<string, unknown>): Uint8Array {
 // ── Route action ──────────────────────────────────────────────────────────────
 
 export async function action({ request }: Route.ActionArgs) {
-  const auth = await requireAuth(request);
-  if (!auth.ok) return auth.response;
-
-  if (request.method !== "POST") {
-    return Response.json({ error: "Method not allowed" }, { status: 405 });
-  }
-
-  // ── Burst gate (in-memory, cheapest — before provider/body work) ──────────
-  const burstLimited = checkRateLimit(
-    request,
-    { max: AI_BURST_MAX, windowMs: AI_BURST_WINDOW_MS },
-    `ai:${auth.user.sub}`,
-  );
-  if (burstLimited) {
-    const retryAfter = burstLimited.headers.get("Retry-After") ?? "60";
-    return Response.json(
-      {
-        error: `You're sending AI requests too quickly — try again in ${retryAfter}s.`,
-      },
-      { status: 429, headers: { "Retry-After": retryAfter } },
-    );
-  }
-
-  const provider = resolveAiProvider();
-  if (!provider) {
-    return Response.json({ aiEnabled: false } satisfies AiDocDisabledResponse, {
-      status: 503,
-    });
-  }
+  const gate = await gateAiDocRequest(request);
+  if (!gate.ok) return gate.response;
+  const { provider, userId } = gate;
 
   let body: unknown;
   try {
@@ -154,7 +119,7 @@ export async function action({ request }: Route.ActionArgs) {
   };
 
   // Last gate before the model call, so invalid requests (400s) never consume quota.
-  const quota = await claimAiQuota(auth.user.sub);
+  const quota = await claimAiQuota(userId);
   if (!quota.ok) return aiQuotaResponse(quota);
   const { day } = quota;
 
@@ -173,7 +138,7 @@ export async function action({ request }: Route.ActionArgs) {
         .join("\n");
 
       await recordTokenUsage(
-        auth.user.sub,
+        userId,
         day,
         message.usage?.input_tokens ?? 0,
         message.usage?.output_tokens ?? 0,
@@ -325,7 +290,7 @@ export async function action({ request }: Route.ActionArgs) {
             // Counting is best-effort — record zeros if the gateway can't.
           }
         }
-        await recordTokenUsage(auth.user.sub, day, usageIn, usageOut);
+        await recordTokenUsage(userId, day, usageIn, usageOut);
         try {
           controller.close();
         } catch {

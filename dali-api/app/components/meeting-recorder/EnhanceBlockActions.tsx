@@ -55,7 +55,7 @@ function WasText({ id, line, ref }: { id: string; line: WasLine; ref?: Ref<HTMLP
       ref={ref}
       data-was-for={id}
       style={{ position: "absolute", top: box.bottom - 24, left: box.left + 24, maxWidth: Math.max(0, box.right - box.left - 40) }}
-      className="pointer-events-none z-10 truncate text-[13px] leading-5 text-muted-foreground"
+      className="pointer-events-none z-10 truncate text-sm leading-5 text-muted-foreground"
     >
       You wrote: “{prior}”
     </p>
@@ -244,18 +244,18 @@ export function EnhanceBlockActions({
             aria-label={`Keep change: ${label}`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => rec.keepBlock(active.id)}
-            className={buttonClasses("ghost", "xs", "gap-1 text-xs font-bold")}
+            className={buttonClasses("ghost", "sm")}
           >
-            <Check className="h-3 w-3 text-os-accent" aria-hidden /> Keep
+            <Check className="size-icon-sm text-os-accent-ink" aria-hidden /> Keep
           </button>
           <button
             type="button"
             aria-label={`Revert change: ${label}`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => rec.revertBlock(active.id)}
-            className={buttonClasses("ghost", "xs", "gap-1 text-xs font-bold")}
+            className={buttonClasses("ghost", "sm")}
           >
-            <Undo2 className="h-3 w-3" aria-hidden /> Revert
+            <Undo2 className="size-icon-sm" aria-hidden /> Revert
           </button>
         </div>
       )}

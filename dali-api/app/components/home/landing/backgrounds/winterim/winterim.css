@@ -1,0 +1,641 @@
+/*
+ * Winterim. Scoped to `.landing-winterim`; the art is drawn in 760×900 units and --s is one unit
+ * in pixels, so the stage, the shelf and the lights scale together. Stacked layouts put the
+ * stage under the copy; desktop sizes it to the space left of the copy column.
+ */
+
+.landing[data-background='winterim'] {
+  --s: calc(min(100cqw, 480px) / 760);
+  --stage-left: calc(50% - 380 * var(--s));
+  --content-start: 700ms;
+  --content-pad-bottom: calc(820 * var(--s) + 16px);
+  background: #141a2c;
+}
+
+html:has(.landing[data-background='winterim']),
+body:has(.landing[data-background='winterim']) {
+  background: #141a2c;
+}
+
+/* Like Technigala, the globe is something you touch, so the scene sits under the copy at z 0
+   and only the globe's handle takes pointer events. */
+.landing-winterim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(circle at 28% 48%, #2a3352 0%, #161c30 45%, #0e1220 100%);
+  animation: wi-fade-in 900ms var(--ease-gentle) both;
+}
+
+.landing[data-background='winterim'] .landing-content {
+  z-index: 1;
+}
+
+@container landing (max-width: 899px) or (max-aspect-ratio: 11/10) {
+  .landing[data-background='winterim'] .landing-content {
+    position: relative;
+  }
+}
+
+@keyframes wi-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.wi-stage {
+  position: absolute;
+  bottom: 0;
+  left: var(--stage-left);
+  width: calc(760 * var(--s));
+  height: calc(900 * var(--s));
+}
+
+.wi-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The window reaches from the shelf up to just under the lights, however much room that is, so
+   the view out is laid out in CSS: sky behind, hills pinned to the bottom of the glass. */
+.wi-window {
+  position: absolute;
+  bottom: calc(118 * var(--s));
+  left: calc(var(--stage-left) + 24 * var(--s));
+  z-index: 1;
+  width: calc(692 * var(--s));
+  height: calc(678 * var(--s));
+  padding: calc(20 * var(--s)) calc(20 * var(--s)) calc(16 * var(--s));
+  border-radius: calc(6 * var(--s));
+  background: #2a3352;
+}
+
+.wi-glass {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--wi-sky-top) 0%, var(--wi-sky-mid) 70%, var(--wi-sky-low) 100%);
+}
+
+.wi-moon {
+  position: absolute;
+  top: calc(18 * var(--s));
+  right: calc(22 * var(--s));
+  width: calc(52 * var(--s));
+  height: calc(52 * var(--s));
+  border-radius: 50%;
+  background: #f1e9d2;
+  opacity: 0.92;
+}
+
+.wi-hills {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 652 / 206;
+}
+
+.wi-frost {
+  position: absolute;
+  bottom: 0;
+  width: 50%;
+  height: calc(321 * var(--s));
+}
+
+.wi-frost-left {
+  left: 0;
+  background: radial-gradient(farthest-corner at 0 100%, rgb(221 232 246 / 0.5) 0, rgb(221 232 246 / 0.12) 35%, transparent 60%);
+}
+
+.wi-frost-right {
+  right: 0;
+  background: radial-gradient(farthest-corner at 100% 100%, rgb(221 232 246 / 0.5) 0, rgb(221 232 246 / 0.12) 35%, transparent 60%);
+}
+
+.wi-mullion {
+  position: absolute;
+  background: #2a3352;
+}
+
+.wi-mullion-across {
+  top: 49%;
+  right: 0;
+  left: 0;
+  height: calc(10 * var(--s));
+}
+
+.wi-mullion-down {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 5 * var(--s));
+  width: calc(10 * var(--s));
+}
+
+.wi-shelf {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  height: calc(134 * var(--s));
+  background: linear-gradient(
+    180deg,
+    #5a3b29 0,
+    #5a3b29 calc(14 * var(--s)),
+    rgb(0 0 0 / 0.25) calc(14 * var(--s)),
+    rgb(0 0 0 / 0.25) calc(17 * var(--s)),
+    #3e2a1f calc(17 * var(--s)),
+    #22160f 100%
+  );
+}
+
+.wi-globe {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  transform-origin: 52.63% 86%;
+  will-change: transform;
+}
+
+.wi-handle {
+  position: absolute;
+  top: calc(130 * var(--s));
+  left: calc(130 * var(--s));
+  z-index: 4;
+  width: calc(540 * var(--s));
+  height: calc(644 * var(--s));
+  border: 0;
+  border-radius: 50% 50% 14% 14% / 42% 42% 8% 8%;
+  background: none;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wi-handle:active {
+  cursor: grabbing;
+}
+
+.wi-handle:focus-visible {
+  outline: 2px solid rgb(246 196 106 / 0.7);
+  outline-offset: 4px;
+}
+
+.landing-winterim[data-still] .wi-handle {
+  display: none;
+}
+
+.wi-lights {
+  position: absolute;
+  top: calc(-30 * var(--s));
+  left: 0;
+  z-index: 2;
+  display: flex;
+}
+
+.wi-swag {
+  flex-shrink: 0;
+  width: calc(740 * var(--s));
+  height: calc(120 * var(--s));
+}
+
+.wi-bulb {
+  cursor: pointer;
+  pointer-events: auto;
+  transform-box: fill-box;
+  transform-origin: 50% 30%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wi-bulb[data-popped] {
+  animation: wi-bulb-pop 320ms var(--ease-launch);
+}
+
+@keyframes wi-bulb-pop {
+  40% {
+    transform: scale(1.35);
+  }
+}
+
+.wi-record,
+.wi-mug {
+  position: absolute;
+  z-index: 3;
+  display: none;
+}
+
+.wi-record {
+  bottom: calc(130 * var(--s));
+  width: calc(170 * var(--s));
+  height: calc(70 * var(--s));
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wi-record svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wi-record:focus-visible {
+  outline: 2px solid rgb(246 196 106 / 0.7);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.wi-record-disc {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+.wi-record[data-playing] .wi-record-disc {
+  animation: wi-spin 1.8s linear infinite;
+}
+
+@keyframes wi-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The small player that sits on the shelf front, under the turntable, while it is on. */
+.wi-player {
+  position: absolute;
+  bottom: calc(67 * var(--s) - 23px);
+  z-index: 4;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  width: 264px;
+  height: 46px;
+  padding: 0 8px 4px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 14px;
+  background: rgb(14 18 32 / 0.72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-family: var(--font-display);
+  pointer-events: auto;
+  animation: wi-player-in 300ms var(--ease-gentle) both;
+}
+
+@keyframes wi-player-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+.wi-player-button {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.wi-player-button:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.wi-player-button:focus-visible {
+  outline: 2px solid rgb(246 196 106 / 0.7);
+  outline-offset: 1px;
+}
+
+.wi-player-button svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.wi-player-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wi-player-seek {
+  position: absolute;
+  right: 14px;
+  bottom: 1px;
+  left: 14px;
+  height: 12px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.wi-player-seek:focus-visible {
+  outline: 2px solid rgb(246 196 106 / 0.7);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+.wi-player-track {
+  position: absolute;
+  top: 5px;
+  right: 0;
+  left: 0;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 0.15);
+  transition: height 150ms ease, top 150ms ease;
+}
+
+.wi-player-seek:hover .wi-player-track,
+.wi-player-seek:focus-visible .wi-player-track {
+  top: 4px;
+  height: 4px;
+}
+
+.wi-player-fill {
+  height: 100%;
+  background: #f6c46a;
+  transform-origin: left;
+  transition: transform 250ms linear;
+}
+
+.wi-player-fill[data-dragging] {
+  transition: none;
+}
+
+.wi-player-knob {
+  position: absolute;
+  top: 2px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: #f6c46a;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.wi-player-seek:hover .wi-player-knob,
+.wi-player-seek:focus-visible .wi-player-knob {
+  opacity: 1;
+}
+
+.wi-record-arm {
+  transform-box: view-box;
+  transform-origin: 146px 32px;
+  transform: rotate(-14deg);
+  transition: transform 700ms var(--ease-gentle);
+}
+
+.wi-record[data-playing] .wi-record-arm {
+  transform: rotate(4deg);
+}
+
+.wi-mug {
+  bottom: calc(128 * var(--s));
+  width: calc(110 * var(--s));
+  height: calc(106 * var(--s));
+}
+
+@container landing (min-width: 900px) and (min-aspect-ratio: 11/10) {
+  .landing[data-background='winterim'] {
+    --s: min(100cqh / 900, (100cqw - var(--content-w) - var(--pad) - 24px) / 760);
+  }
+
+  .landing[data-background='winterim'] {
+    --stage-left: 0px;
+  }
+
+  .wi-window {
+    top: calc(156 * var(--s));
+    height: auto;
+  }
+
+  .wi-lights {
+    top: 0;
+  }
+
+  .wi-record,
+  .wi-mug {
+    display: block;
+  }
+
+  .wi-record {
+    right: calc(var(--pad) + 340 * var(--s));
+  }
+
+  .wi-player {
+    right: calc(var(--pad) + 425 * var(--s) - 132px);
+    display: flex;
+  }
+
+  .wi-mug {
+    right: var(--pad);
+  }
+}
+
+/* ---------- The view out the window: night, or an overcast afternoon ---------- */
+
+.landing-winterim {
+  --wi-sky-top: #070c1b;
+  --wi-sky-mid: #17223f;
+  --wi-sky-low: #2a3a62;
+}
+
+.landing-winterim[data-daylight] {
+  --wi-sky-top: #8e9db3;
+  --wi-sky-mid: #b9c5d4;
+  --wi-sky-low: #d3dbe5;
+}
+
+.wi-hills-far { fill: #2b3b63; }
+.wi-hills-near { fill: #6e83ad; }
+.wi-pines { fill: #121b33; }
+.landing-winterim[data-daylight] .wi-hills-far { fill: #a6b4c7; }
+.landing-winterim[data-daylight] .wi-hills-near { fill: #eef2f7; }
+.landing-winterim[data-daylight] .wi-pines { fill: #46566a; }
+.landing-winterim[data-daylight] .wi-moon { opacity: 0; }
+
+/* ---------- Someone walking past, and snow building on the sill ---------- */
+
+/* Sized in the glass's width (cqw), like the hills, so the figure stays on the hilltop. The
+   near hill rises a little from left to right, so the walk climbs with it. */
+.wi-walk {
+  position: absolute;
+  width: calc(100cqw * 70 / 652);
+  aspect-ratio: 2;
+  color: var(--wi-figure);
+  animation: wi-walk 26s linear forwards;
+}
+
+.wi-walk[data-direction='left'] {
+  animation-direction: reverse;
+}
+
+.wi-walk[data-direction='left'] svg {
+  scale: -1 1;
+}
+
+.wi-walk svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  overflow: visible;
+}
+
+@keyframes wi-walk {
+  from {
+    left: -10%;
+    bottom: 11.4cqw;
+  }
+  to {
+    left: 102%;
+    bottom: 13.6cqw;
+  }
+}
+
+.wi-legs-alt {
+  opacity: 0;
+}
+
+.wi-walk .wi-legs > :first-child {
+  animation: wi-step 700ms steps(1) infinite;
+}
+
+.wi-walk .wi-legs-alt {
+  animation: wi-step 700ms steps(1) 350ms infinite;
+}
+
+@keyframes wi-step {
+  0% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.landing-winterim {
+  --wi-figure: #0b1226;
+}
+
+.landing-winterim[data-daylight] {
+  --wi-figure: #3a4858;
+}
+
+.wi-sill-snow {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: calc(100cqw * 18 / 652);
+  fill: #ffffff;
+  transform-origin: bottom;
+  animation: wi-sill-grow 45min linear both;
+}
+
+@keyframes wi-sill-grow {
+  from {
+    transform: scaleY(0.15);
+  }
+}
+
+/* ---------- Baker's windows and the mug ---------- */
+
+.wi-baker-window {
+  fill: #3a2228;
+  transition: fill 1400ms ease;
+}
+
+.wi-baker-window[data-lit] {
+  fill: #f6c46a;
+}
+
+.wi-steam {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: wi-steam 5s ease-in-out infinite;
+}
+
+.wi-steam-2 {
+  animation-delay: 1.7s;
+}
+
+.wi-steam-3 {
+  animation-delay: 3.4s;
+}
+
+@keyframes wi-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  35% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+/* The coffee goes cold: full steam when Home opens, none after half an hour. */
+.wi-steam-all {
+  animation: wi-cool 30min ease-in forwards;
+}
+
+@keyframes wi-cool {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-winterim,
+  .wi-steam,
+  .wi-steam-all,
+  .wi-sill-snow,
+  .wi-player,
+  .wi-bulb,
+  .wi-record[data-playing] .wi-record-disc {
+    animation: none;
+  }
+
+  .wi-steam {
+    opacity: 0.3;
+  }
+
+  .wi-sill-snow {
+    transform: scaleY(0.5);
+  }
+
+  .wi-baker-window {
+    transition: none;
+  }
+}

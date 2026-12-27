@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { DateField } from "~/components/ui/DateField";
+import { TextArea } from "~/components/ui/TextArea";
 import { Field } from "~/components/ui/modal-fields";
 import { useToast } from "~/components/ui/toast";
 import { modalCardClass } from "~/components/os-chrome";
@@ -52,7 +53,7 @@ export function SubmitWarningModal({
   }
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("max-w-md")}>
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass()}>
       <ModalHeader titleId={titleId} title={`Submit a warning for ${member.name}`} onClose={onClose} />
       <form
         className="flex flex-col gap-4"
@@ -62,7 +63,7 @@ export function SubmitWarningModal({
         }}
       >
         <Field label="Notes">
-          <textarea
+          <TextArea
             rows={4}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}

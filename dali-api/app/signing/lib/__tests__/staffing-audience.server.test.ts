@@ -52,6 +52,7 @@ describe("partitionStaffedMembers", () => {
     const { newMembers, returning } = await partitionStaffedMembers("t1");
     expect(newMembers.map((p) => p.id).sort()).toEqual(["u1", "u3"]);
     expect(returning.map((p) => p.id)).toEqual(["u2"]);
+    expect(getNewMemberCohortIds).toHaveBeenCalledWith("t1");
   });
 
   it("union of new + returning equals the staffed roster; the two are disjoint", async () => {

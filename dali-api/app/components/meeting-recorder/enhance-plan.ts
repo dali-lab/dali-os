@@ -34,12 +34,16 @@ export function isCitationHref(href: unknown): boolean {
   return typeof href === "string" && /[?&]transcript=[^&#]+&at=\d+$/.test(href);
 }
 
+export function withoutCitations<T extends { type?: string; href?: unknown }>(content: readonly T[]): T[] {
+  return content.filter((n) => !(n.type === "link" && isCitationHref(n.href)));
+}
+
 // Citation chips are links Enhance appends, not the author's words: left in,
 // their labels end up in task titles and read as author text to Enhance again.
 export function ownTextWithoutCitations(b: TreeBlock): string {
   const block = b as Parameters<typeof blockOwnText>[0];
   if (!Array.isArray(b.content)) return blockOwnText(block);
-  const content = (b.content as { type?: string; href?: unknown }[]).filter((n) => !(n.type === "link" && isCitationHref(n.href)));
+  const content = withoutCitations(b.content);
   if (content.length === b.content.length) return blockOwnText(block);
   return blockOwnText({ ...block, content } as typeof block).trimEnd();
 }
@@ -72,6 +76,8 @@ export type EnhanceBlockOp = EnhanceBlockKeepOp | EnhanceBlockExpandOp | Enhance
 export type EnhanceActionItem = {
   text: string;
   ownerName?: string | null;
+  /** The owner's name as the transcript has it, when speech-to-text misheard it. */
+  ownerHeard?: string | null;
   ownerUserId?: string | null;
   due?: string | null;
   dueSource?: string | null;
@@ -149,8 +155,7 @@ export type StoredEnhanceNotes = {
    *  round-tripped through storage so a page reload doesn't lose it. */
   snapshot: SnapshotBlock[];
   /** The roster resolveMeetingEnhanceContext used for this plan (occurrence
-   *  attendance + the note's project current-term members, specs/meeting-
-   *  notes-model.md §6) — the EnhanceSheet's owner picker prefers this over
+   *  attendance + the project's members and PIs around the meeting date) — the EnhanceSheet's owner picker prefers this over
    *  the page's own occurrence-only roster prop. Optional: absent on plans
    *  stored before this field existed. */
   roster?: { userId: string; name: string }[];

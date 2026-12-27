@@ -48,7 +48,7 @@ export async function sendEducationEmail(args: {
         ...(href && args.cta ? [`${args.cta.label}: ${href}`] : []),
       ].join("\n\n"),
     },
-    { footer: "transactional" },
+    { footer: "transactional", blocksSeed: args.eventType },
   );
 
   const { id } = await enqueueOutbound({

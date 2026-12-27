@@ -20,7 +20,9 @@ const member = {
   pronouns: null,
   handle: null,
   netId: null,
-  major: null,
+  majors: [],
+  minors: [],
+  preferredEmail: null,
   classYear: null,
   hometown: null,
   currentLocation: null,
@@ -69,7 +71,8 @@ describe("AboutEditor", () => {
     };
     const fields: Record<string, string> = {
       NetID: "netId",
-      Major: "major",
+      Majors: "majors",
+      Minors: "minors",
       "Class year": "classYear",
       Hometown: "hometown",
       "Dietary restrictions": "dietaryRestrictions",
@@ -136,8 +139,8 @@ describe("AboutEditor", () => {
   it("edits in place: no dialog, and every field is named for screen readers without a visible label column", async () => {
     await renderEditor();
     expect(container.querySelector("[role='dialog']")).toBeNull();
-    const major = container.querySelector<HTMLInputElement>("input[name='major']")!;
-    expect(major.placeholder).toBe("Major");
+    const major = container.querySelector<HTMLInputElement>("input[name='majors']")!;
+    expect(major.placeholder).toBe("Majors, separated by commas");
     expect(container.querySelector(`label[for='${major.id}']`)?.className).toContain("sr-only");
   });
 

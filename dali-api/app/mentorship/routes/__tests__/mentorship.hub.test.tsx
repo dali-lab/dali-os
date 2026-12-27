@@ -28,6 +28,9 @@ function mount(data: {
   phase: "in-term" | "break" | "no-terms";
   termId: string | null;
   behindCount: number;
+  nextTermStartIso?: string;
+  nextTermCode?: string;
+  breakLabel?: string;
 }) {
   const Stub = createRoutesStub([
     {
@@ -70,7 +73,7 @@ describe("mentorship hub notes link", () => {
     expect(notesLink()?.getAttribute("href")).toBe(
       "/mentorship/browse?term=t1",
     );
-    expect(container.textContent).not.toContain("missing a note this week");
+    expect(container.textContent).not.toContain("behind on notes");
   });
 
   it("keeps the warning for Core when mentors are behind", async () => {
@@ -78,10 +81,10 @@ describe("mentorship hub notes link", () => {
     await act(async () => {});
 
     expect(notesLink()?.getAttribute("href")).toBe(
-      "/mentorship/browse?term=t1",
+      "/mentorship/browse?term=t1&status=unfilled",
     );
     expect(container.textContent).toContain("31");
-    expect(container.textContent).toContain("missing a note this week");
+    expect(container.textContent).toContain("behind on notes");
   });
 
   // Core with everyone caught up gets the same plain link as any other mentor.
@@ -90,7 +93,7 @@ describe("mentorship hub notes link", () => {
     await act(async () => {});
 
     expect(notesLink()).not.toBeNull();
-    expect(container.textContent).not.toContain("missing a note this week");
+    expect(container.textContent).not.toContain("behind on notes");
   });
 
   it("offers no link when there is no term to browse", async () => {
@@ -98,5 +101,23 @@ describe("mentorship hub notes link", () => {
     await act(async () => {});
 
     expect(notesLink()).toBeNull();
+  });
+
+  it("pictures a mentor with no mentees this term", async () => {
+    mount({ isCore: false, phase: "in-term", termId: "t1", behindCount: 0 });
+    await act(async () => {});
+
+    expect(container.querySelector('[data-empty-state-art="pairs"]')).not.toBeNull();
+    expect(container.textContent).toContain("No mentees this term");
+  });
+
+  it("names the day next term starts, not the evening before", async () => {
+    mount({
+      isCore: false, phase: "break", termId: null, behindCount: 0,
+      breakLabel: "Winter break", nextTermCode: "27W", nextTermStartIso: "2027-01-04T00:00:00.000Z",
+    });
+    await act(async () => {});
+
+    expect(container.textContent).toContain("Jan 4");
   });
 });

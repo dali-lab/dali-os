@@ -10,6 +10,9 @@ vi.mock("~/lib/db.server", () => ({
     mentorshipPair: { count: vi.fn() },
   },
 }));
+vi.mock("~/projects/lib/project-assignments.server", () => ({
+  changeProjectAssignmentLevels: vi.fn().mockResolvedValue(1),
+}));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn() };
@@ -17,6 +20,7 @@ vi.mock("~/lib/roles", async (orig) => {
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
+import { changeProjectAssignmentLevels } from "~/projects/lib/project-assignments.server";
 import {
   runCorrectAssignmentLevel,
   CORRECT_ASSIGNMENT_LEVEL_TOOL,
@@ -68,7 +72,7 @@ describe("correct_assignment_level", () => {
     });
     const out = await runCorrectAssignmentLevel("u1", { assignmentId: "a1", level: "P2" });
     expect(out).toMatchObject({ ok: true, unchanged: true });
-    expect(mockPrisma.projectAssignment.update).not.toHaveBeenCalled();
+    expect(changeProjectAssignmentLevels).not.toHaveBeenCalled();
   });
 
   it("rejects promotion above eligibility ceiling", async () => {
@@ -121,9 +125,6 @@ describe("correct_assignment_level", () => {
     mockPrisma.projectAssignment.update.mockResolvedValue({});
     const out = await runCorrectAssignmentLevel("u1", { assignmentId: "a1", level: "P2" });
     expect(out).toMatchObject({ ok: true, level: "P2" });
-    expect(mockPrisma.projectAssignment.update).toHaveBeenCalledWith({
-      where: { id: "a1" },
-      data: { level: "P2" },
-    });
+    expect(changeProjectAssignmentLevels).toHaveBeenCalledWith({ id: "a1" }, "P2", { actorId: "u1" });
   });
 });

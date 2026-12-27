@@ -103,6 +103,38 @@ describe("GET /api/notifications", () => {
     expect(listNotificationHistory).not.toHaveBeenCalled();
   });
 
+  it("omits the meeting id on attendance notifications so desktop banners show no RSVP buttons", async () => {
+    const attendanceTypes = [
+      "meeting.check_in_closed",
+      "meeting.attendance_wrap_up",
+      "meeting.attendance_not_taken",
+      "meeting.marked_absent",
+      "meeting.excuse_requested",
+      "meeting.excuse_decided",
+    ];
+    vi.mocked(listMyNotifications).mockResolvedValue({
+      items: [
+        ...attendanceTypes.map((eventType, i) => ({
+          id: `a${i}`,
+          eventType,
+          scheduledMeetingId: "m1",
+          occurrenceStart: null,
+          link: "/calendar/meeting/m1",
+        })),
+        { id: "inv", eventType: "meeting.invite", scheduledMeetingId: "m1", occurrenceStart: null },
+      ],
+      unreadCount: 7,
+    } as any);
+    const json = await (await loader({ request: req() } as any)).json();
+    const byId = new Map(json.items.map((i: any) => [i.id, i]));
+    attendanceTypes.forEach((_, i) => {
+      const item = byId.get(`a${i}`) as any;
+      expect(item.scheduledMeetingId).toBeNull();
+      expect(item.link).toBe("/calendar/meeting/m1");
+    });
+    expect((byId.get("inv") as any).scheduledMeetingId).toBe("m1");
+  });
+
   it("keeps assigned project tasks out of taskCount", async () => {
     const json = await (await loader({ request: req() } as any)).json();
     expect(json.projectTasks).toEqual([{ id: "w1" }]);

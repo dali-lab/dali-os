@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectToPortalUnlessLabMember: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), getUserRoles: vi.fn() }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { isCore, getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { requireWarningsAdmin, warningsEnabledFor } from "../warnings.server";
@@ -25,7 +25,7 @@ async function thrown(p: Promise<unknown>) {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null);
   vi.mocked(getUserRoles).mockResolvedValue({ isCore: true } as never);
   vi.mocked(isFeatureEnabled).mockResolvedValue(true);
   vi.mocked(isCore).mockResolvedValue(true);
@@ -43,7 +43,7 @@ describe("requireWarningsAdmin", () => {
   });
 
   it("sends a non-member to the portal", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(new Response(null, { status: 302, headers: { Location: "/portal" } }));
     const res = await thrown(requireWarningsAdmin(request));
     expect(res?.headers.get("Location")).toBe("/portal");
   });

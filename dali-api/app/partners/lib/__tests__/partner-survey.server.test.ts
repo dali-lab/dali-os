@@ -4,8 +4,10 @@ vi.mock("~/lib/db.server");
 vi.mock("~/lib/app-env", () => ({ getFrontendUrl: vi.fn(() => "https://os.dali.dartmouth.edu") }));
 vi.mock("~/partners/lib/partner-emails.server", () => ({ sendPartnerSurveyEmail: vi.fn() }));
 vi.mock("~/forms/lib/public-form", () => ({ loadPublicForm: vi.fn() }));
+vi.mock("~/forms/lib/form-binding.server", () => ({ withFormLock: vi.fn(async (_id: string, fn: () => unknown) => fn()), claimForm: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { loadPublicForm } from "~/forms/lib/public-form";
 import { sendPartnerSurveyEmail } from "~/partners/lib/partner-emails.server";
 import {
@@ -47,16 +49,19 @@ describe("getSurveyFormBinding", () => {
 });
 
 describe("setSurveyFormBinding", () => {
-  it("rejects a formId that doesn't exist", async () => {
-    mockPrisma.form = { findUnique: vi.fn().mockResolvedValue(null) };
-    const result = await setSurveyFormBinding("missing", "u1");
-    expect(result).toEqual({ ok: false, error: "That form no longer exists." });
+  it("rejects a formId that doesn't exist or is used elsewhere", async () => {
+    vi.mocked(claimForm).mockResolvedValueOnce({ ok: false, error: "That form no longer exists.", status: 404 });
+    expect(await setSurveyFormBinding("missing", "u1")).toEqual({ ok: false, error: "That form no longer exists.", needsMove: undefined });
+    vi.mocked(claimForm).mockResolvedValueOnce({ ok: false, error: "Used elsewhere", status: 409, needsMove: true });
+    expect(await setSurveyFormBinding("f1", "u1")).toEqual({ ok: false, error: "Used elsewhere", needsMove: true });
   });
 
   it("replaces the singleton binding", async () => {
-    mockPrisma.form = { findUnique: vi.fn().mockResolvedValue({ id: "f1" }) };
+    vi.mocked(claimForm).mockResolvedValue({ ok: true, movedFrom: [] });
     mockPrisma.partnerSurveyFormBinding = { deleteMany: vi.fn(), create: vi.fn() };
-    const result = await setSurveyFormBinding("f1", "u1");
+    const result = await setSurveyFormBinding("f1", "u1", { allowMove: true });
+    expect(claimForm).toHaveBeenCalledWith(expect.objectContaining({ selfKey: "partner-survey", allowMove: true }));
+    expect(withFormLock).toHaveBeenCalledWith(expect.any(String), expect.any(Function));
     expect(result).toEqual({ ok: true });
     expect(mockPrisma.partnerSurveyFormBinding.deleteMany).toHaveBeenCalledWith({});
     expect(mockPrisma.partnerSurveyFormBinding.create).toHaveBeenCalledWith({
@@ -94,6 +99,10 @@ describe("loadSurveyForm", () => {
 });
 
 describe("sendPartnerSurvey", () => {
+  beforeEach(() => {
+    mockPrisma.partnerApplication = { findFirst: vi.fn().mockResolvedValue(null) };
+  });
+
   it("errors when the partnership doesn't exist", async () => {
     mockPrisma.projectPartner = { findUnique: vi.fn().mockResolvedValue(null) };
     const result = await sendPartnerSurvey({ projectPartnerId: "pp-missing" });
@@ -118,6 +127,7 @@ describe("sendPartnerSurvey", () => {
     mockPrisma.projectPartner = {
       findUnique: vi.fn().mockResolvedValue({
         id: "pp1",
+        projectId: "proj1",
         partnerOrg: { id: "org1", name: "Acme", primaryContactId: "m1" },
         project: { name: "Alumni Connect" },
       }),
@@ -137,6 +147,7 @@ describe("sendPartnerSurvey", () => {
       "Alumni Connect",
       "https://os.dali.dartmouth.edu/partner/survey/pp1",
       "pp1",
+      undefined,
     );
     expect(mockPrisma.projectPartner.update).toHaveBeenCalledWith({
       where: { id: "pp1" },
@@ -167,6 +178,66 @@ describe("sendPartnerSurvey", () => {
       "Alumni Connect",
       expect.any(String),
       "pp1",
+      undefined,
     );
+  });
+
+  describe("email record", () => {
+    function setup() {
+      mockPrisma.projectPartner = {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "pp1",
+          projectId: "proj1",
+          partnerOrg: { id: "org1", name: "Acme", primaryContactId: "m1" },
+          project: { name: "Alumni Connect" },
+        }),
+        update: vi.fn(),
+      };
+      mockPrisma.partnerMembership = { findUnique: vi.fn().mockResolvedValue({ contactId: "c1" }) };
+      mockPrisma.partnerContact = {
+        findUnique: vi.fn().mockResolvedValue({ id: "c1", name: "Pat", email: "pat@x.com" }),
+      };
+    }
+
+    it("passes the application that became this project for this org", async () => {
+      setup();
+      mockPrisma.partnerApplication.findFirst.mockResolvedValueOnce({ id: "app1" });
+      await sendPartnerSurvey({ projectPartnerId: "pp1" });
+      expect(mockPrisma.partnerApplication.findFirst).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.partnerApplication.findFirst).toHaveBeenCalledWith({
+        where: { resultingProjectId: "proj1", partnerOrgId: "org1" },
+        orderBy: { createdAt: "desc" },
+        select: { id: true },
+      });
+      expect(mockSendEmail).toHaveBeenCalledWith(
+        "pat@x.com",
+        "Pat",
+        "Alumni Connect",
+        expect.any(String),
+        "pp1",
+        { applicationId: "app1" },
+      );
+    });
+
+    it("falls back to any application that became the project when none matches the org", async () => {
+      setup();
+      mockPrisma.partnerApplication.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: "app2" });
+      await sendPartnerSurvey({ projectPartnerId: "pp1" });
+      expect(mockPrisma.partnerApplication.findFirst).toHaveBeenLastCalledWith({
+        where: { resultingProjectId: "proj1" },
+        orderBy: { createdAt: "desc" },
+        select: { id: true },
+      });
+      expect(mockSendEmail.mock.calls[0][5]).toEqual({ applicationId: "app2" });
+    });
+
+    it("sends without a record when no application became the project", async () => {
+      setup();
+      const result = await sendPartnerSurvey({ projectPartnerId: "pp1" });
+      expect(result).toEqual({ ok: true });
+      expect(mockSendEmail).toHaveBeenCalledWith("pat@x.com", "Pat", "Alumni Connect", expect.any(String), "pp1", undefined);
+    });
   });
 });

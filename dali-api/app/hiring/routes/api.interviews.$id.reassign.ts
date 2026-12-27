@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.interviews.$id.reassign";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
+import { canManageCycle } from "~/hiring/lib/cycle-access.server";
 import { parseJson, idSchema } from "~/lib/validate";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { canOverrideAvailability, seatEligible } from "~/hiring/lib/interviewer-pool";
@@ -10,7 +10,7 @@ import { availabilityByInterview } from "~/hiring/lib/scheduling";
 import { sendReassignmentEmails } from "~/hiring/lib/interview-emails";
 import { syncInterviewMeetAttendees } from "~/hiring/lib/interview-meet";
 import { notifyInterviewAssigned } from "~/hiring/lib/interview-notifications";
-import { logAuditEvent } from "~/lib/audit";
+import { SEAT_CONFLICT, reassignInterviewSeat } from "~/hiring/lib/interviews.server";
 
 const ReassignSchema = z.object({
   assignmentId: idSchema,
@@ -26,10 +26,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
 
-  if (!(await isCore(auth.user.sub))) {
-    return Response.json({ error: "Forbidden" }, { status: 403 });
-  }
-
   const body = await parseJson(request, ReassignSchema);
   if (body instanceof Response) return body;
   const { assignmentId, newCycleInterviewerId, override = false } = body;
@@ -42,6 +38,27 @@ export async function action({ request, params }: Route.ActionArgs) {
   });
   if (!assignment || assignment.interview.id !== params.id) {
     return Response.json({ error: "Assignment not found" }, { status: 404 });
+  }
+
+  // Core can reassign any seat. An interviewer on this interview can hand off
+  // the OTHER seat (a no-show co-interviewer); their own seat stays on the
+  // decline flow so an interview never loses both via self-service.
+  if (!(await canManageCycle(auth.user.sub, assignment.interview.applicationCycleId))) {
+    if (assignment.status !== "Active" || assignment.interview.status !== "Scheduled") {
+      return Response.json({ error: "This seat can no longer be handed off" }, { status: 400 });
+    }
+    const ownOtherSeat = await prisma.interviewAssignment.findFirst({
+      where: {
+        interviewId: assignment.interviewId,
+        status: "Active",
+        id: { not: assignmentId },
+        cycleInterviewer: { userId: auth.user.sub },
+      },
+      select: { id: true },
+    });
+    if (!ownOtherSeat) {
+      return Response.json({ error: "Forbidden" }, { status: 403 });
+    }
   }
 
   const gate = await requireApiSignedOrForbidden(
@@ -88,57 +105,19 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json({ error: "This interviewer isn't free at this time", availability }, { status: 409 });
   }
 
-  // Conflict check + reassign in one serializable transaction to prevent
-  // two concurrent reassigns from both passing the overlap check.
   let newAssignmentId: string | null = null;
   try {
-    await prisma.$transaction(async (tx) => {
-      const config = await tx.interviewConfig.findUnique({
-        where: {
-          applicationCycleId_interviewRoundId: {
-            applicationCycleId: interview.applicationCycleId,
-            interviewRoundId: interview.interviewRoundId,
-          },
-        },
-      });
-      const bufferMs = (config?.bufferMinutes ?? 15) * 60_000;
-      const bufferedStart = new Date(interview.startTime.getTime() - bufferMs);
-      const bufferedEnd = new Date(interview.endTime.getTime() + bufferMs);
-
-      const conflict = await tx.interviewAssignment.findFirst({
-        where: {
-          status: "Active",
-          cycleInterviewer: { userId: newCI.userId },
-          interview: {
-            id: { not: interview.id },
-            status: "Scheduled",
-            startTime: { lt: bufferedEnd },
-            endTime: { gt: bufferedStart },
-          },
-        },
-      });
-      if (conflict) {
-        throw new Error("__CONFLICT__");
-      }
-
-      await tx.interviewAssignment.update({
-        where: { id: assignmentId },
-        data: { status: "Replaced" },
-      });
-
-      const created = await tx.interviewAssignment.create({
-        data: {
-          interviewId: assignment.interviewId,
-          cycleInterviewerId: newCycleInterviewerId,
-          role: assignment.role,
-          status: "Active",
-        },
-        select: { id: true },
-      });
-      newAssignmentId = created.id;
-    }, { isolationLevel: "Serializable" });
+    newAssignmentId = await reassignInterviewSeat({
+      interview,
+      assignment,
+      newCycleInterviewerId,
+      newInterviewerUserId: newCI.userId,
+      calendarOverride: availability !== "free" ? availability : undefined,
+      actorId: auth.user.sub,
+      request,
+    });
   } catch (err: any) {
-    if (err?.message === "__CONFLICT__") {
+    if (err?.message === SEAT_CONFLICT) {
       return Response.json(
         { error: "This interviewer is already assigned to another interview at this time" },
         { status: 409 },
@@ -162,21 +141,6 @@ export async function action({ request, params }: Route.ActionArgs) {
       createdByUserId: auth.user.sub,
     }).catch(() => {});
   }
-
-  await logAuditEvent({
-    action: "interview.reassign",
-    userId: auth.user.sub,
-    targetId: interview.id,
-    metadata: {
-      cycleId: interview.applicationCycleId,
-      oldCycleInterviewerId: assignment.cycleInterviewerId,
-      newCycleInterviewerId,
-      oldAssignmentId: assignmentId,
-      newAssignmentId,
-      ...(availability !== "free" && { calendarOverride: availability }),
-    },
-    request,
-  });
 
   return Response.json({ success: true });
 }

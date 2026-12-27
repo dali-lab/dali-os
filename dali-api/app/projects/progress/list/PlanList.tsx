@@ -1,0 +1,402 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { Table } from "~/components/ui/Table";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { useRevalidator } from "react-router";
+import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
+import { ProgressBar } from "~/components/ui/ProgressBar";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { useToast } from "~/components/ui/toast";
+import { cn } from "~/lib/cn";
+import { boardPolicy } from "~/projects/lib/board-policy";
+import type { DependencyNode } from "~/projects/lib/blocked";
+import type { TaskStatus } from "~/projects/lib/task-board";
+import { useProgress } from "../context";
+import { ArchivedTag } from "../ArchivedTag";
+import { StatusPill } from "../PropertyChip";
+import { BlockedMark } from "../BlockedMark";
+import { useBlockers, useDependencyIndex } from "../dependencies";
+import { useBoardFilters, useDisplayPrefs, useDueFilter, usePlanDisplay, useShowLooseTasks, useSidePanel } from "../hooks";
+import { PLAN_COLUMNS, PLAN_COLUMN_LABELS, type PlanColumn } from "../state";
+import { flattenSprints } from "../sprints";
+import { NameField } from "../timeline/NameField";
+import { createEpic, createStory, setArchived, type PlanKind } from "../timeline/actions";
+import type { ProgressTask } from "../types";
+import { NO_OWNER, buildPlanRows, filterPlanRowsByDependencies, type PlanCounts, type PlanEpicRow, type PlanOwner } from "./plan-model";
+
+const TITLE_COLUMN = "Epic or story";
+const ColumnsContext = createContext<Record<PlanColumn, boolean>>({ status: true, sprints: true, done: true, owner: true });
+
+function shownColumns(visible: Record<PlanColumn, boolean>): PlanColumn[] {
+  return PLAN_COLUMNS.filter((c) => visible[c]);
+}
+const DASH = <span className="text-muted-foreground">—</span>;
+const NESTED =
+  "relative font-normal first:pl-[64px]! touch:first:pl-[80px]! before:pointer-events-none before:absolute before:inset-y-0 before:left-[25px] before:w-px before:bg-border touch:before:left-[34px]";
+const ROW = "border-b border-border last:border-b-0";
+const LINK =
+  "block max-w-[28rem] truncate text-left text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const ADD =
+  "flex items-center gap-1.5 rounded-os-item px-1 py-0.5 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function useColSpan(): number {
+  return 1 + shownColumns(useContext(ColumnsContext)).length;
+}
+
+function StatusCell({ status, labels }: { status: TaskStatus | null; labels: Record<TaskStatus, string> }) {
+  if (!status) return DASH;
+  return <StatusPill status={status} label={labels[status]} />;
+}
+
+function DoneCell({ counts }: { counts: PlanCounts }) {
+  if (counts.total === 0) return DASH;
+  return (
+    <span className="flex items-center gap-2 whitespace-nowrap">
+      <ProgressBar label="Tasks done" pct={(counts.done / counts.total) * 100} tone="success" className="w-16" />
+      <span className="tabular-nums text-xs text-muted-foreground">
+        {counts.done}/{counts.total}
+      </span>
+    </span>
+  );
+}
+
+function OwnerCell({ owner }: { owner: PlanOwner }) {
+  if (!owner) return <span className="text-muted-foreground">{NO_OWNER}</span>;
+  return (
+    <span
+      data-derived={owner.derived || undefined}
+      className={cn("block max-w-[14rem] truncate", owner.derived ? "text-muted-foreground" : "text-foreground")}
+    >
+      {owner.label}
+    </span>
+  );
+}
+
+function AddRow({
+  label,
+  cta,
+  open,
+  onOpenChange,
+  onSubmit,
+  indent,
+}: {
+  label: string;
+  cta: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSubmit: (name: string) => Promise<boolean>;
+  indent?: boolean;
+}) {
+  const colSpan = useColSpan();
+  return (
+    <tr className={ROW}>
+      <td colSpan={colSpan} className={cn(indent && NESTED)}>
+        {open ? (
+          <div className="flex max-w-sm">
+            <NameField
+              label={label}
+              placeholder={label}
+              onSubmit={onSubmit}
+              onClose={() => onOpenChange(false)}
+            />
+          </div>
+        ) : (
+          <button type="button" className={ADD} onClick={() => onOpenChange(true)}>
+            <Plus className="size-icon-sm" aria-hidden />
+            {cta}
+          </button>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+function TitleCell({
+  title,
+  archived,
+  canEdit,
+  onOpen,
+  onRestore,
+  className,
+  blockers = [],
+}: {
+  title: string;
+  archived: boolean;
+  canEdit: boolean;
+  onOpen: () => void;
+  onRestore: () => void;
+  className?: string;
+  blockers?: DependencyNode[];
+}) {
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <button
+        type="button"
+        onClick={onOpen}
+        className={cn(LINK, className, archived && "text-muted-foreground")}
+      >
+        {title}
+      </button>
+      {archived && <ArchivedTag />}
+      {blockers.length > 0 && <BlockedMark blockers={blockers} />}
+      {archived && canEdit && (
+        <Button variant="ghost" size="sm" onClick={onRestore} aria-label={`Restore ${title}`}>
+          Restore
+        </Button>
+      )}
+    </span>
+  );
+}
+
+function Cells({ children }: { children: ReactNode[] }) {
+  const columns = useContext(ColumnsContext);
+  return (
+    <>
+      {children.map((c, i) =>
+        columns[PLAN_COLUMNS[i]!] ? (
+          <td key={i}>
+            {c}
+          </td>
+        ) : null,
+      )}
+    </>
+  );
+}
+
+export function PlanList({ tasks, filtered, hiddenEpicIds }: { tasks: ProgressTask[]; filtered: boolean; hiddenEpicIds?: ReadonlySet<string> }) {
+  const { data, options, boardKind, projectId, canEdit } = useProgress();
+  const { openEpic, openStory } = useSidePanel();
+  const { collapsedEpics, setEpicCollapsed, showArchived } = usePlanDisplay();
+  const { filters, clear: clearFilters } = useBoardFilters();
+  const dependencyIndex = useDependencyIndex();
+  const { prefs } = useDisplayPrefs();
+  const columns = prefs.planColumns;
+  const { scope: scopeByDue } = useDueFilter();
+  const showLoose = useShowLooseTasks();
+  const revalidator = useRevalidator();
+  const toast = useToast();
+  const [addingEpic, setAddingEpic] = useState(false);
+  const [storyEpicId, setStoryEpicId] = useState<string | null>(null);
+  const statusLabels = boardPolicy(boardKind).statusLabels;
+  const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
+  const scoped = useMemo(() => scopeByDue(tasks), [scopeByDue, tasks]);
+  const planned = useMemo(
+    () =>
+      buildPlanRows({
+        epics: hiddenEpicIds ? options.epics.filter((e) => !hiddenEpicIds.has(e.id)) : options.epics,
+        stories: options.stories,
+        tasks: scoped,
+        rollups: data.rollups,
+        sprints,
+        collapsed: collapsedEpics,
+        filtered,
+        showArchived,
+      }),
+    [options.epics, hiddenEpicIds, options.stories, scoped, data.rollups, sprints, collapsedEpics, filtered, showArchived],
+  );
+  const rows = useMemo(
+    () => filterPlanRowsByDependencies(planned, filters.dependencies, dependencyIndex),
+    [planned, filters.dependencies, dependencyIndex],
+  );
+  const isFiltered = filtered || filters.dependencies !== null;
+
+  async function save(action: Promise<unknown>): Promise<boolean> {
+    try {
+      await action;
+      revalidator.revalidate();
+      return true;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save.");
+      return false;
+    }
+  }
+
+  return (
+    <ColumnsContext.Provider value={columns}>
+    <div data-view="outline" className="min-w-0">
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <Table card={false} minWidth={720}>
+            <thead>
+              <tr>
+                <th scope="col">
+                  {TITLE_COLUMN}
+                </th>
+                {shownColumns(columns).map((c) => (
+                  <th key={c} scope="col">
+                    {PLAN_COLUMN_LABELS[c]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((epic) => (
+                <PlanEpicRows
+                  key={epic.id}
+                  epic={epic}
+                  addingStory={storyEpicId === epic.id}
+                  onAddingStory={(open) => setStoryEpicId(open ? epic.id : null)}
+                  canEdit={canEdit}
+                  statusLabels={statusLabels}
+                  onToggle={() => setEpicCollapsed(epic.id, !epic.collapsed)}
+                  onOpenEpic={() => openEpic(epic.id)}
+                  onOpenStory={openStory}
+                  onShowLoose={() => showLoose(epic.id)}
+                  onAddStory={(title) => save(createStory(epic.id, title))}
+                  onRestore={(kind, id) => void save(setArchived(kind, id, false))}
+                />
+              ))}
+              {canEdit && (
+                <AddRow
+                  label="Epic name"
+                  cta="New epic"
+                  open={addingEpic}
+                  onOpenChange={setAddingEpic}
+                  onSubmit={(title) => save(createEpic(projectId, title))}
+                />
+              )}
+            </tbody>
+          </Table>
+        {rows.length === 0 && (
+          <div data-testid="plan-empty">
+            {isFiltered ? (
+              <NoResults title="No epics match" onClear={clearFilters}>
+                Epics show up here when their stories or tasks match the filters.
+              </NoResults>
+            ) : (
+              <EmptyState
+                art="columns"
+                title="No epics yet"
+                actions={
+                  canEdit && !addingEpic ? (
+                    <Button variant="secondary" onClick={() => setAddingEpic(true)}>
+                      <Plus className="size-icon-sm" aria-hidden />
+                      New epic
+                    </Button>
+                  ) : undefined
+                }
+              >
+                Epics and their stories show up here.
+              </EmptyState>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+    </ColumnsContext.Provider>
+  );
+}
+
+function PlanEpicRows({
+  epic,
+  addingStory,
+  onAddingStory,
+  canEdit,
+  statusLabels,
+  onToggle,
+  onOpenEpic,
+  onOpenStory,
+  onShowLoose,
+  onAddStory,
+  onRestore,
+}: {
+  epic: PlanEpicRow;
+  addingStory: boolean;
+  onAddingStory: (open: boolean) => void;
+  canEdit: boolean;
+  statusLabels: Record<TaskStatus, string>;
+  onToggle: () => void;
+  onOpenEpic: () => void;
+  onOpenStory: (id: string) => void;
+  onShowLoose: () => void;
+  onAddStory: (title: string) => Promise<boolean>;
+  onRestore: (kind: PlanKind, id: string) => void;
+}) {
+  const blockersFor = useBlockers();
+  return (
+    <>
+      <tr data-row="epic" data-epic-id={epic.id} data-archived={epic.archived || undefined} className={cn(ROW)}>
+        <td className="min-w-[16rem]">
+          <span className="flex items-center gap-1">
+            <IconButton
+              label={epic.collapsed ? `Expand ${epic.title}` : `Collapse ${epic.title}`}
+              icon={epic.collapsed ? ChevronRight : ChevronDown}
+              aria-expanded={!epic.collapsed}
+              onClick={onToggle}
+              className="h-5 w-5"
+            />
+            <TitleCell
+              title={epic.title}
+              archived={epic.archived}
+              canEdit={canEdit}
+              onOpen={onOpenEpic}
+              onRestore={() => onRestore("epic", epic.id)}
+              blockers={blockersFor(epic.id)}
+              className="font-semibold"
+            />
+          </span>
+        </td>
+        <Cells>
+          {[
+            <StatusCell key="s" status={epic.status} labels={statusLabels} />,
+            <span key="sp" className="whitespace-nowrap tabular-nums">{epic.sprints ?? DASH}</span>,
+            <DoneCell key="d" counts={epic.tasks} />,
+            <OwnerCell key="o" owner={epic.owner} />,
+          ]}
+        </Cells>
+      </tr>
+      {!epic.collapsed && (
+        <>
+          {epic.stories.map((s) => (
+            <tr
+              key={s.id}
+              data-row="story"
+              data-story-id={s.id}
+              data-archived={s.archived || undefined}
+              className={cn(ROW)}
+            >
+              <td className={NESTED}>
+                <TitleCell
+                  title={s.title}
+                  archived={s.archived}
+                  canEdit={canEdit}
+                  onOpen={() => onOpenStory(s.id)}
+                  onRestore={() => onRestore("story", s.id)}
+                  blockers={blockersFor(s.id)}
+                />
+              </td>
+              <Cells>
+                {[
+                  <StatusCell key="s" status={s.status} labels={statusLabels} />,
+                  <span key="sp" className="whitespace-nowrap tabular-nums">{s.sprints ?? DASH}</span>,
+                  <DoneCell key="d" counts={s.tasks} />,
+                  <OwnerCell key="o" owner={s.owner} />,
+                ]}
+              </Cells>
+            </tr>
+          ))}
+          {epic.loose.listed > 0 && (
+            <tr data-row="loose" className={ROW}>
+              <td className={NESTED}>
+                <button type="button" onClick={onShowLoose} className={cn(LINK, "text-muted-foreground")}>
+                  Not in a story · {epic.loose.listed} {epic.loose.listed === 1 ? "task" : "tasks"}
+                </button>
+              </td>
+              <Cells>{[null, null, <DoneCell key="d" counts={epic.loose} />, null]}</Cells>
+            </tr>
+          )}
+          {canEdit && !epic.archived && (
+            <AddRow
+              label={`Story name in ${epic.title}`}
+              cta="Add story"
+              indent
+              open={addingStory}
+              onOpenChange={onAddingStory}
+              onSubmit={onAddStory}
+            />
+          )}
+        </>
+      )}
+    </>
+  );
+}

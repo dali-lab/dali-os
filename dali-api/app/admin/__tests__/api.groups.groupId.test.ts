@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 const h = vi.hoisted(() => ({
   requireAuth: vi.fn(),
   isAdmin: vi.fn(),
-  logAuditEvent: vi.fn(),
+  emit: vi.fn(),
   findUnique: vi.fn(),
   update: vi.fn(),
   del: vi.fn(),
@@ -15,10 +15,17 @@ vi.mock("~/lib/auth", async (importOriginal) => ({
 }));
 vi.mock("~/lib/roles", () => ({ isAdmin: h.isAdmin }));
 vi.mock("~/lib/cors", () => ({ withCors: (_r: Request, res: Response) => res, handlePreflight: () => null }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: h.logAuditEvent }));
-vi.mock("~/lib/db.server", () => ({
-  prisma: { groupDefinition: { findUnique: h.findUnique, update: h.update, delete: h.del } },
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: h.emit,
 }));
+vi.mock("~/lib/db.server", () => {
+  const prisma = {
+    groupDefinition: { findUnique: h.findUnique, update: h.update, delete: h.del },
+    $transaction: (fn: (tx: unknown) => unknown) => fn(prisma),
+  };
+  return { prisma };
+});
 
 import { action } from "~/admin/routes/api.groups.$groupId";
 
@@ -72,8 +79,13 @@ describe("DELETE", () => {
     const res = await call(req("DELETE"));
     expect(res.status).toBe(204);
     expect(h.del).toHaveBeenCalledWith({ where: { id: "g1" } });
-    expect(h.logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "group.delete", userId: "admin-1", targetId: "g1" }),
+    expect(h.emit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        type: "group.deleted",
+        entityId: "g1",
+        actor: { kind: "member", userId: "admin-1" },
+      }),
     );
   });
 });
@@ -120,12 +132,13 @@ describe("PUT / PATCH", () => {
       where: { id: "g1" },
       data: { name: "Ada's group", staticMemberIds: ["u1", "u2"] },
     });
-    expect(h.logAuditEvent).toHaveBeenCalledWith(
+    expect(h.emit).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({
-        action: "group.update",
-        userId: "admin-1",
-        targetId: "g1",
-        metadata: { renamed: true, membersChanged: true, memberCount: 2 },
+        type: "group.updated",
+        entityId: "g1",
+        actor: { kind: "member", userId: "admin-1" },
+        data: { fields: ["name", "members"] },
       }),
     );
     expect(await res.json()).toEqual({ id: "g1", name: "Ada's group" });
@@ -136,7 +149,8 @@ describe("PUT / PATCH", () => {
     h.update.mockResolvedValue({ id: "g1" });
     await call(req("PATCH", { staticMemberIds: ["u1"] }));
     expect(h.update.mock.calls[0][0].data).toEqual({ staticMemberIds: ["u1"] });
-    expect(h.logAuditEvent.mock.calls[0][0].metadata).toEqual({
+    expect(h.emit.mock.calls[0][1].data).toEqual({ fields: ["members"] });
+    expect(h.emit.mock.calls[0][1].auditMetadata).toEqual({
       renamed: false,
       membersChanged: true,
       memberCount: 1,

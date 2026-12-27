@@ -3,19 +3,18 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { canManageStaffing } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent } from "~/lib/audit";
-import { publishCycleChange } from "../lib/staffing-events.server";
+import { setStaffingMentorRole } from "../lib/staffing-roster.server";
 
 // Per-card mentor/mentee role on the staffing board. A member's role defaults
 // to their level (P3 → mentor, else mentee); a StaffingMentorRole row overrides
 // it when a manager clicks the card's role badge. Gated to staffing managers.
 //
 //   GET  ?cycleId=&projectId=
-//          → { overrides: { [userId]: boolean }, nonP3Mentors: [{ userId, firstName, lastName }] }
+//          → { overrides: { [userId]: boolean }, nonP3Mentors: [{ userId, firstName, lastName, projectId }] }
 //        overrides drives each card's badge (cycle-wide). nonP3Mentors are
 //        override mentors on the given project who aren't P3 there yet
-//        (finalize offers to promote them). Without projectId, nonP3Mentors
-//        is empty — avoid surfacing mentors from other projects.
+//        (finalize offers to promote them). Without projectId, the list
+//        covers every project in the cycle (Finalize all).
 //   POST { cycleId, userId, isMentor }
 //          → upsert the override (idempotent on cycle+user).
 
@@ -64,25 +63,18 @@ export async function loader({ request }: Route.LoaderArgs) {
   const overrides: Record<string, boolean> = {};
   for (const r of overrideRows) overrides[r.userId] = r.isMentor;
 
-  // Finalize promote list is project-scoped: only override mentors live-assigned
-  // to this project who aren't P3 on that project. Cycle-wide overrides for
-  // people on other projects must not appear when finalizing an unrelated one.
-  let nonP3Mentors: { userId: string; firstName: string; lastName: string }[] = [];
-  if (projectId) {
-    const onProject = assignments.filter((a) => a.projectId === projectId);
-    const onProjectIds = new Set(onProject.map((a) => a.userId));
-    const isP3OnProject = new Set(
-      onProject.filter((a) => a.level === "P3").map((a) => a.userId),
-    );
-    const nameByUser = new Map<string, { firstName: string; lastName: string }>();
-    for (const a of onProject) nameByUser.set(a.userId, a.user);
-    nonP3Mentors = overrideRows
-      .filter((r) => r.isMentor && onProjectIds.has(r.userId) && !isP3OnProject.has(r.userId))
-      .map((r) => ({
-        userId: r.userId,
-        firstName: nameByUser.get(r.userId)?.firstName ?? "",
-        lastName: nameByUser.get(r.userId)?.lastName ?? "",
-      }));
+  const mentorIds = new Set(overrideRows.filter((r) => r.isMentor).map((r) => r.userId));
+  const projectIds = projectId ? [projectId] : [...new Set(assignments.map((a) => a.projectId))];
+  const nonP3Mentors: { userId: string; firstName: string; lastName: string; projectId: string }[] = [];
+  for (const pid of projectIds) {
+    const onProject = assignments.filter((a) => a.projectId === pid);
+    const isP3 = new Set(onProject.filter((a) => a.level === "P3").map((a) => a.userId));
+    const seen = new Set<string>();
+    for (const a of onProject) {
+      if (!mentorIds.has(a.userId) || isP3.has(a.userId) || seen.has(a.userId)) continue;
+      seen.add(a.userId);
+      nonP3Mentors.push({ userId: a.userId, firstName: a.user.firstName, lastName: a.user.lastName, projectId: pid });
+    }
   }
 
   return withCors(request, Response.json({ overrides, nonP3Mentors }));
@@ -117,27 +109,13 @@ export async function action({ request }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Unknown cycle or user" }, { status: 404 }));
   }
 
-  await prisma.staffingMentorRole.upsert({
-    where: {
-      staffingCycleId_userId: { staffingCycleId: body.cycleId, userId: body.userId },
-    },
-    update: { isMentor: body.isMentor },
-    create: {
-      staffingCycleId: body.cycleId,
-      userId: body.userId,
-      isMentor: body.isMentor,
-      createdById: auth.user.sub,
-    },
-  });
-
-  await logAuditEvent({
-    action: "staffing.mentorRole.set",
-    userId: auth.user.sub,
-    targetId: body.userId,
-    metadata: { cycleId: body.cycleId, isMentor: body.isMentor },
+  await setStaffingMentorRole({
+    cycleId: body.cycleId,
+    userId: body.userId,
+    isMentor: body.isMentor,
+    actorId: auth.user.sub,
     request,
   });
-  publishCycleChange(body.cycleId);
 
   return withCors(request, Response.json({ ok: true }));
 }

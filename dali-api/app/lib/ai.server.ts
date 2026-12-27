@@ -13,6 +13,8 @@
 // generateShortText then falls back to the other provider when the first fails.
 
 import Anthropic from "@anthropic-ai/sdk";
+import { createAnthropic } from "@ai-sdk/anthropic";
+import type { LanguageModel } from "ai";
 import { getEnv } from "~/lib/env.server";
 
 export type AiProviderName = "anthropic" | "dartmouth";
@@ -29,8 +31,8 @@ export type AiTask =
   | "meetingNotes"
   | "email"
   | "resumeExtract"
-  | "releaseNotes"
-  | "projectTldr";
+  | "receiptExtract"
+  | "alumniChat";
 
 type ModelTier = "sonnet" | "haiku";
 type Effort = NonNullable<Anthropic.OutputConfig["effort"]>;
@@ -40,10 +42,11 @@ export const AI_TASKS: Record<AiTask, { tier: ModelTier; effort?: Effort; prefer
   ask: { tier: "sonnet", effort: "medium" },
   enhance: { tier: "sonnet", effort: "medium", prefer: "dartmouth" },
   resumeExtract: { tier: "sonnet", effort: "low" },
+  receiptExtract: { tier: "sonnet", effort: "low", prefer: "anthropic" },
   meetingNotes: { tier: "sonnet", effort: "low" },
   email: { tier: "sonnet", effort: "low", prefer: "dartmouth" },
-  releaseNotes: { tier: "sonnet", effort: "low", prefer: "dartmouth" },
-  projectTldr: { tier: "haiku", effort: "low", prefer: "dartmouth" },
+  // In-character chat replies for the alumni lab game; cheap and chatty.
+  alumniChat: { tier: "haiku", effort: "low", prefer: "dartmouth" },
 };
 
 export const AI_MODELS: Record<AiProviderName, Record<ModelTier, string>> = {
@@ -101,6 +104,18 @@ export function modelParams(
   const { tier, effort } = AI_TASKS[task];
   const model = AI_MODELS[provider.name][tier];
   return effort && provider.name === "anthropic" ? { model, output_config: { effort } } : { model };
+}
+
+/** The task's model as a Vercel AI SDK model, for callers built on that SDK (BlockNote's AI). */
+export function aiSdkModel(provider: Pick<AiProvider, "name">, task: AiTask): LanguageModel {
+  const anthropic =
+    provider.name === "anthropic"
+      ? createAnthropic({ apiKey: getEnv().ANTHROPIC_API_KEY })
+      : createAnthropic({
+          baseURL: `${getEnv().DARTMOUTH_CHAT_BASE_URL ?? DARTMOUTH_DEFAULT_BASE_URL}/v1`,
+          authToken: getEnv().DARTMOUTH_CHAT_API_KEY,
+        });
+  return anthropic(modelParams(provider, task).model);
 }
 
 export type ShortText = {

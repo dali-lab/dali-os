@@ -7,8 +7,8 @@ vi.mock("~/hiring/lib/interview-availability.server", () => ({
     return new Map(userIds.map((id) => [id, { hasCalendar: true, hasWorkingHours: true, available: free }]));
   }),
 }));
-vi.mock("~/hiring/lib/interview-emails", () => ({ sendReassignmentEmails: vi.fn(async () => {}) }));
-vi.mock("~/hiring/lib/interview-notifications", () => ({ notifyInterviewAssigned: vi.fn(async () => {}) }));
+vi.mock("~/hiring/lib/interview-emails", async (original) => ({ ...(await original<typeof import("~/hiring/lib/interview-emails")>()), sendReassignmentEmails: vi.fn(async () => {}) }));
+vi.mock("~/hiring/lib/interview-notifications", async (original) => ({ ...(await original<typeof import("~/hiring/lib/interview-notifications")>()), notifyInterviewAssigned: vi.fn(async () => {}) }));
 vi.mock("~/hiring/lib/interview-meet", () => ({ syncInterviewMeetAttendees: vi.fn(async () => {}) }));
 
 import { prisma } from "~/lib/db.server";
@@ -17,7 +17,9 @@ import {
   availabilityByInterview,
   computeAvailableSlots,
   explainAvailableSlots,
+  reassignInterviewer,
 } from "~/hiring/lib/scheduling";
+import { rescheduleInterview } from "~/hiring/lib/interviews.server";
 import { makeUser } from "~/lib/__tests__/integration-fixtures.calendar";
 
 const NOW = new Date("2026-11-03T12:00:00Z");
@@ -118,6 +120,32 @@ describe("racing for one interviewer slot", () => {
     expect(new Set(interviewerIds).size).toBe(interviewerIds.length);
   });
 
+  it("everyone gets a place when six race for a slot with room for six", async () => {
+    const r = await makeRound({ engInterviewers: 6, designInterviewers: 6 });
+    const people = await Promise.all(Array.from({ length: 6 }, (_, i) => makeApplicant(r.cycle.id, r.eng.id, `Racer${i}`)));
+    const results = await Promise.allSettled(people.map((p) => book(r, p.id, slot())));
+    expect(results.flatMap((x) => (x.status === "rejected" ? [String(x.reason)] : []))).toEqual([]);
+    const interviewerIds = (await scheduled()).flatMap((i) => i.assignments.map((x) => x.cycleInterviewerId));
+    expect(new Set(interviewerIds).size).toBe(12);
+  });
+
+  it("waits for a slow booking ahead of it instead of giving up", async () => {
+    const r = await makeRound({ engInterviewers: 1, designInterviewers: 1 });
+    const a = await makeApplicant(r.cycle.id, r.eng.id, "Ada");
+    const ids = [...r.engInterviewers, ...r.designInterviewers].map((i) => i.id);
+    const ahead = prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT id FROM "CycleInterviewer" WHERE id = ANY(${ids}::text[]) FOR UPDATE`;
+        await tx.$executeRaw`SELECT pg_sleep(6)`;
+      },
+      { timeout: 10_000 },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await book(r, a.id, slot());
+    await ahead;
+    expect(await scheduled()).toHaveLength(1);
+  });
+
   it("a losing booking leaves nothing behind", async () => {
     const r = await makeRound({ engInterviewers: 1, designInterviewers: 1 });
     const a = await makeApplicant(r.cycle.id, r.eng.id, "Ada");
@@ -210,6 +238,37 @@ describe("in-person booking holds a real room", () => {
     const rooms = (await scheduled()).map((i) => i.roomId);
     expect(new Set(rooms).size).toBe(2);
     expect(await prisma.roomBooking.count()).toBe(2);
+  });
+});
+
+describe("changing a booked interview", () => {
+  it("two people declining at once never share the one replacement", async () => {
+    const r = await makeRound({ engInterviewers: 3, designInterviewers: 2 });
+    const a = await makeApplicant(r.cycle.id, r.eng.id, "Ada");
+    const b = await makeApplicant(r.cycle.id, r.eng.id, "Grace");
+    const interviews = [await book(r, a.id, slot()), await book(r, b.id, slot())];
+    const seats = interviews.map((i) => i.assignments.find((x) => x.role === "InDomain")!);
+    await Promise.all(interviews.map((i, n) => reassignInterviewer(i.id, seats[n]!.id)));
+    const active = await prisma.interviewAssignment.findMany({ where: { status: "Active" } });
+    expect(new Set(active.map((x) => x.cycleInterviewerId)).size).toBe(4);
+    expect(active).toHaveLength(4);
+  });
+
+  it("people moving to the same time at once all get there when there is room", async () => {
+    const r = await makeRound({ engInterviewers: 4, designInterviewers: 4 });
+    const people = [];
+    for (const n of ["Ada", "Grace", "Katherine", "Mary"]) {
+      const person = await makeApplicant(r.cycle.id, r.eng.id, n);
+      await book(r, person.id, slot());
+      people.push(await prisma.domainApplication.findUniqueOrThrow({ where: { id: person.id }, select: { id: true, application: { select: { userId: true } } } }));
+    }
+    const results = await Promise.allSettled(
+      people.map((p) => rescheduleInterview({ domainApplicationId: p.id, applicantUserId: p.application.userId, newStart: nine(120) })),
+    );
+    expect(results.flatMap((x) => (x.status === "rejected" ? [String(x.reason)] : []))).toEqual([]);
+    const now = await scheduled();
+    expect(now.map((i) => i.startTime.toISOString())).toEqual(Array(4).fill(nine(120).toISOString()));
+    expect(new Set(now.flatMap((i) => i.assignments.map((x) => x.cycleInterviewerId))).size).toBe(8);
   });
 });
 

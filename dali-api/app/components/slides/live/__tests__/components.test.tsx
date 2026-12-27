@@ -161,6 +161,14 @@ describe("PresenterView", () => {
     expect(idx()).toBe("1");
   });
 
+  it("leaves keys pressed in a dialog to the dialog", () => {
+    mount({ extras: createElement("div", { role: "dialog" }, createElement("button", { id: "in-dialog" })) });
+    const press = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    act(() => void container.querySelector("#in-dialog")!.dispatchEvent(press));
+    expect(press.defaultPrevented).toBe(false);
+    expect(idx()).toBe("1");
+  });
+
   it("calls onEnd, and resizes notes within bounds", () => {
     const onEnd = vi.fn();
     mount({}, onEnd);

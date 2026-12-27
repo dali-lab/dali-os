@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   reconcilePageLinks: vi.fn(),
   attachAgentPresence: vi.fn(),
   republishAgents: vi.fn(),
+  impersonationAllowsWrites: vi.fn(),
 }));
 
 vi.mock("@hocuspocus/server", () => ({
@@ -45,6 +46,7 @@ vi.mock("../persistence", () => ({
   storeDocument: m.storeDocument,
   maybeSnapshot: m.maybeSnapshot,
 }));
+vi.mock("~/lib/auth", () => ({ impersonationAllowsWrites: m.impersonationAllowsWrites }));
 vi.mock("~/lib/collabAuth.server", () => ({ authorizeCollabDoc: m.authorizeCollabDoc }));
 vi.mock("../mentions.server", () => ({ notifyCollabDocMentions: m.notifyCollabDocMentions }));
 vi.mock("../page-links.server", () => ({ reconcilePageLinks: m.reconcilePageLinks }));
@@ -56,6 +58,7 @@ vi.mock("../agent-presence.server", () => ({
 type Hooks = Record<string, (arg: any) => Promise<any>>;
 
 async function boot() {
+  delete (globalThis as { __daliCollabServer?: unknown }).__daliCollabServer;
   vi.resetModules();
   const mod = await import("../server");
   const server = mod.startCollabServer();
@@ -72,10 +75,12 @@ const auth = (config: Hooks, over: Record<string, unknown> = {}) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  delete (globalThis as { __daliCollabServer?: unknown }).__daliCollabServer;
   delete process.env.REDIS_URL;
   delete process.env.COLLAB_PORT;
   m.listen.mockResolvedValue(undefined);
   m.verifyCollabToken.mockResolvedValue({ sub: "ada" });
+  m.impersonationAllowsWrites.mockReturnValue(false);
   m.authorizeCollabDoc.mockResolvedValue({ allowed: true, readOnly: false });
   m.storeDocument.mockResolvedValue({ state: new Uint8Array(), plainText: "x" });
   m.maybeSnapshot.mockResolvedValue(true);
@@ -97,6 +102,16 @@ describe("startCollabServer", () => {
     expect(mod.startCollabServer()).toBe(server);
     expect(mod.getCollabServer()).toBe(server);
     expect(m.ctor).toHaveBeenCalledTimes(1);
+  });
+
+  it("reuses the running server when the module is reloaded, instead of binding the port again", async () => {
+    const { server } = await boot();
+    vi.resetModules();
+    const reloaded = await import("../server");
+    expect(reloaded.startCollabServer()).toBe(server);
+    expect(reloaded.getCollabServer()).toBe(server);
+    expect(m.ctor).toHaveBeenCalledTimes(1);
+    expect(m.listen).toHaveBeenCalledTimes(1);
   });
 
   it("getCollabServer is null before start", async () => {
@@ -131,8 +146,13 @@ describe("startCollabServer", () => {
 
   it("attaches agent presence to the Hocuspocus instance and starts listening", async () => {
     await boot();
-    expect(m.attachAgentPresence).toHaveBeenCalledWith({ id: "hp" });
+    expect(m.attachAgentPresence).toHaveBeenCalledWith(expect.objectContaining({ id: "hp" }));
     expect(m.listen).toHaveBeenCalledOnce();
+  });
+
+  it("saves through the queue that retries, so one failed save can't end the process", async () => {
+    const { server } = await boot();
+    expect(server.hocuspocus.debouncer).toMatchObject({ debounce: expect.any(Function), executeNow: expect.any(Function) });
   });
 
   it("re-sends the agents in a room to a client the moment it connects", async () => {
@@ -189,6 +209,23 @@ describe("onAuthenticate", () => {
     const { p, connectionConfig } = auth(config);
     await p;
     expect(connectionConfig.readOnly).toBe(true);
+  });
+
+  it("marks an impersonation session read-only even when the document allows edits", async () => {
+    m.verifyCollabToken.mockResolvedValue({ sub: "ada", impersonated: true });
+    const { config } = await boot();
+    const { p, connectionConfig } = auth(config);
+    await p;
+    expect(connectionConfig.readOnly).toBe(true);
+  });
+
+  it("leaves an impersonation session writable where impersonated writes are allowed", async () => {
+    m.verifyCollabToken.mockResolvedValue({ sub: "ada", impersonated: true });
+    m.impersonationAllowsWrites.mockReturnValue(true);
+    const { config } = await boot();
+    const { p, connectionConfig } = auth(config);
+    await p;
+    expect(connectionConfig.readOnly).toBe(false);
   });
 
   it("lets any authenticated user into a presence room without document authorization", async () => {
@@ -255,6 +292,20 @@ describe("onDisconnect connection accounting", () => {
     await config.onDisconnect({ documentName: "d", document: {}, context: undefined });
     await config.onDisconnect({ documentName: "d", document: {}, context: undefined });
     for (let i = 0; i < 20; i++) await auth(config).p;
+  });
+});
+
+describe("closing a document whose record was deleted", () => {
+  it("logs the failed save instead of rejecting, which would end the server", async () => {
+    const { config } = await boot();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    m.storeDocument.mockRejectedValueOnce(new Error("No record was found for an update."));
+    await expect(
+      config.onDisconnect({ documentName: "edusubmission:s1:feedback", document: {}, context: { user: { sub: "ada" } } }),
+    ).resolves.toBeUndefined();
+    expect(error).toHaveBeenCalled();
+    expect(m.maybeSnapshot).not.toHaveBeenCalled();
+    error.mockRestore();
   });
 });
 
@@ -353,11 +404,14 @@ describe.each([
     expect(m.maybeSnapshot).toHaveBeenCalled();
   });
 
-  it("propagates a storeDocument failure and keeps pending authors for the retry", async () => {
+  it("keeps pending authors for the retry when storeDocument fails, and only onStoreDocument rejects", async () => {
     m.storeDocument.mockRejectedValueOnce(new Error("db down"));
     const { config } = await boot();
     await edit(config, "ada");
-    await expect(run(config, {})).rejects.toThrow("db down");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    if (_name === "onStoreDocument") await expect(run(config, {})).rejects.toThrow("db down");
+    else await expect(run(config, {})).resolves.toBeUndefined();
+    error.mockRestore();
     await run(config, {});
     expect(m.maybeSnapshot.mock.calls[0][2]).toEqual(["ada"]);
   });

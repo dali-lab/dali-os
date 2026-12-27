@@ -86,3 +86,22 @@ describe("CustomHiresManager", () => {
     expect(onArchive).toHaveBeenCalledWith({ id: "h1", label: "Library desk" });
   });
 });
+
+describe("removing a role without a mouse", () => {
+  const remove = () => document.body.querySelector<HTMLButtonElement>("li button")!;
+
+  it("works from the keyboard", async () => {
+    await mount();
+    await act(async () => remove().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    expect(onArchive).toHaveBeenCalledOnce();
+  });
+
+  it("asks once for a mouse press and its click", async () => {
+    await mount();
+    await act(async () => {
+      remove().dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+      remove().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    });
+    expect(onArchive).toHaveBeenCalledOnce();
+  });
+});

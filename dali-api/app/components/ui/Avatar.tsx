@@ -1,5 +1,7 @@
 import { cn } from "~/lib/cn";
 import { initialsFromName } from "~/lib/display";
+import { firstLetter } from "~/lib/first-letter";
+import { ThumbImage } from "~/components/ThumbImage";
 import { Tooltip } from "~/components/ui/floating";
 import { useAvatarStatus } from "~/components/presence/PresenceStatusProvider";
 import { formatLastActive } from "~/lib/presence";
@@ -16,9 +18,9 @@ export interface AvatarProps {
 }
 
 const SIZES: Record<AvatarSize, string> = {
-  xs: "w-5 h-5 text-[9px]",
-  compact: "w-6 h-6 text-[10px]",
-  sm: "w-8 h-8 text-[11px]",
+  xs: "w-5 h-5 text-xs",
+  compact: "w-6 h-6 text-xs",
+  sm: "w-8 h-8 text-xs",
   md: "w-10 h-10 text-sm",
   lg: "w-12 h-12 text-base",
   xl: "w-14 h-14 text-xl",
@@ -42,7 +44,7 @@ const DOT_SIZE: Partial<Record<AvatarSize, string>> = {
  * profile-page placeholders stay in step with the avatar.
  */
 export function useInitialsTint(): string {
-  return "bg-os-well text-foreground";
+  return "bg-muted text-foreground";
 }
 
 export function Avatar({ photoUrl, name, size = "md", className, userId }: AvatarProps) {
@@ -51,13 +53,7 @@ export function Avatar({ photoUrl, name, size = "md", className, userId }: Avata
   const showDot = !!userId && size !== "xs" && size !== "compact";
   const tint = useInitialsTint();
 
-  const avatarEl = photoUrl ? (
-    <img
-      src={photoUrl}
-      alt={name}
-      className={cn("rounded-full object-cover", SIZES[size], className)}
-    />
-  ) : (
+  const initials = (
     <div
       className={cn(
         "font-medium rounded-full flex items-center justify-center",
@@ -67,8 +63,18 @@ export function Avatar({ photoUrl, name, size = "md", className, userId }: Avata
       )}
       aria-label={name}
     >
-      {initialsFromName(name)}
+      {size === "xs" || size === "compact" ? firstLetter(name) || "?" : initialsFromName(name)}
     </div>
+  );
+  const avatarEl = photoUrl ? (
+    <ThumbImage
+      src={photoUrl}
+      alt={name}
+      className={cn("rounded-full object-cover", SIZES[size], className)}
+      fallback={initials}
+    />
+  ) : (
+    initials
   );
 
   if (!showDot) return avatarEl;

@@ -1,10 +1,18 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn().mockResolvedValue({ archivedDescendants: 0 }) }));
 
 vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import { ensureMeetingNotebook, moveIntoNotebook, trashNotebookIfAbandoned } from "~/lib/pages.server";
 
@@ -113,10 +121,7 @@ describe("moveIntoNotebook", () => {
       where: { id: "note-1" },
       data: expect.objectContaining({ ...notebook, parentPageId: "nb-team", partnerVisible: false }),
     });
-    expect(page.update).toHaveBeenCalledWith({
-      where: { id: "nb-general" },
-      data: { archivedAt: expect.any(Date) },
-    });
+    expect(trashPage).toHaveBeenCalledWith({ pageId: "nb-general", actorId: null, subtree: false });
   });
 
   it("leaves the folder a loose note came from alone", async () => {
@@ -147,10 +152,7 @@ describe("moveIntoNotebook", () => {
 
     await moveIntoNotebook("doc-1", "nb-team");
 
-    expect(page.update).toHaveBeenCalledWith({
-      where: { id: "nb-manual" },
-      data: { archivedAt: expect.any(Date) },
-    });
+    expect(trashPage).toHaveBeenCalledWith({ pageId: "nb-manual", actorId: null, subtree: false });
   });
 
   it("keeps a notebook that still has tabs", async () => {
@@ -244,7 +246,7 @@ describe("moveIntoNotebook", () => {
 
       await moveIntoNotebook("note-1", "nb-team");
 
-      expect(page.update).toHaveBeenCalledWith({ where: { id: "nb-series" }, data: { archivedAt: expect.any(Date) } });
+      expect(trashPage).toHaveBeenCalledWith({ pageId: "nb-series", actorId: null, subtree: false });
     });
 
     it("re-syncs the meeting's shares when a meeting note moves", async () => {
@@ -279,7 +281,7 @@ describe("trashNotebookIfAbandoned", () => {
     await trashNotebookIfAbandoned("nb-1");
 
     expect(page.count).toHaveBeenCalledWith({ where: { parentPageId: "nb-1", archivedAt: null } });
-    expect(page.update).toHaveBeenCalledWith({ where: { id: "nb-1" }, data: { archivedAt: expect.any(Date) } });
+    expect(trashPage).toHaveBeenCalledWith({ pageId: "nb-1", actorId: null, subtree: false });
   });
 
   it("keeps a notebook that still has tabs", async () => {
@@ -297,6 +299,10 @@ describe("trashNotebookIfAbandoned", () => {
 
     await trashNotebookIfAbandoned("nb-1");
 
-    expect(page.update).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

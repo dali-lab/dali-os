@@ -1,10 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("~/lib/db.server", () => ({
-  prisma: {
+const { prismaMock } = vi.hoisted(() => {
+  const prismaMock: Record<string, unknown> = {
     mentorNote: { findUnique: vi.fn(), create: vi.fn() },
     mentorNoteTemplate: { findFirst: vi.fn() },
-  },
+  };
+  prismaMock.$transaction = (fn: (tx: unknown) => unknown) => fn(prismaMock);
+  return { prismaMock };
+});
+vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
@@ -19,6 +26,7 @@ vi.mock("../../lib/pair-notebook.server", () => ({ ensureMentorNotePage: vi.fn()
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
+import { emit } from "~/lib/events/emit.server";
 import { canViewMentorship } from "../../lib/visibility";
 import { ensureMentorNotePage } from "../../lib/pair-notebook.server";
 import { action } from "../api.mentorship.notes";
@@ -57,6 +65,13 @@ describe("POST /api/mentorship/notes", () => {
     expect(m.mentorNote.create.mock.calls[0][0].data).not.toHaveProperty("contentJson");
     expect(m.mentorNote.create.mock.calls[0][0].select).not.toHaveProperty("contentJson");
     expect(m.mentorNote.create.mock.calls[0][0].data.weekOf).toEqual(new Date("2026-10-12T00:00:00Z"));
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prismaMock, {
+      type: "mentorship.note.created",
+      entityId: "n1",
+      actor: { kind: "member", userId: "mentor" },
+      data: { mentorId: "mentor", menteeId: "mentee", projectId: "p1", termId: "t1", domainId: "d1", weekOf: "2026-10-12T00:00:00.000Z" },
+      request: expect.any(Request),
+    });
   });
 
   it("opens an existing note without making another tab", async () => {
@@ -65,5 +80,6 @@ describe("POST /api/mentorship/notes", () => {
     expect(await (await post()).json()).toEqual({ id: "n1", created: false });
     expect(m.mentorNote.create).not.toHaveBeenCalled();
     expect(ensureMentorNotePage).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
   redirectPartnerToPortal: vi.fn(),
 }));
 vi.mock("~/lib/db.server");
@@ -16,7 +16,7 @@ vi.mock("~/lib/s3.server", () => ({
   isS3Configured: vi.fn(),
 }));
 
-import { requireAuth, isNonMember, redirectPartnerToPortal } from "~/lib/auth";
+import { requireAuth, isLabMemberSession, redirectPartnerToPortal } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
 import { prisma } from "~/lib/db.server";
 import { canViewFile } from "~/lib/fileAccess.server";
@@ -38,7 +38,7 @@ function get(query = "") {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(redirectPartnerToPortal).mockResolvedValue(null);
   vi.mocked(canViewFile).mockResolvedValue(true);
   vi.mocked(isS3Configured).mockReturnValue(true);
@@ -68,10 +68,10 @@ describe("GET /api/files/:id/download", () => {
   });
 
   it("404s non-members and partners before touching the file", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     expect((await get()).status).toBe(404);
 
-    vi.mocked(isNonMember).mockResolvedValue(false);
+    vi.mocked(isLabMemberSession).mockResolvedValue(true);
     vi.mocked(redirectPartnerToPortal).mockResolvedValue(new Response(null, { status: 302 }) as never);
     expect((await get()).status).toBe(404);
     expect(db.projectFile.findUnique).not.toHaveBeenCalled();

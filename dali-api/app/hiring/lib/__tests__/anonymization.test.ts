@@ -7,6 +7,7 @@ import {
   anonLabel,
   anonLabelMapForCycle,
   blindUser,
+  blindApplication,
   applicationBlindLabel,
   domainApplicationBlindLabel,
   domainApplicationBlindLabels,
@@ -20,12 +21,30 @@ const mockPrisma = prisma as unknown as Record<
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mockPrisma.applicationStatusUpdate.findMany.mockResolvedValue([]);
 });
 
 describe("anonLabel", () => {
   it("formats a 1-indexed pseudonym", () => {
     expect(anonLabel(1)).toBe("Applicant 1");
     expect(anonLabel(7)).toBe("Applicant 7");
+  });
+});
+
+describe("blindApplication", () => {
+  it("leaves no real user id on the application or its user", () => {
+    const application = {
+      id: "app-1",
+      userId: "u1",
+      user: { id: "u1", firstName: "Ada", lastName: "Lovelace" },
+    };
+    blindApplication(application, "Applicant 3");
+    expect(application).toEqual({
+      id: "app-1",
+      userId: "",
+      user: { id: "", firstName: "Applicant 3", lastName: "" },
+    });
+    expect(JSON.stringify(application)).not.toContain("u1");
   });
 });
 
@@ -279,6 +298,25 @@ describe("domainApplicationBlindLabels", () => {
         { id: "da2", domainId: "design", applicationId: "app2" },
       ],
     });
+    expect([...(await labels()).keys()]).toEqual(["da2"]);
+  });
+
+  it("keeps both rows blind while one of their domains is open, in review or not", async () => {
+    const cycle = {
+      status: "Open",
+      closeDate: PAST,
+      domains: [
+        { domainId: "eng", closeDate: PAST },
+        { domainId: "design", closeDate: FUTURE },
+      ],
+      rows: [
+        { id: "da1", domainId: "eng", applicationId: "app1" },
+        { id: "da2", domainId: "design", applicationId: "app1" },
+      ],
+    };
+    setup({ ...cycle, inReview: [] });
+    expect([...(await labels()).entries()]).toEqual([["da1", "Applicant 1"], ["da2", "Applicant 1"]]);
+    setup({ ...cycle, inReview: [], released: ["eng"] });
     expect([...(await labels()).keys()]).toEqual(["da2"]);
   });
 

@@ -1,3 +1,5 @@
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
@@ -8,10 +10,8 @@ import { requireAuth } from "~/lib/auth";
 import { loadDomainLeadDashboard } from "~/hiring/lib/domain-lead-dashboard.server";
 import { DOMAIN_LEAD_ACTIONS, resolveLeadDomain } from "~/hiring/lib/domain-lead-actions.server";
 import { useToast } from "~/components/ui/toast";
-import { useOsChrome } from "~/components/os-chrome";
-import { Users } from "lucide-react";
-import { PageTabRow } from "~/components/os-page";
 import { DomainPanel } from "~/hiring/components/domain-lead/DomainPanel";
+import { DomainTitle } from "~/hiring/components/domain-lead/DomainTitle";
 
 export const meta: Route.MetaFunction = () => [{ title: "Domain lead · DALI OS" }];
 
@@ -44,9 +44,8 @@ export default function DomainLeadDashboard() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>() as { notice?: string; error?: string } | undefined;
   const toast = useToast();
-  const os = useOsChrome();
   const domainData = data.domainData;
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   useEffect(() => {
     if (actionData?.notice) toast.success(actionData.notice);
@@ -56,40 +55,25 @@ export default function DomainLeadDashboard() {
 
   if (domainData.length === 0) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <p className={os.bodyText}>You don't lead a domain yet.</p>
-      </div>
+      <>
+        <PageTitle hidden>Domain</PageTitle>
+        <EmptyState art="application-stack" title="You don't lead a domain yet">
+          Core picks domain leads. Your domain's applications show up here once you are one.
+        </EmptyState>
+      </>
     );
   }
 
-  // One domain at a time; leads of several switch between them.
   const domainParam = searchParams.get("domain");
   const current = domainData.find((d) => d.assignment.domainId === domainParam) ?? domainData[0];
-  const setDomain = (domainId: string) =>
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.set("domain", domainId);
-        next.delete("cycle");
-        return next;
-      },
-      { preventScrollReset: true },
-    );
+  const title = (
+    <DomainTitle
+      domains={domainData.map((d) => ({ id: d.assignment.domainId, name: d.assignment.domain.name }))}
+      currentId={current.assignment.domainId}
+    />
+  );
 
   return (
-    <div className="flex flex-col gap-6">
-      {domainData.length > 1 && (
-        <PageTabRow
-          label="Domain"
-          tabs={domainData.map((d) => ({
-            label: d.assignment.domain.name,
-            icon: Users,
-            active: d === current,
-            onClick: () => setDomain(d.assignment.domainId),
-          }))}
-        />
-      )}
-      <DomainPanel key={`${current.assignment.id}-${current.cycle?.id ?? "none"}`} entry={current} allForms={data.allForms ?? []} emailEngagement={data.emailEngagement ?? {}} />
-    </div>
+    <DomainPanel key={`${current.assignment.id}-${current.cycle?.id ?? "none"}`} entry={current} title={title} allForms={data.allForms ?? []} emailEngagement={data.emailEngagement ?? {}} />
   );
 }

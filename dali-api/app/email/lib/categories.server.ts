@@ -8,7 +8,8 @@
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { fullName } from "~/lib/display";
-import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
+import { resolvePhotoUrl } from "~/lib/photo";
+import { ACTIVE_LAB_MEMBER_WHERE, MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { EMAIL_RE, MAX_CATEGORY_DESCRIPTION, MAX_CATEGORY_NAME } from "~/email/lib/categories";
 
 
@@ -30,9 +31,9 @@ export async function loadInboxCategories() {
       },
     }),
     prisma.user.findMany({
-      where: { daliMember: { isNot: null }, membershipStatus: "Active" },
+      where: ACTIVE_LAB_MEMBER_WHERE,
       orderBy: MEMBER_LIST_ORDER_BY,
-      select: { id: true, firstName: true, lastName: true, daliEmail: true },
+      select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true },
     }),
     prisma.groupDefinition.findMany({
       where: { archivedAt: null },
@@ -42,7 +43,9 @@ export async function loadInboxCategories() {
   ]);
 
   return {
-    members: members.map((m) => ({ id: m.id, name: fullName(m), email: m.daliEmail })),
+    members: await Promise.all(
+      members.map(async (m) => ({ id: m.id, name: fullName(m), email: m.daliEmail, photoUrl: await resolvePhotoUrl(m.photoUrl) })),
+    ),
     groups,
     categories: categories.map((c) => ({
       id: c.id,

@@ -1,11 +1,11 @@
 import type { Route } from "./+types/api.interviews.$id.complete";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { parseJson } from "~/lib/validate";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
-import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { canManageCycle } from "~/hiring/lib/cycle-access.server";
+import { completeInterview, reopenInterview } from "~/hiring/lib/interviews.server";
 import { VALID_RECOMMENDATIONS } from "~/hiring/lib/review";
 
 const CompleteSchema = z.object({
@@ -14,7 +14,7 @@ const CompleteSchema = z.object({
 });
 
 export async function action({ request, params }: Route.ActionArgs) {
-  const memberGate = await requireMemberSession(request);
+  const memberGate = await requireLabMemberSession(request);
   if (!memberGate.ok) return memberGate.response;
   const auth = memberGate.auth;
 
@@ -49,26 +49,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   // Preserves recommendation + recommendationNotes so the interviewer can
   // re-submit the same values or edit them before marking complete again.
   if (request.method === "DELETE") {
-    if (!(await isCore(auth.user.sub))) {
+    if (!(await canManageCycle(auth.user.sub, interview.applicationCycleId))) {
       return Response.json({ error: "Only hiring leads can reopen interviews" }, { status: 403 });
     }
     if (interview.status !== "Completed") {
       return Response.json({ error: "Interview is not completed" }, { status: 409 });
     }
-    const updated = await prisma.interview.update({
-      where: { id: params.id },
-      data: { status: "Scheduled" },
-    });
-    await logAuditEvent({
-      action: "interview.reopen",
-      userId: auth.user.sub,
-      targetId: interview.id,
-      metadata: {
-        cycleId: interview.applicationCycleId,
-        domainApplicationId: interview.domainApplicationId,
-      },
-      request,
-    });
+    const updated = await reopenInterview({ interview, actorId: auth.user.sub, request });
     return Response.json(updated);
   }
 
@@ -82,30 +69,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   // interview is idempotent, not an error — the co-interviewer may submit the
   // same (live-synced) value, or update it to the agreed value. We only record
   // an audit event on the first transition into Completed.
-  const wasCompleted = interview.status === "Completed";
-
-  const updated = await prisma.interview.update({
-    where: { id: params.id },
-    data: {
-      status: "Completed",
-      recommendation,
-      recommendationNotes: recommendationNotes ?? null,
-    },
+  const updated = await completeInterview({
+    interview,
+    recommendation,
+    recommendationNotes: recommendationNotes ?? null,
+    actorId: auth.user.sub,
+    request,
   });
-
-  if (!wasCompleted) {
-    await logAuditEvent({
-      action: "interview.complete",
-      userId: auth.user.sub,
-      targetId: interview.id,
-      metadata: {
-        cycleId: interview.applicationCycleId,
-        domainApplicationId: interview.domainApplicationId,
-        recommendation,
-      },
-      request,
-    });
-  }
 
   return Response.json(updated);
 }

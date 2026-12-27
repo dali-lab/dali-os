@@ -54,4 +54,22 @@ describe("TimeZoneField", () => {
     act(() => row.click());
     expect(hidden().value).toBe("America/Chicago");
   });
+
+  it("clears a saved zone when Not set is picked", () => {
+    mount("America/Chicago");
+    act(() => combobox().dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const row = Array.from(document.querySelectorAll<HTMLButtonElement>("button[role='option']")).find(
+      (o) => o.textContent === "Not set",
+    )!;
+    act(() => row.click());
+    expect(hidden().value).toBe("");
+    expect(combobox().value).toBe("");
+    expect(combobox().placeholder).toBe("Choose a time zone");
+  });
+
+  it("keeps a saved zone the browser doesn't list", () => {
+    mount("Etc/Unlisted_Zone");
+    expect(hidden().value).toBe("Etc/Unlisted_Zone");
+    expect(combobox().value).toBe("Etc/Unlisted Zone");
+  });
 });

@@ -486,6 +486,15 @@ describe("encodeHeader", () => {
   });
 });
 
+describe("makeRawEmail — Reply-To", () => {
+  it("adds a Reply-To header only when given, with line breaks stripped", () => {
+    const withIt = wireRaw(makeRawEmail("a@b.edu", "Hi", "<p>x</p>", "from@dali.edu", undefined, undefined, undefined, "host@b.edu\r\nBcc: x@y.z"));
+    expect(withIt).toContain("Reply-To: host@b.edu");
+    expect(withIt).not.toMatch(/^Bcc:/m);
+    expect(wireRaw(makeRawEmail("a@b.edu", "Hi", "<p>x</p>", "from@dali.edu"))).not.toContain("Reply-To");
+  });
+});
+
 describe("makeRawEmail — encoding", () => {
   const subject = "🎉 You’re in for Purpose Lab";
   const html = `<!DOCTYPE html><html><body><p>${"Café 🎉 ".repeat(400)}</p></body></html>`;

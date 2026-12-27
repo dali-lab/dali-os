@@ -1,6 +1,7 @@
 // MCP tool: list_agreement_signatures — Core-only view of all member signatures
 // on a document's bindings. Useful for auditing who has signed.
 
+import { fullName } from "~/lib/display";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { McpForbiddenError, type McpTool, type McpCtx } from "../../registry";
@@ -73,7 +74,7 @@ export async function runListAgreementSignatures(ctx: McpCtx, args: Args) {
     signatures: sigs.map((s) => ({
       signatureId: s.id,
       signerUserId: s.signerUserId,
-      name: s.typedName || `${s.signer.firstName} ${s.signer.lastName}`.trim(),
+      name: fullName(s.signer) || s.typedName,
       signedAt: s.signedAt.toISOString(),
       bindingId: s.binding.id,
       scopeKey: s.binding.scopeKey,

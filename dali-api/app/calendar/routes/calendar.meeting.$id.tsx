@@ -1,4 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { reconcileForPageLoad } from "~/calendar/lib/google-reconcile.server";
+import {
+  cancelMaybeDeletedMeeting,
+  keepMaybeDeletedMeeting,
+  loadGoogleSyncState,
+} from "~/calendar/lib/google-sync-state.server";
+import { GoogleSyncRows, GoogleUpdatedLine } from "~/calendar/components/GoogleSyncRows";
 import { Link, useFetcher, useFetchers, useLoaderData } from "react-router";
 import QRCode from "qrcode";
 import {
@@ -13,17 +24,18 @@ import {
   Shapes,
   Plus,
   QrCode,
+  ScanLine,
   Tablet,
   X,
 } from "lucide-react";
 import { Select } from "~/components/ui/floating";
 import { Radio } from "~/components/ui/Radio";
-import { IconButton } from "~/components/ui/IconButton";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { useOsChrome } from "~/components/os-chrome";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
-import { requireAuth, redirectNonMemberToPortal, isNonMember } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { getUserRoles, isProjectMember } from "~/lib/roles";
@@ -31,10 +43,20 @@ import { walletTokensConfigured } from "~/wallet/lib/wallet-token.server";
 import { getActiveDisplayScan, startDisplayScan, stopDisplayScan } from "~/lib/display-scan.server";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { fullName } from "~/lib/display";
-import { AttendanceChecklist, type AttendanceRow } from "~/components/AttendanceChecklist";
-import { expandOccurrences, noteForOccurrence, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
+import { fullName, formatDateTime } from "~/lib/display";
+import { AttendeeScanner } from "~/components/AttendeeScanner";
+import { getAttendanceCaps } from "~/calendar/lib/attendance-access.server";
+import { loadAttendancePanel } from "~/calendar/lib/attendance-panel.server";
+import { AttendancePanel } from "~/components/meeting/attendance/AttendancePanel";
+import { useMeetingAttendance } from "~/components/meeting/attendance/useMeetingAttendance";
+import { CantMakeItButton } from "~/components/meeting/attendance/CantMakeItButton";
+import { PendingRequestRow } from "~/components/meeting/attendance/PendingRequestRow";
+import type { PanelRequest } from "~/components/meeting/attendance/types";
+import { turnOffSelfCheckInLine } from "~/components/meeting/attendance/attendance-copy";
+import { expandOccurrences, noteForOccurrence, ownsGoogleEvent, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
+import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
+import { patchScheduledMeeting } from "~/calendar/lib/meeting-events.server";
 import { ensureOccurrenceRoster, seedMeetingRoster } from "~/calendar/lib/meeting-roster.server";
 import { CHECK_IN_GRACE_MIN, parseOccurrenceParam } from "~/calendar/lib/meeting-occurrences";
 import { CheckInPanel } from "~/components/CheckInPanel";
@@ -45,21 +67,22 @@ import { RecordPromptBanner } from "~/components/RecordPromptBanner";
 import { NotebookPicker } from "~/components/notebooks/NotebookPicker";
 import { useSeriesNotebook } from "~/calendar/lib/useSeriesNotebook";
 import { pendingForm, pendingJson, useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
+import { MeetingNotesCard } from "~/calendar/components/MeetingNotesCard";
+import { loadNotesStream } from "~/calendar/lib/meeting-notes-stream.server";
+import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
 import type { Route } from "./+types/calendar.meeting.$id";
+import { TextInput } from "~/components/ui/TextInput";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export const meta: Route.MetaFunction = () => [{ title: "Meeting · DALI OS" }];
 
 export const handle = {
-  breadcrumb: (data: unknown) => {
-    const d = data as { meetingLabel?: string } | undefined;
-    return d?.meetingLabel || "Meeting";
-  },
   // This page is the attendance/check-in surface for a meeting, so its home is
   // Attendance, not the URL-derived Calendar > Meeting trail.
   breadcrumbTrail: (data: unknown) => {
     const d = data as { meetingLabel?: string } | undefined;
     return [
-      { label: "Attendance", to: "/attendance" },
+      LISTS.attendance,
       { label: d?.meetingLabel || "Event" },
     ];
   },
@@ -78,8 +101,10 @@ const OCCURRENCE_NAV_BAND_MS = 40 * 24 * 60 * 60_000;
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
+
+  await reconcileForPageLoad(params.id);
 
   const [roles, meeting] = await Promise.all([
     getUserRoles(auth.user.sub, request),
@@ -102,7 +127,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       recurrenceRule: true,
       recordPrompt: true,
       externalEventId: true,
+      googleEventOrigin: true,
       participantUserIds: true,
+      optionalUserIds: true,
       location: true,
       description: true,
       status: true,
@@ -118,9 +145,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     },
     }),
   ]);
-  if (!meeting || meeting.status === "Cancelled") {
+  if (!meeting) {
     throw new Response("Not found", { status: 404 });
   }
+  const cancelled = meeting.status === "Cancelled";
 
   const requested = parseOccurrenceParam(new URL(request.url).searchParams.get("occurrence"));
   const occurrence = resolveOccurrence(
@@ -146,15 +174,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // Switching every door display to this event is the organizer's or Core's
   // call.
   const [attendance, projectMember, activeScan, recording] = await Promise.all([
-    ensureOccurrenceRoster(meeting, occurrence.originalStart).then(() =>
+    (cancelled ? Promise.resolve() : ensureOccurrenceRoster(meeting, occurrence.originalStart)).then(() =>
       prisma.meetingAttendance.findMany({
         where: { scheduledMeetingId: meeting.id, occurrenceStart: occurrence.originalStart },
-        select: {
-          userId: true,
-          present: true,
-          absenceNote: true,
-          user: { select: { firstName: true, lastName: true, daliEmail: true } },
-        },
+        select: { userId: true },
       }),
     ),
     meeting.projectId ? isProjectMember(auth.user.sub, meeting.projectId, request) : false,
@@ -194,26 +217,31 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // becomes when it's tracked. Any lab member can open it (read-only, since
   // canManage is unchanged); without this the popover would offer them an
   // Attendance link that 404s.
-  const labWide = meeting.scopeType === "None" && roles.isLabMember;
+  const labWide = meeting.scopeType === "None" && roles.isCurrentMember;
   const invited = viewerRow !== undefined || meeting.participantUserIds.includes(auth.user.sub);
   if (!canManage && !invited && !labWide) throw new Response("Not found", { status: 404 });
 
   const selfCheckIn = meeting.attendanceMode === "SelfCheckIn";
+  const caps = await getAttendanceCaps(auth, meeting, { request });
+  const panel = await loadAttendancePanel({ meeting, occurrence, viewerId: auth.user.sub, caps });
 
   // Adding a note after the fact is the organizer's or Core's call — narrower
   // than canManage (a project member marks attendance but doesn't file the
   // meeting's doc), and the same authority attachMeetingNote re-checks.
-  const canAddNote = isOrganizerOrCore;
+  const canAddNote = isOrganizerOrCore && !cancelled;
   const canEdit = canAddNote;
+  const trackedAccess = canEdit && !ownsGoogleEvent(meeting) ? await trackedEditAccess(meeting.id, auth.user.sub) : null;
+  const googleSync = await loadGoogleSyncState({ meetingId: meeting.id, viewerId: auth.user.sub, isCore: roles.isCore });
   const canStartNote =
-    canAddNote ||
-    ((meeting.notePages.length > 0 || !!meeting.notebookId) &&
-      (canManage || meeting.participantUserIds.includes(auth.user.sub)));
+    !cancelled &&
+    (canAddNote ||
+      ((meeting.notePages.length > 0 || !!meeting.notebookId) &&
+        (canManage || meeting.participantUserIds.includes(auth.user.sub))));
 
   const ipadScanOn =
     activeScan?.meetingId === meeting.id &&
     activeScan.occurrenceStart.getTime() === occurrence.originalStart.getTime();
-  const ipadScan = canEdit
+  const ipadScan = canEdit && !cancelled
     ? {
         on: ipadScanOn,
         // Another event has the iPads; this one can take them over.
@@ -230,9 +258,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   // The QR/link is a sharing affordance, so it's only generated for a manager.
   const checkInUrl =
-    selfCheckIn && canManage ? `${new URL(request.url).origin}/calendar/check-in/${meeting.id}` : null;
+    selfCheckIn && canManage && !cancelled ? `${new URL(request.url).origin}/calendar/check-in/${meeting.id}` : null;
   const [proposalRows, checkInQrSvg] = await Promise.all([
-    canManage
+    canManage && !cancelled
       ? prisma.meetingTimeProposal.findMany({
           where: { scheduledMeetingId: meeting.id, status: "Pending" },
           select: {
@@ -258,7 +286,23 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       ? { id: meeting.notebook.id, title: meeting.notebook.title }
       : null;
 
+  const searchParams = new URL(request.url).searchParams;
+  const notesStream = (await simpleFilingEnabled(auth.user.sub, request))
+    ? await loadNotesStream({
+        meetingId: meeting.id,
+        viewerId: auth.user.sub,
+        request,
+        earlier: searchParams.get("earlier") === "1",
+      })
+    : null;
+  const earlierParams = new URLSearchParams(searchParams);
+  earlierParams.set("earlier", "1");
+
   return {
+    cancelled,
+    googleSync,
+    notesStream,
+    earlierSearch: `?${earlierParams}`,
     meetingId: meeting.id,
     meetingLabel: meeting.title,
     typeLabel,
@@ -298,23 +342,25 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     // Narrower than canManage: editing the event is the organizer's or Core's
     // call, as updateScheduledMeeting enforces.
     canInvite: canEdit,
+    editLockedReason: trackedAccess && !trackedAccess.editable ? trackedAccess.message : null,
+    savesToGoogle: trackedAccess?.editable === true,
     ipadScan,
     selfCheckIn,
     // Switching an existing meeting to self check-in is the same authority as
     // editing it, narrowed to the roles that may create one (the create API's
     // canViewForms gate). The action re-checks both.
     canEnableSelfCheckIn:
-      !selfCheckIn && (auth.user.sub === meeting.organizerId || roles.isCore) && roles.canViewForms,
-    rows: attendance.map((a) => ({
-      userId: a.userId,
-      name: fullName(a.user) || a.user.daliEmail || a.userId,
-      present: a.present,
-      // Withheld rather than merely hidden: a note can say why someone was
-      // out, so a viewer who can't mark attendance never receives one.
-      absenceNote: canManage ? a.absenceNote : null,
-    })) satisfies AttendanceRow[],
+      !cancelled && !selfCheckIn && (auth.user.sub === meeting.organizerId || roles.isCore) && roles.canViewForms,
+    canDisableSelfCheckIn: !cancelled && selfCheckIn && isOrganizerOrCore,
+    canRequestExcuse:
+      !cancelled &&
+      invited &&
+      auth.user.sub !== meeting.organizerId &&
+      meeting.selectedAt !== null &&
+      occurrence.start.getTime() > Date.now(),
+    panel,
     viewerInvited: viewerRow !== undefined,
-    viewerPresent: viewerRow?.present ?? false,
+    viewerPresent: panel.rows.some((r) => r.userId === auth.user.sub && r.status === "Here"),
     checkInUrl,
     checkInQrSvg,
     walletConfigured: walletTokensConfigured(),
@@ -339,7 +385,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 export async function action({ request, params }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) {
+  if (!(await isLabMemberSession(auth, request))) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
   const form = await request.formData();
@@ -349,6 +395,14 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   // "Don't suggest recording this meeting" (RecordPromptBanner's overflow):
   // organizer or Core silences the prompt for the whole series.
+  if (intent === "keep-maybe-deleted" || intent === "cancel-maybe-deleted") {
+    const result =
+      intent === "keep-maybe-deleted"
+        ? await keepMaybeDeletedMeeting(params.id, auth.user.sub)
+        : await cancelMaybeDeletedMeeting(params.id, auth.user.sub);
+    if (!result.ok) return Response.json({ error: result.error }, { status: result.status });
+    return Response.json({ ok: true });
+  }
   if (intent === "recordPrompt") {
     const meeting = await prisma.scheduledMeeting.findUnique({
       where: { id: params.id },
@@ -361,10 +415,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (auth.user.sub !== meeting.organizerId && !roles.isCore) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
-    await prisma.scheduledMeeting.update({ where: { id: params.id }, data: { recordPrompt: false } });
+    await patchScheduledMeeting(params.id, { recordPrompt: false }, "record_prompt", auth.user.sub);
     return Response.json({ ok: true });
   }
-  if (intent !== "enable-self-check-in") {
+  if (intent !== "enable-self-check-in" && intent !== "disable-self-check-in") {
     return Response.json({ error: "Unknown intent" }, { status: 400 });
   }
 
@@ -384,14 +438,27 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   const roles = await getUserRoles(auth.user.sub, request);
   const canEdit = auth.user.sub === meeting.organizerId || roles.isCore;
+  if (intent === "disable-self-check-in") {
+    if (!canEdit) return Response.json({ error: "Forbidden" }, { status: 403 });
+    await patchScheduledMeeting(
+      meeting.id,
+      { attendanceMode: "Roster", selfCheckInSince: null },
+      "attendance_mode",
+      auth.user.sub,
+    );
+    await stopDisplayScan(meeting.id);
+    return Response.json({ ok: true });
+  }
   if (!canEdit || !roles.canViewForms) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  await prisma.scheduledMeeting.update({
-    where: { id: meeting.id },
-    data: { attendanceMode: "SelfCheckIn" },
-  });
+  await patchScheduledMeeting(
+    meeting.id,
+    { attendanceMode: "SelfCheckIn", selfCheckInSince: new Date() },
+    "attendance_mode",
+    auth.user.sub,
+  );
   await seedMeetingRoster(meeting);
   return Response.json({ ok: true });
 }
@@ -445,7 +512,7 @@ export function ProposedTimesCard({ meetingId, proposals }: { meetingId: string;
   return (
     <section className={cn(card, "flex flex-col gap-5 p-6")}>
       <h2 className={cn(sectionTitle, "flex items-center gap-2")}>
-        <Clock className="h-5 w-5 text-os-grey" /> Proposed times
+        <Clock className="size-icon-lg text-muted-foreground" /> Proposed times
       </h2>
       <ul className="flex flex-col gap-4">
         {proposals.map((p) => (
@@ -458,6 +525,7 @@ export function ProposedTimesCard({ meetingId, proposals }: { meetingId: string;
 
 /** One fetcher per proposal: answering one must not abort another's in-flight answer. */
 function ProposalRow({ meetingId, proposal: p }: { meetingId: string; proposal: Proposal }) {
+  const tz = useUserTimeZone();
   const fetcher = useFetcher<{ ok?: boolean; error?: string; gcalError?: string | null }>({ key: proposalKey(p.id) });
   useFetcherErrorToast(fetcher);
 
@@ -479,31 +547,24 @@ function ProposalRow({ meetingId, proposal: p }: { meetingId: string; proposal: 
     <li className="flex flex-col gap-3">
       <div>
         <p className="text-base font-medium text-foreground">{p.proposerName}</p>
-        <p className="text-sm text-os-grey">
-          {new Date(p.proposedStartIso).toLocaleString(undefined, {
-            weekday: "short",
-            month: "short",
-            day: "numeric",
-            hour: "numeric",
-            minute: "2-digit",
-          })}
+        <p className="text-sm text-muted-foreground">
+          {formatDateTime(p.proposedStartIso, tz)}
         </p>
       </div>
       <div className="flex items-center gap-2">
-        <button
+        <Button variant="primary"
           type="button"
           disabled={busy}
           onClick={() => respond("accept")}
-          className="os-btn-primary os-btn-primary--sm"
         >
           Accept
-        </button>
-        <button type="button" disabled={busy} onClick={() => respond("decline")} className="os-btn-ghost py-1.5">
+        </Button>
+        <button type="button" disabled={busy} onClick={() => respond("decline")} className={buttonClasses("ghost")}>
           Decline
         </button>
       </div>
       {fetcher.data?.gcalError && (
-        <p className="text-sm text-os-grey">Rescheduled, but Google Calendar sync failed: {fetcher.data.gcalError}</p>
+        <p className="text-sm text-muted-foreground">Rescheduled, but Google Calendar sync failed: {fetcher.data.gcalError}</p>
       )}
     </li>
   );
@@ -511,7 +572,7 @@ function ProposalRow({ meetingId, proposal: p }: { meetingId: string; proposal: 
 
 // The design's outlined pill: every secondary action in the header row wears
 // it, so "Add a project" reads as the same kind of control as "Add meeting notes".
-const actionBtnClass = "os-edit-btn";
+const actionBtnClass = buttonClasses("secondary");
 
 type MeetingTypeChoice = "Team" | "Partner" | "Other";
 
@@ -530,7 +591,7 @@ function MeetingProjectModal({
   meetingType: "Team" | "Partner" | "Other" | null;
   onClose: () => void;
 }) {
-  const { formClass, formTrigger } = useOsChrome();
+  const { formClass } = useOsChrome();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const [selProject, setSelProject] = useState(projectId ?? "");
@@ -608,7 +669,7 @@ function MeetingProjectModal({
               { value: "", label: "Select a project…" },
               ...projects.map((p) => ({ value: p.id, label: p.name })),
             ]}
-            buttonClassName={formTrigger}
+            buttonClassName="w-full"
           />
         </div>
         <div className="flex flex-col gap-2">
@@ -619,61 +680,44 @@ function MeetingProjectModal({
             <Radio name="mp-subtype" checked={subtype === "Other"} onChange={() => setSubtype("Other")} label="Other" />
           </div>
           {subtype === "Other" && (
-            <input
-              type="text"
+            <TextInput
               aria-label="Meeting type name"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder="e.g. Design review"
               maxLength={80}
-              className="w-full"
             />
           )}
         </div>
         {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
       </div>
       <ModalFooter onCancel={onClose}>
-        <button type="button" disabled={!canSubmit} onClick={submit} className="os-btn-primary disabled:opacity-50">
-          {submitting ? "Saving…" : "Save"}
-        </button>
+        <Button pending={submitting} variant="primary" type="button" disabled={!canSubmit} onClick={submit}>
+          Save
+        </Button>
       </ModalFooter>
     </Modal>
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+function Fact({ label, children, note }: { label: string; children: ReactNode; note?: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <span className="os-field-label">{label}</span>
       <div className="flex min-w-0 items-center gap-2 text-base text-foreground">{children}</div>
+      {note}
     </div>
   );
 }
 
 // Format in the viewer's own timezone (browser locale). No server tz needed.
-function formatWhen(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
 export default function CalendarMeetingPage() {
+  const tz = useUserTimeZone();
   const d = useLoaderData<typeof loader>();
-  const { pageTitle, sectionTitle } = useOsChrome();
-  const when = d.selectedAtIso ? formatWhen(d.selectedAtIso) : "Time not set";
-  const [liveRoster, setLiveRoster] = useState<{ occurrenceStart: string; rows: AttendanceRow[] } | null>(null);
-  const rosterRows = liveRoster?.occurrenceStart === d.occurrenceStart ? liveRoster.rows : d.rows;
-  const present = rosterRows.filter((r) => r.present).length;
-  const pct = rosterRows.length > 0 ? Math.round((present / rosterRows.length) * 100) : 0;
-  const occurrenceStart = d.occurrenceStart;
-  const handleRowsChange = useCallback(
-    (rows: AttendanceRow[]) => setLiveRoster({ occurrenceStart, rows }),
-    [occurrenceStart],
-  );
+  const { pageTitle, sectionTitle, panel } = useOsChrome();
+  const when = d.selectedAtIso ? formatDateTime(d.selectedAtIso, tz) : "Time not set";
+  const att = useMeetingAttendance(d.panel);
+  const [scanning, setScanning] = useState(true);
   // Same gate as the Add-to-Wallet buttons and the standalone scan station;
   // the /calendar/scan route re-checks both server-side. The checklist only
   // renders with a roster, since scanning into a meeting with no
@@ -714,7 +758,7 @@ export default function CalendarMeetingPage() {
     if (!on && busyWith) {
       // Pulls the iPads out from under another event's live check-in.
       const ok = await dialog.confirm({
-        title: `Switch iPads from "${busyWith}"?`,
+        title: `Switch iPads from “${busyWith}”?`,
         description: `Check-in stops for "${busyWith}" and every door display starts scanning for this event instead.`,
         confirmLabel: "Switch",
         tone: "destructive",
@@ -733,12 +777,31 @@ export default function CalendarMeetingPage() {
     ipadFetcher.submit({ intent, occurrenceStart: d.occurrenceStart }, { method: "post" });
   }
   const showProject = d.projectId || d.canSetProject;
+  const showScanner = d.walletConfigured && d.panel.canChangeNow;
+  const canDecideRequests = (d.panel.isOrganizer || d.panel.isCoreOrAdmin) && d.panel.canChangeNow;
+  const renderRequest = (q: PanelRequest) => (
+    <PendingRequestRow
+      meetingId={d.meetingId}
+      request={q}
+      started={Date.now() >= new Date(d.panel.startIso).getTime()}
+    />
+  );
+
+  async function turnOffSelfCheckIn() {
+    const checkedIn = d.panel.rows.filter((r) => r.status === "Here").length;
+    const ok = await dialog.confirm({
+      title: "Turn off self check-in?",
+      description: turnOffSelfCheckInLine(checkedIn),
+      confirmLabel: "Turn off",
+    });
+    if (ok) selfCheckInFetcher.submit({ intent: "disable-self-check-in" }, { method: "post" });
+  }
 
   return (
     // Full-bleed and left-aligned: the app shell already supplies the page
     // gutters, so this surface only owns its vertical rhythm.
     <div className="flex w-full flex-col items-stretch gap-10 pb-10 text-left">
-      {d.notePageId && d.recordingPolicy !== "Disabled" && (
+      {!d.cancelled && d.notePageId && d.recordingPolicy !== "Disabled" && (
         <RecordPromptBanner
           meetingId={d.meetingId}
           occurrenceStart={d.occurrenceStart}
@@ -752,26 +815,31 @@ export default function CalendarMeetingPage() {
         />
       )}
       <header className="flex flex-col gap-5">
-        {d.liveRecordingName && (
+        {d.cancelled && (
           <div className="flex flex-wrap items-center gap-2">
-            <Pill tone="danger" dot="danger">
+            <StatusTag word="Cancelled" />
+          </div>
+        )}
+        {d.liveRecordingName && !d.cancelled && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Pill dot="stopped">
               Recording · {d.liveRecordingName}
             </Pill>
           </div>
         )}
-        <h1 className={pageTitle}>{d.meetingLabel}</h1>
+        <PageTitle>{d.meetingLabel}</PageTitle>
         {d.description && (
-          <p className="max-w-3xl whitespace-pre-wrap text-base text-os-grey">{d.description}</p>
+          <p className="max-w-3xl whitespace-pre-wrap text-base text-muted-foreground">{d.description}</p>
         )}
         <div className="flex flex-wrap items-center gap-3">
           {d.meetingUrl && (
-            <a href={d.meetingUrl} target="_blank" rel="noreferrer" className="os-btn-primary">
-              <Video className="h-4 w-4" /> Join Google Meet
+            <a href={d.meetingUrl} target="_blank" rel="noreferrer" className={buttonClasses("primary")}>
+              <Video className="size-icon" /> Join Google Meet
             </a>
           )}
           {d.notePageId ? (
             <Link to={`/documents/${d.notePageId}`} className={actionBtnClass}>
-              <FileText className="h-4 w-4" /> Open meeting note
+              <FileText className="size-icon" /> Open meeting note
             </Link>
           ) : d.canOpenNote ? (
             <OpenMeetingNoteButton
@@ -799,12 +867,12 @@ export default function CalendarMeetingPage() {
           )}
           {d.notePageId && d.doneRecordingId && (
             <Link to={`/documents/${d.notePageId}?transcript=${d.doneRecordingId}`} className={actionBtnClass}>
-              <FileText className="h-4 w-4" /> Transcript
+              <FileText className="size-icon" /> Transcript
             </Link>
           )}
           {d.whiteboardPageId ? (
             <Link to={`/whiteboard/${d.whiteboardPageId}`} className={actionBtnClass}>
-              <Shapes className="h-4 w-4" /> Open whiteboard
+              <Shapes className="size-icon" /> Open whiteboard
             </Link>
           ) : (
             d.canAddWhiteboard && (
@@ -818,46 +886,42 @@ export default function CalendarMeetingPage() {
             )
           )}
           {d.canSetProject && !d.projectId && (
-            <button type="button" onClick={() => setProjectOpen(true)} className={actionBtnClass}>
-              <Plus className="h-4 w-4" /> Add a project
-            </button>
+            <Button variant="secondary" onClick={() => setProjectOpen(true)}>
+              <Plus className="size-icon" /> Add a project
+            </Button>
           )}
           {d.canInvite && (
-            <button type="button" onClick={() => setEditing(true)} className={actionBtnClass}>
-              <Pencil className="h-4 w-4" /> Edit event
-            </button>
+            <Button variant="secondary" disabledReason={d.editLockedReason} onClick={() => setEditing(true)}>
+              <Pencil className="size-icon" /> Edit event
+            </Button>
           )}
         </div>
       </header>
 
-      <div className="-mt-4 rounded-os-card bg-os-container/40 grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4">
-        <Fact label="When">
+      <div className={cn(panel, "-mt-4 grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4")}>
+        <Fact label="When" note={<GoogleUpdatedLine updated={d.googleSync?.updated ?? null} />}>
           {d.prevOccurrence && (
-            <Link
+            <IconLink
+              label={`Previous: ${formatDateTime(d.prevOccurrence.when, tz)}`}
+              icon={ChevronLeft}
               to={meetingOccurrenceHref(d.meetingId, d.prevOccurrence.start)}
-              aria-label={`Previous: ${formatWhen(d.prevOccurrence.when)}`}
-              title={`Previous: ${formatWhen(d.prevOccurrence.when)}`}
-              className="text-os-grey hover:text-foreground"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Link>
+              title={`Previous: ${formatDateTime(d.prevOccurrence.when, tz)}`}
+            />
           )}
           <span>{when}</span>
           {d.nextOccurrence && (
-            <Link
+            <IconLink
+              label={`Next: ${formatDateTime(d.nextOccurrence.when, tz)}`}
+              icon={ChevronRight}
               to={meetingOccurrenceHref(d.meetingId, d.nextOccurrence.start)}
-              aria-label={`Next: ${formatWhen(d.nextOccurrence.when)}`}
-              title={`Next: ${formatWhen(d.nextOccurrence.when)}`}
-              className="text-os-grey hover:text-foreground"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Link>
+              title={`Next: ${formatDateTime(d.nextOccurrence.when, tz)}`}
+            />
           )}
         </Fact>
         {d.organizerName && <Fact label="Organizer">{d.organizerName}</Fact>}
         {d.location && (
           <Fact label="Location">
-            <MapPin className="h-4 w-4 shrink-0 text-os-grey" />
+            <MapPin className="size-icon shrink-0 text-muted-foreground" />
             <span className="truncate">{d.location}</span>
           </Fact>
         )}
@@ -871,14 +935,14 @@ export default function CalendarMeetingPage() {
             )}
           </Fact>
         )}
-        {(notebook || d.canAddNote) && (
+        {!d.notesStream && (notebook || d.canAddNote) && (
           <Fact label="Notebook">
             {notebook ? (
               <Link to={`/documents/${notebook.id}`} className="truncate font-medium hover:underline">
                 {notebook.title}
               </Link>
             ) : (
-              <span className="text-os-grey">None</span>
+              EMPTY_VALUE
             )}
             {d.canAddNote && (
               <>
@@ -891,6 +955,21 @@ export default function CalendarMeetingPage() {
           </Fact>
         )}
       </div>
+
+      {d.googleSync && <GoogleSyncRows meetingId={d.meetingId} state={d.googleSync} />}
+
+      {d.notesStream && (d.notesStream.rows.length > 0 || d.notesStream.notebook) && (
+        <MeetingNotesCard
+          stream={d.notesStream}
+          meetingId={d.meetingId}
+          meetingTitle={d.meetingLabel}
+          canChange={d.canAddNote}
+          onChange={() => setNotebookPickerOpen(true)}
+          keepsNotes={d.canOpenNote}
+          canStart={d.canStartNote}
+          earlierHref={d.notesStream.showingEarlier ? null : d.earlierSearch}
+        />
+      )}
 
       {notebookPickerOpen && (
         <NotebookPicker
@@ -915,13 +994,14 @@ export default function CalendarMeetingPage() {
         />
       )}
 
+      {!d.cancelled && (
       <section className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className={cn(sectionTitle, "flex items-center gap-2.5 text-2xl")}>
-            <Users className="h-6 w-6 text-os-accent" /> Attendance
+            <Users className="size-icon-xl text-os-accent-ink" /> Attendance
           </h2>
           <div className="flex flex-wrap items-center gap-3">
-            {ipadScan?.on && <Pill dot="success">Scanning on iPads</Pill>}
+            {ipadScan?.on && <Pill dot="done">Scanning on iPads</Pill>}
             {ipadScan && (ipadScan.on || !ipadScan.ended) && (
               <button
                 type="button"
@@ -929,12 +1009,23 @@ export default function CalendarMeetingPage() {
                 disabled={ipadFetcher.state === "submitting"}
                 className={cn(actionBtnClass, "disabled:opacity-50")}
               >
-                <Tablet className="h-4 w-4" />
+                <Tablet className="size-icon" />
                 {ipadScan.on
                   ? "Stop attendance tracking from iPad"
                   : ipadScan.busyWith
                     ? "Switch iPads to this event"
                     : "Enable attendance tracking from iPad"}
+              </button>
+            )}
+            {d.canDisableSelfCheckIn && (
+              <button
+                type="button"
+                onClick={() => void turnOffSelfCheckIn()}
+                disabled={selfCheckInFetcher.state !== "idle"}
+                className={cn(actionBtnClass, "disabled:opacity-50")}
+              >
+                <QrCode className="size-icon" />
+                Turn off self check-in
               </button>
             )}
             {d.canEnableSelfCheckIn && (
@@ -945,15 +1036,15 @@ export default function CalendarMeetingPage() {
                   disabled={selfCheckInFetcher.state !== "idle"}
                   className={cn(actionBtnClass, "disabled:opacity-50")}
                 >
-                  <QrCode className="h-4 w-4" />
-                  {selfCheckInFetcher.state !== "idle" ? "Turning on…" : "Turn on self check-in"}
+                  <QrCode className="size-icon" />
+                  Turn on self check-in
                 </button>
               </selfCheckInFetcher.Form>
             )}
           </div>
         </div>
         {ipadScan?.busyWith && (
-          <p className="text-sm text-os-grey">
+          <p className="text-sm text-muted-foreground">
             iPads are tracking{" "}
             {ipadScan.busyHref ? (
               <Link to={ipadScan.busyHref} className="underline">
@@ -970,65 +1061,61 @@ export default function CalendarMeetingPage() {
         )}
         {ipadFetcher.data?.error && <p className="text-sm text-destructive">{ipadFetcher.data.error}</p>}
 
-        {d.canManage && d.rows.length > 0 && (
-          <div className="flex items-center gap-4">
-            <div className="h-3 max-w-xl flex-1 overflow-hidden rounded-full bg-os-container">
-              <div
-                className="h-full rounded-full bg-os-accent transition-[width] duration-300"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-            <span className="text-base font-medium tabular-nums text-foreground">
-              {present} of {rosterRows.length} present
-            </span>
-          </div>
-        )}
-
         {d.selfCheckIn && (d.canManage || d.viewerInvited) && (
           <CheckInPanel
             // Prefixed, not the bare occurrence: this and the checklist below are
             // siblings, and two siblings sharing a key make React re-create this
             // one on every render and leak the node it replaces — the check-in
             // card and its QR pile up down the page as attendance comes in.
-            key={`check-in-${d.occurrenceStart}`}
+            key={`check-in-${d.meetingId}-${d.occurrenceStart}`}
             meetingId={d.meetingId}
             meetingLabel={d.meetingLabel}
             viewerInvited={d.viewerInvited}
             initialPresent={d.viewerPresent}
             checkInUrl={d.checkInUrl}
             checkInQrSvg={d.checkInQrSvg}
+            window={{ startIso: d.panel.startIso, endIso: d.panel.endIso }}
           />
         )}
 
-        {/* The scanner is the point of opening this page during an event, so
-            the camera comes up on its own. /calendar/scan/:id stays as the
-            kiosk for a door station. */}
-        {d.canManage && d.rows.length > 0 && (
-          <AttendanceChecklist
-            // Keyed by occurrence: the checklist keeps its own row state, which
-            // must not carry over when the page moves to another occurrence.
-            key={`roster-${d.occurrenceStart}`}
+        {d.canRequestExcuse && (
+          <CantMakeItButton
+            key={`excuse-${d.occurrenceStart}`}
             meetingId={d.meetingId}
             occurrenceStart={d.occurrenceStart}
-            meetingLabel={d.meetingLabel}
-            canEdit
-            canNote={d.canManage}
-            canScan={d.walletConfigured}
-            defaultScanning
-            plain
-            attendees={d.rows}
-            onRowsChange={handleRowsChange}
+            meetingTitle={d.meetingLabel}
+            request={d.panel.ownRequest ?? null}
           />
         )}
 
-        {!d.canManage && !d.selfCheckIn && (
-          <p className="text-base text-os-grey">
-            {d.viewerPresent
-              ? "You're marked present for this meeting."
-              : "Your attendance will be marked by the organizer."}
-          </p>
+        {d.panel.rows.length === 0 && <p className="text-sm text-muted-foreground">Nobody is on the attendance list yet.</p>}
+        {d.panel.rows.length > 0 && (
+          <div
+            key={`roster-${d.occurrenceStart}`}
+            className={cn("grid gap-8", showScanner && "lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)]")}
+          >
+            {showScanner && (
+              <div className="flex flex-col gap-3 lg:order-2">
+                {scanning && (
+                  <AttendeeScanner meetingId={d.meetingId} occurrenceStart={d.occurrenceStart} onMarked={att.markScanned} />
+                )}
+                <button type="button" onClick={() => setScanning((v) => !v)} className={cn(actionBtnClass, "self-start")}>
+                  <ScanLine className="size-icon" />
+                  {scanning ? "Stop scanning" : "Scan passes"}
+                </button>
+              </div>
+            )}
+            <AttendancePanel
+              data={d.panel}
+              att={att}
+              renderRequest={canDecideRequests ? renderRequest : undefined}
+              className="max-w-2xl lg:order-1"
+            />
+          </div>
         )}
+        {att.modal}
       </section>
+      )}
 
       {d.canManage && d.proposals.length > 0 && (
         <ProposedTimesCard meetingId={d.meetingId} proposals={d.proposals} />

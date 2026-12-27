@@ -134,7 +134,7 @@ export async function resetEducationApplications(offeringId: string) {
 export async function openDialog(page: Page, buttonName: string) {
   const dialog = page.getByRole('dialog');
   await expect(async () => {
-    if (!(await dialog.isVisible())) await page.getByRole('button', { name: buttonName }).click();
+    if (!(await dialog.isVisible())) await page.getByRole('button', { name: buttonName }).first().click();
     await expect(dialog).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 60_000 });
 }

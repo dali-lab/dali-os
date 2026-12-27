@@ -277,6 +277,7 @@ describe("payroll page action — set-chart-string", () => {
       termId: "term-25f",
       chartString: "18.722.161028.128512.3000",
       createdById: ADMIN_ID,
+      request: expect.any(Request),
     });
     expect(await res.json()).toEqual({
       ok: true,

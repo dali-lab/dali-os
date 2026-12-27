@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
+import { DialogProvider } from "~/components/ui/dialog";
 import { PlanningProjectModal, sameSpots } from "../PlanningProjectModal";
 import type { PlanningProjectInfo } from "~/partners/lib/planning-gap.server";
+
+vi.setSystemTime(new Date("2026-12-20T16:00:00Z"));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -18,6 +21,7 @@ const info: PlanningProjectInfo = {
   note: { body: "Waiting on budget", updatedAt: "2026-11-05T15:00:00.000Z", updatedByName: "Ada Lovelace" },
   lastTerm: null,
   maintenance: null,
+  applicationId: null,
 };
 
 const domains = [
@@ -29,7 +33,7 @@ let container: HTMLDivElement;
 let root: Root;
 let posted: FormData[];
 
-async function mount(canEdit = true, projectInfo: PlanningProjectInfo = info) {
+async function mount(canEdit = true, projectInfo: PlanningProjectInfo = info, onClose = () => {}) {
   posted = [];
   const Page = () =>
     createElement(PlanningProjectModal, {
@@ -39,7 +43,7 @@ async function mount(canEdit = true, projectInfo: PlanningProjectInfo = info) {
       domains,
       currentTermId: "t26s",
       canEdit,
-      onClose: () => {},
+      onClose,
     });
   const Stub = createRoutesStub([
     { path: "/", Component: Page, loader: () => null },
@@ -54,7 +58,7 @@ async function mount(canEdit = true, projectInfo: PlanningProjectInfo = info) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  await act(async () => root.render(createElement(Stub, { initialEntries: ["/"] })));
+  await act(async () => root.render(createElement(DialogProvider, null, createElement(Stub, { initialEntries: ["/"] }))));
   await act(async () => {});
 }
 
@@ -67,6 +71,24 @@ const click = (label: string) => act(async () => button(label)!.click());
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+});
+
+describe("PlanningProjectModal for a project with no partner application", () => {
+  it("links to the project page", async () => {
+    await mount(true, info);
+    const projectLink = Array.from(document.body.querySelectorAll("a")).find((a) => a.textContent?.includes("Open project"));
+    expect(projectLink?.getAttribute("href")).toBe("/projects/p1");
+  });
+});
+
+describe("PlanningProjectModal description box", () => {
+  it("grows the text box to fit a long description instead of scrolling inside four rows", async () => {
+    const spy = vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(320);
+    await mount(true, { ...info, description: "A long description.\n".repeat(20) });
+    const textarea = document.body.querySelector<HTMLTextAreaElement>("textarea[aria-label='Project description']")!;
+    expect(textarea.style.height).toBe("320px");
+    spy.mockRestore();
+  });
 });
 
 describe("PlanningProjectModal spots", () => {
@@ -122,7 +144,7 @@ describe("PlanningProjectModal planning notes", () => {
     await mount();
     const textarea = document.body.querySelector<HTMLTextAreaElement>("textarea[aria-label='Planning notes']")!;
     expect(textarea.value).toBe("Waiting on budget");
-    expect(document.body.textContent).toContain("Last edited by Ada Lovelace on Nov 5, 2026");
+    expect(document.body.textContent).toContain("Last edited by Ada Lovelace on Nov 5");
     expect(document.body.textContent).toContain("Only shown here on Planning, not on the project page.");
   });
 
@@ -201,5 +223,29 @@ describe("PlanningProjectModal for an undecided renewal", () => {
         .click(),
     );
     expect(Object.fromEntries(posted[0])).toEqual({ intent: "pi", projectId: "p1", termId: "t26w", piUserId: "" });
+  });
+});
+
+describe("closing PlanningProjectModal", () => {
+  const ways: [string, () => Promise<unknown>][] = [
+    ["Escape", () => act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))],
+    ["the X", () => click("Close project info")],
+    ["Close", () => click("Close")],
+  ];
+
+  it.each(ways)("asks before %s drops typed notes", async (_name, close) => {
+    const onClose = vi.fn();
+    await mount(true, info, onClose);
+    await typeInto("Planning notes", "Call them on Monday");
+    await close();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("Discard");
+  });
+
+  it.each(ways)("closes at once with %s when nothing was typed", async (_name, close) => {
+    const onClose = vi.fn();
+    await mount(true, info, onClose);
+    await close();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

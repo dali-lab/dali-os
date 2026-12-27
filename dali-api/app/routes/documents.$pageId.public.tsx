@@ -1,19 +1,35 @@
 import { useLoaderData } from "react-router";
 import type { Route } from "./+types/documents.$pageId.public";
-import { prisma } from "~/lib/db.server";
+import { getFrontendUrl } from "~/lib/app-env";
+import { linkPreviewTags } from "~/lib/preview-image/link-preview-tags";
+import { previewDescription } from "~/drive/lib/note-preview";
+import { notePreviewVersion } from "~/drive/lib/note-preview-image.server";
+import { loadPublicNote } from "~/drive/lib/public-note.server";
 import { cn } from "~/lib/cn";
-import { normalizePageTypography } from "~/drive/lib/page-typography";
+import { DOC_CARD_WIDTH, DOC_TITLE_CLASS } from "~/components/doc/page-card";
 import { DocEditor } from "~/components/doc";
 import { PageCover } from "~/components/doc-chrome/PageCover";
 import { PageIconPicker } from "~/components/doc-chrome/PageIconPicker";
-import { useOsChrome } from "~/components/os-chrome";
 import { useOsShellRoot } from "~/lib/os-shell";
-import { readDocAsBlocks } from "~/collab/read";
-import { pageDocName } from "~/collab/roomName";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    { label: "Drive", to: "/drive" },
+    { label: (data as { title?: string }).title || "Shared document" },
+  ],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
-  const t = (data as { title?: string } | undefined)?.title;
-  return [{ title: t ? `${t} · DALI OS` : "Shared document · DALI OS" }];
+  if (!data) return [{ title: "Shared document · DALI OS" }];
+  const { title, description, url, imageUrl } = data.share;
+  return linkPreviewTags({
+    title,
+    pageTitle: `${title} · DALI OS`,
+    description,
+    type: "article",
+    url,
+    image: { url: imageUrl, alt: `Preview of ${title}` },
+  });
 };
 
 // GET /documents/:pageId/public — the read-only render served to anyone with an
@@ -24,33 +40,25 @@ export const meta: Route.MetaFunction = ({ data }) => {
 // socket — the body is rendered from a server-side snapshot, so there is no
 // write surface to gate.
 export async function loader({ params }: Route.LoaderArgs) {
-  const page = await prisma.page.findUnique({
-    where: { id: params.pageId },
-    select: {
-      id: true,
-      title: true,
-      iconEmoji: true,
-      coverImageUrl: true,
-      typography: true,
-      archivedAt: true,
-      linkAccess: true,
-      updatedAt: true,
-    },
-  });
-  // Only genuinely-public, live documents render here. Anything else is a 404
-  // that reveals nothing about whether the page exists.
-  if (!page || page.archivedAt !== null || page.linkAccess !== "Public") {
-    throw new Response("Not found", { status: 404 });
-  }
+  const note = await loadPublicNote(params.pageId);
+  // A 404 that reveals nothing about whether the page exists.
+  if (!note) throw new Response("Not found", { status: 404 });
 
-  const blocks = await readDocAsBlocks(pageDocName(page.id));
+  const { page, preview } = note;
+  const url = `${getFrontendUrl()}/documents/${page.id}`;
   return {
     title: page.title,
     iconEmoji: page.iconEmoji,
     coverImageUrl: page.coverImageUrl,
-    typography: normalizePageTypography(page.typography),
-    blocks,
+    typography: note.typography,
+    blocks: note.blocks,
     updatedAt: page.updatedAt.toISOString(),
+    share: {
+      title: preview.title,
+      description: previewDescription(note.blocks),
+      url,
+      imageUrl: `${url}/preview.png?v=${notePreviewVersion(preview)}`,
+    },
   };
 }
 
@@ -60,15 +68,15 @@ export async function loader({ params }: Route.LoaderArgs) {
 export default function PublicDocument() {
   useOsShellRoot(true);
   const data = useLoaderData<typeof loader>();
-  const { pageTitle } = useOsChrome();
   const typo = data.typography;
   return (
-    <div className="os-shell doc-surface min-h-screen bg-os-bg text-foreground">
-      <div className="doc-canvas-outer flex justify-center pb-12 pt-4 bg-os-bg">
+    <div className="os-shell doc-surface min-h-screen bg-background text-foreground">
+      <div className="doc-canvas-outer flex justify-center pb-12 pt-4 bg-background">
         <div
           className={cn(
             "doc-canvas rounded-xl border border-border bg-card",
-            typo.fullWidth ? "w-full" : "w-full max-w-[1400px]",
+            "w-full",
+            !typo.fullWidth && DOC_CARD_WIDTH,
             typo.font !== "default" && `doc-canvas--${typo.font}`,
             typo.smallText && "doc-canvas--small",
             typo.nestingGuides && "doc-canvas--guides",
@@ -77,15 +85,15 @@ export default function PublicDocument() {
           {data.coverImageUrl && (
             <PageCover coverImageUrl={data.coverImageUrl} canEdit={false} onChange={() => {}} />
           )}
-          <div className="px-4 sm:px-[54px] pt-12 pb-6">
+          <div className="px-4 pb-6 pt-12 sm:px-7">
             <div className="mb-1 pl-3 sm:pl-[54px]">
               <div className="flex items-start gap-3">
                 {data.iconEmoji && (
-                  <div className="flex h-[50px] shrink-0 items-center">
+                  <div className={cn(DOC_TITLE_CLASS, "flex h-[1lh] shrink-0 items-center")}>
                     <PageIconPicker iconEmoji={data.iconEmoji} canEdit={false} onChange={() => {}} />
                   </div>
                 )}
-                <h1 className={cn(pageTitle, "doc-title min-w-0 flex-1 leading-tight select-text")}>
+                <h1 className={cn(DOC_TITLE_CLASS, "min-w-0 flex-1 select-text")}>
                   {data.title}
                 </h1>
               </div>

@@ -5,16 +5,16 @@ import SwiftUI
 /// the tokens in dali-api/app/app.css. Tokens only: views never hardcode a hex.
 enum OS {
     // MARK: Surfaces (light / dark)
-    static let bg = Color(light: 0xE9EEF3, dark: 0x282830)
-    static let nav = Color(light: 0xDDE5ED, dark: 0x24242A)
-    static let card = Color(light: 0xFFFFFF, dark: 0x2B2B36)
-    static let well = Color(light: 0xEAEFF5, dark: 0x26262F)
-    static let container = Color(light: 0xCCD7E2, dark: 0x3F3F48)
+    static let bg = Color(light: 0xF1F4F8, dark: 0x1C1F26)
+    static let nav = Color(light: 0xE7ECF2, dark: 0x171920)
+    static let card = Color(light: 0xFFFFFF, dark: 0x272B34)
+    static let well = Color(light: 0xE3E9F0, dark: 0x12141A)
+    static let container = Color(light: 0xCCD7E2, dark: 0x3B404C)
 
     // MARK: Ink and accent
-    static let fg = Color(light: 0x13293A, dark: 0xFFFFFF)
-    static let grey = Color(light: 0x4D5C69, dark: 0xBABABA)
-    static let muted = Color(light: 0x78899A, dark: 0x6A6A73)
+    static let fg = Color(light: 0x13293A, dark: 0xEBECF1)
+    static let grey = Color(light: 0x4D5C69, dark: 0xB7BAC2)
+    static let muted = Color(light: 0x586A7B, dark: 0x9CA1AE)
     static let accent = Color(light: 0x0F6E7D, dark: 0xA8D3DE)
     static let green = Color(light: 0x0F7A4D, dark: 0x9FE0A8)
     static let amber = Color(light: 0x8F5400, dark: 0xF2B84B)

@@ -1,5 +1,8 @@
+import { PageTitle } from "~/components/PageTitle";
 import {
+  AppWindow,
   BarChart3,
+  Bot,
   Clock,
   Compass,
   DoorOpen,
@@ -8,32 +11,34 @@ import {
   Inbox,
   LayoutDashboard,
   Mail,
-  Receipt,
+  Scale,
   ScrollText,
   SendHorizonal,
   Server,
   ShieldBan,
   Sparkles,
   UserCog,
+  UserPlus,
   Users,
 } from "lucide-react";
-import { NavLink, useRouteLoaderData } from "react-router";
-import type { ReactNode } from "react";
-import { cn } from "~/lib/cn";
+import { useLocation, useRouteLoaderData } from "react-router";
 import { useFeatureFlags } from "~/components/FeatureFlags";
-import { useOsChrome } from "~/components/os-chrome";
+import { PageTabRow, type PageRowControl } from "~/components/os-page";
+import type { Crumb } from "~/components/Breadcrumbs";
 import { clusterTrail, type NavCluster, type NavSection } from "~/lib/cluster-nav";
 
 // Admin is one sidebar entry per tool family ("section"), each with its tools as
 // in-page tabs. A section is a NavCluster and its tabs are NavSections, so the
 // breadcrumb trail, the command palette and the sidebar all read this one list.
 
-export type AdminAlertKey = "messaging" | "platform";
+export type AdminAlertKey = "messaging" | "platform" | "infrastructure";
 
 export type AdminSection = Omit<NavCluster, "hubPath"> & {
   /** The section's own URL. It redirects to the first tab the viewer can open. */
   path: string;
   hubPath: string;
+  /** The page name two rail rows share, shown above them in the trail. */
+  group?: string;
   alert?: AdminAlertKey;
 };
 
@@ -48,26 +53,39 @@ export const ADMIN_OVERVIEW = {
 
 export const ADMIN_SECTIONS: AdminSection[] = [
   section({
-    key: "payroll",
-    label: "Payroll",
-    path: "/admin/payroll",
-    description: "Set up the term's hires, then reconcile TimesheetX actuals against staffing.",
-    icon: Receipt,
+    key: "hire-setup",
+    group: "Payroll",
+    label: "Hire setup",
+    path: "/admin/payroll/hire-setup",
+    description: "The per-term payroll export: project, Core, Instructor and Technigala hires.",
+    icon: UserPlus,
     adminOnly: true,
     sections: [
-      { key: "hire-setup", label: "Hire setup", to: "/admin/payroll/hire-setup", icon: Receipt, description: "The per-term payroll export: project, Core, Instructor and Technigala hires." },
-      { key: "reconcile", label: "Reconcile", to: "/admin/payroll/reconcile", icon: Receipt, description: "TimesheetX actuals against DALI OS staffing, by project and student." },
+      { key: "hire-setup", label: "Hire setup", to: "/admin/payroll/hire-setup", icon: UserPlus, description: "The per-term payroll export: project, Core, Instructor and Technigala hires." },
+    ],
+  }),
+  section({
+    key: "reconcile",
+    group: "Payroll",
+    label: "Reconcile",
+    path: "/admin/payroll/reconcile",
+    description: "TimesheetX actuals against DALI OS staffing, by project and student.",
+    icon: Scale,
+    adminOnly: true,
+    sections: [
+      { key: "reconcile", label: "Reconcile", to: "/admin/payroll/reconcile", icon: Scale, description: "TimesheetX actuals against DALI OS staffing, by project and student." },
     ],
   }),
   section({
     key: "accounts",
     label: "Accounts",
     path: "/admin/accounts",
-    description: "Every account on the site, support-mode sign-in, and who can reach it.",
+    description: "Who can sign in to DALI OS, from where, and the service accounts that act on their own.",
     icon: UserCog,
     sections: [
       { key: "users", label: "Site users", to: "/admin/accounts/users", icon: Users, adminOnly: true, description: "Every account on the site. Log in as anyone for support and testing." },
       { key: "security", label: "Security", to: "/admin/accounts/security", icon: ShieldBan, description: "Blocked addresses and trusted networks for sign-in." },
+      { key: "service-accounts", label: "Service accounts", to: "/admin/accounts/service-accounts", icon: Bot, adminOnly: true, description: "Accounts that act on their own, like a kiosk or the website, with their keys and webhooks." },
     ],
   }),
   section({
@@ -99,13 +117,23 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     key: "platform",
     label: "Platform",
     path: "/admin/platform",
-    description: "Background jobs, the Fly.io and Neon fleet, and feature rollouts.",
-    icon: Server,
+    description: "Background jobs and feature rollouts.",
+    icon: AppWindow,
     alert: "platform",
     sections: [
       { key: "jobs", label: "Jobs", to: "/admin/platform/jobs", icon: Clock, description: "Background job status and controls." },
-      { key: "infrastructure", label: "Infrastructure", to: "/admin/platform/infrastructure", icon: Server, flag: "infra-dashboard", description: "The Fly.io and Neon fleet across lab projects." },
       { key: "flags", label: "Feature flags", to: "/admin/platform/flags", icon: Flag, description: "Roll features out to everyone, roles, or named people." },
+    ],
+  }),
+  section({
+    key: "infrastructure",
+    label: "Infrastructure",
+    path: "/admin/infrastructure",
+    description: "The Fly apps and Neon databases behind lab projects, and what needs a person.",
+    icon: Server,
+    alert: "infrastructure",
+    sections: [
+      { key: "infrastructure", label: "Infrastructure", to: "/admin/infrastructure", icon: Server, description: "The Fly apps and Neon databases behind lab projects, and what needs a person." },
     ],
   }),
   section({
@@ -156,28 +184,25 @@ export function sectionLanding(
   return visibleTabs(section, isAdmin, flags)[0]?.to ?? null;
 }
 
-export function adminTrail(active: string, isAdmin: boolean) {
+export function adminTrail(active: string): Crumb[] {
   // A single-tab section stops the trail at the section, so it never reads
-  // "Onboarding › Onboarding".
+  // "Onboarding / Onboarding".
   const single = ADMIN_SECTIONS.find((s) => s.sections.length === 1 && s.sections[0]!.key === active);
-  return clusterTrail({
+  const trail = clusterTrail({
     rootLabel: "Admin",
     rootPath: "/admin",
     clusters: ADMIN_SECTIONS,
     active: single?.key ?? active,
-    isAdmin,
   });
+  if (!single?.group) return trail;
+  const first = ADMIN_SECTIONS.find((s) => s.group === single.group)!;
+  return [trail[0]!, { label: single.group, to: first.path }, { label: single.label, to: single.path }];
 }
 
-// A route's `handle` opts into the admin trail: `export const handle =
-// adminHandle("jobs")`. Reads the viewer's admin status from the route's loader
-// data (`isAdmin`, or `viewerIsAdmin` on the pages that name it that way).
-export function adminHandle(active: string) {
+/** A route's `handle`: `export const handle = adminHandle("jobs")`. */
+export function adminHandle(active: string, leaf?: (params: URLSearchParams) => Crumb) {
   return {
-    breadcrumbTrail: (data: unknown) => {
-      const d = data as { isAdmin?: boolean; viewerIsAdmin?: boolean } | null;
-      return adminTrail(active, !!d?.isAdmin || !!d?.viewerIsAdmin);
-    },
+    breadcrumbTrail: (_data: unknown, params = new URLSearchParams()) => [...adminTrail(active), ...(leaf ? [leaf(params)] : [])],
   };
 }
 
@@ -187,57 +212,37 @@ export function useViewerIsAdmin(): boolean {
 }
 
 /**
- * A section page's head: title, description, an actions slot, and the
- * section's tabs. Every admin page but the Overview opens with one.
+ * The top of an Admin page. A section is a place, so its name is only in the
+ * trail: what shows is the tabs and the main action. A page about one thing in
+ * a section (an activity, an account) uses `RecordHeader` instead.
  */
-export function AdminSectionHeader({
-  section: sectionKey,
-  actions,
-  title,
-  description,
-}: {
-  section: string;
-  actions?: ReactNode;
-  /** Overrides the section label, for a detail page inside a section. */
-  title?: ReactNode;
-  description?: ReactNode;
-}) {
-  const { pageTitle, bodyText } = useOsChrome();
+export function AdminSectionHeader({ section: sectionKey, controls = [] }: { section: string; controls?: PageRowControl[] }) {
+  const { pathname } = useLocation();
   const isAdmin = useViewerIsAdmin();
   const flags = useFeatureFlags();
   const section = sectionByKey(sectionKey);
   if (!section) return null;
   const tabs = visibleTabs(section, isAdmin, flags);
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className={pageTitle}>{title ?? section.label}</h1>
-          <p className={cn(bodyText, "mt-1.5 max-w-2xl")}>{description ?? section.description}</p>
-        </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-      </header>
-      {tabs.length > 1 && (
-        <nav aria-label={`${section.label} tools`} className="flex gap-7 overflow-x-auto border-b border-os-container">
-          {tabs.map((t) => (
-            <NavLink
-              key={t.key}
-              to={t.to}
-              prefetch="intent"
-              className={({ isActive }) =>
-                cn(
-                  "-mb-px whitespace-nowrap border-b-2 pb-3 text-[15px] transition-colors",
-                  isActive
-                    ? "border-os-accent font-semibold text-foreground"
-                    : "border-transparent text-os-grey hover:text-foreground",
-                )
-              }
-            >
-              {t.label}
-            </NavLink>
-          ))}
-        </nav>
+    <>
+      <PageTitle hidden>{section.label}</PageTitle>
+      {(tabs.length > 1 || controls.length > 0) && (
+        <PageTabRow
+          label={`${section.label} tools`}
+          prefetch="intent"
+          controls={controls}
+          tabs={
+            tabs.length > 1
+              ? tabs.map((t) => ({
+                  label: t.label,
+                  icon: t.icon,
+                  href: t.to,
+                  active: pathname === t.to || pathname.startsWith(`${t.to}/`),
+                }))
+              : []
+          }
+        />
       )}
-    </div>
+    </>
   );
 }

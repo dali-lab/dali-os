@@ -2,51 +2,49 @@
 // sign page: renders the in-force version with the member's fields interactive,
 // validates + records the signature, and shows the signed copy afterward.
 
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, Link, useLoaderData, useActionData } from "react-router";
 import { ShieldCheck, Download } from "lucide-react";
 import type { Route } from "./+types/sign.$bindingId";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { resolveGroupMembers } from "~/lib/groups.server";
 import { redirectToLogin } from "~/lib/login-next";
-import { DocEditor, looksLikeProseMirrorDoc } from "~/components/doc";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
-import { renderNodes, type PMNode } from "~/collab/export-html";
 import type { DocBlock } from "~/collab/blocknote-server";
 import { collectSigningFields, bakeSigningBody } from "~/lib/signing-fields";
 import {
   getBindingStateForUser,
-  getSignerCohortsForBinding,
+  isInMemberAudience,
   menteeCountersignState,
   getSignedCopyBody,
 } from "~/signing/lib/state.server";
 import type { SigningAudience } from "~/generated/prisma/enums";
-import { AUDIENCE_RESOLVERS } from "~/signing/lib/audiences";
 import { recordSignature } from "~/signing/lib/sign.server";
+import { firstSignedMentorSignature, menteesOf } from "~/signing/lib/mentorship.server";
 import { notifyCountersignRequest, sendCoSignedReceipts } from "~/signing/lib/notify.server";
 import { resolveSigningVariablesForSigner } from "~/signing/lib/variables.server";
 import { SigningFillView } from "~/signing/components/SigningFillView";
+import { SignedCopy } from "~/signing/components/SignedCopy";
+import { signedCopyView, type SignedCopyView } from "~/signing/lib/signed-copy.server";
 import { buttonClasses } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { closedReason } from "~/signing/lib/closed";
 
-// The action re-derives the role here rather than trusting a client-posted value.
 async function resolveSigning(
   userId: string,
   bindingId: string,
-  audience: SigningAudience,
-  audienceGroupId: string | null,
-  termId: string | null,
+  binding: {
+    termId: string | null;
+    document: { audience: SigningAudience; audienceGroupId: string | null };
+  },
   request: Request,
 ): Promise<{ role: "member" | "mentee"; status: "signed" | "unsigned" } | null> {
-  const [memberState, menteeState, cohorts, groupMembers] = await Promise.all([
+  const [memberState, menteeState, inMemberAudience] = await Promise.all([
     getBindingStateForUser(userId, bindingId, "member"),
     menteeCountersignState(userId, bindingId, request),
-    getSignerCohortsForBinding(userId, termId),
-    audience === "Group" && audienceGroupId ? resolveGroupMembers(audienceGroupId) : Promise.resolve([]),
+    isInMemberAudience(userId, binding),
   ]);
-  const inMemberAudience = AUDIENCE_RESOLVERS[audience].includes(cohorts, {
-    audienceGroupId,
-    userGroupIds: new Set(audienceGroupId && groupMembers.includes(userId) ? [audienceGroupId] : []),
-  });
   if (inMemberAudience && memberState.status !== "signed") return { role: "member", status: "unsigned" };
   if (menteeState !== "not_owed") {
     return { role: "mentee", status: menteeState === "signed" ? "signed" : "unsigned" };
@@ -54,6 +52,10 @@ async function resolveSigning(
   if (memberState.status === "signed") return { role: "member", status: "signed" };
   return null;
 }
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [LISTS.toSign, { label: (data as { name?: string }).name || "Sign" }],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${(data as { name?: string } | undefined)?.name ?? "Sign"} · DALI OS` },
@@ -79,11 +81,23 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       id: true,
       versionId: true,
       termId: true,
-      document: { select: { name: true, audience: true, audienceGroupId: true, requiresMenteeCountersign: true } },
+      scopeKey: true,
+      rescindedAt: true,
+      rescindNote: true,
+      document: {
+        select: {
+          name: true,
+          audience: true,
+          audienceGroupId: true,
+          requiresMenteeCountersign: true,
+          archivedAt: true,
+        },
+      },
       version: { select: { body: true } },
       term: { select: { code: true } },
       signatures: {
         where: { roleKey: "supervisor" },
+        orderBy: { signedAt: "desc" },
         select: { typedName: true },
         take: 1,
       },
@@ -93,16 +107,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   // Gate direct access + pick the slot this user fills. Confidentiality
   // (HiringCycle) never lands here.
-  const signing = await resolveSigning(
-    userId,
-    bindingId,
-    binding.document.audience,
-    binding.document.audienceGroupId,
-    binding.termId,
-    request,
-  );
+  const signing = await resolveSigning(userId, bindingId, binding, request);
   if (!signing) return redirect("/");
   const { role: signerRole, status } = signing;
+  const closed = closedReason(binding);
+  if (closed && status === "unsigned") {
+    return { status: "closed" as const, name: binding.document.name, closed, note: binding.rescindNote };
+  }
 
   // Drives the mentor's "signed" screen copy. A mentor's receipt is deferred (see
   // the sign action's deferReceipt) ONLY when they actually have mentees — so only
@@ -117,16 +128,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     binding.document.requiresMenteeCountersign &&
     binding.termId
   ) {
-    const menteeIds = [
-      ...new Set(
-        (
-          await prisma.mentorshipPair.findMany({
-            where: { mentorUserId: userId, termId: binding.termId },
-            select: { menteeUserId: true },
-          })
-        ).map((p) => p.menteeUserId),
-      ),
-    ];
+    const menteeIds = await menteesOf(userId, binding.termId);
     if (menteeIds.length > 0) {
       const countersigned = await prisma.signingSignature.count({
         where: {
@@ -147,6 +149,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     termCode: binding.term?.code ?? undefined,
     role: signerRole,
     termId: binding.termId ?? undefined,
+    bindingId,
+    versionId: binding.versionId,
   });
 
   // Convert-on-read: the fill surface and field validation walk block JSON;
@@ -155,64 +159,42 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   // Mentee countersigning: bake their mentor's captured member fields into the
   // body so the mentor's completed signature renders read-only while the mentee
-  // fills their own "mentee" fields. Use the EARLIEST-signed mentor when the
-  // mentee has more than one (deterministic; the mentee owes a single ack).
-  if (signerRole === "mentee") {
-    const pairs = await prisma.mentorshipPair.findMany({
-      where: { menteeUserId: userId, termId: binding.termId ?? undefined },
-      select: { mentorUserId: true },
+  // fills their own "mentee" fields.
+  if (signerRole === "mentee" && binding.termId) {
+    const mentorSig = await firstSignedMentorSignature(userId, {
+      bindingId,
+      versionId: binding.versionId,
+      termId: binding.termId,
     });
-    if (pairs.length > 0) {
-      const mentorSig = await prisma.signingSignature.findFirst({
-        where: {
-          bindingId,
-          roleKey: "member",
-          versionId: binding.versionId,
-          signerUserId: { in: pairs.map((p) => p.mentorUserId) },
-        },
-        orderBy: { signedAt: "asc" },
-        select: { fieldValues: true },
-      });
-      if (mentorSig?.fieldValues && typeof mentorSig.fieldValues === "object") {
-        body = bakeSigningBody(body, {
-          fieldValues: mentorSig.fieldValues as Record<string, unknown>,
-        }) as DocBlock[];
-      }
+    if (mentorSig?.fieldValues && typeof mentorSig.fieldValues === "object") {
+      body = bakeSigningBody(body, {
+        fieldValues: mentorSig.fieldValues as Record<string, unknown>,
+      }) as DocBlock[];
     }
   }
 
   const fields = collectSigningFields(body);
 
-  // The signed copy is the FROZEN body: pre-migration signatures are legacy
-  // ProseMirror JSON (rendered server-side via the legacy walker — never
-  // transcoded), new ones are block JSON (rendered by the block viewer).
-  let signedRaw: unknown = null;
-  let signedLegacyHtml: string | null = null;
-  let signedBlocks: DocBlock[] | null = null;
+  let signedCopy: SignedCopyView = { legacyHtml: null, blocks: null };
   if (status === "signed") {
-    // Compose the co-signed copy: the signer's frozen snapshot with the
-    // counterpart's signature overlaid (a mentor's copy shows the mentee's
-    // countersignature and vice versa), instead of a snapshot with the other
-    // party's line permanently blank.
-    signedRaw = (await getSignedCopyBody(bindingId, userId, signerRole)) ?? binding.version.body;
-    if (looksLikeProseMirrorDoc(signedRaw)) {
-      signedLegacyHtml = renderNodes((signedRaw as PMNode).content);
-    } else {
-      signedBlocks = ensureBlocks(signedRaw);
-    }
+    signedCopy = signedCopyView(
+      (await getSignedCopyBody(bindingId, userId, signerRole)) ?? binding.version.body,
+    );
   }
 
   return {
     name: binding.document.name,
     bindingId,
     body,
-    signedLegacyHtml,
-    signedBlocks,
+    signedLegacyHtml: signedCopy.legacyHtml,
+    signedBlocks: signedCopy.blocks,
     variables,
     fields,
     status,
     signerRole,
     coSigned,
+    rescinded: closed === "rescinded",
+    note: binding.rescindNote,
     next,
   };
 }
@@ -232,7 +214,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   try {
     fieldValues = JSON.parse((formData.get("fieldValues") as string) || "{}");
   } catch {
-    return { error: "Could not read your inputs — please try again." };
+    return { error: "Could not read your inputs. Please try again." };
   }
 
   // Re-derive the role server-side (never trust a client-posted role): the same
@@ -247,14 +229,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     },
   });
   if (!binding) return { error: "Agreement not found." };
-  const signing = await resolveSigning(
-    userId,
-    bindingId,
-    binding.document.audience,
-    binding.document.audienceGroupId,
-    binding.termId,
-    request,
-  );
+  const signing = await resolveSigning(userId, bindingId, binding, request);
   if (!signing || signing.status === "signed") {
     return { error: "You can't sign this document right now." };
   }
@@ -271,10 +246,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (roleKey === "mentee") {
     deferReceipt = true; // the co-signed receipts are sent below instead
   } else if (countersignActive && binding.termId) {
-    const menteeCount = await prisma.mentorshipPair.count({
-      where: { mentorUserId: userId, termId: binding.termId },
-    });
-    deferReceipt = menteeCount > 0;
+    deferReceipt = (await menteesOf(userId, binding.termId)).length > 0;
   }
 
   const result = await recordSignature({
@@ -311,53 +283,61 @@ export default function SignBindingPage() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
 
+  if (data.status === "closed") {
+    return (
+      <div className="max-w-reading mx-auto py-10">
+        <PageTitle hidden>{data.name}</PageTitle>
+        <EmptyState
+          art="page-seal"
+          title={data.closed === "rescinded" ? `${data.name} was withdrawn` : `${data.name} is closed`}
+          actions={
+            <Link to="/sign" className={buttonClasses("secondary")}>
+              Documents to sign
+            </Link>
+          }
+        >
+          {data.closed === "rescinded"
+            ? "You don't need to sign it. If a corrected version is needed, you'll get a new request."
+            : "This agreement is no longer accepting signatures."}
+          {data.note ? ` Reason: ${data.note}` : ""}
+        </EmptyState>
+      </div>
+    );
+  }
+
   if (data.status === "signed") {
     return (
-      <div className="max-w-3xl mx-auto py-10 space-y-6">
+      <div className="max-w-reading mx-auto py-10 space-y-6">
         <div className="space-y-1">
           <div className="flex items-center gap-3">
-            <ShieldCheck className="w-6 h-6 text-os-green" />
-            <h1 className="text-2xl font-bold text-foreground">
+            <ShieldCheck className="size-icon-xl text-os-green" />
+            <PageTitle>
               You have {data.signerRole === "mentee" ? "countersigned" : "signed"} {data.name}
-            </h1>
+            </PageTitle>
           </div>
           <p className="text-sm text-muted-foreground">
-            {data.signerRole === "mentee"
-              ? "Thanks for countersigning. A co-signed copy has been emailed to you and is available to download below."
-              : data.coSigned
-                ? "Thanks for signing. As each mentee you mentor countersigns, you're emailed their co-signed copy. It's always available to download below."
-                : "Thanks for signing. A copy has been emailed to you and is available to download below."}
+            {data.rescinded
+              ? `This agreement was withdrawn and is no longer in force. Your signed copy is kept here.${data.note ? ` Reason: ${data.note}` : ""}`
+              : data.signerRole === "mentee"
+                ? "Thanks for countersigning. A co-signed copy has been emailed to you and is available to download below."
+                : data.coSigned
+                  ? "Thanks for signing. As each mentee you mentor countersigns, you're emailed their co-signed copy. It's always available to download below."
+                  : "Thanks for signing. A copy has been emailed to you and is available to download below."}
           </p>
         </div>
-        <article className="bg-card border border-border rounded-lg p-6">
-          {data.signedLegacyHtml != null ? (
-            // Pre-migration frozen copy: server-rendered by the legacy PM
-            // walker (renderNodes escapes all text/attrs).
-            <div
-              className="prose prose-sm dark:prose-invert max-w-none"
-              dangerouslySetInnerHTML={{ __html: data.signedLegacyHtml }}
-            />
-          ) : (
-            <DocEditor
-              features="agreement"
-              editable={false}
-              initialContent={data.signedBlocks ?? []}
-              signing={{ mode: "view" }}
-            />
-          )}
-        </article>
+        <SignedCopy legacyHtml={data.signedLegacyHtml} blocks={data.signedBlocks} />
         <div className="flex items-center gap-3">
           <Link
             to={data.next ?? "/sign"}
-            className={buttonClasses("primary", "md")}
+            className={buttonClasses("primary")}
           >
             Continue
           </Link>
           <a
             href={`/sign/${data.bindingId}/pdf`}
-            className="inline-flex items-center gap-1 px-4 py-2 text-sm font-medium rounded-md text-foreground bg-card border border-border hover:bg-muted/50"
+            className={buttonClasses("secondary")}
           >
-            <Download className="w-4 h-4" /> Download PDF
+            <Download className="size-icon" /> Download PDF
           </a>
         </div>
       </div>
@@ -365,8 +345,8 @@ export default function SignBindingPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto py-10 space-y-6">
-      <h1 className="text-2xl font-bold text-foreground">{data.name}</h1>
+    <div className="max-w-reading mx-auto py-10 space-y-6">
+      <PageTitle>{data.name}</PageTitle>
       <p className="text-sm text-muted-foreground">
         {data.signerRole === "mentee"
           ? "Your mentor has signed this agreement. Review it below and add your signature to countersign."

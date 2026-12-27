@@ -30,7 +30,7 @@ export function AssignFormModal({
   const titleId = useId();
   const fetcher = useFetcher<AssignResult>();
   const toast = useToast();
-  const { fieldLabel, formTrigger } = useOsChrome();
+  const { fieldLabel } = useOsChrome();
   const [formId, setFormId] = useState("");
   const [week, setWeek] = useState(String(defaultWeek ?? weeks[0] ?? 1));
   const busy = fetcher.state !== "idle";
@@ -51,7 +51,7 @@ export function AssignFormModal({
   }, [fetcher.data, toast, onClose]);
 
   return (
-    <Modal open={open} onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-md")}>
+    <Modal open={open} onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass()}>
       <ModalHeader
         titleId={titleId}
         title="Assign form"
@@ -66,7 +66,6 @@ export function AssignFormModal({
             value={formId}
             onChange={setFormId}
             options={[{ value: "", label: "Choose a form" }, ...forms.map((f) => ({ value: f.id, label: f.name }))]}
-            buttonClassName={formTrigger}
           />
         </label>
         <label className={fieldLabel}>
@@ -76,7 +75,6 @@ export function AssignFormModal({
             value={week}
             onChange={setWeek}
             options={weeks.map((w) => ({ value: String(w), label: `Week ${w}` }))}
-            buttonClassName={formTrigger}
           />
         </label>
         <div className={fieldLabel}>

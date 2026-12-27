@@ -57,6 +57,6 @@ describe("dartmouth periods", () => {
   });
 
   it("produces a picker summary", () => {
-    expect(periodSummary(getPeriod("10")!)).toBe("10 · MWF 10:10 AM–11:15 AM (x-hr Th)");
+    expect(periodSummary(getPeriod("10")!)).toBe("10 · MWF 10:10 AM–11:15 AM (X-hour Th)");
   });
 });

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, BookOpenCheck, Check, FolderTree, RotateCcw } from "lucide-react";
-import type { Lab } from "~/journeys/lib/types";
-import { buttonClasses } from "~/components/ui/Button";
+import { StatusTag } from "~/components/ui/Pill";
+import type { Lab, LabFiles } from "~/journeys/lib/types";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useMediaQuery } from "~/hooks/useIsMobile";
 import { cn } from "~/lib/cn";
@@ -10,6 +11,7 @@ import { FileTree } from "./FileTree";
 import { EditorPane } from "./EditorPane";
 import { LabGuide } from "./LabGuide";
 import { LabPreview } from "./LabPreview";
+import type { LabSiteLink } from "./LabSiteBar";
 import { LabConsole } from "./LabConsole";
 import { LabCheckFrame } from "./LabCheckFrame";
 import { Splitter } from "./Splitter";
@@ -30,6 +32,10 @@ export interface LabIDEProps {
   onExit: () => void;
   exitLabel: string;
   completeLabel?: string;
+  /** The learner's saved files; the starter files when there are none. */
+  savedFiles?: LabFiles;
+  onFilesChange?: (files: LabFiles) => void;
+  site?: LabSiteLink;
 }
 
 export function LabIDE({
@@ -41,8 +47,13 @@ export function LabIDE({
   onExit,
   exitLabel,
   completeLabel = "Complete module",
+  savedFiles,
+  onFilesChange,
+  site,
 }: LabIDEProps) {
-  const state = useLab(lab);
+  const state = useLab(lab, savedFiles);
+  const { files } = state;
+  useEffect(() => onFilesChange?.(files), [files, onFilesChange]);
   const { runtime, tabs } = state;
   const dialog = useDialog();
   const [side, setSide] = useState<SidePanel | null>("guide");
@@ -82,7 +93,7 @@ export function LabIDE({
       minFirst={20}
       minSecond={10}
       className="h-full"
-      first={<LabPreview doc={runtime.previewDoc} onRefresh={runtime.rerun} frameRef={runtime.previewRef} />}
+      first={<LabPreview doc={runtime.previewDoc} onRefresh={runtime.rerun} frameRef={runtime.previewRef} site={site} />}
       second={<LabConsole logs={runtime.logs} onClear={runtime.clearLogs} />}
     />
   );
@@ -101,16 +112,16 @@ export function LabIDE({
   );
 
   return (
-    <div className="flex h-full flex-col bg-os-bg text-foreground">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-os-container px-3">
+    <div className="flex h-full flex-col bg-background text-foreground">
+      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border px-3">
         <div className="flex min-w-0 items-center gap-3">
-          <button type="button" onClick={onExit} className={buttonClasses("ghost", "sm")}>
+          <button type="button" onClick={onExit} className={buttonClasses("ghost")}>
             <ArrowLeft className="h-4 w-4" aria-hidden />
             {exitLabel}
           </button>
-          <span className="h-5 w-px bg-os-container" aria-hidden />
+          <span className="h-5 w-px bg-muted" aria-hidden />
           <div className="min-w-0">
-            <h1 className="truncate text-sm font-semibold">{title}</h1>
+            <h1 className="truncate text-base font-bold">{title}</h1>
             {subtitle && <p className="truncate text-xs text-os-muted">{subtitle}</p>}
           </div>
         </div>
@@ -121,33 +132,24 @@ export function LabIDE({
               {lab.steps.map((s) => (
                 <span
                   key={s.id}
-                  className={cn("h-1.5 w-5 rounded-full", runtime.results[s.id] ? "bg-os-green" : "bg-os-container")}
+                  className={cn("h-1.5 w-5 rounded-full", runtime.results[s.id] ? "bg-os-green" : "bg-muted")}
                 />
               ))}
             </span>
-            <span className="text-xs tabular-nums text-os-grey">
+            <span className="text-xs tabular-nums text-muted-foreground">
               {passed}/{lab.steps.length} checks
             </span>
           </div>
-          <button type="button" onClick={() => void confirmReset()} className={buttonClasses("ghost", "sm")}>
+          <button type="button" onClick={() => void confirmReset()} className={buttonClasses("ghost")}>
             <RotateCcw className="h-3.5 w-3.5" aria-hidden />
             Reset
           </button>
           {isCompleted ? (
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-os-green/15 px-3 text-sm font-medium text-os-green">
-              <Check className="h-3.5 w-3.5" aria-hidden />
-              Completed
-            </span>
+            <StatusTag word="Done" />
           ) : (
-            <button
-              type="button"
-              disabled={!allPassed}
-              onClick={onComplete}
-              title={allPassed ? undefined : "Pass every check to finish"}
-              className={buttonClasses("primary", "sm")}
-            >
+            <Button onClick={onComplete} disabledReason={!allPassed && "Pass every check to finish."}>
               {completeLabel}
-            </button>
+            </Button>
           )}
         </div>
       </header>
@@ -155,7 +157,7 @@ export function LabIDE({
       <div className="flex min-h-0 flex-1">
         <nav
           aria-label="Lab panels"
-          className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-os-container bg-os-nav py-2"
+          className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-border bg-os-nav py-2"
         >
           {SIDE_ITEMS.map(({ id, label, icon: Icon }) => (
             <button
@@ -167,7 +169,7 @@ export function LabIDE({
               onClick={() => setSide(side === id ? null : id)}
               className={cn(
                 "grid h-10 w-10 place-items-center rounded-os-item transition-colors",
-                side === id ? "bg-os-container text-foreground" : "text-os-muted hover:text-foreground",
+                side === id ? "bg-muted text-foreground" : "text-os-muted hover:text-foreground",
               )}
             >
               <Icon className="h-[18px] w-[18px]" aria-hidden />
@@ -185,7 +187,7 @@ export function LabIDE({
               minSecond={40}
               className="h-full"
               first={
-                <div className="h-full bg-os-bg">
+                <div className="h-full bg-background">
                   {side === "guide" ? (
                     <LabGuide lab={lab} results={runtime.results} checking={runtime.checking} />
                   ) : (

@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 import { Form, useNavigation } from "react-router";
 import { Plus, X } from "lucide-react";
 import type { ShowcaseDetail } from "../lib/showcase-content";
@@ -40,22 +42,25 @@ export function ShowcaseDetailList({
           className="flex items-start gap-2 rounded-lg border border-border bg-card p-3"
         >
           <div className="flex flex-1 flex-col gap-1.5 min-w-0">
-            <input
+            <TextInput
+              variant="quiet"
               name="detailItem"
               defaultValue={row.item}
               placeholder="Section title (e.g. The Problem)"
               disabled={!canEdit}
               aria-label="Section title"
-              className="bg-transparent font-semibold text-foreground border border-transparent rounded px-1 -mx-1 hover:border-dashed hover:border-border focus:outline-none focus:border-solid focus:border-os-accent/60 focus:bg-background transition-colors disabled:hover:border-transparent"
+              className="text-base font-semibold"
             />
-            <textarea
+            <TextArea
+              variant="quiet"
               name="detailDescription"
               defaultValue={row.description}
               placeholder="What a visitor should take away from this section…"
               disabled={!canEdit}
               rows={2}
               aria-label="Section text"
-              className="bg-transparent text-sm text-muted-foreground border border-transparent rounded px-1 -mx-1 hover:border-dashed hover:border-border focus:outline-none focus:border-solid focus:border-os-accent/60 focus:bg-background transition-colors disabled:hover:border-transparent resize-y"
+              resize="vertical"
+              className="text-sm text-muted-foreground"
             />
           </div>
           {canEdit && (
@@ -65,15 +70,15 @@ export function ShowcaseDetailList({
               onClick={() => setRows(rows.filter((_, j) => j !== i))}
               className="mt-1 shrink-0 opacity-50 hover:opacity-100"
             >
-              <X className="w-4 h-4" />
+              <X className="size-icon" />
             </button>
           )}
         </div>
       ))}
 
       {rows.length === 0 && (
-        <p className="text-sm text-muted-foreground italic px-1">
-          No sections yet — a visitor sees just the card.
+        <p className="px-1 text-sm text-muted-foreground">
+          No sections yet. A visitor sees only the card.
         </p>
       )}
 
@@ -85,18 +90,17 @@ export function ShowcaseDetailList({
               setRows([...rows, { key: nextKey, item: "", description: "" }]);
               setNextKey(nextKey + 1);
             }}
-            className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-solid"
+            className={buttonClasses("secondary", "sm")}
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="size-icon-sm" />
             Add section
           </button>
-          <button
+          <Button
             type="submit"
-            disabled={saving}
-            className={buttonClasses("primary", "sm")}
+            pending={saving}
           >
-            {saving ? "Saving…" : "Save sections"}
-          </button>
+            Save sections
+          </Button>
         </div>
       )}
     </Form>

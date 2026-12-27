@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { countRequired, visibleKeys, visibleQuestions } from "~/forms/lib/form-logic";
 import type { Question } from "~/types";
 
@@ -6,7 +7,7 @@ export const DOMAIN_COLORS = [
   { border: "border-l-accent-pink", text: "text-accent-pink", bg: "bg-accent-pink", pillText: "text-white", cardBg: "bg-accent-pink/20" },
   { border: "border-l-accent-teal", text: "text-accent-teal", bg: "bg-accent-teal", pillText: "text-white", cardBg: "bg-accent-teal/20" },
   { border: "border-l-accent-yellow", text: "text-os-amber", bg: "bg-accent-yellow", pillText: "text-foreground", cardBg: "bg-accent-yellow/30" },
-  { border: "border-l-os-accent", text: "text-os-accent", bg: "bg-os-accent", pillText: "text-white", cardBg: "bg-os-accent/20" },
+  { border: "border-l-os-accent-ink", text: "text-os-accent-ink", bg: "bg-os-accent", pillText: "text-os-on-accent", cardBg: "bg-os-accent-ink/20" },
   { border: "border-l-accent-green", text: "text-os-green", bg: "bg-accent-green", pillText: "text-foreground", cardBg: "bg-accent-green/30" },
 ];
 
@@ -16,7 +17,7 @@ export function getDomainColor(index: number) {
 
 // "Nov 13" — for the domain pill's secondary close-date label and its tooltip.
 export function formatShortDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return formatDateShort(iso);
 }
 
 export type DomainColor = ReturnType<typeof getDomainColor>;
@@ -36,6 +37,32 @@ export type DomainShape = {
   closed?: boolean;
   challenges: { challengeVersionId: string; challengeName: string; description: any; questions: Question[] }[];
 };
+
+/** Why a domain takes no more changes on this application. */
+export type DomainLock = "closed" | "inReview" | "returning" | "unsent" | "withdrawn" | "acceptedElsewhere";
+
+export function domainLock(
+  domain: DomainShape,
+  row: { submittedAt: string | null; closureReason: string | null } | undefined,
+  application: { selected: boolean; reopened: boolean },
+): DomainLock | null {
+  if (row?.closureReason === "WithdrawnByApplicant") return "withdrawn";
+  if (row?.closureReason) return "acceptedElsewhere";
+  if (!domain.closed) return null;
+  if (!application.selected) return "closed";
+  if (!row?.submittedAt) return "unsent";
+  return application.reopened ? "returning" : "inReview";
+}
+
+export function domainLockNote(domain: DomainShape, lock: DomainLock): string {
+  if (lock === "withdrawn") return `You withdrew from ${domain.name}.`;
+  if (lock === "acceptedElsewhere") return `You were accepted to another domain, so ${domain.name} is closed.`;
+  const closed = domain.closeDate ? `Closed ${formatShortDate(domain.closeDate)}.` : "Closed.";
+  if (lock === "unsent") return `${closed} You didn't submit this part, so it won't be reviewed.`;
+  if (lock === "returning") return `${closed} What you sent goes back into review when you submit your application again.`;
+  if (lock === "inReview") return `${closed} This part is under review and can't be changed.`;
+  return closed;
+}
 
 export function getPickedQuestions(
   domain: DomainShape,
@@ -59,45 +86,6 @@ export function visibleGeneralParts(formQuestions: Question[], answers: Record<s
     before: shown.filter(q => !q.data.afterDomains),
     after: shown.filter(q => q.data.afterDomains),
   };
-}
-
-export function computeRequiredProgress(
-  formQuestions: Question[],
-  domains: DomainShape[],
-  selectedDomainIds: string[],
-  pickedChallengeByDomain: Record<string, string>,
-  answers: Record<string, string>,
-  domainAnswers: Record<string, Record<string, string>>,
-  continuedProgress: ContinuedProgress,
-  closedDomainIds: Set<string>,
-  generalFrozen: boolean,
-) {
-  let totalRequired = 0;
-  let totalAnswered = 0;
-
-  if (!generalFrozen) {
-    const { before, after } = visibleGeneralParts(formQuestions, answers);
-    const general = countRequired([...before, ...after], answers);
-    totalRequired += general.required;
-    totalAnswered += general.answered;
-  }
-
-  for (const domainId of selectedDomainIds) {
-    if (closedDomainIds.has(domainId)) continue;
-    const domain = domains.find(d => d.id === domainId);
-    if (!domain) continue;
-    const questions = visibleQuestions(
-      getPickedQuestions(domain, pickedChallengeByDomain[domainId]),
-      domainAnswers[domainId] ?? {},
-    );
-    const counted = countRequired(questions, domainAnswers[domainId]);
-    totalRequired += counted.required;
-    totalAnswered += counted.answered;
-    totalRequired += continuedProgress[domainId]?.required ?? 0;
-    totalAnswered += continuedProgress[domainId]?.answered ?? 0;
-  }
-
-  return { totalRequired, totalAnswered };
 }
 
 export function buildSections(
@@ -158,7 +146,7 @@ export function buildSections(
       : countRequired(afterQuestions, answers);
     sections.push({
       id: "general-after",
-      label: "Anything Else",
+      label: "Anything else",
       requiredCount: counted.required,
       answeredRequiredCount: counted.answered,
     });

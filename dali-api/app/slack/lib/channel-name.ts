@@ -8,3 +8,7 @@ export function sanitizeChannelName(name: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 80);
 }
+
+export function newMemberChannelName(termCode: string): string {
+  return sanitizeChannelName(`new-membs-${termCode}`);
+}

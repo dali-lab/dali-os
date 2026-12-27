@@ -13,10 +13,12 @@ const mockPrisma = prisma as unknown as Record<
 const NOW = new Date("2026-01-15T00:00:00Z");
 
 function pastSession(id: string, daysAgo: number) {
-  return { id, datetime: new Date(NOW.getTime() - daysAgo * 86_400_000), endsAt: null };
+  const at = new Date(NOW.getTime() - daysAgo * 86_400_000);
+  return { id, datetime: at, endsAt: at };
 }
 function futureSession(id: string, daysAhead: number) {
-  return { id, datetime: new Date(NOW.getTime() + daysAhead * 86_400_000), endsAt: null };
+  const at = new Date(NOW.getTime() + daysAhead * 86_400_000);
+  return { id, datetime: at, endsAt: at };
 }
 
 const PAST_SESSIONS = [pastSession("s1", 3), pastSession("s2", 2), pastSession("s3", 1)];

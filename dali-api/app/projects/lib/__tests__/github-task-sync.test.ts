@@ -57,15 +57,67 @@ const taskDetail = {
   dueAt: null as Date | null,
   epic: null as { title: string } | null,
   domain: null as { displayName: string } | null,
-  project: { name: "Signup Revamp" },
+  project: { name: "Signup Revamp", repoUrls: ["https://github.com/o/r"] },
 };
 
 beforeEach(() => {
   mockPrisma.task = { findUnique: vi.fn(), update: vi.fn().mockResolvedValue({}) };
+  process.env.GITHUB_ORG = "o";
 });
 
 afterEach(() => {
   __setGitHubClientForTests(null);
+  delete process.env.GITHUB_ORG;
+  delete process.env.GITHUB_PROTECTED_REPOS;
+});
+
+describe("repos the mirror refuses", () => {
+  const linked = (over: Record<string, unknown> = {}) => ({
+    ...taskDetail,
+    id: "t1",
+    projectId: "p1",
+    title: "Title from the task",
+    status: "Done",
+    githubRepo: "o/r",
+    githubIssueNumber: 9,
+    assignees: [],
+    ...over,
+  });
+  const untouched = (issues: IssueOps) => {
+    for (const call of [issues.create, issues.update, issues.get, issues.addAssignees, issues.removeAssignees, issues.addLabels]) {
+      expect(call).not.toHaveBeenCalled();
+    }
+  };
+
+  it("creates nothing in a repo outside the allowed organizations", async () => {
+    const { client, issues } = fakeOctokit();
+    __setGitHubClientForTests(client);
+    mockPrisma.task.findUnique.mockResolvedValue(linked({ githubRepo: null, githubIssueNumber: null }));
+    expect(await createIssueForTask("t1", "someone-else/private")).toBeNull();
+    untouched(issues);
+    expect(mockPrisma.task.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("creates nothing in a protected repo", async () => {
+    process.env.GITHUB_PROTECTED_REPOS = "O/R";
+    const { client, issues } = fakeOctokit();
+    __setGitHubClientForTests(client);
+    expect(await createIssueForTask("t1", "o/r")).toBeNull();
+    untouched(issues);
+  });
+
+  it.each([
+    ["an issue in a repo outside the allowed organizations", { githubRepo: "someone-else/private" }],
+    ["an issue in a repo the project no longer lists", { project: { name: "P", repoUrls: ["https://github.com/o/other"] } }],
+  ])("does not update or close %s", async (_what, over) => {
+    const { client, issues } = fakeOctokit();
+    __setGitHubClientForTests(client);
+    mockPrisma.task.findUnique.mockResolvedValue(linked(over));
+    await syncIssueForTask("t1");
+    await closeIssueForTask("t1", "completed");
+    untouched(issues);
+    expect(mockPrisma.task.update).not.toHaveBeenCalled();
+  });
 });
 
 describe("normalizeRepo", () => {
@@ -115,7 +167,7 @@ describe("createIssueForTask", () => {
       githubIssueNumber: null,
       epic: { title: "Onboarding" },
       domain: { displayName: "Dev" },
-      project: { name: "Signup Revamp" },
+      project: { name: "Signup Revamp", repoUrls: ["https://github.com/o/r"] },
       assignees: [
         { user: { firstName: "Ada", lastName: "L", githubUsername: "ada" } },
       ],
@@ -240,6 +292,7 @@ describe("createIssueForTask", () => {
     const { client, issues } = fakeOctokit();
     __setGitHubClientForTests(client);
     mockPrisma.task.findUnique.mockResolvedValue({
+      ...taskDetail,
       id: "t3",
       projectId: "p1",
       title: "x",
@@ -312,6 +365,7 @@ describe("syncIssueForTask", () => {
     issues.get.mockRejectedValue(Object.assign(new Error("Not Found"), { status: 404 }));
 
     mockPrisma.task.findUnique.mockResolvedValue({
+      ...taskDetail,
       id: "t1",
       projectId: "p1",
       title: "x",
@@ -336,6 +390,7 @@ describe("closeIssueForTask", () => {
     __setGitHubClientForTests(client);
 
     mockPrisma.task.findUnique.mockResolvedValue({
+      ...taskDetail,
       id: "t1",
       projectId: "p1",
       title: "x",
@@ -357,6 +412,7 @@ describe("closeIssueForTask", () => {
     __setGitHubClientForTests(client);
 
     mockPrisma.task.findUnique.mockResolvedValue({
+      ...taskDetail,
       id: "t1",
       projectId: "p1",
       title: "x",

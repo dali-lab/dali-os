@@ -1,6 +1,6 @@
 [package]
 name = "dali-os-desktop"
-version = "0.1.26"
+version = "0.1.27"
 description = "DALI OS desktop shell"
 authors = ["DALI Lab"]
 edition = "2021"
@@ -66,3 +66,6 @@ codegen-units = 1
 lto = true
 opt-level = "s"
 strip = true
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }

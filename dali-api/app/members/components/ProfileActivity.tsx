@@ -39,13 +39,18 @@ export function standingItems(compliance: Compliance, isSelf: boolean): Standing
   }));
   if (compliance.ce) {
     const ce = compliance.ce;
+    const needsReflection = !ce.compliant && ce.credits > 0 && !ce.reflected;
     items.push({
       key: "ce",
       done: ce.compliant,
       title: "CE credit",
-      note: `${ce.credits} of 1 course`,
-      action: ce.compliant ? null : isSelf ? (
-          <Link to="/education" className={buttonClasses("secondary", "xs")}>
+      note: needsReflection ? "Reflection not submitted" : `${ce.credits} of 1 course`,
+      action: ce.compliant ? null : isSelf && needsReflection ? (
+          <Link to="/education/ce-credit" className={cn("text-[13px]", TEXT_ACTION)}>
+            Write your reflection
+          </Link>
+        ) : isSelf ? (
+          <Link to="/education" className={buttonClasses("secondary", "sm")}>
             Find a course
             <ArrowRight className="size-3.5" aria-hidden />
           </Link>
@@ -72,7 +77,7 @@ function ResponseButton({ form }: { form: StaffingForm }) {
       >
         View
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} labelledBy={titleId} containerClassName={modalCardClass("max-w-[480px]")}>
+      <Modal open={open} onClose={() => setOpen(false)} labelledBy={titleId} containerClassName={modalCardClass("medium")}>
         <ModalHeader
           titleId={titleId}
           title={form.slotLabel}
@@ -110,7 +115,7 @@ function NudgeButton() {
         type="button"
         disabled={fetcher.state !== "idle" || sent}
         onClick={() => fetcher.submit({ intent: "nudge-ce" }, { method: "post" })}
-        className={buttonClasses("secondary", "xs")}
+        className={buttonClasses("secondary", "sm")}
       >
         {sent ? "Nudged" : "Nudge"}
         <Bell className="size-3.5" aria-hidden />
@@ -183,7 +188,13 @@ function EventRow({ event, trailing, last }: { event: HistoryEvent; trailing?: R
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-sm leading-5 text-foreground">
           <span className="text-os-grey">{event.verb}</span>{" "}
-          <span className={event.strong ? "font-semibold" : "font-medium"}>{event.title}</span>
+          {event.href ? (
+            <Link to={event.href} className="rounded-os-item font-medium underline-offset-2 hover:underline">
+              {event.title}
+            </Link>
+          ) : (
+            <span className={event.strong ? "font-semibold" : "font-medium"}>{event.title}</span>
+          )}
         </span>
         <span className="text-sm text-os-grey">
           {[event.meta, trailing ? null : event.level, event.date ? shortDate(event.date) : null].filter(Boolean).join(" · ")}

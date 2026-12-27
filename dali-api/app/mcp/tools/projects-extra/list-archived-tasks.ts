@@ -1,12 +1,6 @@
-// MCP `list_archived_tasks` — list a project's archived tasks (Done /
-// Cancelled tasks that fell off the board), newest-archived first.
-// Mirrors the GET /api/projects/:id/tasks loader (archived filter).
-//
-// Gate: mcp:read (any authenticated member — mirrors the web loader's
-// requireProjectEditAccess which is the same gate used for reading the board).
-
 import { prisma } from "~/lib/db.server";
-import { McpNotFoundError } from "./errors";
+import { McpForbiddenError, McpNotFoundError } from "./errors";
+import { canEditProject } from "../access";
 import { fullName } from "~/lib/display";
 import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { keysetPage, keysetWindow, pageProps, type PageArgs } from "../../pagination";
@@ -16,7 +10,7 @@ const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
 export const LIST_ARCHIVED_TASKS_TOOL = {
   name: "list_archived_tasks",
   description:
-    "List archived (Done/Cancelled) tasks on a project, newest-archived first. These tasks no longer appear on the active board. Use `archive_done_tasks` to move live Done/Cancelled tasks to the archive. Pass page.nextCursor as cursor to read older archived tasks until page.hasMore is false.",
+    "List archived (Done/Cancelled) tasks on a project, newest-archived first. Needs edit access to the project. These tasks no longer appear on the active board. Use `archive_done_tasks` to move live Done/Cancelled tasks to the archive. Pass page.nextCursor as cursor to read older archived tasks until page.hasMore is false.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -31,12 +25,13 @@ export const LIST_ARCHIVED_TASKS_TOOL = {
 
 type Input = PageArgs & { projectId: string };
 
-export async function runListArchivedTasks(_callerId: string, input: Input) {
+export async function runListArchivedTasks(callerId: string, input: Input) {
   const project = await prisma.project.findUnique({
     where: { id: input.projectId },
     select: { id: true },
   });
   if (!project) throw new McpNotFoundError("Project not found");
+  if (!(await canEditProject(callerId, project.id))) throw new McpForbiddenError();
 
   const window = keysetWindow(input, PAGE_LIMITS, [
     { field: "archivedAt", direction: "desc", type: "date" },

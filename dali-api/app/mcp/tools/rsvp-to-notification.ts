@@ -4,7 +4,7 @@
 // the `mcp:write` scope.
 
 import { prisma } from "~/lib/db.server";
-import { updateGoogleAttendeeRsvp } from "~/calendar/lib/google-calendar.server";
+import { pushMeetingRsvpToGoogle } from "~/calendar/lib/meeting-rsvp.server";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { primaryEmail } from "~/lib/display";
 
@@ -58,7 +58,12 @@ export async function runRsvpToNotification(
       recipientUserId: true,
       scheduledMeetingId: true,
       scheduledMeeting: {
-        select: { externalEventId: true, organizerCalendarLinkId: true },
+        select: {
+          externalEventId: true,
+          organizerCalendarLinkId: true,
+          organizerCalendarId: true,
+          googleEventOrigin: true,
+        },
       },
     },
   });
@@ -70,23 +75,14 @@ export async function runRsvpToNotification(
 
   const attendeeEmail = primaryEmail(caller);
 
-  let gcalError: string | null = null;
-  if (
-    notif.scheduledMeeting?.externalEventId &&
-    notif.scheduledMeeting.organizerCalendarLinkId &&
-    attendeeEmail
-  ) {
-    try {
-      await updateGoogleAttendeeRsvp({
-        linkId: notif.scheduledMeeting.organizerCalendarLinkId,
-        eventId: notif.scheduledMeeting.externalEventId,
+  const gcalError = notif.scheduledMeeting
+    ? await pushMeetingRsvpToGoogle({
+        meeting: notif.scheduledMeeting,
+        userId: caller.id,
         attendeeEmail,
         response: input.response,
-      });
-    } catch (err) {
-      gcalError = err instanceof Error ? err.message : "Google RSVP push failed";
-    }
-  }
+      })
+    : null;
 
   if (notif.scheduledMeeting?.externalEventId) await markCalendarChanged(caller.id);
 

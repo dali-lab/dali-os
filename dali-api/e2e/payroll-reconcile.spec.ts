@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 
 // Payroll: Reconcile — admin uploads a synthetic TimesheetX CSV, sees the
-// reconciled Payroll Data row, edits a Budget revenue cell (totals update),
+// reconciled Payroll data row, edits a Budget revenue cell (totals update),
 // exports a CSV, and confirms a non-admin is bounced to /admin/members.
 //
 // PII rule: every name/netid here is synthetic (Ada Lovelace / f00pay01, the
@@ -93,7 +93,7 @@ test.describe('payroll: reconcile', () => {
 
     // Header + empty state before any upload for this term.
     await expect(
-      page.getByRole('heading', { name: 'Payroll' }),
+      page.getByRole('heading', { name: 'Reconcile', level: 1 }),
     ).toBeVisible();
     await expect(
       page.getByText('No timesheet data for this term yet'),
@@ -118,14 +118,14 @@ test.describe('payroll: reconcile', () => {
     await page.getByRole('button', { name: 'Close' }).last().click();
     await expect(page.getByRole('dialog')).toBeHidden();
 
-    // Payroll Data tab: the reconciled row for our student appears.
-    await page.getByRole('tab', { name: 'Payroll Data' }).click();
+    // Payroll data tab: the reconciled row for our student appears.
+    await page.getByRole('link', { name: 'Payroll data' }).click();
     const dataRow = page.getByRole('row', { name: new RegExp(STUDENT_NETID) });
     await expect(dataRow).toBeVisible();
     await expect(dataRow.getByText('Ada Lovelace')).toBeVisible();
 
     // Budget tab: edit the revenue cell for our chart string on blur.
-    await page.getByRole('tab', { name: 'Budget' }).click();
+    await page.getByRole('link', { name: 'Budget' }).click();
     const revenue = page.getByLabel(`Revenue for ${CHART_STRING}`);
     await expect(revenue).toBeVisible();
     await revenue.fill('1000.00');

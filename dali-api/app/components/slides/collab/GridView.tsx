@@ -1,6 +1,7 @@
 import { memo } from "react";
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
+import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, rectSortingStrategy, useSortable } from "@dnd-kit/sortable";
+import { useSlideSortSensors } from "./drag-sensors";
 import { EyeOff } from "lucide-react";
 import { ContextMenu } from "~/components/ui/floating";
 import { ScaledSlide } from "~/components/slides/deck/SlideRender";
@@ -48,7 +49,7 @@ function Cell({
       aria-selected={selected || undefined}
       className={cn(
         "block w-full overflow-hidden rounded-lg ring-2 transition-shadow",
-        active ? "ring-os-accent" : selected ? "ring-os-accent/50" : "ring-transparent hover:ring-os-container",
+        active ? "ring-os-accent-ink" : selected ? "ring-os-accent-ink/50" : "ring-border hover:ring-muted-foreground/40",
         slide.skipped && "opacity-50",
       )}
       {...(editable ? { ...attributes, ...listeners } : {})}
@@ -63,7 +64,7 @@ function Cell({
       style={{ transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined, transition }}
       className={cn("relative flex flex-col gap-1", isDragging && "z-10 opacity-70")}
     >
-      {slide.section && <span className="truncate text-xs font-medium text-os-grey">{slide.section}</span>}
+      {slide.section && <span className="truncate text-xs font-medium text-muted-foreground">{slide.section}</span>}
       {actions ? (
         <ContextMenu ariaLabel={`Slide ${index + 1}`} items={<ActionMenuItems actions={actions()} />}>
           {button}
@@ -73,7 +74,7 @@ function Cell({
       )}
       <span className="flex items-center gap-1 text-xs tabular-nums text-os-muted">
         {index + 1}
-        {slide.skipped && <EyeOff className="h-3 w-3" aria-label="Skipped" />}
+        {slide.skipped && <EyeOff className="size-icon-sm" aria-label="Skipped" />}
       </span>
     </li>
   );
@@ -101,7 +102,7 @@ export function GridView({
   onMove: (id: string, overId: string) => void;
   onOpen: (id: string) => void;
 }) {
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSlideSortSensors(6);
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
   };

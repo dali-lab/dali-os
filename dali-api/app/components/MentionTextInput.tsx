@@ -1,5 +1,6 @@
+import { isComposing } from "~/components/ui/composing";
+import { Z } from "~/components/ui/z";
 import {
-  useEffect,
   useImperativeHandle,
   useRef,
   useState,
@@ -7,7 +8,11 @@ import {
   type KeyboardEvent,
   type Ref,
 } from "react";
+import { autoUpdate, flip, FloatingPortal, offset, shift, size as fitSize, useFloating } from "@floating-ui/react";
 import { cn } from "~/lib/cn";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
+import type { FieldSize, FieldVariant } from "~/components/ui/field-styles";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { mentionUserCache, type MentionUser } from "~/lib/mention-search";
 import { searchWithCache } from "~/lib/search-cache";
@@ -63,7 +68,10 @@ type Props = {
   multiline?: boolean;
   rows?: number;
   maxLength?: number;
-  /** Applied to the input/textarea. */
+  /** "bare" when the composer around it draws the field. */
+  variant?: FieldVariant;
+  size?: FieldSize;
+  /** Layout only; the field draws its own look. */
   className?: string;
   /** Applied to the positioning wrapper (e.g. "flex-1" in a flex row). */
   wrapperClassName?: string;
@@ -89,6 +97,8 @@ export function MentionTextInput({
   multiline = false,
   rows,
   maxLength,
+  variant,
+  size,
   className,
   wrapperClassName = "relative",
   onKeyDown,
@@ -105,6 +115,24 @@ export function MentionTextInput({
   // Tracks handle → userId for every user selected from the dropdown. Grows
   // over the lifetime of the composer and is exposed via getMentionMap().
   const mentionMapRef = useRef<Map<string, string>>(new Map());
+
+  const listOpen = open && items.length > 0;
+  const { refs, floatingStyles, placement } = useFloating({
+    open: listOpen,
+    placement: dropUp ? "top-start" : "bottom-start",
+    whileElementsMounted: autoUpdate,
+    middleware: [
+      offset(4),
+      flip({ padding: 8 }),
+      shift({ padding: 8 }),
+      fitSize({
+        padding: 8,
+        apply({ elements, availableHeight }) {
+          elements.floating.style.maxHeight = `${Math.min(availableHeight, 320)}px`;
+        },
+      }),
+    ],
+  });
 
   function refreshMention(el: HTMLTextAreaElement | HTMLInputElement) {
     const caret = el.selectionStart ?? el.value.length;
@@ -129,16 +157,6 @@ export function MentionTextInput({
       }
     });
   }
-
-  // Grow to fit the content on every value change (including programmatic
-  // ones, e.g. clearing the draft after a successful post).
-  useEffect(() => {
-    if (!autoGrow || !multiline) return;
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value, autoGrow, multiline]);
 
   useImperativeHandle(
     inputRef,
@@ -197,7 +215,8 @@ export function MentionTextInput({
   // falls through so the surrounding form submits (input) or newlines (textarea)
   // exactly as before.
   function handleKeyDown(e: KeyboardEvent) {
-    if (open && items.length > 0) {
+    if (isComposing(e)) return;
+    if (listOpen) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
         setSel((s) => (s + 1) % items.length);
@@ -239,37 +258,42 @@ export function MentionTextInput({
     disabled,
     autoFocus,
     maxLength,
+    variant,
+    size,
     className,
   };
 
   return (
-    <div className={wrapperClassName}>
-      {multiline ? <textarea rows={rows} {...shared} /> : <input type="text" {...shared} />}
-      {open && items.length > 0 && (
-        <div
-          className={cn(
-            "absolute left-0 z-50 w-56 overflow-hidden py-1 text-sm",
-            dropUp ? "bottom-full mb-1" : "top-full mt-1",
-            OS_SURFACE_CLASS,
-          )}
-        >
-          {items.map((u, i) => (
-            <button
-              key={u.id}
-              type="button"
-              onMouseDown={(e) => {
-                e.preventDefault();
-                insert(u);
-              }}
-              className={`flex w-full items-center gap-2 px-3 py-1.5 text-left ${
-                i === sel ? "bg-muted" : "hover:bg-muted/60"
-              }`}
-            >
-              <span className="font-medium text-foreground">{u.name}</span>
-              <span className="text-xs text-muted-foreground">@{u.handle}</span>
-            </button>
-          ))}
-        </div>
+    <div ref={refs.setReference} className={wrapperClassName}>
+      {multiline ? <TextArea rows={rows} autosize={autoGrow} {...shared} /> : <TextInput {...shared} />}
+      {listOpen && (
+        <FloatingPortal>
+          <div
+            ref={refs.setFloating}
+            style={floatingStyles}
+            data-side={placement.split("-")[0]}
+            className={cn("w-56 overflow-y-auto py-1 text-sm", Z.popover, OS_SURFACE_CLASS)}
+          >
+            {items.map((u, i) => (
+              <button
+                key={u.id}
+                type="button"
+                tabIndex={-1}
+                ref={i === sel ? (node) => node?.scrollIntoView?.({ block: "nearest" }) : undefined}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  insert(u);
+                }}
+                className={`flex w-full items-center gap-2 px-3 py-1.5 text-left ${
+                  i === sel ? "bg-muted" : "hover:bg-muted/60"
+                }`}
+              >
+                <span className="font-medium text-foreground">{u.name}</span>
+                <span className="text-xs text-muted-foreground">@{u.handle}</span>
+              </button>
+            ))}
+          </div>
+        </FloatingPortal>
       )}
     </div>
   );

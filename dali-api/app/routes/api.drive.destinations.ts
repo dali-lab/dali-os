@@ -1,11 +1,12 @@
 import type { Route } from "./+types/api.drive.destinations";
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { PAGE_ACCESS_SELECT, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { loadDriveScopes } from "~/drive/lib/drive-scopes.server";
 import { moveConstraintFor } from "~/lib/move-constraint.server";
 import { withCors, handlePreflight } from "~/lib/cors";
+import { isVirtualSpace } from "~/drive/lib/drive-spaces";
 import { applyMoveConstraint, buildPickerRows, keepWritable, searchRows } from "~/components/drive/picker-rows";
 
 // GET /api/drive/destinations[?q=] — every place the viewer may put something,
@@ -27,7 +28,7 @@ import { applyMoveConstraint, buildPickerRows, keepWritable, searchRows } from "
 export async function loader({ request }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return gate.response;
   const userId = gate.auth.user.sub;
   const core = await isCore(userId, request);
@@ -45,7 +46,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     }),
   ]);
 
-  const scopes = await loadDriveScopes({
+  const loaded = await loadDriveScopes({
     auth: gate.auth,
     projectWorkspaces: projects.map((p) => ({
       key: p.id,
@@ -58,6 +59,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     isCore: core,
     request,
   });
+  const scopes = loaded.filter((s) => !isVirtualSpace(s.id));
 
   // Folder rows in these scopes are Page rows except the synthetic project and
   // offering folders ("Projects" and "Education" list each workspace as a

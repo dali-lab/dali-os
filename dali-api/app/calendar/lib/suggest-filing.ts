@@ -19,6 +19,7 @@ const NAME_IN_TITLE_BONUS = 0.5;
 const CORE_IN_TITLE_BONUS = 0.3;
 
 function kindOf(g: GroupOption): SuggestionKind | null {
+  if (g.canFile === false) return null;
   if (g.systemKey === "core") return "core";
   if (g.projectId) return "project";
   return null;

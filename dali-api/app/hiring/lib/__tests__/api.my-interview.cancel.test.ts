@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -16,12 +22,17 @@ vi.mock("~/hiring/lib/interview-notifications", () => ({
   getActiveInterviewerUserIds: vi.fn().mockResolvedValue([]),
   notifyInterviewCancelled: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("~/hiring/lib/applicant-interview.server", () => ({ loadApplicantInterview: vi.fn() }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getInterviewerRecipients, sendInterviewCancelEmails } from "~/hiring/lib/interview-emails";
 import { getActiveInterviewerUserIds, notifyInterviewCancelled } from "~/hiring/lib/interview-notifications";
+import { loadApplicantInterview } from "~/hiring/lib/applicant-interview.server";
 import { action } from "~/hiring/routes/api.my-interview.cancel";
+
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
 const mockTx: any = {
   interview: {
@@ -51,6 +62,7 @@ beforeEach(() => {
   mockTx.interviewAssignment.updateMany = vi.fn().mockResolvedValue({ count: 0 });
 
   (mockPrisma as any).$transaction = vi.fn(async (cb: any) => cb(mockTx));
+  vi.mocked(loadApplicantInterview).mockResolvedValue({ id: "int-1", status: "CancelledByApplicant" } as any);
 
   vi.mocked(requireAuth).mockResolvedValue({
     ok: true,
@@ -163,6 +175,12 @@ describe("POST /api/hiring/my-interview/cancel", () => {
       where: { id: "int-design" },
       data: { status: "CancelledByApplicant" },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockTx, expect.objectContaining({
+      type: "hiring.interview.cancelled",
+      entityId: "int-design",
+      actor: { kind: "member", userId: USER_ID },
+      data: { cycleId: "cycle-1", domainApplicationId: DA_ID_A, by: "applicant" },
+    }));
   });
 
   it("flips all Active assignments for that interview to Declined", async () => {
@@ -264,5 +282,21 @@ describe("POST /api/hiring/my-interview/cancel", () => {
 
     expect(res.status).toBe(404);
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("returns only the applicant view of the cancelled interview", async () => {
+    mockPrisma.interview.findFirst.mockResolvedValue({
+      id: "int-1",
+      domainApplicationId: DA_ID_A,
+      status: "Scheduled",
+      startTime: new Date(Date.now() + 48 * 60 * 60_000),
+      applicationCycleId: "cycle-1",
+    });
+    mockTx.interview.update.mockResolvedValue({ id: "int-1", status: "CancelledByApplicant", recommendation: "Hire" });
+
+    const res = await action({ request: makeRequest({ domainApplicationId: DA_ID_A }), params: {}, context: {} } as any);
+
+    expect(loadApplicantInterview).toHaveBeenCalledWith("int-1");
+    expect(await res.json()).toEqual({ id: "int-1", status: "CancelledByApplicant" });
   });
 });

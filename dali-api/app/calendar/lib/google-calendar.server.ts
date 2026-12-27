@@ -4,6 +4,7 @@ import { decrypt, encrypt } from "~/calendar/lib/calendar-crypto.server";
 import { GoogleOAuthError, refreshGoogleToken } from "~/lib/google-oauth";
 import { APPLICATION_TZ } from "~/lib/timezone";
 import { getEnv } from "~/lib/env.server";
+import { FAKE_GCAL_TOKEN, fakeCalendarList, fakeEventById, fakeEventPages, fakeGcalEnabled, setFakeCalendarColor } from "~/calendar/lib/fake-gcal.server";
 
 interface BusyEvent {
   start: string; // ISO
@@ -24,6 +25,7 @@ interface BusyEvent {
   /** Google Meet (or other conferencing) join URL, when the event has one. */
   meetingUrl?: string;
   organizerName?: string;
+  organizerEmail?: string;
 }
 
 /** One invitee on an external event, as shown in the detail popover. */
@@ -73,6 +75,13 @@ function serializeStoredTokens(t: StoredTokens): string {
   return encrypt(JSON.stringify(t));
 }
 
+export class GoogleLinkRevokedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GoogleLinkRevokedError";
+  }
+}
+
 async function refreshAndPersist(linkId: string, refreshToken: string): Promise<string> {
   let data;
   try {
@@ -83,7 +92,9 @@ async function refreshAndPersist(linkId: string, refreshToken: string): Promise<
     });
   } catch (err) {
     if (err instanceof GoogleOAuthError) {
-      throw new Error(`Google token refresh failed (${err.upstreamStatus ?? "?"})`);
+      const message = `Google token refresh failed (${err.upstreamStatus ?? "?"})`;
+      if (err.upstreamBody?.includes("invalid_grant")) throw new GoogleLinkRevokedError(message);
+      throw new Error(message);
     }
     throw err;
   }
@@ -101,12 +112,18 @@ async function refreshAndPersist(linkId: string, refreshToken: string): Promise<
 }
 
 export async function getValidAccessTokenForLink(linkId: string): Promise<string> {
+  if (fakeGcalEnabled()) return FAKE_GCAL_TOKEN;
   const link = await prisma.userCalendarLink.findUnique({
     where: { id: linkId },
     select: { oauthTokens: true },
   });
   if (!link) throw new Error(`UserCalendarLink ${linkId} not found`);
-  const t = parseStoredTokens(link.oauthTokens);
+  return accessTokenFromStored(linkId, link.oauthTokens);
+}
+
+async function accessTokenFromStored(linkId: string, oauthTokens: string): Promise<string> {
+  if (fakeGcalEnabled()) return FAKE_GCAL_TOKEN;
+  const t = parseStoredTokens(oauthTokens);
   if (t.expiresAt && new Date(t.expiresAt).getTime() > Date.now() + REFRESH_BUFFER_MS) {
     return t.accessToken;
   }
@@ -135,6 +152,13 @@ export async function listCalendarsForLink(
   linkId: string,
   prefetchedToken?: string,
 ): Promise<GoogleCalendarListEntry[]> {
+  if (fakeGcalEnabled()) {
+    const link = await prisma.userCalendarLink.findUnique({
+      where: { id: linkId },
+      select: { externalEmail: true },
+    });
+    return fakeCalendarList(link?.externalEmail ?? "fake@example.com");
+  }
   const token = prefetchedToken ?? await getValidAccessTokenForLink(linkId);
   const res = await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList", {
     headers: { Authorization: `Bearer ${token}` },
@@ -354,6 +378,8 @@ async function pruneDeadSubCalendars(
 }
 
 export const MAX_EVENT_PAGES = 10;
+/** Google's largest events.list page, so a busy month is one request, not several in a row. */
+export const EVENTS_PAGE_SIZE = 2500;
 
 /** Pass one in to learn whether any calendar still had events past MAX_EVENT_PAGES. */
 export type EventReadReport = { truncated: boolean };
@@ -364,6 +390,13 @@ async function listEventPages<E>(
   params: URLSearchParams,
   report?: EventReadReport,
 ): Promise<E[]> {
+  if (token === FAKE_GCAL_TOKEN && fakeGcalEnabled()) {
+    return fakeEventPages(calendarId, params) as E[];
+  }
+  // A partial-response `fields` mask drops every key it doesn't name, so without
+  // this Google never returns the token and the read silently stops at one page.
+  const fields = params.get("fields");
+  if (fields && !/\bnextPageToken\b/.test(fields)) params.set("fields", `${fields},nextPageToken`);
   const items: E[] = [];
   let pageToken: string | undefined;
   for (let page = 0; page < MAX_EVENT_PAGES; page++) {
@@ -402,7 +435,7 @@ async function fetchEventsForCalendar(
     timeMax: end.toISOString(),
     singleEvents: "true", // expand recurring events into instances
     orderBy: "startTime",
-    maxResults: "250",
+    maxResults: String(EVENTS_PAGE_SIZE),
     fields:
       "items(id,summary,description,location,status,transparency,start,end," +
       "htmlLink,hangoutLink,conferenceData(entryPoints(entryPointType,uri))," +
@@ -440,6 +473,7 @@ async function fetchEventsForCalendar(
       htmlLink: ev.htmlLink,
       meetingUrl: conferenceUrl(ev),
       organizerName: ev.organizer?.displayName?.trim() || ev.organizer?.email || undefined,
+      organizerEmail: ev.organizer?.email || undefined,
     });
   }
   return out;
@@ -513,42 +547,62 @@ export async function fetchBusyEvents(
     where: { userId, provider: "Google", enabled: true },
     select: { id: true, subCalendarIds: true },
   });
-  if (links.length === 0) return [];
+  return readBusyFromLinks(links, start, end, {
+    tokenFor: (l) => prefetchedTokens?.get(l.id) ?? getValidAccessTokenForLink(l.id),
+    calendarListFor: async (l, token) =>
+      // Colour is best-effort; events still render (untinted) without it.
+      prefetchedCalendarLists?.get(l.id) ?? listCalendarsForLink(l.id, token).catch(() => undefined),
+    scope,
+    report,
+  });
+}
+
+/**
+ * Busy events from links the caller already loaded, stored tokens included, so
+ * the events are the first thing asked of Google. Leaves out calendar colors.
+ */
+export async function fetchBusyFromLinks(
+  links: { id: string; subCalendarIds: string[]; oauthTokens: string }[],
+  start: Date,
+  end: Date,
+  report?: EventReadReport,
+): Promise<BusyEvent[]> {
+  return readBusyFromLinks(links, start, end, {
+    tokenFor: (l) => accessTokenFromStored(l.id, l.oauthTokens),
+    scope: "availability",
+    report,
+  });
+}
+
+async function readBusyFromLinks<L extends { id: string; subCalendarIds: string[] }>(
+  links: L[],
+  start: Date,
+  end: Date,
+  opts: {
+    tokenFor: (link: L) => string | Promise<string>;
+    calendarListFor?: (link: L, token: string) => Promise<GoogleCalendarListEntry[] | undefined>;
+    scope: CalendarReadScope;
+    report?: EventReadReport;
+  },
+): Promise<BusyEvent[]> {
   const results = await Promise.all(
     links.map(async (l) => {
       try {
-        // Use a pre-fetched token if the caller already holds one for this
-        // link; otherwise fetch it (one DB read + optional refresh).
-        const token = prefetchedTokens?.get(l.id) ?? await getValidAccessTokenForLink(l.id);
-
-        // Build the color map: prefer a pre-fetched list from the caller,
-        // then fall back to fetching ourselves (best-effort; untinted on fail).
-        let calendarList = prefetchedCalendarLists?.get(l.id);
-        if (!calendarList) {
-          try {
-            calendarList = await listCalendarsForLink(l.id, token);
-          } catch {
-            // Colour is best-effort; events still render (untinted).
-          }
-        }
-        const colorById = new Map<string, string | undefined>(
-          (calendarList ?? []).map((c) => [c.id, c.backgroundColor]),
-        );
-
+        const token = await opts.tokenFor(l);
+        const calendarList = await opts.calendarListFor?.(l, token);
         const events = await fetchBusyForLink(
           l.id,
           l.subCalendarIds,
-          calendarIdsForScope(l.subCalendarIds, calendarList, scope),
+          calendarIdsForScope(l.subCalendarIds, calendarList, opts.scope),
           start,
           end,
           token,
-          colorById,
-          report,
+          new Map((calendarList ?? []).map((c) => [c.id, c.backgroundColor])),
+          opts.report,
         );
-        await prisma.userCalendarLink.update({
-          where: { id: l.id },
-          data: { lastSyncedAt: new Date(), syncError: null },
-        });
+        void prisma.userCalendarLink
+          .update({ where: { id: l.id }, data: { lastSyncedAt: new Date(), syncError: null } })
+          .catch(() => {});
         return events;
       } catch (err) {
         const message = err instanceof Error ? err.message : "Unknown error";
@@ -581,6 +635,7 @@ export interface CalendarEvent {
   location?: string;
   attendees?: EventAttendee[];
   organizerName?: string;
+  organizerEmail?: string;
   htmlLink?: string;
   meetingUrl?: string;
   recurringEventId?: string;
@@ -616,7 +671,7 @@ async function fetchAllEventsForCalendar(
     timeMax: end.toISOString(),
     singleEvents: "true",
     orderBy: "startTime",
-    maxResults: "250",
+    maxResults: String(EVENTS_PAGE_SIZE),
     fields:
       "items(id,iCalUID,recurringEventId,summary,description,location,status,transparency," +
       "start(dateTime,date),end(dateTime,date)," +
@@ -673,6 +728,7 @@ async function fetchAllEventsForCalendar(
         optional: a.optional,
       })),
       organizerName: ev.organizer?.displayName?.trim() || ev.organizer?.email || undefined,
+      organizerEmail: ev.organizer?.email || undefined,
       htmlLink: ev.htmlLink,
       meetingUrl: conferenceUrl(ev),
       recurringEventId: (ev as { recurringEventId?: string }).recurringEventId,
@@ -738,10 +794,9 @@ export async function fetchCalendarEvents(
         );
         await pruneDeadSubCalendars(l.id, l.subCalendarIds, deadCalendarIds);
         if (fatalError) throw fatalError;
-        await prisma.userCalendarLink.update({
-          where: { id: l.id },
-          data: { lastSyncedAt: new Date(), syncError: null },
-        });
+        void prisma.userCalendarLink
+          .update({ where: { id: l.id }, data: { lastSyncedAt: new Date(), syncError: null } })
+          .catch(() => {});
         return events;
       } catch (err) {
         const message = err instanceof Error ? err.message : "Unknown error";
@@ -808,6 +863,7 @@ export async function searchCalendarEvents(
 export type GoogleAttendee = {
   email: string;
   displayName?: string;
+  optional?: boolean;
 };
 
 // The shared hiring account authenticates through its Gmail sender token, not
@@ -845,6 +901,10 @@ export type CreateGoogleEventInput = GoogleCalendarAuth & {
   // owns invite delivery itself (interviews send their own templated emails and
   // create the event only to host the Meet link).
   sendUpdates?: "all" | "none";
+  // false hides the guest list from the guests themselves (office hours).
+  guestsCanSeeOtherGuests?: boolean;
+  // Private extended properties stored on the event, readable by anyone with edit access.
+  privateProperties?: Record<string, string>;
 };
 
 export async function createGoogleCalendarEvent(
@@ -871,6 +931,8 @@ export async function createGoogleCalendarEvent(
     body.recurrence = [rule];
   }
   if (input.attendees.length > 0) body.attendees = input.attendees;
+  if (input.guestsCanSeeOtherGuests !== undefined) body.guestsCanSeeOtherGuests = input.guestsCanSeeOtherGuests;
+  if (input.privateProperties) body.extendedProperties = { private: input.privateProperties };
   if (input.addMeet) {
     body.conferenceData = {
       createRequest: {
@@ -945,8 +1007,8 @@ export async function patchGoogleCalendarEvent(input: GoogleCalendarAuth & {
   calendarId?: string;
   eventId: string;
   summary?: string;
-  description?: string;
-  location?: string;
+  description?: string | null;
+  location?: string | null;
   startIso?: string;
   endIso?: string;
   allDay?: boolean;
@@ -967,8 +1029,8 @@ export async function patchGoogleCalendarEvent(input: GoogleCalendarAuth & {
   const timeZone = input.timeZone ?? APPLICATION_TZ;
   const body: Record<string, unknown> = {};
   if (input.summary !== undefined) body.summary = input.summary;
-  if (input.description !== undefined) body.description = input.description;
-  if (input.location !== undefined) body.location = input.location;
+  if (input.description !== undefined) body.description = input.description?.trim() ? input.description : null;
+  if (input.location !== undefined) body.location = input.location?.trim() ? input.location : null;
   if (input.startIso) body.start = input.allDay ? { date: input.startIso.slice(0, 10) } : { dateTime: input.startIso, timeZone };
   if (input.endIso) body.end = input.allDay ? { date: input.endIso.slice(0, 10) } : { dateTime: input.endIso, timeZone };
   if (input.attendees !== undefined) body.attendees = input.attendees;
@@ -1010,11 +1072,12 @@ export async function patchGoogleCalendarEvent(input: GoogleCalendarAuth & {
 export async function deleteGoogleCalendarEvent(opts: GoogleCalendarAuth & {
   calendarId?: string;
   eventId: string;
+  sendUpdates?: "all" | "none";
 }): Promise<void> {
   const token = await tokenFor(opts);
   const calendarId = encodeURIComponent(opts.calendarId ?? "primary");
   const res = await fetch(
-    `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events/${encodeURIComponent(opts.eventId)}`,
+    `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events/${encodeURIComponent(opts.eventId)}${opts.sendUpdates ? `?sendUpdates=${opts.sendUpdates}` : ""}`,
     { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
   );
   if (!res.ok && res.status !== 404 && res.status !== 410) {
@@ -1078,6 +1141,10 @@ export async function patchCalendar(opts: {
   summary?: string;
   color?: string;
 }): Promise<void> {
+  if (fakeGcalEnabled()) {
+    if (opts.color !== undefined) setFakeCalendarColor(opts.calendarId, opts.color);
+    return;
+  }
   const token = await getValidAccessTokenForLink(opts.linkId);
   const encodedId = encodeURIComponent(opts.calendarId);
 
@@ -1163,6 +1230,27 @@ export async function getGoogleEvent(opts: {
   status: string | null;
 }> {
   const token = await getValidAccessTokenForLink(opts.linkId);
+  if (token === FAKE_GCAL_TOKEN && fakeGcalEnabled()) {
+    const ev = fakeEventById(opts.calendarId ?? "primary", opts.eventId);
+    if (!ev) throw new Error(`Fake event not found: ${opts.eventId}`);
+    return {
+      id: ev.id,
+      iCalUID: ev.iCalUID ?? null,
+      recurrence: [],
+      startIso: ev.start.dateTime ?? null,
+      startDate: ev.start.date ?? null,
+      summary: ev.summary ?? null,
+      endIso: ev.end.dateTime ?? null,
+      endDate: ev.end.date ?? null,
+      location: ev.location ?? null,
+      description: ev.description ?? null,
+      attendeeEmails: (ev.attendees ?? []).map((a) => a.email).filter((e): e is string => Boolean(e)),
+      viewerInvited: Boolean(ev.organizer?.self || ev.attendees?.some((a) => a.self)),
+      organizerEmail: ev.organizer?.email ?? null,
+      creatorEmail: ev.organizer?.email ?? null,
+      status: ev.status ?? null,
+    };
+  }
   const calendarId = encodeURIComponent(opts.calendarId ?? "primary");
   const params = new URLSearchParams({
     fields:

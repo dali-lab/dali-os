@@ -1,3 +1,4 @@
+import { settingsHandle } from "~/components/settings/settings-tabs";
 import { requireAuth } from "~/lib/auth";
 import { rotateWalletSecret } from "~/wallet/lib/wallet-token.server";
 import { pushWalletPassUpdate } from "~/wallet/lib/wallet-apns.server";
@@ -11,14 +12,15 @@ import { WalletSettingsBlock } from "~/components/settings/WalletSettingsBlock";
 import { useSettingsData } from "./settings";
 import type { Route } from "./+types/settings.general";
 
-export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }];
+export const handle = settingsHandle("general");
+export const meta: Route.MetaFunction = () => [{ title: "General · Settings · DALI OS" }];
 
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return { error: "Not authenticated." };
   const form = await request.formData();
   if (form.get("intent") === "revoke-wallet-pass") {
-    await rotateWalletSecret(auth.user.sub);
+    await rotateWalletSecret(auth.user.sub, { actorId: auth.user.sub, request });
     await pushWalletPassUpdate(auth.user.sub);
     return null;
   }

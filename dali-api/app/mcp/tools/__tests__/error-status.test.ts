@@ -37,6 +37,6 @@ describe("tool error classes map to the JSON-RPC codes the route has always retu
     ["StaffingNotFoundError", new StaffingNotFoundError("Cycle"), -32004],
     ["StaffingInvalidError", new StaffingInvalidError("bad"), -32602],
   ])("%s → %i", (_name, err, code) => {
-    expect(mapToolError(err)).toEqual({ code, message: err.message });
+    expect(mapToolError(err)).toMatchObject({ code, message: err.message });
   });
 });

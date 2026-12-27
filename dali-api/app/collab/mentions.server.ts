@@ -4,8 +4,7 @@ import { notify } from "~/lib/notify.server";
 import { ydocToBlocks } from "./read";
 
 // @-mention notifications for collaborative document *bodies*. Comment mentions
-// go through api.comments; page-doc guide bodies through api.page-docs. This is
-// the third surface: the Yjs-synced doc body itself, notified from the collab
+// go through api.comments; this covers the Yjs-synced doc body itself, notified from the collab
 // store hook (onStoreDocument in server.ts) since there's no POST to diff.
 //
 // Dedup is via CollabDocument.notifiedMentionUserIds: a mention notifies its

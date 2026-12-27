@@ -29,9 +29,9 @@ const MEDAL: Record<
   },
   "first-term": {
     Icon: Rocket,
-    ring: "ring-os-accent/30",
-    fill: "bg-os-accent/15",
-    ink: "text-os-accent",
+    ring: "ring-os-accent-ink/30",
+    fill: "bg-os-accent-ink/15",
+    ink: "text-os-accent-ink",
     shape: "rounded-os-item",
   },
   "multi-domain": {
@@ -71,9 +71,9 @@ const MEDAL: Record<
   },
   "big-period": {
     Icon: Flame,
-    ring: "ring-os-accent/30",
-    fill: "bg-os-accent/15",
-    ink: "text-os-accent",
+    ring: "ring-os-accent-ink/30",
+    fill: "bg-os-accent-ink/15",
+    ink: "text-os-accent-ink",
     shape: "[clip-path:polygon(50%_0%,100%_50%,50%_100%,0%_50%)]",
   },
   "talent-scout": {
@@ -137,7 +137,7 @@ export function AchievementsBlock({
             aria-controls="achievements-list"
             onClick={() => setExpanded((v) => !v)}
             data-alt={expanded ? "See more" : "See less"}
-            className="relative inline-grid justify-items-end text-sm font-semibold text-os-accent hover:underline after:invisible after:[grid-area:1/1] after:content-[attr(data-alt)] touch:before:absolute touch:before:-inset-x-1.5 touch:before:-inset-y-[13px] touch:before:content-['']"
+            className="relative inline-grid justify-items-end text-sm font-semibold text-os-accent-ink hover:underline after:invisible after:[grid-area:1/1] after:content-[attr(data-alt)] touch:before:absolute touch:before:-inset-x-1.5 touch:before:-inset-y-[13px] touch:before:content-['']"
           >
             <span className="[grid-area:1/1]">{expanded ? "See less" : "See more"}</span>
           </button>

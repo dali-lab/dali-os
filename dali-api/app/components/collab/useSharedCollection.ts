@@ -200,6 +200,7 @@ export function useSharedArray<T extends object>(
       um.off("stack-item-popped", syncUndoState);
       yarrayRef.current = null;
       undoRef.current = null;
+      setSynced(false);
       um.destroy();
       provider.destroy();
       ydoc.destroy();
@@ -379,6 +380,7 @@ export function useSharedMap<T extends object>(
       um.off("stack-item-popped", syncUndoState);
       ymapRef.current = null;
       undoRef.current = null;
+      setSynced(false);
       um.destroy();
       provider.destroy();
       ydoc.destroy();

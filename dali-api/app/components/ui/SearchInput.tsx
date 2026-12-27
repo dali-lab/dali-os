@@ -1,6 +1,7 @@
 import { forwardRef, type InputHTMLAttributes, type ChangeEvent, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { fieldClass, fieldTriggerClass } from "./field-styles";
 
 export interface SearchInputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
@@ -10,32 +11,27 @@ export interface SearchInputProps
   onChange?: (e: ChangeEvent<HTMLInputElement>) => void;
   placeholder?: string;
   containerClassName?: string;
-  /** "md" is the roomy top-of-page filter; "sm" is the compact in-panel one
-   *  (task boards, dropdown filters, dense table toolbars). Same pill either
-   *  way — one control read at two scales. */
-  size?: "xs" | "sm" | "md";
+  /** "lg" is for the command palette; every other search is one height. */
+  size?: "sm" | "lg";
+  /** "bare" drops the card surface, border and ring, for a search that sits
+   *  inside another surface (command palette, pickers). */
+  variant?: "field" | "bare";
   /** Sits at the start of the field in place of the search glyph (a chip for
    *  the scope the search runs inside). */
   leading?: ReactNode;
 }
 
-// The one dali.os search field: a card surface with the design's 8px corner, a
-// hairline border, a leading glyph, and the accent focus ring. Nothing else
-// should hand-roll a search box — reach for this (or <SearchInput size="sm">)
-// so a look change lands everywhere at once. The ref forwards to the <input> so
-// a modal's initialFocusRef (or any focus/scroll logic) still lands on the field.
-const BASE =
-  "w-full border border-border rounded-lg bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30";
+const BARE = "w-full bg-transparent text-foreground placeholder:text-os-muted focus:outline-none";
 
 const SIZES = {
-  md: { input: "h-9 pl-10 pr-4 text-sm", icon: "left-4 w-4 h-4" },
-  xs: { input: "h-7 pl-8 pr-2.5 text-[13px]", icon: "left-2.5 w-3.5 h-3.5" },
-  sm: { input: "h-8 pl-9 pr-3 text-sm", icon: "left-3 w-3.5 h-3.5" },
+  lg: { input: "h-12 pl-12 pr-4 text-base", icon: "left-4 w-5 h-5" },
+  sm: { input: "pl-8 pr-2.5", icon: "left-2.5 w-3.5 h-3.5" },
 } as const;
 
+/** The one search field: 32px in a toolbar. The ref reaches the input. */
 export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
   function SearchInput(
-    { value, onChange, placeholder, className, containerClassName, size = "md", leading, ...props },
+    { value, onChange, placeholder, className, containerClassName, size = "sm", variant = "field", leading, ...props },
     ref,
   ) {
     const s = SIZES[size];
@@ -43,9 +39,9 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
       return (
         <div
           className={cn(
-            BASE,
-            "flex items-center gap-1.5 pl-1.5 pr-3 focus-within:ring-2 focus-within:ring-os-accent/30",
-            size === "md" ? "h-9" : size === "xs" ? "h-7" : "h-8",
+            variant === "bare" ? "w-full text-foreground" : fieldTriggerClass("sm"),
+            "flex items-center gap-1.5 pl-1.5 pr-3",
+            size === "lg" ? "h-12" : variant === "bare" && "h-8",
             containerClassName,
           )}
         >
@@ -76,7 +72,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
           value={value}
           onChange={onChange}
           placeholder={placeholder}
-          className={cn(BASE, s.input, className)}
+          className={cn(variant === "bare" ? cn(BARE, size !== "lg" && "h-8 text-sm") : fieldClass({ variant: "field", size: "sm" }), s.input, className)}
           {...props}
         />
       </div>

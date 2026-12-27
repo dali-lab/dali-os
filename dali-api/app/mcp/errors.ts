@@ -57,16 +57,25 @@ export function requireForAction(
   }
 }
 
-/** Map a thrown error to a JSON-RPC {code,message}. Reads a numeric `.status`
+const HTTP_STATUSES = new Set([400, 401, 403, 404, 409, 413, 429]);
+
+/** The HTTP status an API caller sees for a tool failure: the thrown status when it is one of the
+ *  documented ones, 400 for any other 4xx, 500 otherwise. */
+export function httpStatusOf(status: number): number {
+  if (HTTP_STATUSES.has(status)) return status;
+  return status >= 400 && status < 500 ? 400 : 500;
+}
+
+/** Map a thrown error to a JSON-RPC {code,message} plus the HTTP status. Reads a numeric `.status`
  *  (403→forbidden, 404→not found, else invalid-params); returns null when the
  *  error carries no status so the caller falls back to a generic -32000. */
-export function mapToolError(err: unknown): { code: number; message: string } | null {
+export function mapToolError(err: unknown): { code: number; status: number; message: string } | null {
   if (err && typeof err === "object" && "status" in err) {
     const status = (err as { status: unknown }).status;
     if (typeof status === "number") {
       const message = err instanceof Error ? err.message : String(err);
       const code = status === 403 ? -32003 : status === 404 ? -32004 : -32602;
-      return { code, message };
+      return { code, status: httpStatusOf(status), message };
     }
   }
   return null;

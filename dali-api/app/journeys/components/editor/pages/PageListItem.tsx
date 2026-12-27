@@ -23,7 +23,7 @@ export function PageListItem({
 }) {
   const title = page.title.trim() || "Untitled page";
   return (
-    <li className={cn("group flex items-center rounded-os-item pr-1.5", active ? "bg-os-card" : "hover:bg-os-hover")}>
+    <li className={cn("group flex items-center rounded-os-item pr-1.5", active ? "bg-card" : "hover:bg-os-hover")}>
       <button
         type="button"
         onClick={onSelect}
@@ -34,7 +34,7 @@ export function PageListItem({
         <span className={cn("truncate", page.title.trim() ? (active ? "text-foreground" : "text-foreground/85") : "text-os-muted")}>
           {title}
         </span>
-        {richDocHas(page.content, "video") && <PlayCircle className="h-3.5 w-3.5 shrink-0 text-os-muted" aria-label="Has video" />}
+        {richDocHas(page.content, "video") && <PlayCircle className="size-icon-sm shrink-0 text-os-muted" aria-label="Has video" />}
       </button>
       <span
         className={cn(

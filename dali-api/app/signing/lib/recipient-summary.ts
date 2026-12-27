@@ -7,7 +7,7 @@
 export function recipientSummary(pendingRecipients: string[] | null): string {
   if (pendingRecipients === null) return "everyone in this agreement's audience";
   const n = pendingRecipients.length;
-  if (n === 0) return "no one right now — the audience is empty (is staffing finalized?)";
+  if (n === 0) return "no one right now, because the audience is empty (is staffing finalized?)";
   const shown = pendingRecipients.slice(0, 8).join(", ");
   const more = n > 8 ? `, +${n - 8} more` : "";
   return `${n} ${n === 1 ? "person" : "people"} (${shown}${more})`;

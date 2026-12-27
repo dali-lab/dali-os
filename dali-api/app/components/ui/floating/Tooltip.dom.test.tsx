@@ -1,218 +1,92 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
-import { renderDom } from "~/test-utils/render";
-import { Tooltip } from "./Tooltip";
+import { createRoot, type Root } from "react-dom/client";
+import type { Placement } from "@floating-ui/react";
 
-beforeAll(() => {
-  globalThis.ResizeObserver ??= class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  } as unknown as typeof ResizeObserver;
+const flipSpy = vi.hoisted(() => ({ calls: [] as unknown[] }));
+vi.mock("@floating-ui/react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@floating-ui/react")>();
+  return {
+    ...actual,
+    flip: (options: unknown) => {
+      flipSpy.calls.push(options);
+      return actual.flip(options as never);
+    },
+  };
 });
 
-afterEach(() => vi.useRealTimers());
+import { Tooltip } from "./Tooltip";
 
-const tips = () => [...document.querySelectorAll("[role='tooltip']")].map((t) => t.textContent);
-const enter = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent("mouseenter")); });
-const leave = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent("mouseleave")); });
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-describe("Tooltip", () => {
-  it("waits out the delay on first hover, then opens the next tip at once when moving straight to it", async () => {
-    vi.useFakeTimers();
-    const { container } = renderDom(
-      <div>
-        <Tooltip content="Week 1">
-          <button type="button">1</button>
-        </Tooltip>
-        <Tooltip content="Week 2">
-          <button type="button">2</button>
-        </Tooltip>
-      </div>,
-    );
-    const [a, b] = [...container.querySelectorAll("button")];
-    enter(a);
-    expect(tips()).toEqual([]);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(260);
-    });
-    expect(tips()).toEqual(["Week 1"]);
-    leave(a);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(50);
-    });
-    enter(b);
-    expect(tips()).toContain("Week 2");
-  });
+let container: HTMLDivElement;
+let root: Root;
 
-  it("cuts the last tip's fade when the next one opens at once, so the two never stack", async () => {
-    vi.useFakeTimers();
-    const { container } = renderDom(
-      <div>
-        <Tooltip content="Week 1">
-          <button type="button">1</button>
-        </Tooltip>
-        <Tooltip content="Week 2">
-          <button type="button">2</button>
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+async function openRich(
+  collisionBoundary?: (reference: Element) => Element | null,
+  extra: { placement?: Placement; fallbackPlacements?: Placement[] } = {},
+) {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  act(() =>
+    root.render(
+      <div data-panel="">
+        <Tooltip variant="rich" content="Here, on time" collisionBoundary={collisionBoundary} {...extra}>
+          <button type="button">Ada</button>
         </Tooltip>
       </div>,
-    );
-    const [a, b] = [...container.querySelectorAll("button")];
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1000);
-    });
-    enter(a);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(260);
-    });
-    leave(a);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(20);
-    });
-    expect(tips()).toEqual(["Week 1"]);
-    enter(b);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1);
-    });
-    expect(tips()).toEqual(["Week 2"]);
+    ),
+  );
+  const trigger = container.querySelector("button")!;
+  await act(async () => {
+    trigger.focus();
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  return trigger;
+}
+
+describe("Tooltip rich variant", () => {
+  it("keeps the tip inside the boundary the caller names, found from the trigger", async () => {
+    const boundary = vi.fn((reference: Element) => reference.closest("[data-panel]"));
+    const trigger = await openRich(boundary);
+    expect(boundary).toHaveBeenCalledWith(trigger);
+    expect(boundary.mock.results.some((r) => r.value === container.querySelector("[data-panel]"))).toBe(true);
   });
 
-  it("goes back to waiting once the last tip closed a while ago", async () => {
-    vi.useFakeTimers();
-    const { container } = renderDom(
-      <div>
-        <Tooltip content="Week 1">
-          <button type="button">1</button>
-        </Tooltip>
-        <Tooltip content="Week 2">
-          <button type="button">2</button>
-        </Tooltip>
-      </div>,
-    );
-    const [a, b] = [...container.querySelectorAll("button")];
-    enter(a);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(260);
-    });
-    leave(a);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1000);
-    });
-    enter(b);
-    expect(tips()).not.toContain("Week 2");
+  it("caps its width to the room it has", async () => {
+    await openRich();
+    const tip = document.querySelector<HTMLElement>("[role=tooltip]")!;
+    expect(tip.style.maxWidth).toMatch(/^\d+px$/);
   });
 
-  it("lets Escape on a focused icon's name tip reach the dialog around it", () => {
-    const reached = vi.fn();
-    document.addEventListener("keydown", reached);
-    const { container } = renderDom(
-      <Tooltip content="Clear">
-        <button type="button">x</button>
-      </Tooltip>,
-    );
-    const button = container.querySelector("button")!;
-    act(() => button.focus());
-    act(() => {
-      button.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  it("tries the caller's fallback placements in order, inside the boundary, judging only the side's own room", async () => {
+    flipSpy.calls.length = 0;
+    const boundary = (reference: Element) => reference.closest("[data-panel]");
+    const trigger = await openRich(boundary, {
+      placement: "right-start",
+      fallbackPlacements: ["left-start", "bottom-start"],
     });
-    expect(reached).toHaveBeenCalledTimes(1);
-    document.removeEventListener("keydown", reached);
+    const options = flipSpy.calls.at(-1) as (state: unknown) => unknown;
+    expect(options({ elements: { reference: trigger } })).toEqual({
+      padding: 8,
+      boundary: container.querySelector("[data-panel]"),
+      fallbackPlacements: ["left-start", "bottom-start"],
+      crossAxis: false,
+    });
   });
 
-  it("dresses a card tip in the app's card corner and surface", () => {
-    const { container } = renderDom(
-      <Tooltip content="Week 2" variant="card">
-        <button type="button">2</button>
-      </Tooltip>,
-    );
-    act(() => container.querySelector("button")!.focus());
-    const card = document.querySelector("[role='tooltip'] > div")!;
-    expect(card.className).toContain("rounded-os-card");
-    expect(card.className).toContain("bg-os-card");
-    expect(card.className).not.toContain("!");
-  });
-
-  it("keeps a card tip to looking, not hovering: the pointer passes through it", () => {
-    const { container } = renderDom(
-      <Tooltip content="Week 2" variant="card">
-        <button type="button">2</button>
-      </Tooltip>,
-    );
-    act(() => container.querySelector("button")!.focus());
-    expect(document.querySelector("[role='tooltip']")!.className).toContain("pointer-events-none");
-  });
-
-  it("shows one card at a time: opening the next closes the one still up, with no fade", async () => {
-    vi.useFakeTimers();
-    const { container } = renderDom(
-      <div>
-        <Tooltip content="Week 1" variant="card">
-          <button type="button">1</button>
-        </Tooltip>
-        <Tooltip content="Week 2" variant="card">
-          <button type="button">2</button>
-        </Tooltip>
-      </div>,
-    );
-    const [a, b] = [...container.querySelectorAll("button")];
-    enter(a);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(260);
-    });
-    expect(tips()).toEqual(["Week 1"]);
-    enter(b);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(260);
-    });
-    expect(tips()).toEqual(["Week 2"]);
-  });
-
-  it("closes an open card the moment its tip is switched off, instead of leaving it up", async () => {
-    vi.useFakeTimers();
-    const tip = (disabled: boolean) => (
-      <Tooltip content="Week 3" variant="card" disabled={disabled}>
-        <button type="button">3</button>
-      </Tooltip>
-    );
-    const { container, rerender } = renderDom(tip(false));
-    enter(container.querySelector("button")!);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(260);
-    });
-    expect(tips()).toEqual(["Week 3"]);
-    rerender(tip(true));
-    expect(tips()).toEqual([]);
-    // Switched back on (the note card closed): it does not come back by itself.
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(300);
-    });
-    rerender(tip(false));
-    expect(tips()).toEqual([]);
-  });
-
-  it("moving straight from one cell to the next, in one event, leaves no fading card behind", async () => {
-    vi.useFakeTimers();
-    const { container } = renderDom(
-      <div>
-        <Tooltip content="Week 1" variant="card">
-          <button type="button">1</button>
-        </Tooltip>
-        <Tooltip content="Week 2" variant="card">
-          <button type="button">2</button>
-        </Tooltip>
-      </div>,
-    );
-    const [a, b] = [...container.querySelectorAll("button")];
-    enter(a);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(260);
-    });
-    // The browser fires the leave and the enter together; React handles both in one batch.
-    act(() => {
-      a.dispatchEvent(new MouseEvent("mouseleave"));
-      b.dispatchEvent(new MouseEvent("mouseenter"));
-    });
-    expect(tips()).toEqual(["Week 2"]);
+  it("keeps the default flip for callers that pass no fallbacks", async () => {
+    flipSpy.calls.length = 0;
+    const trigger = await openRich((reference) => reference.closest("[data-panel]"));
+    const options = flipSpy.calls.at(-1);
+    const resolved = typeof options === "function" ? options({ elements: { reference: trigger } }) : options;
+    expect(resolved).toEqual({ padding: 8 });
   });
 });

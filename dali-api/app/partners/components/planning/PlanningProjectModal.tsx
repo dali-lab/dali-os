@@ -1,9 +1,10 @@
+import { Pill } from "~/components/ui/Pill";
 import { Link, useFetcher } from "react-router";
 import { Select } from "~/components/ui/floating";
 import type { MaintenancePlan } from "~/generated/prisma/enums";
 import { centsToDollars, MAINTENANCE_PLANS, maintenanceLabel } from "../../lib/partner-renewals";
-import { Modal, ModalHeader } from "~/components/Modal";
-import { Button } from "~/components/ui/Button";
+import { Modal, ModalCancel, ModalHeader } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import type { PlanningProjectInfo } from "../../lib/planning-gap.server";
 import { PlanBlock, spotsKey, type CoreMember, type DomainOption } from "./PlanBlock";
@@ -11,26 +12,19 @@ import { fetcherError, noteMeta, PLANNING_ACTION, SavedTextField } from "./Saved
 
 export { sameSpots } from "./PlanBlock";
 
-export function PlanningProjectModal({
-  project,
-  info,
-  coreMembers,
-  domains,
-  currentTermId,
-  canEdit,
-  onClose,
-}: {
+type PlanningProjectProps = {
   project: { id: string; name: string; iconEmoji: string | null };
   info: PlanningProjectInfo;
   coreMembers: CoreMember[];
   domains: DomainOption[];
   currentTermId: string | null;
   canEdit: boolean;
-  onClose: () => void;
-}) {
-  const last = info.plannedTerms.length === 0 ? info.lastTerm : null;
+};
+
+export function PlanningProjectModal({ onClose, ...props }: PlanningProjectProps & { onClose: () => void }) {
+  const { project, info } = props;
   return (
-    <Modal open onClose={onClose} labelledBy="planning-project-title">
+    <Modal open onClose={onClose} labelledBy="planning-project-title" containerClassName={modalCardClass("large")}>
       <ModalHeader
         titleId="planning-project-title"
         title={
@@ -43,10 +37,23 @@ export function PlanningProjectModal({
         onClose={onClose}
         closeLabel="Close project info"
       />
+      <PlanningProjectPanel {...props} />
+      <div className="flex items-center justify-between gap-2 pt-6">
+        <Link to={`/projects/${project.id}`} className="text-sm font-medium text-os-accent-ink hover:underline">
+          Open project →
+        </Link>
+        <ModalCancel onCancel={onClose}>Close</ModalCancel>
+      </div>
+    </Modal>
+  );
+}
 
+export function PlanningProjectPanel({ project, info, coreMembers, domains, currentTermId, canEdit }: PlanningProjectProps) {
+  const last = info.plannedTerms.length === 0 ? info.lastTerm : null;
+  return (
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="rounded-full bg-os-container/70 px-2 py-0.5 font-medium text-foreground">
+          <span className="rounded-full bg-muted/70 px-2 py-0.5 font-medium text-foreground">
             {info.status}
           </span>
           {info.plannedTerms.length > 0 ? (
@@ -91,7 +98,7 @@ export function PlanningProjectModal({
         )}
 
         <section className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 className="text-sm font-semibold text-foreground">
             {last ? "Last term" : "Upcoming terms"}
           </h3>
           {info.plannedTerms.map((t) => {
@@ -103,9 +110,7 @@ export function PlanningProjectModal({
                   <>
                     {t.code}
                     {currentTermId !== null && t.id === currentTermId && (
-                      <span className="ml-2 rounded border border-os-accent/40 bg-os-accent/15 px-1.5 py-0.5 text-[10px] font-medium text-os-accent">
-                        Current
-                      </span>
+                      <Pill className="ml-2">Current</Pill>
                     )}
                   </>
                 }
@@ -139,17 +144,7 @@ export function PlanningProjectModal({
             <p className="text-sm italic text-muted-foreground">This project has no terms yet.</p>
           )}
         </section>
-
-        <div className="flex items-center justify-between pt-2">
-          <Link to={`/projects/${project.id}`} className="text-sm font-medium text-os-accent hover:underline">
-            Open project →
-          </Link>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            Close
-          </Button>
-        </div>
       </div>
-    </Modal>
   );
 }
 
@@ -167,8 +162,8 @@ function MaintenanceSection({
   const fee = maintenance.feeCents != null ? `$${centsToDollars(maintenance.feeCents)} a term` : "No fee set";
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Maintenance</h3>
-      <div className="grid grid-cols-[minmax(70px,100px)_minmax(0,1fr)] items-center gap-3 rounded-os-card bg-os-container/40 p-3">
+      <h3 className="text-sm font-semibold text-foreground">Maintenance</h3>
+      <div className="grid grid-cols-[minmax(70px,100px)_minmax(0,1fr)] items-center gap-3 rounded-os-card bg-os-well p-3">
         <span className="text-xs text-muted-foreground">Plan</span>
         {canEdit ? (
           <Select
@@ -186,7 +181,7 @@ function MaintenanceSection({
         <span className="text-sm text-foreground">{fee}</span>
       </div>
       <p className="text-xs text-muted-foreground">
-        Changing the plan uses its price from Partner settings. Start or end maintenance on Renewals.
+        Changing the plan uses its price from the Settings tab. Start or end maintenance on Renewals.
       </p>
       {error && <p className="text-xs text-destructive">{error}</p>}
     </section>

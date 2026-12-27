@@ -1,11 +1,16 @@
+import { isComposing } from "~/components/ui/composing";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateTime } from "~/lib/display";
+import { SkeletonRows, SkeletonText } from "~/components/ui/Skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { X, Tag, Pencil, Check, X as XIcon } from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { relativeTime } from "~/lib/relative-time";
+import { TextInput } from "~/components/ui/TextInput";
 
 interface Author {
   id: string;
@@ -64,6 +69,7 @@ function InlineLabelEditor({
   }, []);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isComposing(e)) return;
     if (e.key === "Enter") {
       e.preventDefault();
       onSave(value);
@@ -75,37 +81,38 @@ function InlineLabelEditor({
 
   return (
     <div className="flex items-center gap-1 mt-1" onClick={(e) => e.stopPropagation()}>
-      <input
+      <TextInput
         ref={inputRef}
-        type="text"
+        size="sm"
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="Name this version…"
         maxLength={200}
-        className="flex-1 text-xs border border-border rounded px-1.5 py-0.5 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-os-accent/50 min-w-0"
+        className="flex-1 px-1.5 py-0.5 text-xs"
       />
       <button
         type="button"
         onClick={() => onSave(value)}
-        className="text-os-green rounded p-0.5 hover:bg-muted"
+        className="text-os-green rounded-md p-0.5 hover:bg-muted"
         aria-label="Save name"
       >
-        <Check className="w-3 h-3" aria-hidden />
+        <Check className="size-icon-sm" aria-hidden />
       </button>
       <button
         type="button"
         onClick={onCancel}
-        className="text-muted-foreground hover:text-foreground rounded p-0.5 hover:bg-muted"
+        className="text-muted-foreground hover:text-foreground rounded-md p-0.5 hover:bg-muted"
         aria-label="Cancel"
       >
-        <XIcon className="w-3 h-3" aria-hidden />
+        <XIcon className="size-icon-sm" aria-hidden />
       </button>
     </div>
   );
 }
 
 export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionHistoryPanelProps) {
+  const tz = useUserTimeZone();
   const dialog = useDialog();
   const toast = useToast();
   const [versions, setVersions] = useState<VersionListItem[] | null>(null);
@@ -239,12 +246,12 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
     return (
       <Tooltip
         key={v.id}
-        content={new Date(v.createdAt).toLocaleString()}
+        content={formatDateTime(v.createdAt, tz)}
         placement="right"
       >
         <div
           className={`w-full text-left px-4 py-3 border-b border-border hover:bg-muted/50 cursor-pointer group ${
-            isSelected ? "bg-os-accent/5 hover:bg-os-accent/5" : ""
+            isSelected ? "bg-os-accent-ink/5 hover:bg-os-accent-ink/5" : ""
           }`}
           onClick={() => {
             if (!isEditingLabel) setSelectedId(v.id);
@@ -253,21 +260,20 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
           <div className="flex items-start justify-between gap-1">
             <div className="flex-1 min-w-0">
               {v.label && (
-                <div className="text-xs font-semibold text-os-accent flex items-center gap-1 mb-0.5 truncate">
-                  <Tag className="w-3 h-3 shrink-0" aria-hidden />
+                <div className="text-xs font-semibold text-os-accent-ink flex items-center gap-1 mb-0.5 truncate">
+                  <Tag className="size-icon-sm shrink-0" aria-hidden />
                   {v.label}
                 </div>
               )}
               <div className="text-xs font-medium text-foreground">
                 {relativeTime(v.createdAt)}
               </div>
-              <div className="text-[11px] text-muted-foreground mt-0.5">
+              <div className="text-xs text-muted-foreground mt-0.5">
                 {authorLabel(v.authors)}
               </div>
             </div>
             {canEdit && (
               <>
-            {/* Label edit button — visible on hover or when this row is selected */}
             <Tooltip content={v.label ? "Rename version" : "Name this version"} placement="right">
               <button
                 type="button"
@@ -275,12 +281,12 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                   e.stopPropagation();
                   setEditingLabelId(isEditingLabel ? null : v.id);
                 }}
-                className={`shrink-0 p-0.5 rounded text-muted-foreground/60 hover:text-foreground hover:bg-muted opacity-0 group-hover:opacity-100 transition-opacity ${
+                className={`shrink-0 p-0.5 rounded-md text-os-muted hover:text-foreground hover:bg-muted opacity-0 group-hover:opacity-100 touch:opacity-100 touch:p-2 transition-opacity ${
                   isEditingLabel || v.label ? "opacity-100" : ""
                 } ${isSelected ? "opacity-100" : ""}`}
                 aria-label={v.label ? "Rename version" : "Name this version"}
               >
-                <Pencil className="w-3 h-3" aria-hidden />
+                <Pencil className="size-icon-sm" aria-hidden />
               </button>
             </Tooltip>
               </>
@@ -310,11 +316,11 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
       onClose={onClose}
       labelledBy="version-history-title"
       disableEscape={restoring}
-      containerClassName="bg-card rounded-xl shadow-2xl border border-border w-[min(900px,92vw)] h-[min(640px,86vh)] flex overflow-hidden flex-col sm:flex-row"
+      containerClassName="os-surface w-[min(960px,92vw)] h-[min(640px,86dvh)] flex overflow-hidden flex-col sm:flex-row"
     >
       <>
         {/* Left: version list */}
-        <div className="w-full sm:w-72 border-b sm:border-b-0 sm:border-r border-border flex flex-col max-h-40 sm:max-h-none">
+        <div className="w-full sm:w-72 border-b sm:border-b-0 sm:border-r border-border flex flex-col max-h-[45%] sm:max-h-none" data-testid="version-list">
           <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-muted/50">
             <h2 id="version-history-title" className="text-sm font-semibold text-foreground inline-flex items-center gap-1">
               Version history
@@ -323,15 +329,15 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
             <button
               type="button"
               onClick={onClose}
-              className="text-muted-foreground/70 hover:text-foreground rounded p-2.5 hover:bg-muted"
+              className="text-os-muted hover:text-foreground rounded-lg p-2.5 hover:bg-muted"
               aria-label="Close"
             >
-              <X className="w-5 h-5" aria-hidden />
+              <X className="size-icon-lg" aria-hidden />
             </button>
           </div>
           <div className="flex-1 overflow-y-auto">
             {versions === null && !error && (
-              <div className="p-4 text-sm text-muted-foreground">Loading...</div>
+              <SkeletonRows rows={5} label="Loading versions" className="px-4" />
             )}
             {versions !== null && versions.length === 0 && (
               <div className="p-4 text-sm text-muted-foreground">
@@ -341,7 +347,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
             {/* Named / pinned versions section */}
             {namedVersions.length > 0 && (
               <>
-                <div className="px-4 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider bg-muted/30 border-b border-border">
+                <div className="px-4 py-1.5 text-xs font-semibold text-muted-foreground bg-muted/30 border-b border-border">
                   Named versions
                 </div>
                 {namedVersions.map(renderVersionRow)}
@@ -351,7 +357,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
             {autoVersions.length > 0 && (
               <>
                 {namedVersions.length > 0 && (
-                  <div className="px-4 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider bg-muted/30 border-b border-border">
+                  <div className="px-4 py-1.5 text-xs font-semibold text-muted-foreground bg-muted/30 border-b border-border">
                     Auto-saved
                   </div>
                 )}
@@ -364,25 +370,23 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
         {/* Right: preview + restore */}
         <div className="flex-1 flex flex-col min-w-0">
           {selectedId === null ? (
-            <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground/70">
+            <div className="flex-1 flex items-center justify-center text-sm text-os-muted">
               Select a version to preview.
             </div>
           ) : detail === null ? (
-            <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground/70">
-              Loading...
-            </div>
+            <SkeletonText lines={6} label="Loading version" className="flex-1 p-6" />
           ) : (
             <>
               <div className="px-6 py-4 border-b border-border flex items-center justify-between gap-4 shrink-0">
                 <div className="min-w-0">
                   {detail.label && (
-                    <div className="text-xs font-semibold text-os-accent flex items-center gap-1 mb-0.5">
-                      <Tag className="w-3 h-3 shrink-0" aria-hidden />
+                    <div className="text-xs font-semibold text-os-accent-ink flex items-center gap-1 mb-0.5">
+                      <Tag className="size-icon-sm shrink-0" aria-hidden />
                       {detail.label}
                     </div>
                   )}
                   <div className="text-sm font-semibold text-foreground">
-                    {new Date(detail.createdAt).toLocaleString()}
+                    {formatDateTime(detail.createdAt, tz)}
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">
                     {authorLabel(detail.authors)}
@@ -390,18 +394,17 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                 </div>
                 {canEdit && (
                 <Tooltip
-                  content={restoring ? "Restore in progress — please wait." : undefined}
+                  content={restoring ? "Restoring. Wait until it finishes." : undefined}
                   variant="rich"
                 >
                   <span>
-                    <button
-                      type="button"
+                    <Button
                       onClick={handleRestore}
-                      disabled={restoring}
-                      className={buttonClasses("primary", "xs")}
+                      pending={restoring}
+                      size="sm"
                     >
-                      {restoring ? "Restoring..." : "Restore this version"}
-                    </button>
+                      Restore this version
+                    </Button>
                   </span>
                 </Tooltip>
                 )}
@@ -422,13 +425,13 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                     {detail.plainText}
                   </div>
                 ) : (
-                  <span className="text-muted-foreground/70 italic text-sm">(empty)</span>
+                  <span className="text-os-muted italic text-sm">(empty)</span>
                 )}
               </div>
             </>
           )}
           {error && (
-            <div className="px-6 py-2 text-xs text-os-red border-t border-os-red/20 bg-os-red/10">
+            <div className="px-6 py-2 text-xs text-destructive border-t border-destructive/20 bg-destructive/10">
               {error}
             </div>
           )}

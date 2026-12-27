@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { modalCardClass } from "~/components/os-chrome";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
 import { FormField } from "~/components/ui/FormField";
@@ -8,8 +9,8 @@ export function SectionNameModal({ title, initial = "", confirmLabel, onSubmit, 
   const [value, setValue] = useState(initial);
   const name = cleanSection(value);
   return (
-    <Modal open onClose={onClose} labelledBy="slide-section-title" containerClassName="w-full max-w-sm rounded-os-card bg-os-card p-5 shadow-xl">
-      <ModalHeader titleId="slide-section-title" title={title} onClose={onClose} className="mb-3" />
+    <Modal open onClose={onClose} labelledBy="slide-section-title" containerClassName={modalCardClass("small")}>
+      <ModalHeader titleId="slide-section-title" title={title} onClose={onClose} />
       <form
         className="os-form"
         onSubmit={(e) => {
@@ -19,7 +20,7 @@ export function SectionNameModal({ title, initial = "", confirmLabel, onSubmit, 
       >
         <FormField label="Section name" value={value} onChange={setValue} placeholder="Introduction" />
         <ModalFooter onCancel={onClose}>
-          <Button type="submit" size="sm" disabled={!name}>
+          <Button type="submit" disabled={!name}>
             {confirmLabel}
           </Button>
         </ModalFooter>

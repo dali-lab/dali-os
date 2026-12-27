@@ -2,22 +2,25 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const prisma = vi.hoisted(() => ({
   userAvailabilitySettings: { findUnique: vi.fn() },
-  user: { findUnique: vi.fn() },
+  user: { findUnique: vi.fn(), findMany: vi.fn() },
+  userEmail: { findMany: vi.fn() },
   workingHoursDay: { findMany: vi.fn() },
   userCalendarLink: { findMany: vi.fn() },
   memberClass: { findMany: vi.fn() },
   timeEntry: { findMany: vi.fn() },
   scheduledMeeting: { findMany: vi.fn() },
+  educationSession: { findMany: vi.fn() },
+  interview: { findMany: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   forbidden: vi.fn(),
-  redirectNonMemberToPortal: vi.fn(),
+  redirectToPortalUnlessLabMember: vi.fn(),
   isImpersonating: vi.fn(() => false),
 }));
 vi.mock("~/lib/roles", () => ({
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   currentTerm: vi.fn(),
   getUserRoleInstances: vi.fn(),
   canViewForms: vi.fn(),
@@ -25,19 +28,33 @@ vi.mock("~/lib/roles", () => ({
   getUserRoles: vi.fn(),
 }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
+vi.mock("~/calendar/lib/repeat-terms.server", () => ({ repeatTermOptions: vi.fn(async () => [{ code: "26F", startDate: "2026-09-23T00:00:00.000Z", endDate: "2026-11-25T00:00:00.000Z" }]) }));
+vi.mock("~/hiring/lib/public-hiring-events.server", () => ({ listPublicHiringEvents: vi.fn(async () => []) }));
+vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
+vi.mock("~/calendar/lib/booking-links-sidebar.server", () => ({ loadSidebarBookingLinks: vi.fn(async () => undefined) }));
 vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.fn(async () => null) }));
+vi.mock("~/calendar/lib/google-reconcile.server", () => ({ reconcileAfterResponse: vi.fn() }));
+vi.mock("~/calendar/lib/calendar-external.server", async (orig) => {
+  const actual = await orig<typeof import("~/calendar/lib/calendar-external.server")>();
+  return { ...actual, meetingsForExternalEvents: vi.fn(actual.meetingsForExternalEvents) };
+});
 vi.mock("~/calendar/lib/google-calendar.server", () => ({
   fetchCalendarEvents: vi.fn(),
   getValidAccessTokenForLink: vi.fn(),
   listCalendarsForLink: vi.fn(),
 }));
 
-import { requireAuth, redirectNonMemberToPortal, isImpersonating } from "~/lib/auth";
-import { isLabMemberOrAlum, currentTerm, getUserRoleInstances, canViewForms, isCore, getUserRoles } from "~/lib/roles";
+import { requireAuth, redirectToPortalUnlessLabMember, isImpersonating } from "~/lib/auth";
+import { readOnlyRoles } from "~/lib/read-only-roles.server";
+import { isLabMember, currentTerm, getUserRoleInstances, canViewForms, isCore, getUserRoles } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
 import { fetchCalendarEvents, getValidAccessTokenForLink, listCalendarsForLink } from "~/calendar/lib/google-calendar.server";
 import { invalidateExternalCache } from "~/calendar/lib/external-cache.server";
+import { reconcileAfterResponse } from "~/calendar/lib/google-reconcile.server";
+import { meetingsForExternalEvents } from "~/calendar/lib/calendar-external.server";
 import { loadCalendarData } from "~/calendar/lib/calendar-loader.server";
+import { loadSidebarBookingLinks } from "~/calendar/lib/booking-links-sidebar.server";
+import { listPublicHiringEvents } from "~/hiring/lib/public-hiring-events.server";
 
 const USER = "u1";
 const LINK = {
@@ -68,13 +85,15 @@ beforeEach(() => {
   vi.resetAllMocks();
   invalidateExternalCache(USER);
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: USER } } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
+  vi.mocked(readOnlyRoles).mockResolvedValue({ hasAlumniView: false } as never);
   vi.mocked(isImpersonating).mockReturnValue(false);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  vi.mocked(isLabMember).mockResolvedValue(true);
   vi.mocked(currentTerm).mockResolvedValue({ id: "t1", code: "26F" } as never);
   vi.mocked(getUserRoleInstances).mockResolvedValue([] as never);
   vi.mocked(canViewForms).mockResolvedValue(false);
   vi.mocked(isCore).mockResolvedValue(false);
+  vi.mocked(loadSidebarBookingLinks).mockResolvedValue(undefined);
   vi.mocked(resolveTermFilter).mockResolvedValue({ terms: [], termIds: [] } as never);
   vi.mocked(getValidAccessTokenForLink).mockResolvedValue("tok");
   vi.mocked(listCalendarsForLink).mockResolvedValue([
@@ -92,9 +111,21 @@ beforeEach(() => {
   prisma.memberClass.findMany.mockResolvedValue([]);
   prisma.timeEntry.findMany.mockResolvedValue([]);
   prisma.scheduledMeeting.findMany.mockResolvedValue([]);
+  prisma.educationSession.findMany.mockResolvedValue([]);
+  prisma.interview.findMany.mockResolvedValue([]);
+  vi.mocked(listPublicHiringEvents).mockResolvedValue([]);
 });
 
 describe("loadCalendarData", () => {
+  it("sends an alumni viewer to Community before reading anything", async () => {
+    vi.mocked(readOnlyRoles).mockResolvedValue({ hasAlumniView: true } as never);
+    const res = await run();
+    expect(res).toBeInstanceOf(Response);
+    expect(res.headers.get("Location")).toBe("/community");
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(getValidAccessTokenForLink).not.toHaveBeenCalled();
+  });
+
   it("sends a lab member on the portal mount to /calendar before reading anything", async () => {
     const res = await run({ portal: true });
     expect(res).toBeInstanceOf(Response);
@@ -104,9 +135,71 @@ describe("loadCalendarData", () => {
   });
 
   it("serves a non-member on the portal mount without the directory", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     const data = await run({ portal: true });
     expect(data.hasDirectory).toBe(false);
+  });
+
+  it("never offers a non-member the lab's general calendar, which only members can subscribe to", async () => {
+    vi.stubEnv("DALI_GENERAL_CALENDAR_ID", "general@group.calendar.google.com");
+    expect((await run()).generalCalendar).toBe("missing");
+    vi.mocked(isLabMember).mockResolvedValue(false);
+    invalidateExternalCache(USER);
+    expect((await run({ portal: true })).generalCalendar).toBe("not-configured");
+    vi.unstubAllEnvs();
+  });
+
+  it("adds a portal viewer's course sessions and interviews to the events", async () => {
+    vi.mocked(isLabMember).mockResolvedValue(false);
+    vi.mocked(fetchCalendarEvents).mockResolvedValue([]);
+    prisma.educationSession.findMany.mockResolvedValue([
+      {
+        id: "s1",
+        sequence: 1,
+        title: null,
+        datetime: new Date(Date.now() + 3_600_000),
+        endsAt: new Date(+new Date(Date.now() + 3_600_000) + 3_600_000),
+        location: null,
+        notes: null,
+        inviteEventId: null,
+        offering: { id: "off1", title: "Intro to Design" },
+      },
+    ]);
+    prisma.interview.findMany.mockResolvedValue([
+      {
+        id: "iv1",
+        startTime: new Date(Date.now() + 7_200_000),
+        endTime: new Date(Date.now() + 9_000_000),
+        videoUrl: null,
+        zoomJoinUrl: null,
+        room: { name: "Pod Momo" },
+        domainApplication: { domain: { displayName: "Design" } },
+      },
+    ]);
+    const data = await run({ portal: true });
+    expect(data.externalEvents.map((e: { title: string }) => e.title)).toEqual([
+      "Intro to Design: Session 1",
+      "DALI interview: Design",
+    ]);
+    expect(data.externalEvents[0].links[0].href).toBe("/portal/education/off1");
+  });
+
+  it("shows a session once when its Google invite is already on the member's calendar", async () => {
+    prisma.educationSession.findMany.mockResolvedValue([
+      {
+        id: "s1",
+        sequence: 1,
+        title: null,
+        datetime: new Date(Date.now() + 3_600_000),
+        endsAt: new Date(+new Date(Date.now() + 3_600_000) + 3_600_000),
+        location: null,
+        notes: null,
+        inviteEventId: "ev1",
+        offering: { id: "off1", title: "Intro to Design" },
+      },
+    ]);
+    const data = await run();
+    expect(data.externalEvents.map((e: { eventId?: string }) => e.eventId)).toEqual(["ev1"]);
   });
 
   it("assembles events, linked calendars and the database layers together", async () => {
@@ -123,7 +216,14 @@ describe("loadCalendarData", () => {
     expect(data.hasDirectory).toBe(true);
     expect(data.classTerm).toEqual({ id: "t1", code: "26F" });
     expect(getUserRoleInstances).toHaveBeenCalledWith(USER, "t1", request);
+    expect(data.repeatTerms).toEqual([{ code: "26F", startDate: "2026-09-23T00:00:00.000Z", endDate: "2026-11-25T00:00:00.000Z" }]);
     expect(getUserRoles).not.toHaveBeenCalled();
+  });
+
+  it("hands the meetings behind the visible events to the Google reconcile, to run after the response", async () => {
+    vi.mocked(meetingsForExternalEvents).mockResolvedValueOnce(new Map([["ev1", { meetingId: "m7" }]]) as never);
+    await run();
+    expect(reconcileAfterResponse).toHaveBeenCalledWith(["m7"]);
   });
 
   it("reports a Google failure as ingestionError and still returns the rest of the page", async () => {
@@ -264,5 +364,87 @@ describe("loadCalendarData window and cookies", () => {
 
     expect(d.defaultEventDurationMin).toBe(60);
     expect(d.defaultEventDest).toBeNull();
+  });
+});
+
+describe("loadCalendarData guests", () => {
+  const guestEvent: Record<string, any> = event({
+    organizerName: "ada.lovelace@dartmouth.edu",
+    organizerEmail: "ada.lovelace@dartmouth.edu",
+    attendees: [
+      { name: "ada.lovelace@dartmouth.edu", email: "ada.lovelace@dartmouth.edu", responseStatus: "accepted", organizer: true },
+      { name: "Bo Diddley", email: "bo@example.com", responseStatus: "needsAction" },
+      { name: "cy@example.com", email: "cy@example.com", responseStatus: "tentative" },
+    ],
+  });
+
+  beforeEach(() => {
+    prisma.user.findMany.mockResolvedValue([
+      {
+        id: "m1",
+        firstName: "Ada",
+        lastName: "Lovelace",
+        photoUrl: "https://img.test/ada.jpg",
+        daliEmail: null,
+        dartmouthEmail: "ada.lovelace@dartmouth.edu",
+        personalEmail: null,
+        email: "ada.lovelace@dartmouth.edu",
+      },
+    ]);
+    prisma.userEmail.findMany.mockResolvedValue([]);
+  });
+
+  it("names and pictures member guests and the organizer, and leaves non-members alone", async () => {
+    vi.mocked(fetchCalendarEvents).mockResolvedValue([guestEvent, event({ eventId: "ev2", attendees: guestEvent.attendees })] as never);
+    const data = await run();
+    const [first] = data.externalEvents;
+    expect(first.organizerName).toBe("Ada Lovelace");
+    expect(first.attendees).toEqual([
+      expect.objectContaining({ name: "Ada Lovelace", photoUrl: "https://img.test/ada.jpg", email: "ada.lovelace@dartmouth.edu", organizer: true }),
+      expect.objectContaining({ name: "Bo Diddley", email: "bo@example.com", status: "Pending" }),
+      expect.objectContaining({ name: "cy@example.com", email: "cy@example.com", status: "Tentative" }),
+    ]);
+    expect(first.attendees[1]).not.toHaveProperty("photoUrl");
+  });
+
+  it("looks members up once for the whole window, not once per event", async () => {
+    vi.mocked(fetchCalendarEvents).mockResolvedValue([guestEvent, event({ eventId: "ev2", attendees: guestEvent.attendees })] as never);
+    await run();
+    expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.userEmail.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not query members when no event has guests", async () => {
+    await run();
+    expect(prisma.user.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadCalendarData booking links", () => {
+  const links = [{ id: "l1", title: "General meeting", artSalt: null, paused: false, url: "https://os.example.edu/book/ada/chat" }];
+
+  it("passes the member's booking links to the sidebar", async () => {
+    vi.mocked(loadSidebarBookingLinks).mockResolvedValue(links);
+    const data = await run();
+    expect(loadSidebarBookingLinks).toHaveBeenCalledWith(USER, request);
+    expect(data.bookingLinks).toEqual(links);
+  });
+
+  it("leaves the field off when the flag is off for the viewer", async () => {
+    const data = await run();
+    expect(data).not.toHaveProperty("bookingLinks");
+  });
+
+  it("still serves the calendar when the booking links read fails", async () => {
+    vi.mocked(loadSidebarBookingLinks).mockRejectedValue(new Error("db down"));
+    const data = await run();
+    expect(data).not.toHaveProperty("bookingLinks");
+    expect(data.timezone).toBe("America/New_York");
+  });
+
+  it("does not read booking links on the portal mount", async () => {
+    vi.mocked(isLabMember).mockResolvedValue(false);
+    await run({ portal: true });
+    expect(loadSidebarBookingLinks).not.toHaveBeenCalled();
   });
 });

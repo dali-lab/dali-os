@@ -28,7 +28,7 @@ export function NavigationProgress() {
 // past the rail, so the bar spans only the page area, just under the
 // breadcrumb bar.
 export function DockedNavigationProgress() {
-  return <ProgressBar className="absolute inset-x-0 bottom-0 z-10" />;
+  return <ProgressBar className={cn("absolute inset-x-0 bottom-0", Z.sticky)} />;
 }
 
 function ProgressBar({ className }: { className: string }) {
@@ -118,7 +118,7 @@ function ProgressBar({ className }: { className: string }) {
   return (
     <div aria-hidden className={cn("h-0.5 pointer-events-none", className)}>
       <div
-        className="h-full transition-[width,opacity] duration-200 ease-out motion-reduce:transition-none"
+        className="h-full transition-[width,opacity] duration-slide motion-reduce:transition-none"
         style={{
           width: `${progress}%`,
           opacity: visible ? 1 : 0,

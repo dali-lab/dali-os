@@ -33,7 +33,7 @@ test('what this shows', async ({ page, stage, loginAs }) => {
 
 ## Running locally
 
-Needs the e2e setup (seeded Postgres, `DATABASE_URL`, `JWT_SECRET`) and `ffmpeg` on the PATH.
+Needs the e2e setup (seeded Postgres, `DATABASE_URL`) and `ffmpeg` on the PATH.
 
 ```sh
 npx playwright test -c playwright.demos.config.ts demos/<name>.demo.ts

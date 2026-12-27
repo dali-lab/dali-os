@@ -8,7 +8,7 @@
 // imported into it (migration chart_string_legacy_backfill) and then dropped.
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import {
   DALI_PROJECTS_GL,
   parseChartString,
@@ -16,6 +16,7 @@ import {
   type ChartStringIssue,
   type ProjectFundingType,
 } from "~/lib/chart-string";
+import { ledgerColumns, ledgerForSave, toLedgerView, type LedgerView } from "~/lib/chart-string-ledger.server";
 
 // Re-exported so server callers keep one import; the values themselves live in
 // the client-safe module so the project panel can render the dropdown.
@@ -49,6 +50,7 @@ export type RecordChartStringInput = {
   supersedeReason?: string | null;
   note?: string | null;
   createdById: string;
+  request?: Request;
 };
 
 export type RecordChartStringResult = {
@@ -57,8 +59,10 @@ export type RecordChartStringResult = {
   normalized: string;
   type: ChartStringType;
   projectCode: string;
-  /** Format issues that didn't block the write. */
+  /** Format and ledger issues that didn't block the write. */
   warnings: ChartStringIssue[];
+  /** What Dartmouth said, when the check ran. */
+  ledger: Pick<LedgerView, "status" | "summary"> | null;
 };
 
 /**
@@ -77,11 +81,16 @@ export async function recordProjectChartString(
     );
   }
 
+  const ledger = await ledgerForSave(input.chartString);
+  const grant = ledger?.summary?.kind === "PTAEO" ? ledger.summary.grant : null;
+  const rapportName = input.rapportName?.trim() || grant?.projectName || null;
+  const awardEnd = input.awardEnd ?? (grant?.awardEnd ? new Date(grant.awardEnd) : null);
+
   // Deactivate-then-insert, in one transaction and in that order: the partial
   // unique index permits one current row per (project, term), so the old row
   // must stop being current before the new one exists. Pointing the new row
   // back at the old one means no existing row's history is rewritten.
-  const created = await prisma.$transaction(async (tx) => {
+  const created = await withEvents(async (tx) => {
     const previous = await tx.projectChartString.findFirst({
       where: { projectId: input.projectId, termId: input.termId, isCurrent: true },
       select: { id: true },
@@ -107,34 +116,40 @@ export async function recordProjectChartString(
         awardCode: parsed.awardCode,
         fpNumber: input.fpNumber?.trim() || null,
         awardId: input.awardId?.trim() || null,
-        rapportName: input.rapportName?.trim() || null,
+        rapportName,
         awardStart: input.awardStart ?? null,
-        awardEnd: input.awardEnd ?? null,
+        awardEnd,
         fundingType: input.fundingType ?? null,
         isCurrent: true,
         supersedesId: previous?.id ?? null,
         supersedeReason: previous ? input.supersedeReason?.trim() || null : null,
         note: input.note?.trim() || null,
         createdById: input.createdById,
+        ...ledgerColumns(ledger),
       },
       select: { id: true, supersedesId: true },
     });
 
-    return row;
-  });
+    await emit(tx, {
+      type: "project.chart_string.set",
+      entityId: input.projectId,
+      actor: memberActor(input.createdById),
+      data: {
+        termId: input.termId,
+        type: parsed.type as string,
+        fundingType: input.fundingType ?? null,
+        superseded: previous !== null,
+      },
+      auditMetadata: {
+        chartString: parsed.normalized,
+        supersededId: row.supersedesId,
+        warnings: parsed.warnings.map((w) => w.code),
+        ...(ledger ? { ledgerStatus: ledger.status } : {}),
+      },
+      request: input.request,
+    });
 
-  await logAuditEvent({
-    action: "project.chart-string.set",
-    userId: input.createdById,
-    targetId: input.projectId,
-    metadata: {
-      termId: input.termId,
-      chartString: parsed.normalized,
-      type: parsed.type,
-      fundingType: input.fundingType ?? null,
-      supersededId: created.supersedesId,
-      warnings: parsed.warnings.map((w) => w.code),
-    },
+    return row;
   });
 
   return {
@@ -143,7 +158,8 @@ export async function recordProjectChartString(
     normalized: parsed.normalized,
     type: parsed.type as ChartStringType,
     projectCode: parsed.projectCode as string,
-    warnings: parsed.warnings,
+    warnings: [...parsed.warnings, ...(ledger?.warnings ?? [])],
+    ledger: ledger ? { status: ledger.status, summary: ledger.summary } : null,
   };
 }
 
@@ -168,6 +184,7 @@ export type ChartStringRow = {
   note: string | null;
   createdAt: string;
   createdBy: string | null;
+  ledger: LedgerView;
 };
 
 /** Every row for a project, newest term first, current before superseded. */
@@ -194,6 +211,9 @@ export async function listProjectChartStrings(
       supersedeReason: true,
       note: true,
       createdAt: true,
+      ledgerStatus: true,
+      ledgerCheckedAt: true,
+      ledgerSummary: true,
       term: { select: { code: true, sortKey: true } },
       createdBy: { select: { firstName: true, lastName: true } },
     },
@@ -223,6 +243,7 @@ export async function listProjectChartStrings(
     createdBy: r.createdBy
       ? `${r.createdBy.firstName} ${r.createdBy.lastName}`.trim()
       : null,
+    ledger: toLedgerView(r),
   }));
 }
 

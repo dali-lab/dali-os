@@ -6,9 +6,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const mockGetSession = vi.hoisted(() => vi.fn());
 
-vi.mock("~/lib/betterauth.server", () => ({
-  auth: { api: { getSession: mockGetSession } },
-}));
+vi.mock("~/lib/betterauth.server", async () => {
+  const { getSessionApi } = await import("~/test-utils/betterauth");
+  return { auth: { api: { getSession: getSessionApi(mockGetSession) } } };
+});
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 // isImpersonating is imported from ~/lib/auth, whose module graph reaches
 // ~/lib/db. The generated Prisma client is not present in CI at unit-test time,

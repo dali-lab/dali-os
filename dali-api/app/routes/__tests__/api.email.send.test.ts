@@ -54,6 +54,18 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(true);
 });
 
+describe("POST /api/email/send framing", () => {
+  it("sends the composed message inside the member frame with a text part", async () => {
+    await action({ request: makeRequest({ html: "<p>Hello Ada</p>" }) } as any);
+    const sent = mockEnqueue.mock.calls[0][0] as any;
+    expect(sent.bodyHtml).toContain('class="mf-card"');
+    expect(sent.bodyHtml).toContain("Hello Ada");
+    expect(sent.bodyHtml).not.toContain("Notification settings");
+    expect(sent.bodyText).toContain("Hello Ada");
+    expect(sent.bodyText).toMatch(/DALI Lab · Dartmouth College$/);
+  });
+});
+
 describe("POST /api/email/send rate limiting", () => {
   it("allows requests under the limit", async () => {
     for (let i = 0; i < 100; i++) {
@@ -177,7 +189,10 @@ describe("POST /api/email/send body sanitization", () => {
       request: makeRequest({ html: "<p>hi</p><script>alert(1)</script>" }),
     } as any);
     expect(res.status).toBe(200);
-    expect(mockEnqueue.mock.calls[0][0].bodyHtml).toBe("<p>hi</p>");
+    const sent = mockEnqueue.mock.calls[0][0].bodyHtml as string;
+    expect(sent).toContain("<p>hi</p>");
+    expect(sent).not.toContain("<script");
+    expect(sent).not.toContain("alert(1)");
   });
 
   it("neutralizes a javascript: href", async () => {

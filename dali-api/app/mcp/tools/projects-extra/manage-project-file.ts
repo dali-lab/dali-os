@@ -14,7 +14,7 @@
 // "Project") are the scope — lab-drive / My-Drive files are out of scope here.
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { addFileVersion, updateFile } from "~/drive/lib/file-lifecycle.server";
 import { notifyFileNewVersion } from "~/projects/lib/file-notifications.server";
 import { McpNotFoundError, McpForbiddenError, McpInvalidError, requireForAction } from "./errors";
 import { canEditProject } from "../access";
@@ -120,10 +120,7 @@ export async function runManageProjectFile(callerId: string, input: Input) {
   if (input.action === "rename") {
     const title = input.title!.trim();
     if (!title) throw new McpInvalidError("title is required");
-    await prisma.projectFile.update({
-      where: { id: file.id },
-      data: { title },
-    });
+    await updateFile({ fileId: file.id, actorId: callerId, data: { title }, via: "mcp" });
     return { ok: true, fileId: file.id };
   }
 
@@ -145,29 +142,14 @@ export async function runManageProjectFile(callerId: string, input: Input) {
   if (!Number.isInteger(sizeBytes) || sizeBytes < 0) {
     throw new McpInvalidError("sizeBytes must be a non-negative integer");
   }
-  const version = await prisma.projectFileVersion.create({
-    data: {
-      fileId: file.id,
-      s3Key,
-      fileName: input.fileName!,
-      contentType: input.contentType!,
-      sizeBytes,
-      uploadedById: callerId,
-    },
-    select: { id: true },
-  });
-  await prisma.projectFile.update({
-    where: { id: file.id },
-    data: { currentVersionId: version.id },
-  });
-  await logAuditEvent({
-    action: "projectFile.version",
-    userId: callerId,
-    targetId: file.id,
-    metadata: { versionId: version.id, source: "mcp" },
+  const version = await addFileVersion({
+    fileId: file.id,
+    actorId: callerId,
+    via: "mcp",
+    version: { s3Key, fileName: input.fileName!, contentType: input.contentType!, sizeBytes },
   });
   void notifyFileNewVersion({ fileId: file.id, uploadedById: callerId }).catch(
     (err) => console.error(`mcp manage_project_file: new version notify failed for ${file.id}`, err),
   );
-  return { ok: true, fileId: file.id, versionId: version.id };
+  return { ok: true, fileId: file.id, versionId: version.versionId };
 }

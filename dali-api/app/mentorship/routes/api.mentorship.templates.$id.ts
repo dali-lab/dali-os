@@ -5,6 +5,7 @@ import { isCore } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { canViewMentorship } from "../lib/visibility";
+import { deleteMentorNoteTemplate, updateMentorNoteTemplate } from "../lib/templates.server";
 
 // GET    /api/mentorship/templates/:id  — read (any lab mentor / Core).
 //                                        contentJson is normalized to block JSON.
@@ -75,7 +76,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (request.method === "DELETE") {
-    await prisma.mentorNoteTemplate.delete({ where: { id: tpl.id } });
+    await deleteMentorNoteTemplate({ id: tpl.id, actorId: auth.user.sub, request });
     return withCors(request, Response.json({ ok: true }));
   }
 
@@ -89,30 +90,20 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Invalid body" }, { status: 400 }));
   }
 
-  const data: {
-    name?: string;
-    isDefault?: boolean;
-    lastUpdatedBy?: string;
-  } = { lastUpdatedBy: auth.user.sub };
+  let name: string | undefined;
   if (body.name !== undefined) {
-    const name = body.name.trim();
+    name = body.name.trim();
     if (!name) {
       return withCors(request, Response.json({ error: "Name is required" }, { status: 400 }));
     }
-    data.name = name;
-  }
-  if (body.isDefault !== undefined) {
-    data.isDefault = body.isDefault;
   }
 
-  await prisma.$transaction(async (tx) => {
-    if (body.isDefault === true) {
-      await tx.mentorNoteTemplate.updateMany({
-        where: { isDefault: true, NOT: { id: tpl.id } },
-        data: { isDefault: false },
-      });
-    }
-    await tx.mentorNoteTemplate.update({ where: { id: tpl.id }, data });
+  await updateMentorNoteTemplate({
+    id: tpl.id,
+    name,
+    isDefault: body.isDefault,
+    actorId: auth.user.sub,
+    request,
   });
   return withCors(request, Response.json({ ok: true }));
 }

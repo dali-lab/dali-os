@@ -3,7 +3,8 @@ import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
-import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
+import { resolvePhotoUrl } from "~/lib/photo";
+import { ACTIVE_LAB_MEMBER_WHERE, MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { coreHandle } from "~/core/coreNav";
 import { requireCommsViewer } from "~/core/lib/communications.server";
 import { ListservDraftSchema, labToday } from "~/core/lib/listserv";
@@ -19,7 +20,7 @@ import {
 } from "~/core/lib/listserv.server";
 import { ListservPage } from "~/core/components/listserv/ListservPage";
 
-export const handle = coreHandle("communications");
+export const handle = coreHandle("listserv");
 
 export const meta: Route.MetaFunction = () => [{ title: "Listserv · Core · DALI OS" }];
 
@@ -41,9 +42,9 @@ export async function loader({ request }: Route.LoaderArgs) {
   // Only an admin picks the lead, so only an admin needs the roster.
   const candidates = isAdmin
     ? await prisma.user.findMany({
-        where: { daliMember: { isNot: null }, membershipStatus: "Active" },
+        where: ACTIVE_LAB_MEMBER_WHERE,
         orderBy: MEMBER_LIST_ORDER_BY,
-        select: { id: true, firstName: true, lastName: true },
+        select: { id: true, firstName: true, lastName: true, photoUrl: true },
       })
     : [];
   return {
@@ -52,7 +53,9 @@ export async function loader({ request }: Route.LoaderArgs) {
     isLead: isListservLead(viewer.userId, config, isAdmin),
     lead: lead ? { id: lead.id, name: fullName(lead) } : null,
     fromAddress: config.fromAddress,
-    candidates: candidates.map((c) => ({ id: c.id, name: fullName(c) })),
+    candidates: await Promise.all(
+      candidates.map(async (c) => ({ id: c.id, name: fullName(c), photoUrl: await resolvePhotoUrl(c.photoUrl) })),
+    ),
     submissions,
     today: labToday(),
   };

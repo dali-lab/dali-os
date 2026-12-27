@@ -25,7 +25,7 @@ export function LabTestDialog({ open, lab, onClose }: { open: boolean; lab: Lab;
 
   if (!open || typeof document === "undefined") return null;
   return createPortal(
-    <div ref={ref} role="dialog" aria-modal="true" aria-label={`Testing ${lab.title}`} className={`fixed inset-0 ${Z.takeoverTop} bg-os-bg font-os`}>
+    <div ref={ref} role="dialog" aria-modal="true" aria-label={`Testing ${lab.title}`} className={`fixed inset-0 ${Z.takeoverTop} bg-background font-os`}>
       <LabIDE
         lab={lab}
         title={`Testing: ${lab.title || "Untitled lab"}`}

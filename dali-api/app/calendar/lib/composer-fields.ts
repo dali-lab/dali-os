@@ -1,4 +1,4 @@
-import { getZonedYMD } from "~/lib/timezone";
+import { getZonedYMD, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 import type { LoaderData, MemberClassDTO, CalendarLinkDTO } from "~/calendar/lib/types";
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -22,6 +22,17 @@ export function isoToZonedFields(iso: string, timezone: string): { date: string;
   const mm = parts.find((p) => p.type === "minute")?.value ?? "00";
   if (hh === "24") hh = "00"; // some ICU builds render midnight as "24"
   return { date: `${year}-${dtPad(month)}-${dtPad(day)}`, time: `${hh}:${mm}` };
+}
+
+/** ISO instant → "YYYY-MM-DDTHH:mm" wall clock in `timezone`. */
+export function isoToZonedLocal(iso: string, timezone: string): string {
+  const { date, time } = isoToZonedFields(iso, timezone);
+  return `${date}T${time}`;
+}
+
+/** "YYYY-MM-DDTHH:mm" wall clock in `timezone` → ISO instant, "" when blank. */
+export function zonedLocalToIso(local: string, timezone: string): string {
+  return zonedDateTimeLocalToUtc(local, timezone)?.toISOString() ?? "";
 }
 
 export function isoToDateInput(iso: string): string {
@@ -101,5 +112,15 @@ export function currentDestinationValue(c: MemberClassDTO): string {
   if (!c.calendarId || c.calendarId === "primary") return `google:${c.linkId}:primary`;
   return `google:${c.linkId}:cal:${c.calendarId}`;
 }
+
+// A moved occurrence is shown at its new time but keyed by its original start.
+export function occurrenceKey(ev: { startIso?: string; meeting?: { occurrenceStart?: string } | null } | null | undefined) {
+  return ev?.meeting?.occurrenceStart ?? ev?.startIso;
+}
+
+export type EventScope = "this" | "following" | "all";
+
+// A one-off has no series to scope: deleting it takes the whole meeting.
+export const deleteScope = (isRecurring: boolean, picked: EventScope): EventScope => (isRecurring ? picked : "all");
 
 // ── ComposerState type ─────────────────────────────────────────────────────

@@ -1,9 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  requireMemberSession: vi.fn(),
+  hasLabMemberRecord: vi.fn(async () => true),
+  requireLabMemberSession: vi.fn(),
   requireCoreOrDomainLead: vi.fn(),
   forbidden: vi.fn(() => new Response("Forbidden", { status: 403 })),
 }));
@@ -22,10 +29,11 @@ vi.mock("~/hiring/lib/cycle-timeline.server", () => ({
 vi.mock("~/hiring/lib/delibs-events.server", () => ({ publishDelibsChange: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth, requireCoreOrDomainLead, requireMemberSession } from "~/lib/auth";
+import { requireAuth, requireCoreOrDomainLead, requireLabMemberSession } from "~/lib/auth";
 import { hasCycleAccess, isCycleAdmin, isDomainLeadForCycle } from "~/lib/roles";
 import { findRound } from "~/hiring/lib/cycle-timeline";
 import { publishDelibsChange } from "~/hiring/lib/delibs-events.server";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { action as submit } from "~/hiring/routes/api.reviews.$id.submit";
 import { action as unsubmit } from "~/hiring/routes/api.reviews.$id.unsubmit";
 import { action as move } from "~/hiring/routes/api.delibs.$id.moves";
@@ -48,7 +56,7 @@ const post = (body: unknown = {}) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue(auth);
-  vi.mocked(requireMemberSession).mockResolvedValue(auth);
+  vi.mocked(requireLabMemberSession).mockResolvedValue(auth);
   vi.mocked(requireCoreOrDomainLead).mockResolvedValue(auth);
   vi.mocked(hasCycleAccess).mockResolvedValue(true);
   vi.mocked(isDomainLeadForCycle).mockResolvedValue(false);
@@ -60,7 +68,7 @@ beforeEach(() => {
   } as any);
   db.applicationReview = { findUnique: vi.fn(), update: vi.fn().mockResolvedValue({ id: "r1" }) };
   db.dALIMember = { findUnique: vi.fn().mockResolvedValue({ id: "m1", userId: USER }) };
-  db.decision = { create: vi.fn() };
+  db.decision = { create: vi.fn().mockResolvedValue({ id: "dec-1" }) };
   db.delibsSession = {
     findUnique: vi.fn(),
     update: vi.fn().mockResolvedValue({ id: SESSION, columnOrder: {} }),
@@ -109,6 +117,10 @@ describe("review submit / unsubmit", () => {
 });
 
 describe("delibs board writes", () => {
+  beforeEach(() => {
+    vi.mocked(isCycleAdmin).mockResolvedValue(true);
+  });
+
   it("moving a card publishes for the session's cycle", async () => {
     db.delibsSession.findUnique
       .mockResolvedValueOnce({ applicationCycleId: CYCLE })

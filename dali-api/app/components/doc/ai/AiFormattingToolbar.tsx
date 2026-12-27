@@ -7,8 +7,8 @@
 // Selection block ids are captured AT CLICK TIME before opening the session,
 // because the selection is cleared as soon as focus moves to the AiBar input.
 
-import React from "react";
-import { Copy, Trash2 } from "lucide-react";
+import React, { type ComponentType } from "react";
+import { ArrowDown, ArrowUp, Copy, Trash2 } from "lucide-react";
 import { AiSparkleIcon } from "./AiSparkleIcon";
 import { useMediaQuery } from "~/hooks/useIsMobile";
 import {
@@ -42,6 +42,7 @@ interface AiFormattingToolbarProps {
   aiEnabled?: boolean;
   editable?: boolean;
   openSession?: (config: AiBarConfig) => void;
+  BlockNoteAiButton?: ComponentType | null;
 }
 
 // ── AI sparkle button ─────────────────────────────────────────────────────────
@@ -80,16 +81,6 @@ function AiToolbarButton({
   );
 }
 
-// ── Touch block actions (Duplicate / Delete) ───────────────────────────────────
-//
-// The drag-handle side menu (DocSideMenu) is the only home for block-level
-// Duplicate/Delete, but it's revealed on hover in a gutter that doesn't exist
-// on touch. So on touch devices we surface the same two actions in the
-// selection toolbar — the Notion-mobile pattern where the block-action set
-// lives in the on-selection action bar. Turn-into (BlockTypeSelect), Color and
-// Comment are already in this toolbar and work on touch, so only these two are
-// missing. Editable-only.
-
 function TouchBlockActions({ editor }: { editor: DocEditorInstance }) {
   const Components = useComponentsContext()!;
 
@@ -120,15 +111,27 @@ function TouchBlockActions({ editor }: { editor: DocEditorInstance }) {
   return (
     <>
       <Components.FormattingToolbar.Button
+        mainTooltip="Move block up"
+        label="Move block up"
+        icon={<ArrowUp className="size-icon-sm" />}
+        onClick={() => editor.moveBlocksUp()}
+      />
+      <Components.FormattingToolbar.Button
+        mainTooltip="Move block down"
+        label="Move block down"
+        icon={<ArrowDown className="size-icon-sm" />}
+        onClick={() => editor.moveBlocksDown()}
+      />
+      <Components.FormattingToolbar.Button
         mainTooltip="Duplicate block"
         label="Duplicate block"
-        icon={<Copy size={14} />}
+        icon={<Copy className="size-icon-sm" />}
         onClick={duplicate}
       />
       <Components.FormattingToolbar.Button
         mainTooltip="Delete block"
         label="Delete block"
-        icon={<Trash2 size={14} />}
+        icon={<Trash2 className="size-icon-sm" />}
         onClick={remove}
       />
     </>
@@ -155,14 +158,12 @@ function TouchBlockActions({ editor }: { editor: DocEditorInstance }) {
 export function AiFormattingToolbar(props: AiFormattingToolbarProps) {
   const editor = useBlockNoteEditor() as DocEditorInstance;
   const showAi = props.aiEnabled && (props.editable ?? true) && props.openSession;
-  // Touch devices have no drag-handle gutter, so route block Duplicate/Delete
-  // through the selection toolbar instead. `(hover: none)` matches the app's
-  // `touch:` Tailwind variant.
   const isTouch = useMediaQuery("(hover: none)");
   const showBlockActions = isTouch && (props.editable ?? true);
 
   return (
     <FormattingToolbar>
+      {showBlockActions && <TouchBlockActions key="touchBlockActions" editor={editor} />}
       <BlockTypeSelect key="blockTypeSelect" />
       <TableCellMergeButton key="tableCellMergeButton" />
       <FileCaptionButton key="fileCaptionButton" />
@@ -184,7 +185,7 @@ export function AiFormattingToolbar(props: AiFormattingToolbarProps) {
       <CreateLinkButton key="createLinkButton" />
       <AddCommentButton key="addCommentButton" />
       <AddTiptapCommentButton key="addTiptapCommentButton" />
-      {showBlockActions && <TouchBlockActions key="touchBlockActions" editor={editor} />}
+      {props.BlockNoteAiButton && <props.BlockNoteAiButton key="blockNoteAiButton" />}
       {showAi && (
         <AiToolbarButton
           key="aiButton"
@@ -206,10 +207,12 @@ export function buildAiFormattingToolbar(
   aiEnabled: boolean,
   editable: boolean,
   openSession: (config: AiBarConfig) => void,
+  BlockNoteAiButton: ComponentType | null = null,
 ): () => React.JSX.Element {
   return function AiFormattingToolbarInstance() {
     return (
       <AiFormattingToolbar
+        BlockNoteAiButton={BlockNoteAiButton}
         aiEnabled={aiEnabled}
         editable={editable}
         openSession={openSession}

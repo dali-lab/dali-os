@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Z } from "~/components/ui/z";
 import { useLocation, useNavigate } from "react-router";
 import {
   PartyPopper,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { Modal } from "./Modal";
 import { Button } from "./ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 const DONE_KEY = "dalios-launch-welcome-seen-v1";
 const STEP_KEY = "dalios-launch-tour-step-v1";
@@ -84,8 +86,8 @@ function findInSidebar(predicate: (el: HTMLButtonElement) => boolean): HTMLEleme
 function findByLabel(label: string) {
   // Sidebar buttons render their label as visible text when expanded and as a
   // `title` attribute when collapsed. Prefix-match rather than exact-match:
-  // My Tasks appends a count badge to its text ("My Tasks3") and collapsed
-  // titles may carry suffixes ("My Tasks (3)").
+  // My tasks appends a count badge to its text ("My tasks3") and collapsed
+  // titles may carry suffixes ("My tasks (3)").
   return findInSidebar((btn) => {
     if ((btn.textContent || "").trim().startsWith(label)) return true;
     return (btn.getAttribute("title") || "").startsWith(label);
@@ -93,7 +95,7 @@ function findByLabel(label: string) {
 }
 
 // Post-onboarding tour: walk a freshly-onboarded member through the sidebar
-// areas every member has — My Tasks, Calendar, Projects, People, Education,
+// areas every member has — My tasks, Calendar, Projects, People, Education,
 // Lab Processes, their profile — closing with the command palette. Role-gated
 // surfaces (Hiring, Forms, Mentorship, Admin) are deliberately excluded: a
 // fresh member doesn't have them yet. Each click-driven step spotlights the
@@ -101,24 +103,24 @@ function findByLabel(label: string) {
 function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
   return [
     {
-      icon: <ListTodo className="w-4 h-4" />,
-      eyebrow: "My Tasks",
+      icon: <ListTodo className="size-icon" />,
+      eyebrow: "My tasks",
       cta: (
         <>
-          Open <strong>My Tasks</strong> at the top of the sidebar.
+          Open <strong>My tasks</strong> at the top of the sidebar.
         </>
       ),
       arrived: (
         <>
-          Anything waiting on you — assigned tasks, forms to fill out, meeting
-          invites to RSVP — lands here. The badge shows how many are open.
+          Anything waiting on you (assigned tasks, forms to fill out, meeting
+          invites to RSVP) lands here. The badge shows how many are open.
         </>
       ),
       matches: (p) => p.startsWith("/notifications"),
-      findTarget: () => findByLabel("My Tasks"),
+      findTarget: () => findByLabel("My tasks"),
     },
     {
-      icon: <CalendarDays className="w-4 h-4" />,
+      icon: <CalendarDays className="size-icon" />,
       eyebrow: "Calendar",
       cta: (
         <>
@@ -128,7 +130,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       arrived: opts.hasCalendarLink ? (
         <>
           Set your availability, schedule meetings with other members, and log
-          hours on your timesheet — all from here.
+          hours on your timesheet, all from here.
         </>
       ) : (
         <>
@@ -149,7 +151,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
           },
     },
     {
-      icon: <FolderKanban className="w-4 h-4" />,
+      icon: <FolderKanban className="size-icon" />,
       eyebrow: "Projects",
       cta: (
         <>
@@ -158,7 +160,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       ),
       arrived: (
         <>
-          Every lab project lives here — teams, sprints, and tasks. Once
+          Every lab project lives here: teams, sprints, and tasks. Once
           you&apos;re staffed, your project&apos;s workspace is where your
           term&apos;s work happens.
         </>
@@ -167,7 +169,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       findTarget: () => findByLabel("Projects"),
     },
     {
-      icon: <UsersRound className="w-4 h-4" />,
+      icon: <UsersRound className="size-icon" />,
       eyebrow: "People",
       cta: (
         <>
@@ -176,7 +178,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       ),
       arrived: (
         <>
-          The lab directory — look up anyone, see their roles and domains, and
+          The lab directory. Look up anyone, see their roles and domains, and
           find who to ask about what.
         </>
       ),
@@ -186,7 +188,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       findTarget: () => findByLabel("People"),
     },
     {
-      icon: <GraduationCap className="w-4 h-4" />,
+      icon: <GraduationCap className="size-icon" />,
       eyebrow: "Education",
       cta: (
         <>
@@ -195,7 +197,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       ),
       arrived: (
         <>
-          Miniseries and workshops — browse the catalog, sign up, and keep
+          Miniseries and workshops. Browse the catalog, sign up, and keep
           track of anything you&apos;re enrolled in.
         </>
       ),
@@ -203,7 +205,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       findTarget: () => findByLabel("Education"),
     },
     {
-      icon: <UserCircle2 className="w-4 h-4" />,
+      icon: <UserCircle2 className="size-icon" />,
       eyebrow: "Profile",
       cta: (
         <>
@@ -212,7 +214,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       ),
       arrived: (
         <>
-          Review your details and add anything that&apos;s missing — you can
+          Review your details and add anything that&apos;s missing. You can
           come back here anytime to edit.
         </>
       ),
@@ -225,13 +227,13 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
     // Info-only closer (no findTarget/matches → advances on Next): teach the
     // command palette, which is otherwise easy to miss.
     {
-      icon: <Search className="w-4 h-4" />,
+      icon: <Search className="size-icon" />,
       eyebrow: "Search",
       cta: (
         <>
           One more thing: press <strong>⌘K</strong> (<strong>Ctrl&nbsp;K</strong>{" "}
-          on Windows) anytime — or click <strong>Search</strong> at the top of the
-          sidebar — to jump to any person, project, or doc, or run a quick command.
+          on Windows) anytime, or click <strong>Search</strong> at the top of the
+          sidebar, to jump to any person, project, or doc, or run a quick command.
         </>
       ),
     },
@@ -294,20 +296,19 @@ function useTargetRect(target: HTMLElement | null): DOMRect | null {
 }
 
 /** Pulsing coral ring positioned around an element. No dim. */
-function PulseRing({ target, zIndex }: { target: HTMLElement; zIndex: number }) {
+function PulseRing({ target, layer }: { target: HTMLElement; layer: string }) {
   const rect = useTargetRect(target);
   if (!rect) return null;
   const PAD = 6;
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed rounded-md launch-tour-pulse"
+      className={`pointer-events-none fixed rounded-md launch-tour-pulse ${layer}`}
       style={{
         top: rect.top - PAD,
         left: rect.left - PAD,
         width: rect.width + PAD * 2,
         height: rect.height + PAD * 2,
-        zIndex,
       }}
     />
   );
@@ -331,10 +332,10 @@ function Spotlight({ target }: { target: HTMLElement }) {
           of the page. pointer-events: none so clicks pass through. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed z-40 rounded-md"
-        style={{ ...box, boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.55)" }}
+        className={`pointer-events-none fixed ${Z.chromeTop} rounded-md`}
+        style={{ ...box, boxShadow: "0 0 0 9999px var(--color-os-overlay)" }}
       />
-      <PulseRing target={target} zIndex={41} />
+      <PulseRing target={target} layer={Z.takeover} />
     </>
   );
 }
@@ -550,14 +551,14 @@ export function LaunchWelcome({
               Welcome to DALI OS
             </h2>
             <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-              Hi {firstName}. DALI OS is the home of everything DALI — projects,
+              Hi {firstName}. DALI OS is the home of everything DALI: projects,
               education, people, and more. Want a quick tour of the main areas?
             </p>
           </div>
           <div className="flex items-center justify-end gap-2 pt-2">
             <Button onClick={startTour}>
               Show me around
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="size-icon" />
             </Button>
           </div>
         </div>
@@ -574,19 +575,19 @@ export function LaunchWelcome({
         @keyframes launch-tour-pulse {
           0%, 100% {
             box-shadow:
-              0 0 0 2px rgba(255, 139, 129, 0.95),
-              0 0 0 6px rgba(255, 139, 129, 0.35),
-              0 0 16px 4px rgba(255, 139, 129, 0.35);
+              0 0 0 2px var(--os-accent-ink),
+              0 0 0 6px color-mix(in srgb, var(--os-accent-ink) 35%, transparent),
+              0 0 16px 4px color-mix(in srgb, var(--os-accent-ink) 35%, transparent);
           }
           50% {
             box-shadow:
-              0 0 0 2px rgba(255, 139, 129, 0.95),
-              0 0 0 10px rgba(255, 139, 129, 0),
-              0 0 24px 8px rgba(255, 139, 129, 0);
+              0 0 0 2px var(--os-accent-ink),
+              0 0 0 10px transparent,
+              0 0 24px 8px transparent;
           }
         }
         .launch-tour-pulse {
-          animation: launch-tour-pulse 1.6s ease-in-out infinite;
+          animation: launch-tour-pulse 1.6s  infinite;
         }
       `}</style>
 
@@ -595,17 +596,17 @@ export function LaunchWelcome({
 
       {/* Next-button ring after they arrive (no dim — card is already prominent). */}
       {nextTarget && arrived && !isFinal && (
-        <PulseRing target={nextTarget} zIndex={60} />
+        <PulseRing target={nextTarget} layer={Z.popover} />
       )}
 
-      <div className="fixed bottom-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] pointer-events-auto">
-        <div className="rounded-os-card border border-os-container bg-os-card shadow-[0_16px_40px_var(--color-os-shadow)] p-4 flex flex-col gap-3">
+      <div className={`fixed bottom-4 right-4 ${Z.modal} w-80 max-w-[calc(100vw-2rem)] pointer-events-auto`}>
+        <div className="rounded-os-card border border-border bg-popover shadow-[0_16px_40px_var(--color-os-shadow)] p-4 flex flex-col gap-3">
           <div className="flex items-start justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-os-accent">
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-os-accent-ink">
               {isFinal ? (
-                <PartyPopper className="w-4 h-4" />
+                <PartyPopper className="size-icon" />
               ) : arrived ? (
-                <Check className="w-4 h-4" />
+                <Check className="size-icon" />
               ) : (
                 current!.icon
               )}
@@ -615,20 +616,13 @@ export function LaunchWelcome({
                   ? "You're here"
                   : current!.eyebrow}
             </span>
-            <button
-              type="button"
-              onClick={finishTour}
-              className="text-muted-foreground hover:text-foreground -mt-1 -mr-1 p-1"
-              aria-label="Dismiss tour"
-            >
-              <XIcon className="w-4 h-4" />
-            </button>
+            <IconButton label="Dismiss tour" icon={XIcon} className="-mt-1 -mr-1" onClick={finishTour} />
           </div>
 
           <div className="text-sm text-foreground leading-relaxed">
             {isFinal ? (
               <>
-                That&apos;s the tour! <strong>Home</strong> ties it together —
+                That&apos;s the tour! <strong>Home</strong> ties it together:
                 your week, open tasks, and lab events. Re-run this anytime from{" "}
                 <strong>Help</strong>.
               </>
@@ -655,19 +649,19 @@ export function LaunchWelcome({
 
           <div className="flex items-center justify-end gap-2 pt-1">
             {isFinal ? (
-              <Button size="sm" onClick={finishAndGoHome}>
+              <Button onClick={finishAndGoHome}>
                 Back to home
               </Button>
             ) : arrived ? (
               <>
                 {current?.arrivedAction && (
-                  <Button variant="secondary" size="sm" onClick={current.arrivedAction.onClick}>
+                  <Button variant="secondary" onClick={current.arrivedAction.onClick}>
                     {current.arrivedAction.label}
                   </Button>
                 )}
-                <Button ref={nextButtonRef} size="sm" onClick={advance}>
+                <Button ref={nextButtonRef} onClick={advance}>
                   Next
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="size-icon" />
                 </Button>
               </>
             ) : (

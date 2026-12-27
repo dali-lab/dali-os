@@ -1,5 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { acceptPreemptionWarning } from "../DomainOverridePanel";
+
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
 const decision = (type: string, siblings: { name: string; closeDate: string | null }[] | undefined) => ({
   type,

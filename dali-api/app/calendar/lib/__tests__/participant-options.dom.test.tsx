@@ -64,9 +64,12 @@ describe("fetchParticipantOptions", () => {
 describe("useParticipantOptions", () => {
   let root: Root;
   let seen: ParticipantOptions[];
+  let statuses: string[];
 
   function Probe({ enabled, refreshKey }: { enabled: boolean; refreshKey?: unknown }) {
-    seen.push(useParticipantOptions(enabled, refreshKey));
+    const { options, status } = useParticipantOptions(enabled, refreshKey);
+    seen.push(options);
+    statuses.push(status);
     return null;
   }
 
@@ -76,6 +79,7 @@ describe("useParticipantOptions", () => {
 
   beforeEach(() => {
     seen = [];
+    statuses = [];
     root = createRoot(document.createElement("div"));
   });
 
@@ -103,6 +107,25 @@ describe("useParticipantOptions", () => {
     vi.advanceTimersByTime(PARTICIPANTS_MAX_AGE_MS);
     await render({ enabled: true, refreshKey: false });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells an empty directory apart from one still loading or not read", async () => {
+    await render({ enabled: true });
+    expect([statuses[0], statuses.at(-1)]).toEqual(["loading", "ready"]);
+
+    resetParticipantOptionsForTests();
+    act(() => root.unmount());
+    root = createRoot(document.createElement("div"));
+    fetchMock.mockResolvedValueOnce(new Response("no", { status: 500 }));
+    await render({ enabled: true, refreshKey: 1 });
+    expect(statuses.at(-1)).toBe("failed");
+    await render({ enabled: true, refreshKey: 2 });
+    expect(statuses.at(-1)).toBe("ready");
+  });
+
+  it("is ready at once when there is no directory to read", async () => {
+    await render({ enabled: false });
+    expect(statuses).toEqual(["ready"]);
   });
 
   it("stays empty if the read fails", async () => {

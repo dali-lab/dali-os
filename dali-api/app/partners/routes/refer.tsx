@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 // Member-facing hub for the Partner Bounty program. First-time visitors see
 // a short quiz on referral best practices — they must get every answer right
 // to unlock the tier picker. Repeat visitors skip the quiz straight to the
@@ -6,6 +7,9 @@
 // See referral-quiz.ts for the quiz content and payouts, and
 // referrals.server.ts for the persistence helpers.
 
+import { PageTitle } from "~/components/PageTitle";
+import { buttonClasses } from "~/components/ui/Button";
+import { Radio } from "~/components/ui/Radio";
 import { useMemo, useState } from "react";
 import { Form, redirect, useLoaderData } from "react-router";
 import {
@@ -19,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import type { Route } from "./+types/refer";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import {
   REFERRAL_QUIZ,
@@ -32,7 +36,6 @@ import {
 import {
   hasPassedReferralQuiz,
   recordReferralQuizPass,
-  requireReferralsEnabled,
 } from "~/partners/lib/referrals.server";
 import { cn } from "~/lib/cn";
 
@@ -41,9 +44,8 @@ export const meta: Route.MetaFunction = () => [{ title: "Refer a partner · DALI
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const redirectResp = await redirectNonMemberToPortal(auth, request);
+  const redirectResp = await redirectToPortalUnlessLabMember(auth, request);
   if (redirectResp) return redirectResp;
-  await requireReferralsEnabled(auth.user.sub, request);
   const quizPassed = await hasPassedReferralQuiz(auth.user.sub);
   return { quizPassed };
 }
@@ -56,7 +58,6 @@ type ActionData =
 export async function action({ request }: Route.ActionArgs): Promise<Response | ActionData> {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
-  await requireReferralsEnabled(auth.user.sub, request);
   const form = await request.formData();
   if (form.get("intent") !== "submit-quiz") {
     return { ok: false, error: "Unknown intent." };
@@ -95,16 +96,16 @@ const TIER_ICON: Record<TierKey, typeof Snowflake> = {
 
 function TierPicker() {
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-10">
+    <div className="flex max-w-reading flex-col gap-6">
       <header className="flex flex-col gap-2">
-        <div className="flex items-center gap-2 text-sm text-os-grey">
-          <Megaphone className="h-4 w-4" />
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Megaphone className="size-icon" />
           Partner bounty
         </div>
-        <h1 className="text-2xl font-semibold text-foreground">Refer a partner</h1>
+        <PageTitle>Refer a partner</PageTitle>
         <p className="text-sm text-muted-foreground">
-          Help the lab find great projects. Pick the tier that fits your lead —
-          each pays out when the partner signs on with DALI.
+          Help the lab find great projects. Pick the tier that fits your lead.
+          Each pays out when the partner signs on with DALI.
         </p>
       </header>
 
@@ -116,19 +117,19 @@ function TierPicker() {
               key={tier}
               href={`/refer/new?tier=${tier}`}
               className={cn(
-                "group flex items-center gap-4 rounded-os-card bg-os-card px-5 py-4 transition",
+                "group flex items-center gap-4 rounded-os-card bg-card px-5 py-4 transition border border-border",
                 "hover:bg-os-card-hover",
               )}
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-os-container text-os-ink">
-                <Icon className="h-5 w-5" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
+                <Icon className="size-icon-lg" />
               </div>
               <div className="flex min-w-0 flex-1 flex-col">
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-foreground">
                     {REFERRAL_TIER_LABEL[tier]}
                   </span>
-                  <span className="rounded-full bg-os-container px-2 py-0.5 text-xs text-os-grey">
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                     ${REFERRAL_TIER_PAYOUT_USD[tier]}
                   </span>
                 </div>
@@ -136,13 +137,13 @@ function TierPicker() {
                   {REFERRAL_TIER_BLURB[tier]}
                 </p>
               </div>
-              <ArrowRight className="h-4 w-4 text-os-grey transition group-hover:translate-x-0.5" />
+              <ArrowRight className="size-icon text-muted-foreground transition motion-safe:group-hover:translate-x-0.5" />
             </a>
           );
         })}
       </div>
 
-      <aside className="rounded-os-card border border-os-container px-5 py-4 text-sm text-muted-foreground">
+      <aside className="rounded-os-card border border-border px-5 py-4 text-sm text-muted-foreground">
         <p>
           When you reach out to anyone, remember that you're representing the
           lab. Be kind and clear. If you're not sure whether to reach out, check
@@ -163,15 +164,15 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
   const wrongIds = useMemo(() => new Set(failure?.wrong ?? []), [failure]);
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6 px-6 py-10">
+    <div className="flex max-w-reading flex-col gap-6">
       <header className="flex flex-col gap-2">
-        <div className="flex items-center gap-2 text-sm text-os-grey">
-          <Sparkles className="h-4 w-4" />
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Sparkles className="size-icon" />
           Quick quiz first
         </div>
-        <h1 className="text-2xl font-semibold text-foreground">
+        <PageTitle>
           Before you refer a partner
-        </h1>
+        </PageTitle>
         <p className="text-sm text-muted-foreground">
           One time only. A quick quiz so your referrals are intentional. Get all
           five right and the referral form unlocks for good.
@@ -179,9 +180,9 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
       </header>
 
       {failure && (
-        <div className="rounded-os-card border border-os-amber/40 bg-os-amber/10 px-4 py-3 text-sm text-os-amber">
-          Not quite — review the highlighted questions and try again.
-        </div>
+        <Notice tone="warning">
+          Review the highlighted questions and try again.
+        </Notice>
       )}
 
       <Form method="post" className="flex flex-col gap-5">
@@ -193,11 +194,11 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
             <fieldset
               key={q.id}
               className={cn(
-                "rounded-os-card bg-os-card px-5 py-4",
+                "rounded-os-card bg-card px-5 py-4 border border-border",
                 isWrong && "ring-1 ring-os-amber/60",
               )}
             >
-              <legend className="mb-1 text-xs font-medium text-os-grey">
+              <legend className="mb-1 text-xs font-medium text-muted-foreground">
                 Question {i + 1} of {REFERRAL_QUIZ.length}
               </legend>
               {q.context && (
@@ -209,34 +210,31 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
                   const selected = picked[q.id] === c.id;
                   const wasWrong = isWrong && selected;
                   return (
-                    <label
+                    <Radio
                       key={c.id}
+                      name={`q:${q.id}`}
+                      value={c.id}
+                      required
+                      checked={selected}
+                      onChange={() =>
+                        setPicked((p) => ({ ...p, [q.id]: c.id }))
+                      }
                       className={cn(
-                        "flex cursor-pointer items-start gap-3 rounded-md border border-os-container px-3 py-2 transition hover:bg-os-container/30",
-                        selected && "bg-os-container/40",
+                        "w-full rounded-lg border border-border px-3 py-2 transition hover:bg-muted/30",
+                        selected && "bg-muted/40",
                       )}
-                    >
-                      <input
-                        type="radio"
-                        name={`q:${q.id}`}
-                        value={c.id}
-                        required
-                        checked={selected}
-                        onChange={() =>
-                          setPicked((p) => ({ ...p, [q.id]: c.id }))
-                        }
-                        className="mt-1"
-                      />
-                      <div className="flex min-w-0 flex-1 flex-col">
-                        <span className="text-sm text-foreground">{c.label}</span>
-                        {wasWrong && c.explanation && (
-                          <span className="mt-1 flex items-start gap-1 text-xs text-os-amber">
-                            <X className="mt-0.5 h-3 w-3 shrink-0" />
-                            {c.explanation}
-                          </span>
-                        )}
-                      </div>
-                    </label>
+                      label={
+                        <>
+                          <span>{c.label}</span>
+                          {wasWrong && c.explanation && (
+                            <span className="mt-1 flex items-start gap-1 text-xs text-os-amber">
+                              <X className="mt-0.5 size-icon-sm shrink-0" />
+                              {c.explanation}
+                            </span>
+                          )}
+                        </>
+                      }
+                    />
                   );
                 })}
               </div>
@@ -246,9 +244,9 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
         <div className="flex items-center justify-end gap-3">
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background hover:opacity-90"
+            className={buttonClasses("primary")}
           >
-            <Check className="h-4 w-4" />
+            <Check className="size-icon" />
             Submit answers
           </button>
         </div>

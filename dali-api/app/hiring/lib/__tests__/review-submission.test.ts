@@ -5,7 +5,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 const reload = vi.fn();
 
 function setup() {
-  return { flushSave: vi.fn().mockResolvedValue(undefined), revalidate: vi.fn(), onError: vi.fn() };
+  return { flushSave: vi.fn().mockResolvedValue(true), revalidate: vi.fn(), onError: vi.fn() };
 }
 
 beforeEach(() => {
@@ -27,6 +27,15 @@ describe("changeReviewSubmission", () => {
     expect(s.flushSave.mock.invocationCallOrder[0]).toBeLessThan(fetchMock.mock.invocationCallOrder[0]);
     expect(s.revalidate).toHaveBeenCalledTimes(1);
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("does not submit a review whose last changes failed to save", async () => {
+    const s = setup();
+    s.flushSave.mockResolvedValue(false);
+    await changeReviewSubmission({ reviewId: "r1", action: "submit", ...s });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(s.onError).toHaveBeenCalledWith(expect.stringContaining("did not save"));
+    expect(s.revalidate).not.toHaveBeenCalled();
   });
 
   it("posts to /unsubmit without flushing", async () => {

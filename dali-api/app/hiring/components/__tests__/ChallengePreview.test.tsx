@@ -40,7 +40,7 @@ describe("ChallengePreview", () => {
       createElement(ChallengePreview, { questions: [] }),
     );
     expect(html).toContain("Preview");
-    expect(html).toContain("disabled");
+    expect(html).toContain("Applicants see exactly this");
   });
 
   it("renders an empty-state when there are no questions", () => {

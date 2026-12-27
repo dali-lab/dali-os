@@ -68,6 +68,7 @@ function del() {
 }
 
 beforeEach(() => {
+  process.env.GITHUB_ORG = "dali";
   vi.clearAllMocks();
   vi.mocked(requireProjectEditAccess).mockResolvedValue({
     ok: true,
@@ -92,6 +93,16 @@ describe("POST /api/tasks/:id/github", () => {
       error: expect.stringContaining("repoUrls"),
     });
     expect(mockPrisma.task.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a listed repo outside the allowed organizations, for link and for create", async () => {
+    mockTask({ project: { repoUrls: ["https://github.com/other-org/private"] } });
+    for (const body of [{ repo: "other-org/private", issueNumber: 42 }, { repo: "other-org/private" }]) {
+      const res = await post(body);
+      expect(res.status).toBe(400);
+    }
+    expect(mockPrisma.task.update).not.toHaveBeenCalled();
+    expect(createIssueForTask).not.toHaveBeenCalled();
   });
 
   it("rejects when the task is already linked", async () => {

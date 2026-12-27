@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.notebooks.default";
 import { z } from "zod";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { resolveDefaultNotebook } from "~/calendar/lib/notebook-default.server";
 
@@ -20,7 +20,7 @@ const QuerySchema = z.object({
 export async function loader({ request }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
 
   const params = new URL(request.url).searchParams;

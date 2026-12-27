@@ -1,3 +1,4 @@
+import { createFormVersion } from "~/forms/lib/form-version.server";
 // Hiring application forms, built on the shared Drive Forms system. Each
 // internal (Fellowship/Core) cycle gets its own Form referenced by
 // ApplicationCycle.applicationFormId. Forms stay UNPUBLISHED — there is no
@@ -7,12 +8,14 @@
 
 import { randomUUID } from "node:crypto";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { linkChallengeForm, unlinkChallengeForm } from "~/hiring/lib/cycle-challenge.server";
+import { updateCycle } from "~/hiring/lib/cycle-update.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { createForm } from "~/forms/lib/form-page.server";
 import { canEditDomainSetup } from "~/hiring/lib/domain-windows.server";
 import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
 import type { Question } from "~/types";
-import { resolveReferenceOptions } from "~/forms/lib/reference-sources";
+import { resolveQuestionReferenceOptions } from "~/forms/lib/question-reference-options";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
 import type { CycleApplicants } from "~/generated/prisma/client";
 
@@ -61,7 +64,8 @@ export async function ensureHiringTemplate(actorId: string): Promise<string> {
   });
   if (existing?.versions.length) return existing.id;
   if (existing) {
-    await prisma.formVersion.create({
+    await createFormVersion({
+      actorId,
       data: {
         formId: existing.id,
         versionNumber: 1,
@@ -104,6 +108,7 @@ const APPLICANTS_FORM_LABEL: Record<CycleApplicants, string> = {
 export async function createCycleApplicationForm(
   cycleId: string,
   actorId: string,
+  request?: Request,
 ): Promise<string | null> {
   const cycle = await prisma.applicationCycle.findUnique({
     where: { id: cycleId },
@@ -144,10 +149,7 @@ export async function createCycleApplicationForm(
     },
     { id: true },
   );
-  await prisma.applicationCycle.update({
-    where: { id: cycleId },
-    data: { applicationFormId: form.id },
-  });
+  await updateCycle({ cycleId, data: { applicationFormId: form.id }, actorId, request });
   return form.id;
 }
 
@@ -160,6 +162,7 @@ export async function createCycleApplicationForm(
 export async function createCycleContinuedInterestForm(
   cycleId: string,
   actorId: string,
+  request?: Request,
 ): Promise<string | null> {
   const cycle = await prisma.applicationCycle.findUnique({
     where: { id: cycleId },
@@ -197,10 +200,7 @@ export async function createCycleContinuedInterestForm(
     },
     { id: true },
   );
-  await prisma.applicationCycle.update({
-    where: { id: cycleId },
-    data: { continuedInterestFormId: form.id },
-  });
+  await updateCycle({ cycleId, data: { continuedInterestFormId: form.id }, actorId, request });
   return form.id;
 }
 
@@ -213,6 +213,7 @@ export async function createDomainChallengeForm(
   cycleId: string,
   domainId: string,
   actorId: string,
+  request?: Request,
 ): Promise<string | null> {
   const [cycle, domain] = await Promise.all([
     prisma.applicationCycle.findUnique({ where: { id: cycleId }, select: { id: true, name: true } }),
@@ -245,9 +246,7 @@ export async function createDomainChallengeForm(
     },
     { id: true },
   );
-  await prisma.cycleDomainForm.create({
-    data: { applicationCycleId: cycleId, domainId, formId: form.id },
-  });
+  await linkChallengeForm({ cycleId, domainId, formId: form.id, created: true, actorId, request });
   return form.id;
 }
 
@@ -262,27 +261,25 @@ export async function addDomainChallenge(
   actorId: string,
   formId?: string | null,
   request?: Request,
-): Promise<"not-draft" | "not-found" | null> {
+  allowMove = false,
+): Promise<"not-draft" | "not-found" | { error: string; status: number; needsMove?: boolean } | null> {
   if (!(await canEditDomainSetup(cycleId, domainId))) return "not-draft";
   if (formId) {
-    const form = await prisma.form.findUnique({ where: { id: formId }, select: { id: true } });
-    if (!form) return "not-found";
-    const link = { applicationCycleId: cycleId, domainId, formId };
-    await prisma.cycleDomainForm.upsert({
-      where: { applicationCycleId_domainId_formId: link },
-      create: link,
-      update: {},
+    return withFormLock(formId, async () => {
+      const claimed = await claimForm({
+        formId,
+        selfKey: `hiring-challenge:${cycleId}:${domainId}`,
+        allowMove,
+        actorId,
+        request,
+      });
+      if (!claimed.ok) return claimed.status === 404 ? ("not-found" as const) : claimed;
+      await linkChallengeForm({ cycleId, domainId, formId, actorId, request });
+      return null;
     });
   } else {
-    await createDomainChallengeForm(cycleId, domainId, actorId);
+    await createDomainChallengeForm(cycleId, domainId, actorId, request);
   }
-  await logAuditEvent({
-    action: "domain.challenge-form.add",
-    userId: actorId,
-    targetId: domainId,
-    metadata: { cycleId, formId: formId ?? null, created: !formId },
-    request,
-  });
   return null;
 }
 
@@ -293,8 +290,8 @@ export async function addDomainChallenge(
  */
 export async function removeDomainChallenge(
   cdfId: string,
-  cycleId?: string,
-  audit?: { actorId: string; request: Request },
+  cycleId: string | undefined,
+  audit: { actorId: string; request?: Request },
 ): Promise<"not-found" | "not-draft" | "in-use" | null> {
   const cdf = await prisma.cycleDomainForm.findUnique({ where: { id: cdfId } });
   if (!cdf || (cycleId && cdf.applicationCycleId !== cycleId)) return "not-found";
@@ -306,16 +303,7 @@ export async function removeDomainChallenge(
     },
   });
   if (inUse > 0) return "in-use";
-  await prisma.cycleDomainForm.delete({ where: { id: cdfId } });
-  if (audit) {
-    await logAuditEvent({
-      action: "domain.challenge-form.remove",
-      userId: audit.actorId,
-      targetId: cdf.domainId,
-      metadata: { cycleId: cdf.applicationCycleId, formId: cdf.formId },
-      request: audit.request,
-    });
-  }
+  await unlinkChallengeForm({ link: cdf, actorId: audit.actorId, request: audit.request });
   return null;
 }
 
@@ -355,10 +343,7 @@ export async function loadHiringForm(
   const resolved = await Promise.all(
     questions.map(async (q) => {
       if (q.type !== "reference") return q;
-      const options = await resolveReferenceOptions(q.data.referenceSource, {
-        userId,
-        termId: q.data.referenceTermId,
-      });
+      const options = await resolveQuestionReferenceOptions(q, userId);
       return { ...q, data: { ...q.data, referenceOptions: options } };
     }),
   );

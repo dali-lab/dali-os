@@ -11,15 +11,17 @@ vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   forbidden: vi.fn(() => new Response("Forbidden", { status: 403 })),
 }));
-vi.mock("~/lib/roles", () => ({ canManageStaffing: vi.fn(), getUserRoles: vi.fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
-vi.mock("~/forms/lib/public-form", () => ({ buildPublicForm: vi.fn(), submitStaffingFormFor: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ canManageStaffing: vi.fn() }));
+vi.mock("~/forms/lib/public-form", () => ({
+  buildPublicForm: vi.fn(),
+  submitStaffingFormFor: vi.fn(),
+  TERM_BINDING_SELECT: { formVersion: { select: { versionNumber: true } } },
+}));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { canManageStaffing } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { buildPublicForm, submitStaffingFormFor } from "~/forms/lib/public-form";
+import { buildPublicForm, submitStaffingFormFor, TERM_BINDING_SELECT } from "~/forms/lib/public-form";
 import { action, loader } from "../api.staffing.responses";
 
 const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
@@ -35,7 +37,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "mgr" } } as never);
   vi.mocked(canManageStaffing).mockResolvedValue(true);
-  vi.mocked(isFeatureEnabled).mockResolvedValue(true);
   db.formSubmission.findMany.mockResolvedValue([{ userId: "m2" }]);
 });
 
@@ -43,12 +44,6 @@ describe("staffing responses access", () => {
   it("refuses someone who can't manage staffing", async () => {
     vi.mocked(canManageStaffing).mockResolvedValue(false);
     expect((await get("cycleId=c1&slot=intent-to-work&q=ada")).status).toBe(403);
-    expect((await post(BODY)).status).toBe(403);
-    expect(submitStaffingFormFor).not.toHaveBeenCalled();
-  });
-
-  it("refuses while the flag is off", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(false);
     expect((await post(BODY)).status).toBe(403);
     expect(submitStaffingFormFor).not.toHaveBeenCalled();
   });
@@ -87,6 +82,15 @@ describe("staffing responses form for a member", () => {
     const res = await get("cycleId=c1&slot=intent-to-work&userId=m1");
     expect(await res.json()).toEqual({ form: { formId: "f1", name: "Intent", token: "tok" } });
     expect(buildPublicForm).toHaveBeenCalledWith(form, version, "m1");
+    const query = db.staffingCycleFormBinding.findUnique.mock.calls[0][0];
+    expect(query.select.form.select.cycleBindings).toEqual({ select: TERM_BINDING_SELECT });
+  });
+
+  it("loads each binding's form version so the newest term is picked", async () => {
+    db.staffingCycleFormBinding.findUnique.mockResolvedValue(null);
+    await get("cycleId=c1&slot=intent-to-work&userId=m1");
+    const select = db.staffingCycleFormBinding.findUnique.mock.calls[0][0].select;
+    expect(select.form.select.cycleBindings.select.formVersion).toEqual({ select: { versionNumber: true } });
   });
 
   it("refuses a member who already responded", async () => {

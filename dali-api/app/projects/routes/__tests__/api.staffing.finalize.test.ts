@@ -12,10 +12,17 @@ vi.mock("~/lib/cors", () => ({
 vi.mock("../../lib/finalize-staffing.server", () => {
   class FinalizeNotFoundError extends Error {}
   class FinalizeInputError extends Error {}
-  return { finalizeStaffing: vi.fn(), FinalizeNotFoundError, FinalizeInputError };
+  return {
+    finalizeStaffing: vi.fn(),
+    FinalizeNotFoundError,
+    FinalizeInputError,
+    SLACK_WELCOME_MODES: ["edit", "new"],
+  };
 });
+vi.mock("../../lib/staffing-welcome.server", () => ({ findLatestStaffingWelcome: vi.fn() }));
 
-import { action } from "../api.staffing.finalize";
+import { action, loader } from "../api.staffing.finalize";
+import { findLatestStaffingWelcome } from "../../lib/staffing-welcome.server";
 import { requireAuth } from "~/lib/auth";
 import { canManageStaffing } from "~/lib/roles";
 import { handlePreflight } from "~/lib/cors";
@@ -94,6 +101,8 @@ describe("POST /api/staffing/finalize", () => {
     ["non-string githubTeamSlug", { cycleId: "c", projectId: "p", automations: [], githubTeamSlug: 3 }],
     ["non-boolean promoteMentors", { cycleId: "c", projectId: "p", automations: [], promoteMentors: "yes" }],
     ["non-boolean saveFieldsOnly", { cycleId: "c", projectId: "p", automations: [], saveFieldsOnly: 1 }],
+    ["non-string piUserId", { cycleId: "c", projectId: "p", automations: [], piUserId: 3 }],
+    ["unknown slackWelcome", { cycleId: "c", projectId: "p", automations: [], slackWelcome: "replace" }],
   ])("rejects an invalid body: %s", async (_name, body) => {
     const res = await call(body);
     expect(res.status).toBe(400);
@@ -114,12 +123,26 @@ describe("POST /api/staffing/finalize", () => {
     expect(finalizeStaffing).toHaveBeenCalledWith(ACTOR, body, request);
   });
 
+  it.each(["edit", "new"])("passes slackWelcome %s through", async (slackWelcome) => {
+    const body = { ...valid, automations: ["slack"], slackWelcome };
+    const request = makeRequest(body);
+    await action({ request } as any);
+    expect(finalizeStaffing).toHaveBeenCalledWith(ACTOR, body, request);
+  });
+
   it("returns the lib's results unchanged with 200", async () => {
     const results = { assignments: { status: "ok", message: "2 confirmed" } };
     vi.mocked(finalizeStaffing).mockResolvedValue({ results } as never);
     const res = await call(valid);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ results });
+  });
+
+  it.each([["u-grace"], [null]])("passes piUserId %j through on a fields-only save", async (piUserId) => {
+    const body = { ...valid, automations: [], saveFieldsOnly: true, piUserId };
+    const request = makeRequest(body);
+    await action({ request } as any);
+    expect(finalizeStaffing).toHaveBeenCalledWith(ACTOR, body, request);
   });
 
   it("returns { saved: true } for a fields-only save", async () => {
@@ -146,5 +169,50 @@ describe("POST /api/staffing/finalize", () => {
   it("lets unexpected errors propagate", async () => {
     vi.mocked(finalizeStaffing).mockRejectedValue(new Error("db down"));
     await expect(call(valid)).rejects.toThrow("db down");
+  });
+});
+
+describe("GET /api/staffing/finalize", () => {
+  const get = (query = "?cycleId=cyc-1&projectId=proj-1") =>
+    loader({ request: new Request(`http://localhost/api/staffing/finalize${query}`) } as any);
+
+  it("returns the auth response when unauthenticated", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) } as any);
+    expect((await get()).status).toBe(401);
+    expect(findLatestStaffingWelcome).not.toHaveBeenCalled();
+  });
+
+  it("rejects callers who cannot manage staffing with 403", async () => {
+    vi.mocked(canManageStaffing).mockResolvedValue(false);
+    expect((await get()).status).toBe(403);
+    expect(findLatestStaffingWelcome).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "?cycleId=cyc-1", "?projectId=proj-1"])("needs both ids (%s)", async (query) => {
+    expect((await get(query)).status).toBe(400);
+    expect(findLatestStaffingWelcome).not.toHaveBeenCalled();
+  });
+
+  it("returns null when no welcome was posted", async () => {
+    vi.mocked(findLatestStaffingWelcome).mockResolvedValue(null);
+    const res = await get();
+    expect(findLatestStaffingWelcome).toHaveBeenCalledWith("cyc-1", "proj-1");
+    expect(await res.json()).toEqual({ slackWelcome: null });
+  });
+
+  it("says an earlier post is editable when its ts was stored", async () => {
+    vi.mocked(findLatestStaffingWelcome).mockResolvedValue({
+      target: "C1",
+      slackTs: "1.2",
+      sentAt: new Date("2026-12-01T00:00:00Z"),
+    });
+    expect(await (await get()).json()).toEqual({
+      slackWelcome: { postedAt: "2026-12-01T00:00:00.000Z", editable: true },
+    });
+  });
+
+  it("says an older post without a stored ts can't be edited", async () => {
+    vi.mocked(findLatestStaffingWelcome).mockResolvedValue({ target: "C1", slackTs: null, sentAt: null });
+    expect(await (await get()).json()).toEqual({ slackWelcome: { postedAt: null, editable: false } });
   });
 });

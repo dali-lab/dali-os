@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Route } from "./+types/api.drive.download";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
@@ -26,7 +26,7 @@ function error(message: string, status: number) {
 export async function action({ request }: Route.ActionArgs) {
   if (request.method !== "POST") return error("Method not allowed", 405);
 
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return gate.response;
   const userId = gate.auth.user.sub;
 

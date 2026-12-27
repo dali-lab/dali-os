@@ -26,7 +26,7 @@ function fileIcon(name: string) {
   return File;
 }
 
-const ACTION = "h-6 w-6 p-0";
+const ACTION = "h-6 w-6";
 
 export function FileTree({
   files,
@@ -126,24 +126,24 @@ export function FileTree({
             className={cn(
               "group flex h-8 items-center pr-1.5 transition-colors",
               !isFolder && node.path === activePath
-                ? "bg-os-container/70 text-foreground"
-                : "text-os-grey hover:bg-os-hover hover:text-foreground",
+                ? "bg-muted/70 text-foreground"
+                : "text-muted-foreground hover:bg-os-hover hover:text-foreground",
             )}
           >
             <button
               type="button"
               onClick={() => (isFolder ? toggle(node.path) : onOpen(node.path))}
               style={{ paddingLeft: depth * 12 + 8 }}
-              className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left text-[13px]"
+              className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left text-sm"
             >
               {isFolder ? (
                 <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 transition-transform", isOpen && "rotate-90")} aria-hidden />
               ) : (
                 <span className="w-3.5 shrink-0" aria-hidden />
               )}
-              <Icon className={cn("h-4 w-4 shrink-0", isFolder ? "text-os-amber/80" : "text-os-accent/80")} aria-hidden />
+              <Icon className={cn("h-4 w-4 shrink-0", isFolder ? "text-os-amber/80" : "text-os-accent-ink/80")} aria-hidden />
               <span className="truncate">{node.name}</span>
-              {isEntry && <span className="ml-1 shrink-0 rounded bg-os-container px-1.5 text-[10px] text-os-muted">entry</span>}
+              {isEntry && <span className="ml-1 shrink-0 rounded-md bg-muted px-1.5 text-xs text-muted-foreground">entry</span>}
             </button>
             {!isEntry && (
               <span className="flex shrink-0 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
@@ -184,7 +184,7 @@ export function FileTree({
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-10 shrink-0 items-center justify-between pl-4 pr-2">
-        <h3 className="text-xs font-medium text-os-grey">Files</h3>
+        <h3 className="text-xs font-medium text-muted-foreground">Files</h3>
         <IconButton label="New file" icon={FilePlus} onClick={() => startCreate("")} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4" role="tree" aria-label="Lab files">

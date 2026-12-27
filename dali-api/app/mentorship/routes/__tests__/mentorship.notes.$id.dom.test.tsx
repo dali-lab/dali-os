@@ -1,56 +1,47 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, createElement } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { createRoutesStub } from "react-router";
+import { act } from "react";
+import { RouterProvider, createMemoryRouter } from "react-router";
+import { expect, it, vi } from "vitest";
+import { click, getButton, renderDom } from "~/test-utils/render";
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn() }));
-vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
-vi.mock("~/lib/user-pages.server", () => ({ recordRouteVisit: vi.fn() }));
-vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
-vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn() }));
-vi.mock("../../lib/visibility", () => ({ canViewMentorship: vi.fn(), canViewMentorNote: vi.fn() }));
-vi.mock("../../lib/warnings.server", () => ({ canWarnMember: vi.fn(), warningsFlagOn: vi.fn() }));
-vi.mock("../../lib/pair-notebook.server", () => ({ ensureMentorNotePage: vi.fn() }));
-vi.mock("../../lib/note-body.server", () => ({ readMentorNoteBlocks: vi.fn() }));
-vi.mock("../../components/MentorNoteView", () => ({ MentorNoteView: () => createElement("div", null, "note view") }));
+vi.mock("~/lib/auth", () => ({}));
+vi.mock("~/lib/login-next", () => ({}));
+vi.mock("~/lib/photo", () => ({}));
+vi.mock("~/lib/user-pages.server", () => ({}));
+vi.mock("~/lib/pageAccess.server", () => ({}));
+vi.mock("~/lib/collab-token.server", () => ({}));
+vi.mock("../../lib/visibility", () => ({}));
+vi.mock("../../lib/pair-notebook.server", () => ({}));
+vi.mock("../../lib/note-body.server", () => ({}));
+vi.mock("~/components/doc", () => ({ DocEditor: () => null }));
 
-const { default: MentorNoteEditor } = await import("../mentorship.notes.$id");
+import MentorNoteEditor from "../mentorship.notes.$id";
 
-let root: Root | null = null;
-let container: HTMLDivElement | null = null;
-
-afterEach(() => {
-  act(() => root?.unmount());
-  container?.remove();
-  root = null;
-  container = null;
-});
-
-async function renderWith(loaderData: unknown) {
-  const Stub = createRoutesStub([{ path: "/mentorship/notes/:id", Component: MentorNoteEditor, loader: () => loaderData }]);
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
-  await act(async () => {
-    root!.render(createElement(Stub, { initialEntries: ["/mentorship/notes/n1?overlay"] }));
-  });
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, 0));
-  });
-  return container;
-}
-
-describe("mentor note page opened at its pop-up URL", () => {
-  it("says the note can't be opened instead of crashing", async () => {
-    const el = await renderWith({ id: "n1", error: "forbidden" });
-    expect(el.querySelector('[role="alert"]')?.textContent).toBe("You can't open this note.");
-    expect(el.textContent).not.toContain("note view");
-  });
-
-  it("says a missing note no longer exists", async () => {
-    const el = await renderWith({ id: "n1", error: "missing" });
-    expect(el.querySelector('[role="alert"]')?.textContent).toBe("This note no longer exists.");
-  });
+it("does not carry one note's rating to the next note", async () => {
+  const save = vi.fn(async (_url: string) => ({ ok: true }));
+  vi.stubGlobal("fetch", save);
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+  const router = createMemoryRouter(
+    [
+      {
+        path: "/mentorship/notes/:id",
+        Component: MentorNoteEditor,
+        loader: ({ params }) => ({
+          id: params.id, vibe: null, canEdit: true, pageId: "p1", collabToken: null, userName: "Mo", contentJson: null,
+          mentor: { firstName: "Mo", lastName: "" }, mentee: { firstName: "Ada", lastName: "" }, weekOfIso: "2026-10-05", weekNumber: 1,
+        }),
+      },
+    ],
+    { initialEntries: ["/mentorship/notes/n1"] },
+  );
+  const { container } = renderDom(<RouterProvider router={router} />);
+  await settle();
+  click(getButton(container, "Excellent"));
+  await settle();
+  await act(async () => void (await router.navigate("/mentorship/notes/n2")));
+  expect(getButton(container, "Excellent").getAttribute("aria-pressed")).toBe("false");
+  click(getButton(container, "Excellent"));
+  await settle();
+  expect(save.mock.calls.map(([url]) => url)).toEqual(["/api/mentorship/notes/n1", "/api/mentorship/notes/n2"]);
 });

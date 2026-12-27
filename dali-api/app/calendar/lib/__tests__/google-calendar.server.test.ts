@@ -24,11 +24,14 @@ const { encrypt } = await import("~/calendar/lib/calendar-crypto.server");
 const {
   getValidAccessTokenForLink,
   fetchBusyEvents,
+  fetchBusyFromLinks,
   searchCalendarEvents,
   MAX_EVENT_PAGES,
+  EVENTS_PAGE_SIZE,
   buildEncryptedTokens,
   createGoogleCalendarEvent,
   patchGoogleCalendarEvent,
+  deleteGoogleCalendarEvent,
   respondToGoogleEventAsSelf,
   NotAGuestError,
 } = await import("~/calendar/lib/google-calendar.server");
@@ -104,6 +107,32 @@ describe("getValidAccessTokenForLink", () => {
   it("throws when the link is missing", async () => {
     prismaMock.userCalendarLink.findUnique.mockResolvedValueOnce(null);
     await expect(getValidAccessTokenForLink("nope")).rejects.toThrow(/not found/);
+  });
+});
+
+describe("fetchBusyFromLinks", () => {
+  it("asks Google for the events first, with no database read or calendar list before them", async () => {
+    prismaMock.userCalendarLink.findMany.mockClear();
+    prismaMock.userCalendarLink.findUnique.mockClear();
+    prismaMock.userCalendarLink.update.mockResolvedValue({});
+    const fetchFn = mockFetchSequence([
+      { items: [{ id: "e1", start: { dateTime: "2026-05-12T13:00:00Z" }, end: { dateTime: "2026-05-12T14:00:00Z" } }] },
+    ]);
+    const oauthTokens = encryptedTokens({
+      accessToken: "tok",
+      refreshToken: "r",
+      expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+    });
+    const out = await fetchBusyFromLinks(
+      [{ id: "L1", subCalendarIds: [], oauthTokens }],
+      new Date("2026-05-12T00:00:00Z"),
+      new Date("2026-05-13T00:00:00Z"),
+    );
+    expect(out).toHaveLength(1);
+    expect(fetchFn).toHaveBeenCalledOnce();
+    expect(String(fetchFn.mock.calls[0]![0])).toContain("/calendars/primary/events");
+    expect(prismaMock.userCalendarLink.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.userCalendarLink.findUnique).not.toHaveBeenCalled();
   });
 });
 
@@ -657,6 +686,23 @@ describe("events.list paging", () => {
     });
   });
 
+  // A `fields` mask that leaves nextPageToken out makes Google omit it, so a
+  // mocked token above would page while the real API stopped at page one.
+  it("asks Google for nextPageToken and its largest page on every events.list read", async () => {
+    linkWithToken();
+    const busyFetch = mockFetchSequence([{ items: [] }, { items: [] }]);
+    await fetchBusyEvents("userX", ...range);
+    linkWithToken();
+    const searchFetch = mockFetchSequence([{ items: [] }, { items: [] }]);
+    await searchCalendarEvents("userX", "sync", ...range);
+
+    for (const call of [busyFetch.mock.calls[1], searchFetch.mock.calls[1]]) {
+      const params = new URL(String(call[0])).searchParams;
+      expect(params.get("fields")).toMatch(/(^|,)nextPageToken$/);
+      expect(params.get("maxResults")).toBe(String(EVENTS_PAGE_SIZE));
+    }
+  });
+
   it("pages search results and flags truncation too", async () => {
     linkWithToken();
     mockFetchSequence([
@@ -782,6 +828,18 @@ describe("patchGoogleCalendarEvent", () => {
     expect(body.conferenceData.createRequest.requestId).toMatch(/^dali-/);
   });
 
+  it("sends null for a cleared location or description, the text for a set one, and nothing for one left out", async () => {
+    mockValidToken();
+    const cleared = mockFetchOnce({});
+    await patchGoogleCalendarEvent({ linkId: "link1", eventId: "evt1", location: "", description: "  " });
+    expect(JSON.parse(cleared.mock.calls[0][1].body as string)).toEqual({ location: null, description: null });
+
+    mockValidToken();
+    const set = mockFetchOnce({});
+    await patchGoogleCalendarEvent({ linkId: "link1", eventId: "evt1", location: "Room 1" });
+    expect(JSON.parse(set.mock.calls[0][1].body as string)).toEqual({ location: "Room 1" });
+  });
+
   it("sends no conference fields on a plain patch", async () => {
     mockValidToken();
     const fetchMock = mockFetchOnce({});
@@ -790,6 +848,91 @@ describe("patchGoogleCalendarEvent", () => {
     expect(String(url)).not.toContain("conferenceDataVersion");
     expect(String(url)).not.toContain("?");
     expect(JSON.parse(init.body as string).conferenceData).toBeUndefined();
+  });
+});
+
+describe("deleteGoogleCalendarEvent", () => {
+  function mockValidToken() {
+    prismaMock.userCalendarLink.findUnique.mockResolvedValueOnce({
+      oauthTokens: encryptedTokens({
+        accessToken: "good",
+        refreshToken: "r1",
+        expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      }),
+    });
+  }
+
+  it("leaves Google's notification default alone unless asked", async () => {
+    mockValidToken();
+    const fetchMock = mockFetchOnce({});
+    await deleteGoogleCalendarEvent({ linkId: "link1", eventId: "evt1" });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(init.method).toBe("DELETE");
+    expect(String(url)).not.toContain("sendUpdates");
+  });
+
+  it("tells guests about the cancellation when asked", async () => {
+    mockValidToken();
+    const fetchMock = mockFetchOnce({});
+    await deleteGoogleCalendarEvent({ linkId: "link1", eventId: "evt1", sendUpdates: "all" });
+    expect(String(fetchMock.mock.calls[0][0])).toContain("sendUpdates=all");
+  });
+
+  it("can stay silent when asked", async () => {
+    mockValidToken();
+    const fetchMock = mockFetchOnce({});
+    await deleteGoogleCalendarEvent({ linkId: "link1", eventId: "evt1", sendUpdates: "none" });
+    expect(String(fetchMock.mock.calls[0][0])).toContain("sendUpdates=none");
+  });
+});
+
+describe("createGoogleCalendarEvent guest visibility", () => {
+  it("hides the guest list when guestsCanSeeOtherGuests is false", async () => {
+    prismaMock.userCalendarLink.findUnique.mockResolvedValueOnce({
+      oauthTokens: encryptedTokens({
+        accessToken: "good",
+        refreshToken: "r1",
+        expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      }),
+    });
+    const fetchMock = mockFetchOnce({ id: "evt9" });
+    await createGoogleCalendarEvent({
+      linkId: "link1",
+      summary: "Office hours",
+      startIso: "2026-08-12T18:00:00.000Z",
+      endIso: "2026-08-12T18:30:00.000Z",
+      attendees: [{ email: "a@example.edu" }],
+      guestsCanSeeOtherGuests: false,
+    });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string).guestsCanSeeOtherGuests).toBe(false);
+  });
+
+  it("stores private properties on the event, and sends none when not given", async () => {
+    const tokens = {
+      oauthTokens: encryptedTokens({
+        accessToken: "good",
+        refreshToken: "r1",
+        expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      }),
+    };
+    const base = {
+      linkId: "link1",
+      summary: "Sync",
+      startIso: "2026-08-12T18:00:00.000Z",
+      endIso: "2026-08-12T18:30:00.000Z",
+      attendees: [{ email: "a@example.edu" }],
+    };
+    prismaMock.userCalendarLink.findUnique.mockResolvedValueOnce(tokens);
+    const withProps = mockFetchOnce({ id: "evt9" });
+    await createGoogleCalendarEvent({ ...base, privateProperties: { daliContinuesFrom: "evt1" } });
+    expect(JSON.parse(withProps.mock.calls[0][1].body as string).extendedProperties).toEqual({
+      private: { daliContinuesFrom: "evt1" },
+    });
+
+    prismaMock.userCalendarLink.findUnique.mockResolvedValueOnce(tokens);
+    const without = mockFetchOnce({ id: "evt10" });
+    await createGoogleCalendarEvent(base);
+    expect(JSON.parse(without.mock.calls[0][1].body as string)).not.toHaveProperty("extendedProperties");
   });
 });
 

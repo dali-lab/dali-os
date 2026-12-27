@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useState, type MouseEvent } from "react";
+import { useRevalidator } from "react-router";
+import { Button } from "~/components/ui/Button";
 
 import { FileText, Flag, Plus, Send, Trash2 } from "lucide-react";
 import { WarnedAvatar } from "./WarnedAvatar";
@@ -85,7 +87,7 @@ export function NotePreview({ noteId, week, vibe }: { noteId: string; week: numb
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2">
-        <span className="text-xs text-os-grey">Week {week}</span>
+        <span className="text-xs text-muted-foreground">Week {week}</span>
         {vibe && <VibePill vibe={vibe} />}
       </div>
       {text && !empty ? (
@@ -102,7 +104,7 @@ export function NotePreview({ noteId, week, vibe }: { noteId: string; week: numb
 }
 
 // A missed week (no note, or a note with no rating): a solid grey outline.
-const UNFILLED = "border border-border text-muted-foreground/70";
+const UNFILLED = "border border-border text-os-muted";
 function fullName(u: GridPerson) {
   return `${u.firstName} ${u.lastName}`.trim();
 }
@@ -170,6 +172,7 @@ export function MentorGridTable({
   // The note open in the overlay; the cards stay mounted behind it.
   const [openNoteId, setOpenNoteId] = useState<string | null>(null);
   const [warnTarget, setWarnTarget] = useState<{ id: string; name: string } | null>(null);
+  const { revalidate } = useRevalidator();
   // One template for every row of every card: identity, exactly ten equal
   // compact week columns, then (when forms are linked) a rightmost column for
   // the Form pills that takes the remaining width.
@@ -209,7 +212,14 @@ export function MentorGridTable({
           }}
         />
       ))}
-      <MentorNoteOverlay noteId={openNoteId} onClose={() => setOpenNoteId(null)} />
+      <MentorNoteOverlay
+        noteId={openNoteId}
+        onClose={() => {
+          setOpenNoteId(null);
+          void revalidate();
+        }}
+        onRated={() => void revalidate()}
+      />
       {warnTarget && (
         <SubmitWarningModal key={warnTarget.id} member={warnTarget} onClose={() => setWarnTarget(null)} />
       )}
@@ -302,20 +312,19 @@ function MentorGroup({
         </button>
         {nudge && nudge.count > 0 && (
           <Tooltip content={`Slack-DM ${mentorName} about their ${nudge.count} unfilled note${nudge.count === 1 ? "" : "s"}`}>
-            <button
-              type="button"
+            <Button
               onClick={nudge.onNudge}
-              disabled={nudge.busy}
-              className="os-edit-btn ml-auto shrink-0 !gap-1.5 !px-4 !py-1.5 !text-xs disabled:opacity-50"
+              pending={nudge.busy}
+              variant="secondary" size="sm" className="ml-auto shrink-0"
             >
-              <Send className="h-3.5 w-3.5 text-os-grey" aria-hidden />
-              {nudge.busy ? "Sending…" : "Nudge"}
-            </button>
+              <Send className="size-icon-sm text-muted-foreground" aria-hidden />
+              Nudge
+            </Button>
           </Tooltip>
         )}
       </div>
       {open && (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <div role="table" className="min-w-max pt-1">
             {edit && (
               <div
@@ -341,7 +350,7 @@ function MentorGroup({
                   role="row"
                   className={cn(
                     "grid items-center gap-x-1 py-2",
-                    i > 0 && "border-t border-os-container/40",
+                    i > 0 && "border-t border-border",
                   )}
                   style={{ gridTemplateColumns: columns }}
                 >
@@ -393,7 +402,7 @@ function MentorGroup({
                             mentee={Boolean(side.response)}
                             mentorName={mentorName}
                             menteeName={fullName(row.mentee)}
-                            ariaLabel={`Open Week ${FORM_WEEK} forms — ${mentorName} and ${fullName(row.mentee)}`}
+                            ariaLabel={`Open Week ${FORM_WEEK} forms, ${mentorName} and ${fullName(row.mentee)}`}
                             onClick={() => setDialog([mentorSide, side])}
                           />
                         </div>
@@ -413,10 +422,10 @@ function MentorGroup({
                             { value: group.mentor.id, label: mentorName },
                             ...edit.mentorOptionsFor(row).filter((o) => o.value !== group.mentor.id),
                           ]}
-                          buttonClassName="min-w-[9rem] text-xs"
+                          buttonClassName="min-w-[9rem]"
                         />
                         {row.manual && (
-                          <span className="text-[10px] uppercase tracking-wide text-muted-foreground">manual</span>
+                          <span className="text-[10px] text-muted-foreground">manual</span>
                         )}
                         <button
                           type="button"
@@ -425,7 +434,7 @@ function MentorGroup({
                           className="text-muted-foreground hover:text-destructive disabled:opacity-50"
                           title="Remove pairing"
                         >
-                          <Trash2 className="w-4 h-4" aria-hidden />
+                          <Trash2 className="size-icon" aria-hidden />
                           <span className="sr-only">Remove {fullName(row.mentee)} pairing</span>
                         </button>
                       </div>
@@ -536,7 +545,7 @@ function FormBubble({
       className="min-w-[260px]"
       content={
         <div className="flex flex-col gap-3">
-          <span className="font-semibold">Week {FORM_WEEK} Checkin Form</span>
+          <span className="font-semibold">Week {FORM_WEEK} check-in form</span>
           {row(mentorName, mentor, "Mentor")}
           {row(menteeName, mentee, "Mentee")}
         </div>
@@ -548,9 +557,9 @@ function FormBubble({
         aria-label={ariaLabel}
         className="relative inline-flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border border-border transition hover:ring-2 hover:ring-border hover:ring-offset-1"
       >
-        <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1/2", mentor && "bg-[#9fe0a8]")} />
-        <span aria-hidden className={cn("absolute inset-y-0 right-0 w-1/2", mentee && "bg-[#9fe0a8]")} />
-        <FileText aria-hidden className="relative h-3 w-3 text-black/40" />
+        <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1/2", mentor && "bg-os-green")} />
+        <span aria-hidden className={cn("absolute inset-y-0 right-0 w-1/2", mentee && "bg-os-green")} />
+        <FileText aria-hidden className={cn("relative size-icon-sm", mentor && mentee ? "text-card" : "text-muted-foreground")} />
       </button>
     </Tooltip>
   );
@@ -587,7 +596,7 @@ export function GridCellView({
 
   // On touch the hit area grows to 44px tall and into the gaps, not onto the next week.
   const base =
-    "relative inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] transition touch:before:absolute touch:before:-inset-x-[3px] touch:before:-inset-y-[10px] touch:before:content-['']";
+    "relative inline-flex h-6 w-6 items-center justify-center rounded-full text-xs transition touch:before:absolute touch:before:-inset-x-[3px] touch:before:-inset-y-[10px] touch:before:content-['']";
   // The week number rides faintly inside its circle; currentWeek reads heavier.
   const num = (
     <span aria-hidden className={cn("leading-none", isCurrent && "font-semibold")}>
@@ -648,7 +657,7 @@ export function GridCellView({
   if (!cell.canCreate) {
     return (
       <Tooltip
-        content={`Week ${cell.week} · ${missing ? "no note written yet" : "not yet due"}`}
+        content={`Week ${cell.week}, ${missing ? "no note written yet" : "not yet due"}`}
       >
         <span className={`${base} ${style}`}>
           {num}
@@ -693,7 +702,7 @@ export function GridCellView({
         className={cn("group hover:bg-muted/60", base, missing ? UNFILLED : "border border-dashed border-border text-muted-foreground/50")}
       >
         <span aria-hidden className="group-hover:hidden">{num}</span>
-        <Plus className="hidden h-3 w-3 text-foreground group-hover:block" aria-hidden />
+        <Plus className="hidden size-icon-sm text-foreground group-hover:block" aria-hidden />
       </button>
     </Tooltip>
   );

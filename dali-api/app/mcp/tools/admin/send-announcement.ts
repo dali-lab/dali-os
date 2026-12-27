@@ -5,7 +5,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { sendAnnouncement } from "~/lib/announcements.server";
+import { cancelScheduledAnnouncement, scheduleAnnouncement, sendAnnouncementNow } from "~/lib/announcement-records.server";
 import { AdminForbiddenError as McpForbiddenError, AdminInvalidError as McpInvalidError, AdminNotFoundError as McpNotFoundError } from "./errors";
 import type { NotificationKind } from "~/generated/prisma/client";
 
@@ -110,11 +110,8 @@ export async function runSendAnnouncement(callerId: string, input: Input) {
     if (!input.scheduledAnnouncementId) {
       throw new McpInvalidError("scheduledAnnouncementId is required for cancel_scheduled.");
     }
-    const result = await prisma.scheduledAnnouncement.updateMany({
-      where: { id: input.scheduledAnnouncementId, sentAt: null, canceledAt: null },
-      data: { canceledAt: new Date() },
-    });
-    if (result.count === 0)
+    const canceled = await cancelScheduledAnnouncement(input.scheduledAnnouncementId, { userId: callerId });
+    if (!canceled)
       throw new McpNotFoundError("Scheduled announcement not found or already sent/canceled.");
     return { ok: true, canceled: true };
   }
@@ -146,8 +143,8 @@ export async function runSendAnnouncement(callerId: string, input: Input) {
         throw new McpInvalidError("Attach a published form (publish it first).");
       }
     }
-    const scheduled = await prisma.scheduledAnnouncement.create({
-      data: {
+    const scheduled = await scheduleAnnouncement(
+      {
         createdByUserId: callerId,
         title,
         body: input.body ?? null,
@@ -159,27 +156,30 @@ export async function runSendAnnouncement(callerId: string, input: Input) {
         allMembers,
         groupIds,
         userIds,
-        sendAt,
       },
-      select: { id: true, sendAt: true },
-    });
+      sendAt,
+      { userId: callerId },
+    );
     return { ok: true, scheduled: true, id: scheduled.id };
   }
 
   // Immediate send path.
-  const result = await sendAnnouncement({
-    createdByUserId: callerId,
-    title,
-    body: input.body ?? null,
-    link: input.link ?? null,
-    kind: input.kind ?? null,
-    isTodo: input.isTodo ?? null,
-    dueAt,
-    formId: input.formId ?? null,
-    allMembers,
-    groupIds,
-    userIds,
-  });
+  const result = await sendAnnouncementNow(
+    {
+      createdByUserId: callerId,
+      title,
+      body: input.body ?? null,
+      link: input.link ?? null,
+      kind: input.kind ?? null,
+      isTodo: input.isTodo ?? null,
+      dueAt,
+      formId: input.formId ?? null,
+      allMembers,
+      groupIds,
+      userIds,
+    },
+    { userId: callerId },
+  );
 
   if (!result.ok) {
     // Map sendAnnouncement's error+status back to the MCP error hierarchy.

@@ -1,15 +1,19 @@
+import { ProgressBar } from "~/components/ui/ProgressBar";
+import { formatDateShort } from "~/lib/display";
+import { GamesEmpty } from "~/admin/components/AdminEmptyStates";
+import { Table } from "~/components/ui/Table";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/admin.games";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { Figure, MiniBar, Sparkline, adminTable } from "~/admin/components/console-ui";
+import { Figure, Sparkline } from "~/admin/components/console-ui";
 import { RangeSegmented } from "~/admin/components/RangeSegmented";
 import { resolveWindow, wantsAllTime } from "~/admin/lib/insights-range";
 import { loadPeopleById } from "~/admin/lib/people.server";
 import { summarizeTunnelRuns, type Count } from "~/admin/lib/tunnel-runs";
+import { loadTunnelRunAggregates, loadTunnelRunsPerDay } from "~/admin/lib/tunnel-runs.server";
 import { fillDays } from "~/components/analytics/chart-range";
 import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
-import { EmptyState } from "~/components/ui/EmptyState";
 import { InfoTip } from "~/components/ui/floating";
 import { requireAuth } from "~/lib/auth";
 import { cn } from "~/lib/cn";
@@ -33,17 +37,10 @@ export async function loader({ request }: Route.LoaderArgs) {
     : null;
   const range = resolveWindow(url.searchParams, new Date(), earliest);
 
-  const rows = await prisma.tunnelRun.findMany({
-    where: { createdAt: { gte: range.since, lte: range.until } },
-    select: { userId: true, score: true, durationMs: true, endedBy: true, obstacle: true, createdAt: true },
-  });
-  const summary = summarizeTunnelRuns(rows);
+  const span = { since: range.since, until: range.until };
+  const [aggregates, perDay] = await Promise.all([loadTunnelRunAggregates(span), loadTunnelRunsPerDay(span)]);
+  const summary = summarizeTunnelRuns(aggregates);
 
-  const perDay = new Map<string, number>();
-  for (const row of rows) {
-    const day = row.createdAt.toISOString().slice(0, 10);
-    perDay.set(day, (perDay.get(day) ?? 0) + 1);
-  }
   const series = fillDays(
     range.firstDay,
     range.lastDay,
@@ -64,7 +61,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 function formatDay(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return formatDateShort(iso);
 }
 
 function Bars({ title, info, rows, total }: { title: string; info?: string; rows: Count[]; total: number }) {
@@ -79,9 +76,9 @@ function Bars({ title, info, rows, total }: { title: string; info?: string; rows
       <ul className="flex flex-col gap-3">
         {rows.map((r) => (
           <li key={r.key} className="grid grid-cols-[minmax(0,12rem)_minmax(0,1fr)_4.5rem] items-center gap-3 text-sm">
-            <span className="truncate text-os-grey">{r.label}</span>
-            <MiniBar fraction={r.count / max} className="h-1.5" />
-            <span className="text-right tabular-nums text-foreground">
+            <span className="truncate text-muted-foreground">{r.label}</span>
+            <ProgressBar pct={(r.count / max) * 100} label={r.label} />
+            <span className="text-right text-foreground">
               {r.count.toLocaleString()}
               {total > 0 && (
                 <span className="ml-1.5 text-xs text-os-muted">{Math.round((r.count / total) * 100)}%</span>
@@ -100,7 +97,7 @@ export default function AdminGames() {
   const { learning } = summary;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader section="insights" />
 
       <section className={cn(panel, "p-6")} aria-label="Tunnel run totals">
@@ -120,7 +117,7 @@ export default function AdminGames() {
       </section>
 
       {summary.runs === 0 ? (
-        <EmptyState>No tunnel runs in this window.</EmptyState>
+        <GamesEmpty />
       ) : (
         <>
           <div className="grid gap-6 lg:grid-cols-2">
@@ -148,35 +145,33 @@ export default function AdminGames() {
             </section>
           </div>
 
-          <div className={cn(adminTable.wrap, "os-scroll")}>
-            <table className="w-full min-w-[720px]">
+          <Table dense minWidth={720}>
               <thead>
                 <tr>
-                  <th className={adminTable.th}>Player</th>
-                  <th className={cn(adminTable.th, "text-right")}>Runs</th>
-                  <th className={cn(adminTable.th, "text-right")}>Best</th>
-                  <th className={cn(adminTable.th, "text-right")}>Median</th>
-                  <th className={cn(adminTable.th, "text-right")}>Last played</th>
+                  <th>Player</th>
+                  <th className="text-right">Runs</th>
+                  <th className="text-right">Best</th>
+                  <th className="text-right">Median</th>
+                  <th className="text-right">Last played</th>
                 </tr>
               </thead>
               <tbody>
                 {summary.playerRows.map((p) => (
-                  <tr key={p.userId} className={adminTable.row}>
-                    <td className={adminTable.td}>
+                  <tr key={p.userId}>
+                    <td>
                       <div className="flex items-center gap-3">
                         <Avatar name={p.name} photoUrl={p.photoUrl} size="sm" />
                         <span className="truncate font-semibold text-foreground">{p.name}</span>
                       </div>
                     </td>
-                    <td className={cn(adminTable.td, "text-right tabular-nums text-foreground")}>{p.runs.toLocaleString()}</td>
-                    <td className={cn(adminTable.td, "text-right tabular-nums text-foreground")}>{p.best.toLocaleString()}</td>
-                    <td className={cn(adminTable.td, "text-right tabular-nums text-os-grey")}>{p.medianScore.toLocaleString()}</td>
-                    <td className={cn(adminTable.td, "whitespace-nowrap text-right text-os-grey")}>{formatDay(p.lastPlayed)}</td>
+                    <td className="text-right text-foreground">{p.runs.toLocaleString()}</td>
+                    <td className="text-right text-foreground">{p.best.toLocaleString()}</td>
+                    <td className="text-right text-muted-foreground">{p.medianScore.toLocaleString()}</td>
+                    <td className="whitespace-nowrap text-right text-muted-foreground">{formatDay(p.lastPlayed)}</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </Table>
         </>
       )}
 

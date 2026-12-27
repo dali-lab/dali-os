@@ -10,6 +10,7 @@ import {
   CsvHeaderError,
   type RowError,
 } from "~/admin/lib/payroll-csv";
+import { logAuditEvent } from "~/lib/audit";
 import { ingestTimesheet, ingestNotes } from "~/admin/lib/payroll-ingest.server";
 
 /** What an import reports back — rendered by the upload modal, returned by the
@@ -51,6 +52,7 @@ export async function importPayrollCsvs(input: {
   timesheet: PayrollCsv;
   notes?: PayrollCsv | null;
   uploadedById: string;
+  request?: Request;
 }): Promise<PayrollUploadResult> {
   // Timesheet first: a missing header is a whole-file failure with a clear
   // message, and nothing is ingested.
@@ -65,6 +67,7 @@ export async function importPayrollCsvs(input: {
   const timesheetResult = await ingestTimesheet(timesheetParse.rows, {
     fileName: input.timesheet.fileName,
     uploadedById: input.uploadedById,
+    request: input.request,
   });
 
   let notesResult: PayrollUploadResult["notes"] = null;
@@ -79,6 +82,7 @@ export async function importPayrollCsvs(input: {
     const ingested = await ingestNotes(notesParse.rows, {
       fileName: input.notes.fileName,
       uploadedById: input.uploadedById,
+      request: input.request,
     });
     notesResult = {
       periodsUpdated: ingested.periods.length,
@@ -87,6 +91,21 @@ export async function importPayrollCsvs(input: {
       rowErrors: notesParse.errors,
     };
   }
+
+  await logAuditEvent({
+    action: "payroll.upload.summary",
+    userId: input.uploadedById,
+    metadata: {
+      timesheetFile: input.timesheet.fileName,
+      notesFile: input.notes?.fileName ?? null,
+      periods: timesheetResult.periods.map((p) => p.payPeriodName),
+      rowsCreated: timesheetResult.periods.reduce((n, p) => n + p.rowsCreated, 0),
+      rowsReplaced: timesheetResult.periods.reduce((n, p) => n + p.rowsDeletedPrior, 0),
+      rowErrors: timesheetParse.errors.length,
+      notesRowErrors: notesResult?.rowErrors.length ?? null,
+    },
+    request: input.request,
+  });
 
   return {
     ok: true,

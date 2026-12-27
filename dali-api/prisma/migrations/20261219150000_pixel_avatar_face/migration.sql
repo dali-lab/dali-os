@@ -1,0 +1,1 @@
+ALTER TABLE "PixelAvatar" ADD COLUMN "face" TEXT NOT NULL DEFAULT 'default';

@@ -5,7 +5,8 @@ Desktop updates are published by `.github/workflows/desktop-release.yml` to a
 downloaded **anonymously** by the installed app's updater. Layout:
 
 - `s3://dali-os-desktop-releases/latest.json` — the updater feed
-- `s3://dali-os-desktop-releases/releases/<version>/` — the signed `.app.tar.gz` + `.dmg`
+- `s3://dali-os-desktop-releases/releases/<version>/` — the macOS `.app.tar.gz` + `.dmg`, the Linux `.AppImage` and the Windows `-setup.exe`
+- `s3://dali-os-desktop-releases/DALI-OS-macos.dmg`, `DALI-OS-linux.AppImage`, `DALI-OS-windows.exe` — stable copies the `/download` page links to
 
 This bucket holds only public release artifacts — no private data ever lives
 here — so the whole bucket is public-read. The private uploads bucket

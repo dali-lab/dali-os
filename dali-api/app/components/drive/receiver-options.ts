@@ -5,6 +5,7 @@ import {
   type ReceiverProcessType,
 } from "~/drive/lib/drive-receivers";
 
+import { isProjectsSpace } from "~/drive/lib/drive-spaces";
 import { pickDrives, type PickerRows } from "~/components/drive/picker-rows";
 
 export type SlotChoice = {
@@ -23,7 +24,6 @@ export type ReceiverRequest =
 
 const SPACE_PROCESS: Record<string, Exclude<ReceiverProcessType, "Project">> = {
   core: "Core",
-  hiring: "HiringCycle",
   mentorship: "Mentorship",
   lab: "Lab",
 };
@@ -42,7 +42,7 @@ export function eligibleSlotsFor(
 ): SlotChoice[] {
   const spaceProcess = SPACE_PROCESS[scopeId];
   if (spaceProcess) return isCore ? slotsOf(spaceProcess, null) : [];
-  if (projectId && (scopeId === "projects" || scopeId.startsWith("project:"))) {
+  if (projectId && (isProjectsSpace(scopeId) || scopeId.startsWith("project:"))) {
     return isCore || isProjectMember ? slotsOf("Project", projectId) : [];
   }
   return [];
@@ -54,7 +54,7 @@ type TreeItem = { id: string; parentFolderId: string | null; title?: string };
  *  synthetic top-level folder at the end of the parent chain. */
 export function projectIdFor(scopeId: string, items: TreeItem[], folderId: string): string | null {
   if (scopeId.startsWith("project:")) return scopeId.slice("project:".length);
-  if (scopeId !== "projects") return null;
+  if (!isProjectsSpace(scopeId)) return null;
   const byId = new Map(items.map((i) => [i.id, i]));
   const seen = new Set<string>();
   let cur = byId.get(folderId);
@@ -68,7 +68,7 @@ export function projectIdFor(scopeId: string, items: TreeItem[], folderId: strin
 export type MeetingsOption = { slot: SlotChoice; space: string };
 
 /** The one setting Folder settings offers: whether new meeting notebooks of this folder's space file here. Null where
- *  the space has no Meetings slot (Hiring, Mentorship, Education) or the viewer can't change it. */
+ *  the space has no Meetings slot (Mentorship, Education) or the viewer can't change it. */
 export function meetingsOptionFor({
   scopeId,
   scopeLabel,
@@ -145,7 +145,7 @@ export function planChoiceChange(
 
 const PROCESS_DRIVE: Record<Exclude<ReceiverProcessType, "Project">, string> = {
   Core: "core",
-  HiringCycle: "hiring",
+  HiringCycle: "core",
   Mentorship: "mentorship",
   Lab: "lab",
 };
@@ -156,26 +156,35 @@ export function receiverPickerRows(
   rows: PickerRows,
   processType: ReceiverProcessType,
   processId: string | null,
+  /** HiringCycle: the Hiring folder in Core, whose subtree is the only place a hiring receiver can live. */
+  within: string | null = null,
 ): PickerRows {
+  if (processType === "HiringCycle") return subtreeRows(rows, "core", within, "Hiring");
   if (processType !== "Project") return pickDrives(rows, (id) => id === PROCESS_DRIVE[processType]);
   const projectFolder = rows.folders.find((f) => f.driveId === "projects" && f.id === processId);
-  if (!projectFolder) return { drives: [], folders: [] };
-  const inProject = new Set<string>([projectFolder.id]);
+  return subtreeRows(rows, "projects", processId, projectFolder?.title ?? "");
+}
+
+/** One folder's subtree standing in as a drive of its own: the folder itself is the drive, its children the top level. */
+function subtreeRows(rows: PickerRows, driveId: string, rootId: string | null, label: string): PickerRows {
+  const top = rows.folders.find((f) => f.driveId === driveId && f.id === rootId);
+  if (!top) return { drives: [], folders: [] };
+  const inside = new Set<string>([top.id]);
   let grew = true;
   while (grew) {
     grew = false;
     for (const f of rows.folders) {
-      if (f.driveId === "projects" && f.parentId !== null && inProject.has(f.parentId) && !inProject.has(f.id)) {
-        inProject.add(f.id);
+      if (f.driveId === driveId && f.parentId !== null && inside.has(f.parentId) && !inside.has(f.id)) {
+        inside.add(f.id);
         grew = true;
       }
     }
   }
   return {
-    drives: [{ id: "projects", label: projectFolder.title }],
+    drives: [{ id: driveId, label }],
     folders: rows.folders
-      .filter((f) => inProject.has(f.id) && f.id !== projectFolder.id)
-      .map((f) => (f.parentId === projectFolder.id ? { ...f, parentId: null } : f)),
+      .filter((f) => inside.has(f.id) && f.id !== top.id)
+      .map((f) => (f.parentId === top.id ? { ...f, parentId: null } : f)),
   };
 }
 

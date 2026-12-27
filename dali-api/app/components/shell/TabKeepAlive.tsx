@@ -10,9 +10,11 @@ import {
 } from 'react'
 import { UNSAFE_DataRouterStateContext, UNSAFE_LocationContext, UNSAFE_RouteContext, useLocation } from 'react-router'
 import { PageBarVisibility } from '~/components/shell/page-bar-slot'
+import { SidePanelSlotVisibility } from '~/components/side-panel/slot'
 import { sameUrl } from '~/lib/desktop-tabs'
 import { getTabsSnapshot } from '~/lib/desktop-tabs-store'
 import { scrollPageTo } from '~/drive/lib/page-scroll'
+import { PageTabContext } from '~/components/leave-guard'
 import { useDesktopTabsState } from '~/components/DesktopTabs'
 import { publishDisplayedTab } from '~/components/shell/displayed-tab'
 
@@ -39,9 +41,11 @@ export function TabKeepAlive({ children }: { children: ReactNode }) {
 }
 
 const Slot = memo(function Slot({
+  tabId,
   snapshot,
   visible,
 }: {
+  tabId: string
   snapshot: Snapshot
   visible: boolean
 }) {
@@ -50,7 +54,11 @@ const Slot = memo(function Slot({
       <UNSAFE_DataRouterStateContext.Provider value={snapshot.data}>
         <UNSAFE_LocationContext.Provider value={snapshot.location}>
           <UNSAFE_RouteContext.Provider value={snapshot.route}>
-            <PageBarVisibility hidden={!visible}>{snapshot.page}</PageBarVisibility>
+            <PageBarVisibility hidden={!visible}>
+              <SidePanelSlotVisibility hidden={!visible}>
+                <PageTabContext.Provider value={tabId}>{snapshot.page}</PageTabContext.Provider>
+              </SidePanelSlotVisibility>
+            </PageBarVisibility>
           </UNSAFE_RouteContext.Provider>
         </UNSAFE_LocationContext.Provider>
       </UNSAFE_DataRouterStateContext.Provider>
@@ -126,7 +134,7 @@ function KeepAliveHost({ children }: { children: ReactNode }) {
   return (
     <>
       {[...snapshots.current].map(([id, snapshot]) => (
-        <Slot key={reactKeys.current.get(id) ?? id} snapshot={snapshot} visible={id === showId} />
+        <Slot key={reactKeys.current.get(id) ?? id} tabId={id} snapshot={snapshot} visible={id === showId} />
       ))}
     </>
   )

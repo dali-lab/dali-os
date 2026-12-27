@@ -91,7 +91,7 @@ export function createSearchCache<T>(opts: {
   };
 }
 
-const sameItems = <T>(a: T[], b: T[]) => JSON.stringify(a) === JSON.stringify(b);
+export const sameItems = <T>(a: T[], b: T[]) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * Cached results now, network refresh behind them. A hit is returned at once

@@ -115,7 +115,7 @@ export function MarqueeBox({ box }: { box: Rect | null }) {
     <div
       data-testid="drive-marquee"
       aria-hidden="true"
-      className="pointer-events-none absolute z-10 border border-os-accent bg-os-accent/10"
+      className="pointer-events-none absolute z-10 border border-os-accent-ink bg-os-accent-ink/10"
       style={{ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }}
     />
   );

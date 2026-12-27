@@ -1,4 +1,4 @@
-import { buttonClasses } from '~/components/ui/Button'
+import { Button } from "~/components/ui/Button";
 
 export function ReopenButton({
   canReopen,
@@ -11,8 +11,8 @@ export function ReopenButton({
 }) {
   if (!canReopen) return null
   return (
-    <button onClick={onReopen} disabled={reopening} className={buttonClasses('secondary', 'md')}>
-      {reopening ? 'Reopening…' : 'Reopen'}
-    </button>
+    <Button onClick={onReopen} pending={reopening} variant="secondary">
+      Reopen
+    </Button>
   )
 }

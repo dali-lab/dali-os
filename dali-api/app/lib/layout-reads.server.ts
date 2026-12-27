@@ -2,8 +2,6 @@ import { prisma } from "~/lib/db.server";
 import { isLabMentor } from "~/lib/roles";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { listFavoritesAndRecents } from "~/lib/user-pages.server";
-import { viewerHasUnseenReleaseNotes } from "~/lib/release-notes.server";
-import { listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import { getAppGateOutstanding } from "~/signing/lib/state.server";
 import { getBoundFormGateOutstanding } from "~/forms/lib/gate.server";
 import { isNewMemberCohort } from "~/hiring/lib/new-member-cohort.server";
@@ -82,20 +80,6 @@ export function layoutHasLiveCycleRole(userId: string, liveCycleIds: string[]) {
 
 export function layoutIsLabMentor(userId: string, request: Request) {
   return cachedForLayout(userId, "mentor", () => isLabMentor(userId, undefined, request));
-}
-
-export function layoutHasUnseenReleaseNotes(userId: string, isCore: boolean, request: Request) {
-  return cachedForLayout(
-    userId,
-    "releaseNotes",
-    async () =>
-      viewerHasUnseenReleaseNotes({
-        userId,
-        isCore,
-        groupIds: (await listVisibleGroupIdsForUser(userId, request)).map((g) => g.id),
-      }),
-    { variant: isCore ? "core" : "member" },
-  );
 }
 
 export function layoutIsNewMember(userId: string) {

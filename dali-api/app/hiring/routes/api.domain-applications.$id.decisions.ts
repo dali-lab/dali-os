@@ -1,16 +1,20 @@
 import type { Route } from "./+types/api.domain-applications.$id.decisions";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, forbidden } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
-import { isCycleAdmin, isDomainLeadForCycle, hasCycleAccess } from "~/lib/roles";
+import { requireAuth, forbidden, hasLabMemberRecord } from "~/lib/auth";
+import { createDecision, releasedOutcomeReason } from "~/hiring/lib/decisions.server";
+import { isCycleAdmin, isDomainLeadForCycle, isLeadOfDomain } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
+import { applicationContextAccess } from "~/hiring/lib/application-full-context.server";
+import { isLeadsOnlyDecision } from "~/hiring/lib/application-timeline";
+import { maskForViewer } from "~/hiring/lib/blind-review.server";
+import { maskProse } from "~/hiring/lib/blind-answers";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { nextInterviewRoundId, parseTimeline } from "~/hiring/lib/cycle-timeline";
 
 const DecisionSchema = z.object({
   type: z.enum(["Rejected", "InvitedToInterview", "Accepted", "Waitlisted"]),
-  stage: z.enum(["Draft", "Final", "Released"]),
+  stage: z.enum(["Draft", "Final"]),
   notes: z.string().max(5_000).optional(),
   waitlistRank: z.number().int().min(0).max(10_000).optional(),
 });
@@ -21,11 +25,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const domainApp = await prisma.domainApplication.findUnique({
     where: { id: params.id },
-    select: { application: { select: { applicationCycleId: true } } },
+    select: { domainId: true, application: { select: { applicationCycleId: true, userId: true } } },
   });
   if (!domainApp) return Response.json({ error: "Not found" }, { status: 404 });
-  if (!(await hasCycleAccess(auth.user.sub, domainApp.application.applicationCycleId)))
-    return forbidden(request);
+  const access = await applicationContextAccess(
+    auth.user.sub,
+    domainApp,
+    request,
+  );
+  if (!access.ok) return forbidden(request);
 
   const gate = await requireApiSignedOrForbidden(
     auth.user.sub,
@@ -33,7 +41,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   );
   if (gate) return gate;
 
-  const decisions = await prisma.decision.findMany({
+  const all = await prisma.decision.findMany({
     where: { domainApplicationId: params.id },
     orderBy: { createdAt: "desc" },
     include: {
@@ -44,7 +52,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     },
   });
 
-  return Response.json(decisions);
+  const decisions = access.canSeeLeadsOnly ? all : all.filter((d) => !isLeadsOnlyDecision(d));
+
+  const mask = await maskForViewer({
+    viewerId: auth.user.sub,
+    cycleId: domainApp.application.applicationCycleId,
+    domainApplicationId: params.id,
+    applicantUserId: domainApp.application.userId,
+    request,
+  });
+  return Response.json(mask ? maskProse(decisions, mask) : decisions);
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -66,8 +83,8 @@ export async function action({ request, params }: Route.ActionArgs) {
       application: { select: { applicationCycleId: true, applicationCycle: { select: { timeline: true } } } },
       interviews: { where: { status: "Completed" }, select: { interviewRoundId: true } },
       decisions: {
-        where: { type: "InvitedToInterview", stage: "Released" },
-        select: { interviewRoundId: true },
+        where: { stage: "Released" },
+        select: { type: true, interviewRoundId: true },
       },
     },
   });
@@ -78,65 +95,41 @@ export async function action({ request, params }: Route.ActionArgs) {
   );
   if (gate) return gate;
 
-  const member = await prisma.dALIMember.findUnique({
-    where: { userId: auth.user.sub },
-  });
-  if (!member) {
+  if (!(await hasLabMemberRecord(auth))) {
     return Response.json({ error: "Not a DALI member" }, { status: 403 });
   }
 
-  // Stage-based authorization:
-  // Draft/Final = domain lead or hiring lead
-  // Released = hiring lead only
-  if (stage === "Released") {
-    if (!(await isCycleAdmin(auth.user.sub, da.application.applicationCycleId))) {
-      return Response.json({ error: "Only hiring leads can release decisions" }, { status: 403 });
-    }
-  } else {
-    const hiringLead = await isCycleAdmin(auth.user.sub, da.application.applicationCycleId);
-    // A domain lead decides for their OWN domain only: leading Design is no
-    // warrant to write a decision on a Web application.
-    const domainLead =
-      (await isDomainLeadForCycle(auth.user.sub, da.application.applicationCycleId)) &&
-      da.domainId != null &&
-      (await prisma.domainLeadAssignment.findFirst({
-        where: { userId: auth.user.sub, domainId: da.domainId },
-        select: { id: true },
-      })) != null;
-    if (!hiringLead && !domainLead) {
-      return forbidden(request);
-    }
+  const hiringLead = await isCycleAdmin(auth.user.sub, da.application.applicationCycleId);
+  // A domain lead decides for their OWN domain only: leading Design is no
+  // warrant to write a decision on a Web application.
+  const domainLead =
+    (await isDomainLeadForCycle(auth.user.sub, da.application.applicationCycleId)) &&
+    da.domainId != null &&
+    (await isLeadOfDomain(auth.user.sub, da.domainId));
+  if (!hiringLead && !domainLead) {
+    return forbidden(request);
   }
 
-  const decision = await prisma.decision.create({
-    data: {
-      domainApplicationId: params.id,
-      type,
-      stage,
-      madeById: auth.user.sub,
-      notes: notes ?? null,
-      waitlistRank: waitlistRank ?? null,
-      interviewRoundId:
-        type === "InvitedToInterview"
-          ? nextInterviewRoundId(
-              parseTimeline(da.application.applicationCycle.timeline),
-              new Set([...da.interviews, ...da.decisions].map((x) => x.interviewRoundId).filter((x) => x != null)),
-            )
-          : null,
-    },
-  });
+  const outcome = da.decisions.find((d) => d.type === "Accepted" || d.type === "Rejected")?.type;
+  if (outcome === "Accepted" || outcome === "Rejected") {
+    return Response.json({ error: releasedOutcomeReason(outcome) }, { status: 409 });
+  }
 
-  await logAuditEvent({
-    action: "decision.create",
-    userId: auth.user.sub,
-    targetId: decision.id,
-    metadata: {
-      cycleId: da.application.applicationCycleId,
-      domainApplicationId: params.id!,
-      type,
-      stage,
-      ...(waitlistRank != null ? { waitlistRank } : {}),
-    },
+  const decision = await createDecision({
+    cycleId: da.application.applicationCycleId,
+    domainApplicationId: params.id!,
+    actorId: auth.user.sub,
+    type,
+    stage,
+    notes: notes ?? null,
+    waitlistRank: waitlistRank ?? null,
+    interviewRoundId:
+      type === "InvitedToInterview"
+        ? nextInterviewRoundId(
+            parseTimeline(da.application.applicationCycle.timeline),
+            new Set([...da.interviews, ...da.decisions].map((x) => x.interviewRoundId).filter((x) => x != null)),
+          )
+        : null,
     request,
   });
 

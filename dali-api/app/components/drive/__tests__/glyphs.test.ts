@@ -147,6 +147,11 @@ describe("glyphLabel", () => {
     );
   });
 
+  it("names a project or course row by its space, with or without an emoji", () => {
+    expect(label({ type: "folder", iconEmoji: "🌀" }, { itemType: "folder", spaceName: "Project", audienceLabel: "Project team" })).toBe("Project · Project team");
+    expect(label({ type: "folder" }, { spaceName: "Course" })).toBe("Course");
+  });
+
   it("names a folder with no audience on its own", () => {
     expect(label({ type: "folder" })).toBe("Folder");
     expect(label({ type: "folder" }, { audienceLabel: null })).toBe("Folder");

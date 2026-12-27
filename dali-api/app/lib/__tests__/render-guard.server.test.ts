@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { createRequestGuard, guardContext, isPrivateAddress, type RoutableContext } from "~/lib/pdf/render-guard.server";
+import { createRequestGuard, guardContext, type RoutableContext } from "~/lib/pdf/render-guard.server";
+import { isPrivateAddress } from "~/lib/net-guard.server";
 
 const guard = (map: Record<string, string[]> = {}) => {
   const resolve = vi.fn(async (host: string) => {

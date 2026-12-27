@@ -156,11 +156,18 @@ function buildRows(view: View, r: CollatedResult): unknown[][] {
   }
 }
 
-function buildBudgetRows(
-  budget: Awaited<ReturnType<typeof getBudgetData>>,
-): unknown[][] {
+function buildBudgetRows(budget: Awaited<ReturnType<typeof getBudgetData>>): unknown[][] {
   const rows: unknown[][] = [
-    ["Project", "Chart String", "Type", "Revenue", "Adj. Revenue", "Expense", "Net"],
+    [
+      "Project",
+      "Chart String",
+      "Type",
+      "Revenue",
+      "Adj. Revenue",
+      "Expense",
+      "Purchases",
+      "Net",
+    ],
   ];
   for (const g of budget.groups) {
     for (const row of g.rows) {
@@ -171,6 +178,7 @@ function buildBudgetRows(
         row.revenue,
         row.adjustedRevenue,
         row.expense,
+        row.purchases,
         row.net,
       ]);
     }
@@ -182,6 +190,7 @@ function buildBudgetRows(
     budget.grandTotalRevenue,
     budget.grandTotalAdjustedRevenue,
     budget.grandTotalExpense,
+    budget.grandTotalPurchases,
     budget.grandTotalNet,
   ]);
   return rows;
@@ -203,10 +212,12 @@ export async function loader({ request }: Route.LoaderArgs) {
     return new Response("No term selected", { status: 404 });
   }
 
-  const rows =
-    viewParam === "budget"
-      ? buildBudgetRows(await getBudgetData(termId))
-      : buildRows(viewParam, await getReconciliation(termId));
+  let rows: unknown[][];
+  if (viewParam === "budget") {
+    rows = buildBudgetRows(await getBudgetData(termId));
+  } else {
+    rows = buildRows(viewParam, await getReconciliation(termId));
+  }
   const csv = rowsToCsv(rows);
 
   const termCode = terms.find((t) => t.id === selected)?.code ?? "term";

@@ -5,6 +5,7 @@ audience: [core]
 flag: mentorship-warnings
 keywords: [warning, concern, missed meeting, missed lab, participation]
 paths: [/core/warnings, /mentorship/browse]
+questions: ["How do I add a mentorship warning?","Who can see a warning?","How do I mark a warning resolved?"]
 ---
 
 Mentorship warnings are where Core keeps track of participation concerns about members. Only Core can see them. Mentors and mentees can't.

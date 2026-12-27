@@ -2,11 +2,11 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/calendar/lib/google-calendar.server", () => ({
-  fetchBusyEvents: vi.fn().mockResolvedValue([]),
+  fetchBusyFromLinks: vi.fn().mockResolvedValue([]),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { fetchBusyEvents } from "~/calendar/lib/google-calendar.server";
+import { fetchBusyFromLinks } from "~/calendar/lib/google-calendar.server";
 import {
   runOptimizeGroupMeetings,
   OPTIMIZE_GROUP_MEETINGS_DEF,
@@ -14,16 +14,16 @@ import {
 import { validateInput, type JsonSchema } from "~/lib/mcp-input";
 
 const mockPrisma = prisma as unknown as {
-  user: { findMany: ReturnType<typeof vi.fn>; findUnique: ReturnType<typeof vi.fn> };
+  user: { findMany: ReturnType<typeof vi.fn> };
   groupDefinition: {
     findMany: ReturnType<typeof vi.fn>;
     findUnique: ReturnType<typeof vi.fn>;
   };
-  userAvailabilitySettings: { findUnique: ReturnType<typeof vi.fn> };
+  userAvailabilitySettings: { findMany: ReturnType<typeof vi.fn> };
   workingHoursDay: { findMany: ReturnType<typeof vi.fn> };
   userCalendarLink: { findMany: ReturnType<typeof vi.fn> };
 };
-const mockFetchBusy = fetchBusyEvents as unknown as ReturnType<typeof vi.fn>;
+const mockFetchBusy = fetchBusyFromLinks as unknown as ReturnType<typeof vi.fn>;
 
 // Mon 2026-05-11 00:00 ET → Sat 2026-05-16 00:00 ET (a five-weekday window).
 const WINDOW_START = "2026-05-11T04:00:00Z";
@@ -33,10 +33,9 @@ const TZ = "America/New_York";
 beforeEach(() => {
   vi.clearAllMocks();
   // Everyone: no persisted working hours (⇒ available all day), no calendar link.
-  mockPrisma.userAvailabilitySettings.findUnique.mockResolvedValue(null);
+  mockPrisma.userAvailabilitySettings.findMany.mockResolvedValue([]);
   mockPrisma.workingHoursDay.findMany.mockResolvedValue([]);
   mockPrisma.userCalendarLink.findMany.mockResolvedValue([]);
-  mockPrisma.user.findUnique.mockResolvedValue(null);
   mockPrisma.groupDefinition.findMany.mockResolvedValue([]);
   mockFetchBusy.mockResolvedValue([]);
 });
@@ -137,8 +136,9 @@ describe("optimize_group_meetings", () => {
       { id: "lead", firstName: "Lee", lastName: "Ad", daliEmail: "l@x" },
       { id: "u1", firstName: "Ann", lastName: "One", daliEmail: "a@x" },
     ]);
-    mockFetchBusy.mockImplementation(async (userId: string) =>
-      userId === "lead" ? [{ start: WINDOW_START, end: WINDOW_END }] : [],
+    mockPrisma.userCalendarLink.findMany.mockResolvedValue([{ id: "link", userId: "lead", syncError: null }]);
+    mockFetchBusy.mockImplementation(async (links: unknown[]) =>
+      links.length > 0 ? [{ start: WINDOW_START, end: WINDOW_END }] : [],
     );
 
     const out = await runOptimizeGroupMeetings({

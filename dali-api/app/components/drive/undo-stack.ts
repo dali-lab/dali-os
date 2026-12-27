@@ -1,9 +1,9 @@
 export type UndoEntry = {
   /** What the action was, as a noun ("Move", "Filing"); the default undone and redone messages are built from it. */
   label: string;
-  /** Throws, with a sentence for the user, when it could not reverse the action. */
-  undo: () => Promise<void>;
-  redo: () => Promise<void>;
+  /** Throws, with a sentence for the user, when it could not reverse the action. A returned sentence replaces the default message. */
+  undo: () => Promise<void | string>;
+  redo: () => Promise<void | string>;
   undoneMessage?: string;
   redoneMessage?: string;
 };

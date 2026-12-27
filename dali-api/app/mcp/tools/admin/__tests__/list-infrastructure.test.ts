@@ -1,11 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), getUserRoles: vi.fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/infra/dashboard.server", () => ({ loadFleet: vi.fn() }));
 
 import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadFleet } from "~/lib/infra/dashboard.server";
 import {
   runListInfrastructure,
@@ -31,12 +29,12 @@ function makeCtx(userId = "u-core"): McpCtx {
 const CORE_ROLES = {
   isCore: true,
   isAdmin: false,
-  isLabMemberOrAlum: true,
   isLabMember: true,
+  isCurrentMember: true,
   isDomainLead: false,
   isInstructor: false,
   isInterviewer: false,
-  isAlumni: false,
+  hasAlumniView: false,
   isStaff: false,
   canViewForms: true,
   canViewStaffing: true,
@@ -44,7 +42,9 @@ const CORE_ROLES = {
 
 const FLEET_RESULT = {
   unlinked: [],
-  knownOrgs: { fly: [], neon: [] },
+  unlinkedVaultGroups: [],
+  rosters: {},
+  knownOrgs: { fly: [], neon: [], vaultGroups: null, vaultCollections: [] },
   lastSweep: "2026-09-10T00:00:00.000Z",
   protectedFly: ["dali-prod"],
   protectedNeon: ["proj-main"],
@@ -59,12 +59,17 @@ const FLEET_RESULT = {
       flyAppNames: [],
       flyOrgApps: [],
       neonProjectIds: ["proj-main"],
+      vaultwardenGroupId: null,
+      vault: null,
+      vaultOrgUrl: null,
       neonOrgProjects: [{ id: "proj-main", name: "main" }],
       neonPlan: "launch",
       neonCost: null,
       neonBranchUsage: {},
       hasFlyReadToken: true,
       hasFlyWriteToken: false,
+      hasFlyOrgToken: false,
+      flyWholeOrg: false,
       fly: {
         orgSlug: "dali-org",
         apps: [
@@ -129,6 +134,10 @@ const FLEET_RESULT = {
       usage: [],
         neonDaily: [],
         flyDaily: [],
+        flyCost: null,
+        neonMonthUsage: {},
+        flyError: null,
+        neonAccess: null,
     },
   ],
 };
@@ -136,7 +145,6 @@ const FLEET_RESULT = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getUserRoles).mockResolvedValue(CORE_ROLES);
-  vi.mocked(isFeatureEnabled).mockResolvedValue(true);
   vi.mocked(loadFleet).mockResolvedValue(FLEET_RESULT as any);
 });
 
@@ -148,15 +156,6 @@ describe("list_infrastructure", () => {
   it("throws McpForbiddenError when caller is not Core", async () => {
     vi.mocked(getUserRoles).mockResolvedValue({ ...CORE_ROLES, isCore: false });
     await expect(runListInfrastructure(makeCtx("u-nobody"))).rejects.toMatchObject({
-      name: "McpForbiddenError",
-      status: 403,
-    });
-    expect(loadFleet).not.toHaveBeenCalled();
-  });
-
-  it("throws McpForbiddenError when infra-dashboard flag is disabled", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(false);
-    await expect(runListInfrastructure(makeCtx())).rejects.toMatchObject({
       name: "McpForbiddenError",
       status: 403,
     });

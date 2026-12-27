@@ -1,9 +1,9 @@
 import type { Route } from "./+types/api.notebooks.$id";
 import { z } from "zod";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent } from "~/lib/audit";
 import { parseJson } from "~/lib/validate";
+import { seriesOfferAfterMove } from "~/calendar/lib/series-offer.server";
 import {
   addToNotebook,
   createBlankNote,
@@ -12,11 +12,12 @@ import {
   mergeNotebooks,
   notebookErrorResponse,
   setNotebookTemplate,
+  trashNote,
   trashNotebook,
 } from "~/calendar/lib/notebooks.server";
 
 // GET  /api/notebooks/:id — the notebook with its tabs.
-// POST /api/notebooks/:id — { intent: "new-note" | "set-template" | "add-page" | "merge-into" | "dissolve" | "trash", ... }
+// POST /api/notebooks/:id — { intent: "new-note" | "set-template" | "add-page" | "merge-into" | "dissolve" | "trash" | "trash-note", ... }
 
 const BodySchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("new-note") }),
@@ -25,12 +26,13 @@ const BodySchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("merge-into"), targetId: z.string().min(1) }),
   z.object({ intent: z.literal("dissolve") }),
   z.object({ intent: z.literal("trash") }),
+  z.object({ intent: z.literal("trash-note"), pageId: z.string().min(1) }),
 ]);
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
   try {
     return withCors(request, Response.json(await getNotebook(params.id!, gate.auth.user.sub)));
@@ -45,7 +47,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (request.method !== "POST") {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
   }
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
   const actorId = gate.auth.user.sub;
   const notebookId = params.id!;
@@ -60,35 +62,26 @@ export async function action({ request, params }: Route.ActionArgs) {
       case "set-template":
         await setNotebookTemplate(notebookId, body.templatePageId, actorId);
         return withCors(request, Response.json({ ok: true }));
-      case "add-page":
+      case "add-page": {
         await addToNotebook(body.pageId, notebookId, actorId);
-        return withCors(request, Response.json({ ok: true }));
+        const seriesOffer = await seriesOfferAfterMove(body.pageId, notebookId, actorId, request);
+        return withCors(request, Response.json({ ok: true, ...(seriesOffer ? { seriesOffer } : {}) }));
+      }
       case "merge-into": {
-        const result = await mergeNotebooks(notebookId, body.targetId, actorId);
-        await logAuditEvent({
-          action: "notebook.merge",
-          userId: actorId,
-          targetId: notebookId,
-          metadata: { intoNotebookId: body.targetId, moved: result.moved },
-          request,
-        });
+        const result = await mergeNotebooks(notebookId, body.targetId, actorId, request);
         return withCors(request, Response.json({ ok: true, ...result }));
       }
       case "dissolve": {
-        const result = await dissolveNotebook(notebookId, actorId);
-        await logAuditEvent({
-          action: "notebook.dissolve",
-          userId: actorId,
-          targetId: notebookId,
-          metadata: { moved: result.moved },
-          request,
-        });
+        const result = await dissolveNotebook(notebookId, actorId, request);
         return withCors(request, Response.json({ ok: true, ...result }));
       }
       case "trash":
-        await trashNotebook(notebookId, actorId);
-        await logAuditEvent({ action: "notebook.trash", userId: actorId, targetId: notebookId, request });
+        await trashNotebook(notebookId, actorId, request);
         return withCors(request, Response.json({ ok: true }));
+      case "trash-note": {
+        const result = await trashNote(body.pageId, actorId, notebookId, request);
+        return withCors(request, Response.json({ ok: true, ...result }));
+      }
     }
   } catch (err) {
     return withCors(request, notebookErrorResponse(err));

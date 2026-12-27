@@ -49,9 +49,11 @@ const fakeEntry = {
     firstName: "Bob",
     lastName: "Jones",
     dartmouthEmail: "bob@dartmouth.edu",
+    photoUrl: null,
   },
   domain: { id: "dom1", name: "design", displayName: "Design" },
   cycle: { id: "cy1", name: "Fall 2026", applicants: "Students" as const, status: "Completed" },
+  startTermId: null,
 };
 
 describe("list_waitlist", () => {

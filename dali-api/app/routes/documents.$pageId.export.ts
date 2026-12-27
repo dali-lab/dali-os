@@ -1,6 +1,6 @@
 import type { Route } from "./+types/documents.$pageId.export";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, isPartnerAccount, isNonMember } from "~/lib/auth";
+import { requireAuth, isPartnerAccount, isLabMemberSession } from "~/lib/auth";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { logAuditEvent } from "~/lib/audit";
 import { buildExportHtml } from "~/collab/export";
@@ -25,7 +25,7 @@ function safeFilename(title: string): string {
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return new Response("Unauthorized", { status: 401 });
-  if (await isNonMember(auth, request)) return new Response("Forbidden", { status: 403 });
+  if (!(await isLabMemberSession(auth, request))) return new Response("Forbidden", { status: 403 });
   if (await isPartnerAccount(auth)) return new Response("Forbidden", { status: 403 });
 
   const url = new URL(request.url);

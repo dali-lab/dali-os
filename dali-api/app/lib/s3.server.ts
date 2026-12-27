@@ -17,6 +17,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { createPresignedPost, type PresignedPost } from '@aws-sdk/s3-presigned-post'
 import { MAX_UPLOAD_BYTES } from './file-validation'
+import { hasUnsafeKeyChars } from './upload-keys'
 import { getEnv } from "~/lib/env.server";
 
 const REGION = getEnv().AWS_REGION
@@ -57,6 +58,9 @@ export async function getUploadPost(
   contentType: string,
   { maxBytes = MAX_UPLOAD_BYTES, expiresIn = 300 }: { maxBytes?: number; expiresIn?: number } = {},
 ): Promise<PresignedPost> {
+  if (hasUnsafeKeyChars(key)) {
+    throw new Error("Refusing to sign an upload key with template characters")
+  }
   return createPresignedPost(s3, {
     Bucket: BUCKET!,
     Key: key,
@@ -64,6 +68,7 @@ export async function getUploadPost(
       ['content-length-range', 0, maxBytes],
       ['eq', '$Content-Type', contentType],
       ['starts-with', '$key', 'uploads/'],
+      { key },
     ],
     Fields: { 'Content-Type': contentType },
     Expires: expiresIn,

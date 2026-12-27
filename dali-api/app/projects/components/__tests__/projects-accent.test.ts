@@ -8,12 +8,11 @@ const FILES = [
   "routes/projects.$id.tsx",
   "routes/projects.hub.tsx",
   "routes/projects.$id.public-view.tsx",
-  "../core/routes/core.level-up.tsx",
+  "components/term-forms/TermFormPage.tsx",
   "components/ShowcaseDetailList.tsx",
   "components/ShowcaseMediaEditor.tsx",
   "components/ProjectImageBanner.tsx",
   "components/ProjectCoverImage.tsx",
-  "components/EpicSprintManager.tsx",
 ];
 
 describe("project surfaces", () => {

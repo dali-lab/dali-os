@@ -2,11 +2,12 @@ import type { Route } from "./+types/api.cycles.$cycleId.interview-config";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
-import { isCore, hasCycleAccess } from "~/lib/roles";
+import { hasCycleAccess } from "~/lib/roles";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { idSchema, parseJson } from "~/lib/validate";
 import { APPLICATION_TZ, isValidTimezone } from "~/lib/timezone";
-import { logAuditEvent } from "~/lib/audit";
+import { saveInterviewConfig } from "~/hiring/lib/rubrics.server";
 import { applyRoomHolds } from "~/hiring/lib/interview-room-holds.server";
 import { FIRST_INTERVIEW_ROUND_ID, findInterviewRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 
@@ -74,7 +75,8 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const auth = await requireAuth(request);
   if (!auth.ok) return withCors(request, auth.response);
-  if (!(await isCore(auth.user.sub))) return forbidden(request);
+  const denied = await requireCycleAccess(request, auth.user.sub, params.cycleId!);
+  if (denied) return denied;
 
   if (request.method !== "POST") {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
@@ -153,8 +155,14 @@ export async function action({ request, params }: Route.ActionArgs) {
     );
   }
 
-  const config = await prisma.interviewConfig.upsert({
-    where: { applicationCycleId_interviewRoundId: { applicationCycleId: cycleId, interviewRoundId } },
+  const config = await saveInterviewConfig({
+    cycleId,
+    interviewRoundId,
+    existing: existing ?? null,
+    effective,
+    rooms,
+    actorId: auth.user.sub,
+    request,
     update: {
       slotDurationMinutes: body.slotDurationMinutes,
       bufferMinutes: body.bufferMinutes,
@@ -185,32 +193,6 @@ export async function action({ request, params }: Route.ActionArgs) {
       holdRooms: effective.holdRooms,
       ...(body.roomIds !== undefined ? { rooms: { connect: rooms.map((r) => ({ id: r.id })) } } : {}),
     },
-  });
-
-  await logAuditEvent({
-    action: "interview.config",
-    userId: auth.user.sub,
-    targetId: config.id,
-    metadata: {
-      cycleId,
-      interviewRoundId,
-      created: !existing,
-      before: existing
-        ? {
-            start: existing.interviewStartDate.toISOString(),
-            end: existing.interviewEndDate.toISOString(),
-            slotDurationMinutes: existing.slotDurationMinutes,
-          }
-        : null,
-      after: {
-        start: effective.interviewStartDate.toISOString(),
-        end: effective.interviewEndDate.toISOString(),
-        slotDurationMinutes: config.slotDurationMinutes,
-      },
-      holdRooms: effective.holdRooms,
-      roomIds: rooms.map((r) => r.id),
-    },
-    request,
   });
 
   return withCors(request, Response.json(config));

@@ -154,7 +154,7 @@ describe("POST /signup duplicate guard (member/dartmouth)", () => {
     // The link goes to the canonical email (sign-in), not a new /welcome signup.
     expect(mockSignInMagicLink).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: expect.objectContaining({ email: "ada@dali.dartmouth.edu", callbackURL: "/" }),
+        body: expect.objectContaining({ email: "ada@dali.dartmouth.edu", callbackURL: "/login" }),
       }),
     );
   });
@@ -257,7 +257,7 @@ describe("POST /signup action — next threading", () => {
 
     expect(mockSignInMagicLink).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: expect.objectContaining({ callbackURL: "/education/check-in/abc" }),
+        body: expect.objectContaining({ callbackURL: "/login?next=%2Feducation%2Fcheck-in%2Fabc" }),
       }),
     );
   });

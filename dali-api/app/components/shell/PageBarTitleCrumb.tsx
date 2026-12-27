@@ -1,5 +1,24 @@
+import { isComposing } from "~/components/ui/composing";
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { PenLine } from 'lucide-react'
+import type { PageMenuItem } from '~/components/shell/page-menu'
 import type { PageBarTitleValue } from '~/components/shell/page-bar-slot'
+import { TextInput } from '~/components/ui/TextInput'
+
+/** Puts the page's crumb into its rename field, for the ⋯ menu and ⌘K. */
+export const RENAME_PAGE_EVENT = 'dali:rename-page'
+
+export function renameItem(title: PageBarTitleValue | null): PageMenuItem | null {
+  if (!title?.onRename) return null
+  return {
+    group: 'place',
+    key: 'rename',
+    label: 'Rename',
+    icon: PenLine,
+    // After the menu has closed and handed focus back.
+    onSelect: () => window.setTimeout(() => window.dispatchEvent(new Event(RENAME_PAGE_EVENT)), 0),
+  }
+}
 
 const TITLE_CLASS = 'font-semibold text-foreground'
 
@@ -11,6 +30,16 @@ export function RenameCrumb({ title, onRename }: { title: string; onRename: (nam
   useEffect(() => {
     if (!editing) setDraft(title)
   }, [title, editing])
+
+  function start() {
+    done.current = false
+    setEditing(true)
+  }
+
+  useEffect(() => {
+    window.addEventListener(RENAME_PAGE_EVENT, start)
+    return () => window.removeEventListener(RENAME_PAGE_EVENT, start)
+  }, [])
 
   function finish(save: boolean) {
     if (done.current) return
@@ -26,11 +55,8 @@ export function RenameCrumb({ title, onRename }: { title: string; onRename: (nam
       <button
         type="button"
         aria-label="Rename"
-        onClick={() => {
-          done.current = false
-          setEditing(true)
-        }}
-        className={`${TITLE_CLASS} min-w-0 truncate rounded px-1 text-left hover:bg-os-hover`}
+        onClick={start}
+        className={`${TITLE_CLASS} min-w-0 truncate rounded-md px-1 text-left hover:bg-os-hover`}
       >
         {title || 'Untitled'}
       </button>
@@ -38,21 +64,23 @@ export function RenameCrumb({ title, onRename }: { title: string; onRename: (nam
   }
 
   return (
-    <input
+    <TextInput
+      variant="bare"
       autoFocus
       aria-label="Page name"
       value={draft}
       placeholder="Untitled"
-      size={Math.max(draft.length, 8)}
+      chars={Math.max(draft.length, 8)}
       maxLength={200}
       onChange={(e) => setDraft(e.target.value)}
       onFocus={(e) => e.currentTarget.select()}
       onBlur={() => finish(true)}
       onKeyDown={(e) => {
+        if (isComposing(e)) return
         if (e.key === 'Enter') finish(true)
         if (e.key === 'Escape') finish(false)
       }}
-      className={`${TITLE_CLASS} min-w-0 max-w-full rounded bg-os-hover px-1 outline-none`}
+      className={`${TITLE_CLASS} w-auto min-w-0 max-w-full rounded-md bg-os-hover px-1`}
     />
   )
 }

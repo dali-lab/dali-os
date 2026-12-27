@@ -5,6 +5,8 @@ import { isInFloatingLayer } from "~/components/ui/floating";
 import { modKey } from "~/lib/shortcuts";
 import { gridStepBlocks, perRowFromTops, type GridBlock } from "~/components/drive/grid-nav";
 import { openRowIdAt, type ColumnLevel } from "~/components/drive/ColumnView";
+import { canDo } from "~/drive/lib/item-can";
+import { canRenameInPlace } from "~/components/drive/item-menu";
 import { isPreviewable, type ViewMode } from "~/components/drive/browser-items";
 import type { RowActions } from "~/components/drive/row-types";
 import type { DriveItemEntry } from "~/components/drive/use-drive-selection";
@@ -61,7 +63,7 @@ export function useDriveKeyboard(o: DriveKeyboardOptions) {
       return;
     }
     const entry = o.selectedItems.length === 1 ? o.itemIndex.get(o.selectedItems[0].id) : o.focusEntry;
-    if (entry) o.getInternalScopeActions(entry.scopeId).onDelete(entry.item);
+    if (entry && canDo(entry.item, "delete")) o.getInternalScopeActions(entry.scopeId).onDelete(entry.item);
   }
 
   function stepIntoFocus({ openFiles }: { openFiles: boolean }) {
@@ -104,6 +106,7 @@ export function useDriveKeyboard(o: DriveKeyboardOptions) {
   function onPaneKeyDown(e: ReactKeyboardEvent<HTMLElement>) {
     if (isInFloatingLayer(e.target)) return;
     if ((e.target as Element).closest("input, textarea, select, [contenteditable='true']")) return;
+    if ((e.key === "Enter" || e.key === " ") && (e.target as Element).closest("button, a[href]")) return;
     const mod = modKey(e);
 
     if (e.key === "Delete" || (mod && e.key === "Backspace")) {
@@ -133,7 +136,9 @@ export function useDriveKeyboard(o: DriveKeyboardOptions) {
       return;
     }
     if (e.key === "F2") {
-      if (o.focusEntry) o.getInternalScopeActions(o.focusEntry.scopeId).onRename(o.focusEntry.item);
+      if (o.focusEntry && canRenameInPlace(o.focusEntry.item)) {
+        o.getInternalScopeActions(o.focusEntry.scopeId).onRename(o.focusEntry.item);
+      }
       return;
     }
     // Before type-ahead, which would otherwise swallow the space.
@@ -155,6 +160,8 @@ export function useDriveKeyboard(o: DriveKeyboardOptions) {
     const step = (delta: 1 | -1) => {
       if (rows.length === 0) return;
       e.preventDefault();
+      // Off a button used a moment ago, so Enter opens the row the arrows reached.
+      e.currentTarget?.focus?.({ preventScroll: true });
       const next = idx === -1 ? 0 : Math.min(Math.max(idx + delta, 0), rows.length - 1);
       o.focusOnly(rows[next].id, selectable);
     };

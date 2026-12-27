@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { prisma } from "~/lib/db.server";
+import { updateCycle } from "~/hiring/lib/cycle-update.server";
+import { linkChallengeForm } from "~/hiring/lib/cycle-challenge.server";
 import { resolveFilingFolder } from "~/drive/lib/drive-receivers.server";
 import { resolveReferenceOptions } from "~/forms/lib/reference-sources";
 import {
@@ -10,6 +12,8 @@ import {
 } from "~/hiring/lib/application-form.server";
 
 const mockCreateForm = vi.hoisted(() => vi.fn());
+vi.mock("~/hiring/lib/cycle-update.server", () => ({ updateCycle: vi.fn() }));
+vi.mock("~/hiring/lib/cycle-challenge.server", () => ({ linkChallengeForm: vi.fn(), unlinkChallengeForm: vi.fn() }));
 vi.mock("~/forms/lib/form-page.server", () => ({ createForm: mockCreateForm }));
 vi.mock("~/lib/db.server", () => ({
   prisma: {
@@ -138,7 +142,7 @@ describe("createCycleApplicationForm", () => {
     });
     await expect(createCycleApplicationForm("c1", "actor")).resolves.toBe("existing-form");
     expect(mockCreateForm).not.toHaveBeenCalled();
-    expect(mockPrisma.applicationCycle.update).not.toHaveBeenCalled();
+    expect(updateCycle).not.toHaveBeenCalled();
   });
 
   it("clones the template into a new Form and binds it", async () => {
@@ -156,16 +160,19 @@ describe("createCycleApplicationForm", () => {
     });
     mockCreateForm.mockResolvedValue({ id: "new-form" });
 
-    const id = await createCycleApplicationForm("c1", "actor");
+    const request = new Request("http://x");
+    const id = await createCycleApplicationForm("c1", "actor", request);
     expect(id).toBe("new-form");
     // Cloned into a Form with a v1 version…
     const created = mockCreateForm.mock.calls[0][0];
     expect(created.name).toContain("Core");
     expect(created.versions.create.versionNumber).toBe(1);
     // …and bound to the cycle.
-    expect(mockPrisma.applicationCycle.update).toHaveBeenCalledWith({
-      where: { id: "c1" },
+    expect(updateCycle).toHaveBeenCalledWith({
+      cycleId: "c1",
       data: { applicationFormId: "new-form" },
+      actorId: "actor",
+      request,
     });
   });
 });
@@ -186,8 +193,13 @@ describe("createDomainChallengeForm", () => {
     expect(id).toBe("chal-form");
     const created = mockCreateForm.mock.calls[0][0];
     expect(created.name).toContain("Design");
-    expect(mockPrisma.cycleDomainForm.create).toHaveBeenCalledWith({
-      data: { applicationCycleId: "c1", domainId: "d1", formId: "chal-form" },
+    expect(linkChallengeForm).toHaveBeenCalledWith({
+      cycleId: "c1",
+      domainId: "d1",
+      formId: "chal-form",
+      created: true,
+      actorId: "actor",
+      request: undefined,
     });
   });
 });

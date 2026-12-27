@@ -4,10 +4,11 @@
 // the chosen day at UTC midnight (matching the rest of the calendar's UTC-anchored
 // day math). Today and the currently-viewed day (or week) are highlighted.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "~/lib/cn";
 import type { CalendarView } from "~/calendar/lib/types";
+import { IconButton } from "~/components/ui/IconButton";
 
 const WEEKDAY_LABELS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -51,7 +52,9 @@ export function MiniMonth({
 
   const firstUtc = new Date(Date.UTC(shown.year, shown.month, 1));
   const gridStart = new Date(firstUtc.getTime() - firstUtc.getUTCDay() * 86_400_000);
-  const cells = Array.from({ length: 42 }, (_, i) => new Date(gridStart.getTime() + i * 86_400_000));
+  const lastDay = new Date(Date.UTC(shown.year, shown.month + 1, 0)).getUTCDate();
+  const weeks = Math.ceil((firstUtc.getUTCDay() + lastDay) / 7);
+  const cells = Array.from({ length: weeks * 7 }, (_, i) => new Date(gridStart.getTime() + i * 86_400_000));
 
   const monthLabel = new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",
@@ -59,36 +62,40 @@ export function MiniMonth({
     year: "numeric",
   }).format(firstUtc);
 
-  const step = (delta: number) =>
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const pendingDir = useRef(0);
+  const step = (delta: number) => {
+    pendingDir.current = delta;
     setShown((s) => {
       const d = new Date(Date.UTC(s.year, s.month + delta, 1));
       return { year: d.getUTCFullYear(), month: d.getUTCMonth() };
     });
+  };
+  useEffect(() => {
+    const dir = pendingDir.current;
+    pendingDir.current = 0;
+    const el = gridRef.current;
+    if (!dir || !el || typeof el.animate !== "function") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.animate(
+      [
+        { transform: `translateX(${dir * 16}px)`, opacity: 0.3 },
+        { transform: "translateX(0)", opacity: 1 },
+      ],
+      { duration: 200, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+    );
+  }, [shown]);
 
   return (
-    <div className="w-full min-w-0 select-none p-2">
-      <div className="mb-1 flex items-center justify-between px-1">
+    <div className="w-full min-w-0 select-none">
+      <div className="mb-1 flex items-center justify-between">
         <span className="min-w-0 truncate text-sm font-semibold text-foreground">{monthLabel}</span>
         <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={() => step(-1)}
-            aria-label="Previous month"
-            className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => step(1)}
-            aria-label="Next month"
-            className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
+          <IconButton label="Previous month" icon={ChevronLeft} onClick={() => step(-1)} />
+          <IconButton label="Next month" icon={ChevronRight} onClick={() => step(1)} />
         </div>
       </div>
-      <div className="grid grid-cols-7">
+      <div ref={gridRef} className="grid grid-cols-7">
         {WEEKDAY_LABELS.map((w, i) => (
           <div key={i} className="grid h-6 place-items-center text-[10px] font-medium text-muted-foreground">
             {w}
@@ -111,19 +118,19 @@ export function MiniMonth({
                 weekBand
                   ? cn(
                       "font-semibold",
-                      isToday ? "bg-os-accent text-os-bg" : "bg-muted text-foreground",
+                      isToday ? "bg-os-accent text-os-on-accent" : "bg-muted text-foreground",
                       i % 7 === 0 && "rounded-l-md",
                       i % 7 === 6 && "rounded-r-md",
                     )
                   : cn(
                       "rounded-md",
                       isToday
-                        ? "bg-os-accent font-semibold text-os-bg"
+                        ? "bg-os-accent font-semibold text-os-on-accent"
                         : isFocus
                           ? "bg-muted font-semibold text-foreground"
                           : inMonth
-                            ? "text-foreground hover:bg-muted"
-                            : "text-muted-foreground hover:bg-muted",
+                            ? "text-foreground hover:bg-muted/50"
+                            : "text-muted-foreground hover:bg-muted/50",
                     ),
               )}
             >

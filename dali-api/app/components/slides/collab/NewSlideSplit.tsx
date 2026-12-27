@@ -3,7 +3,7 @@ import { ChevronDown, Plus } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Popover } from "~/components/ui/floating";
-import { Segmented } from "~/components/ui/Segmented";
+import { Tabs } from "~/components/ui/Tabs";
 import { TemplateLibrary } from "~/components/slides/templates/TemplateLibrary";
 import type { TemplateRow } from "~/components/slides/templates/templates-client";
 import { cn } from "~/lib/cn";
@@ -21,14 +21,13 @@ function Gallery({ themeId, onPick, library }: { themeId: string; onPick: (layou
   return (
     <div className="flex w-72 flex-col gap-2 p-2">
       {library && (
-        <Segmented
-          ariaLabel="New slide from"
-          fullWidth
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "layouts", label: "Layouts" },
-            { value: "library", label: "Library" },
+        <Tabs
+          size="sm"
+          label="New slide from"
+          stretch
+          items={[
+            { label: "Layouts", active: tab === "layouts", onClick: () => setTab("layouts") },
+            { label: "Library", active: tab === "library", onClick: () => setTab("library") },
           ]}
         />
       )}
@@ -59,8 +58,8 @@ export function NewSlideSplit({
 }) {
   return (
     <div className={cn("flex items-center", className)}>
-      <Button variant={variant} size="sm" className="min-w-0 flex-1" onClick={() => onAdd(layoutId ?? "content")}>
-        <Plus className="h-3.5 w-3.5" aria-hidden />
+      <Button variant={variant} className="min-w-0 flex-1" onClick={() => onAdd(layoutId ?? "content")}>
+        <Plus className="size-icon-sm" aria-hidden />
         New slide
       </Button>
       <Popover trigger={<IconButton label="Choose a layout" icon={ChevronDown} />} ariaLabel="Choose a layout">

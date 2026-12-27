@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { MapPin, Plus } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { MapPin, Plus, X } from "lucide-react";
 import { Combobox, type SelectOption } from "~/components/ui/floating";
-
-type Place = { geonameId: number; name: string; region: string; country: string; label: string };
+import { IconButton } from "~/components/ui/IconButton";
+import { usePlaceSearch } from "~/members/lib/use-place-search";
 
 const FREE_PREFIX = "free:";
 const CITY_PREFIX = "city:";
-const CLEAR = "clear:";
-const DEBOUNCE_MS = 200;
+const CLEAR = "clear";
 
 export type BasedInValue = {
   currentLocation: string | null;
@@ -28,7 +27,7 @@ export function BasedInFeedback({ value }: { value: BasedInValue }) {
   if (value.currentLocationLat == null) {
     return (
       <p className="mt-1.5 flex items-center gap-1.5 text-xs text-os-amber">
-        <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <MapPin className="size-icon-sm shrink-0" aria-hidden />
         Not found on the map. Try a city and country.
       </p>
     );
@@ -47,46 +46,11 @@ function BoldPrefix({ text, query }: { text: string; query: string }) {
   );
 }
 
-export function BasedInField({ value }: { value: BasedInValue }) {
+export function BasedInField({ value, variant = "based-in" }: { value: BasedInValue; variant?: "based-in" | "hometown" }) {
+  const hometown = variant === "hometown";
   const [text, setText] = useState(value.currentLocation ?? "");
   const [geonameId, setGeonameId] = useState(value.currentLocationGeonameId?.toString() ?? "");
-  const [places, setPlaces] = useState<Place[]>([]);
-  const [query, setQuery] = useState("");
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const controller = useRef<AbortController | null>(null);
-
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-      controller.current?.abort();
-    },
-    [],
-  );
-
-  function search(next: string) {
-    setQuery(next);
-    if (timer.current) clearTimeout(timer.current);
-    controller.current?.abort();
-    const q = next.trim();
-    if (q.length < 2) {
-      setPlaces([]);
-      return;
-    }
-    timer.current = setTimeout(async () => {
-      const ctl = new AbortController();
-      controller.current = ctl;
-      try {
-        const res = await fetch(`/api/places/search?q=${encodeURIComponent(q)}`, {
-          signal: ctl.signal,
-        });
-        if (!res.ok) return;
-        const body = (await res.json()) as { places: Place[] };
-        setPlaces(body.places);
-      } catch {
-        // an aborted or failed lookup leaves the last results in place
-      }
-    }, DEBOUNCE_MS);
-  }
+  const { places, query, search } = usePlaceSearch();
 
   // With a place set, the list opens on a "No location" row, so clearing is a pick, not a button.
   const clearOption: SelectOption<string>[] = text
@@ -96,7 +60,7 @@ export function BasedInField({ value }: { value: BasedInValue }) {
     value: `${CITY_PREFIX}${p.geonameId}`,
     label: p.name,
     description: [p.region, p.country].filter(Boolean).join(", "),
-    icon: <MapPin className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />,
+    icon: <MapPin className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />,
   }))];
 
   function choose(v: string) {
@@ -122,9 +86,9 @@ export function BasedInField({ value }: { value: BasedInValue }) {
 
   return (
     <div>
-      <input type="hidden" name="currentLocation" value={text} />
-      <input type="hidden" name="currentLocationGeonameId" value={geonameId} />
-      <div className="flex items-center">
+      <input type="hidden" name={hometown ? "hometown" : "currentLocation"} value={text} />
+      {hometown ? null : <input type="hidden" name="currentLocationGeonameId" value={geonameId} />}
+      <div className="flex items-center gap-1">
         <Combobox
           value=""
           options={options}
@@ -132,20 +96,20 @@ export function BasedInField({ value }: { value: BasedInValue }) {
           filterLocally={false}
           onQueryChange={search}
           displayValue={text}
-          ariaLabel="Based in"
+          ariaLabel={hometown ? "Hometown" : "Based in"}
           placeholder="Search for a city"
           emptyLabel={query.trim().length < 2 ? "Type a city name" : "No cities found"}
           allowCustom={(q) => ({
             value: `${FREE_PREFIX}${q}`,
             label: `Use “${q}”`,
-            icon: <Plus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />,
+            icon: <Plus className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />,
           })}
           renderLabel={renderLabel}
           openOnFocus={false}
           className="w-full min-w-0 flex-1"
         />
       </div>
-      {geonameId === "" && text !== "" && text === value.currentLocation && (
+      {!hometown && geonameId === "" && text !== "" && text === value.currentLocation && (
         <BasedInFeedback value={value} />
       )}
     </div>

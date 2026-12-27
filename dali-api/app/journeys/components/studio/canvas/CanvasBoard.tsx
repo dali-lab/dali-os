@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Lock, Maximize, Minus, Plus, Trash2, Unlock } from "lucide-react";
+import { Lock, Maximize, Minus, Pencil, Plus, Trash2, Unlock } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
 import { cn } from "~/lib/cn";
 import { createCanvasItem, createHotspot } from "~/journeys/lib/studio";
@@ -357,7 +357,7 @@ export function CanvasBoard({
               key={c}
               data-handle={c}
               aria-hidden
-              className="absolute rounded-sm border-2 border-navy-deep bg-brand-white"
+              className="absolute rounded-md border-2 border-navy-deep bg-brand-white"
               style={{
                 width: 10 / view.k,
                 height: 10 / view.k,
@@ -445,6 +445,11 @@ export function CanvasBoard({
           {selectedItem?.type === "sticky" && (
             <ColorSwatches value={selectedItem.color} onChange={(color) => updateItem(selectedItem.id, { color })} />
           )}
+          {selectedId && selectedItem?.type !== "image" && (
+            <span className="hidden touch:inline-flex">
+              <IconButton label="Edit text" icon={Pencil} onClick={() => setEditingId(selectedId)} />
+            </span>
+          )}
           {mode === "editor" && selectedItem && (
             <IconButton
               label={selectedItem.locked ? "Locked for learners. Click to let them move it" : "Learners can move this. Click to lock it"}
@@ -462,9 +467,13 @@ export function CanvasBoard({
         </p>
       )}
 
-      <div data-board-controls className={cn(PANEL, "absolute bottom-4 right-4 z-20 flex items-center gap-0.5 p-1")}>
+      <div data-board-controls className={cn(
+          PANEL,
+          "absolute bottom-4 right-4 z-20 flex items-center gap-0.5 p-1",
+          !readOnly && (tool === "sticky" || tool === "image" ? "max-sm:bottom-36" : "max-sm:bottom-20"),
+        )}>
         <IconButton label="Zoom out" icon={Minus} onClick={() => zoomBy(1 / 1.2)} tooltipSide="top" />
-        <span className="w-12 text-center text-xs tabular-nums text-os-grey">{Math.round(view.k * 100)}%</span>
+        <span className="w-12 text-center text-xs tabular-nums text-muted-foreground">{Math.round(view.k * 100)}%</span>
         <IconButton label="Zoom in" icon={Plus} onClick={() => zoomBy(1.2)} tooltipSide="top" />
         <IconButton label="Fit board to screen" icon={Maximize} onClick={() => fit()} tooltipSide="top" />
       </div>

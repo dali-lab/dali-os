@@ -1,4 +1,6 @@
 import { isUniqueViolation } from "~/lib/prisma-errors";
+import { createPage } from "~/drive/lib/page-create.server";
+import { SYSTEM, withEvents } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import {
   CORE_PROCESS_ID,
@@ -9,39 +11,36 @@ import type { ProcessType, SharePermission } from "~/generated/prisma/client";
 import { ensureMentorsGroup } from "~/lib/groups.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { loadAncestorChain } from "~/drive/lib/page-ancestry.server";
-import { nearestRoot } from "~/drive/lib/drive-roots";
 
-export type RootKey = "core" | "hiring" | "mentorship";
+export type RootKey = "core" | "mentorship";
+
+export type RootGrant = { groupKey: "core" | "mentors"; permission: SharePermission };
 
 export type RootDef = {
+  workspaceType: "Lab" | "Core";
   processType: ProcessType;
   processId: string;
   title: string;
-  scopeGroupKey: "core" | "mentors";
-  scopePermission: SharePermission;
+  grants: RootGrant[];
 };
 
 export const ROOTS: Record<RootKey, RootDef> = {
   core: {
+    workspaceType: "Core",
     processType: "Core",
     processId: CORE_PROCESS_ID,
     title: "Core",
-    scopeGroupKey: "core",
-    scopePermission: "Edit",
-  },
-  hiring: {
-    processType: "HiringCycle",
-    processId: HIRING_PROCESS_ID,
-    title: "Hiring",
-    scopeGroupKey: "core",
-    scopePermission: "Edit",
+    grants: [{ groupKey: "core", permission: "Edit" }],
   },
   mentorship: {
+    workspaceType: "Lab",
     processType: "Mentorship",
     processId: MENTORSHIP_PROCESS_ID,
     title: "Mentorship",
-    scopeGroupKey: "mentors",
-    scopePermission: "View",
+    grants: [
+      { groupKey: "mentors", permission: "View" },
+      { groupKey: "core", permission: "Edit" },
+    ],
   },
 };
 
@@ -102,60 +101,47 @@ export async function ensureRoot(key: RootKey, createdById: string): Promise<str
   if (existing) return existing;
 
   const def = ROOTS[key];
-  const coreGroupId = await groupIdByKey("core");
-  if (!coreGroupId) throw new Error("The Core group is missing; cannot create a Drive root");
-  let scopeGroupId = coreGroupId;
-  if (def.scopeGroupKey === "mentors") {
-    await ensureMentorsGroup();
-    const mentorsGroupId = await groupIdByKey("mentors");
-    if (!mentorsGroupId) throw new Error("The mentors group is missing; cannot create the Mentorship root");
-    scopeGroupId = mentorsGroupId;
-  }
+  if (def.grants.some((g) => g.groupKey === "mentors")) await ensureMentorsGroup();
+  const grants = await Promise.all(
+    def.grants.map(async (g) => {
+      const groupId = await groupIdByKey(g.groupKey);
+      if (!groupId) throw new Error(`The ${g.groupKey === "core" ? "Core" : "mentors"} group is missing; cannot create the ${def.title} root`);
+      return { groupId, permission: g.permission };
+    }),
+  );
 
   try {
     const last = await prisma.page.findFirst({
-      where: { workspaceType: "Lab", workspaceId: null, parentPageId: null },
+      where: { workspaceType: def.workspaceType, workspaceId: null, parentPageId: null },
       orderBy: { position: "desc" },
       select: { position: true },
     });
-    const created = await prisma.page.create({
+    const created = await createPage({
       data: {
-        workspaceType: "Lab",
+        workspaceType: def.workspaceType,
         workspaceId: null,
         parentPageId: null,
         title: def.title,
         kind: "Folder",
         position: last ? last.position + 1 : 0,
         createdById,
-        scopeKind: "Group",
-        scopeGroupId,
-        scopePermission: def.scopePermission,
+        scopeKind: "Private",
         linkAccess: "Restricted",
         linkPermission: "View",
         folderType: "Root",
         processType: def.processType,
         processId: def.processId,
       },
-      select: { id: true },
+      actor: SYSTEM,
     });
 
-    if (key === "mentorship") {
+    for (const { groupId, permission } of grants) {
       await prisma.pageShare.upsert({
         where: {
-          pageId_principalType_principalId: {
-            pageId: created.id,
-            principalType: "Group",
-            principalId: coreGroupId,
-          },
+          pageId_principalType_principalId: { pageId: created.id, principalType: "Group", principalId: groupId },
         },
-        update: { permission: "Edit" },
-        create: {
-          pageId: created.id,
-          principalType: "Group",
-          principalId: coreGroupId,
-          permission: "Edit",
-          createdById,
-        },
+        update: { permission },
+        create: { pageId: created.id, principalType: "Group", principalId: groupId, permission, createdById },
       });
     }
     return created.id;
@@ -169,22 +155,76 @@ export async function ensureRoot(key: RootKey, createdById: string): Promise<str
 
 export async function ensureAllRoots(createdById: string): Promise<Record<RootKey, string>> {
   const core = await ensureRoot("core", createdById);
-  const hiring = await ensureRoot("hiring", createdById);
   const mentorship = await ensureRoot("mentorship", createdById);
-  return { core, hiring, mentorship };
+  return { core, mentorship };
 }
 
-/** The folder a new item may be created in: `folderPageId` when it's a live folder the user can edit under this root, else null. */
+const HIRING_FOLDER_WHERE = {
+  processType: "HiringCycle",
+  processId: HIRING_PROCESS_ID,
+  folderType: null,
+  kind: "Folder",
+  archivedAt: null,
+} as const;
+
+export async function findHiringFolder(): Promise<string | null> {
+  const page = await prisma.page.findFirst({ where: HIRING_FOLDER_WHERE, select: { id: true } });
+  return page?.id ?? null;
+}
+
+const HIRING_FOLDER_LOCK_KEY = 7_204_001;
+
+/** The Hiring folder, an ordinary folder inside the Core drive; created under the Core root when missing. */
+export async function ensureHiringFolder(createdById: string): Promise<string> {
+  const existing = await findHiringFolder();
+  if (existing) return existing;
+  const coreRootId = await ensureRoot("core", createdById);
+  return withEvents(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${HIRING_FOLDER_LOCK_KEY})`;
+    const raced = await tx.page.findFirst({ where: HIRING_FOLDER_WHERE, select: { id: true } });
+    if (raced) return raced.id;
+    const last = await tx.page.findFirst({
+      where: { workspaceType: "Core", workspaceId: null, parentPageId: coreRootId },
+      orderBy: { position: "desc" },
+      select: { position: true },
+    });
+    const created = await createPage(
+      {
+        data: {
+          workspaceType: "Core",
+          workspaceId: null,
+          parentPageId: coreRootId,
+          title: "Hiring",
+          kind: "Folder",
+          position: last ? last.position + 1 : 0,
+          createdById,
+          linkAccess: "Inherit",
+          linkPermission: "View",
+          processType: "HiringCycle",
+          processId: HIRING_PROCESS_ID,
+        },
+        actor: SYSTEM,
+      },
+      tx,
+    );
+    return created.id;
+  });
+}
+
+/** The folder a new item may be created in: `folderPageId` when it's a live folder the user can edit under this root or the Hiring folder, else null. */
 export async function editableFolderInRoot(
   userId: string,
   folderPageId: string | null,
-  key: RootKey,
+  key: RootKey | "hiring",
   request?: Request,
 ): Promise<string | null> {
   if (!folderPageId) return null;
-  const [chain, rootId] = await Promise.all([loadAncestorChain(folderPageId), findRoot(key)]);
+  const [chain, containerId] = await Promise.all([
+    loadAncestorChain(folderPageId),
+    key === "hiring" ? findHiringFolder() : findRoot(key),
+  ]);
   const folder = chain[0];
   if (!folder || folder.kind !== "Folder" || folder.archivedAt !== null) return null;
-  if (!rootId || nearestRoot(chain)?.id !== rootId) return null;
+  if (!containerId || !chain.some((row) => row.id === containerId)) return null;
   return (await getPageAccess(userId, folderPageId, request)).canEdit ? folderPageId : null;
 }

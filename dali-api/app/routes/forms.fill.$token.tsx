@@ -1,9 +1,12 @@
+import { formatDateShort } from "~/lib/display";
+import { PageTitle } from "~/components/PageTitle";
 import { Link, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/forms.fill.$token";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { requireMember } from "~/lib/roles";
+import { findMemberRecord } from "~/lib/roles";
 import {
+  closedFormMeta,
   formAccessMeta,
   formFillAccess,
   loadPublicForm,
@@ -14,17 +17,23 @@ import {
   loadEditableResponse,
   loadResponseForEditing,
 } from "~/forms/lib/form-response.server";
-import { canFillEducationForm } from "~/education/lib/feedback.server";
+import { canFillEducationForm, educationFillBlock } from "~/education/lib/feedback.server";
+import { canBuildForm } from "~/forms/lib/form-access.server";
 import {
   MemberFormFillView,
   MemberFormShell,
 } from "~/forms/components/MemberFormFillView";
 import { buttonClasses } from "~/components/ui/Button";
+import { formPreviewText } from "~/forms/lib/form-preview";
+import { linkPreviewTags } from "~/lib/preview-image/link-preview-tags";
 import { useOsShellRoot } from "~/lib/os-shell";
+import { formatApplicationDateTime } from "~/lib/timezone";
 
-export const meta: Route.MetaFunction = ({ data }) => [
-  { title: `${(data as { name?: string })?.name ?? "Form"} · DALI OS` },
-];
+export const meta: Route.MetaFunction = ({ data }) => {
+  const form = data as { name?: string; previewText?: string } | undefined;
+  const title = form?.name ?? "Form";
+  return linkPreviewTags({ title, pageTitle: `${title} · DALI OS`, description: form?.previewText, noindex: true });
+};
 
 // Token-addressed fill route. Who may fill is the form's audience setting
 // (Members / SignedIn / Groups / Public), gated by formFillAccess — the same
@@ -35,11 +44,32 @@ export const meta: Route.MetaFunction = ({ data }) => [
 // published-only) for the form body.
 export async function loader({ request, params }: Route.LoaderArgs) {
   const meta = await formAccessMeta(params.token!);
-  if (!meta) throw new Response("Not found", { status: 404 });
+  const closed = meta ? null : await closedFormMeta(params.token!);
+  if (!meta && !closed) throw new Response("Not found", { status: 404 });
 
   // Optional session: only non-public audiences require one.
   const auth = await requireAuth(request);
   const userId = auth.ok ? auth.user.sub : null;
+
+  if (closed) {
+    const elsewhere = await applicantFillRedirect(closed.id);
+    if (elsewhere) return redirect(elsewhere);
+    const access = await formFillAccess(closed, userId, request);
+    if (access === "login") return redirectToLogin(request);
+    if (access === "denied") return { accessDenied: true as const, name: closed.name };
+    const block = userId ? await ordinaryFillBlock(closed.id, userId) : null;
+    return {
+      accessDenied: false as const,
+      closed: true as const,
+      name: closed.name,
+      previewText: "This form is closed.",
+      closedAt: closed.closedAt ? formatApplicationDateTime(closed.closedAt) : null,
+      submittedAt: block ? formatApplicationDateTime(block.at) : null,
+      editFormHref:
+        userId && (await canBuildForm(userId, closed.id, request)) ? `/forms/edit/${closed.id}` : null,
+    };
+  }
+  if (!meta) throw new Response("Not found", { status: 404 });
 
   // Education feedback context riding the fill URL (?session= / ?offering=).
   // Validated server-side; carried into the submit body so the submission
@@ -62,7 +92,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       offeringId: educationOfferingId,
     });
     if (!admitted) {
-      if (!(await requireMember(userId))) return redirect("/");
+      if (!(await findMemberRecord(userId))) return redirect("/");
       // A member with a stale education link falls back to the ordinary
       // gate below, as a plain fill (submit would 403 the dead context).
       educationSessionId = null;
@@ -82,6 +112,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       return { accessDenied: true as const, name: meta.name };
     }
   }
+
+  const editFormHref =
+    userId && (await canBuildForm(userId, meta.id, request)) ? `/forms/edit/${meta.id}` : null;
 
   // Pass the user's id (when signed in) so member-scoped reference sources
   // (e.g. a bid's domain dropdown limited to the member's own eligibility)
@@ -104,6 +137,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         tileSeed: null,
         saveProgress: false,
         userId,
+        editFormHref,
       };
     }
   }
@@ -111,17 +145,23 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const form = await loadPublicForm(params.token!, userId);
   if (!form) throw new Response("Not found", { status: 404 });
 
-  // Already-submitted gate: education-context fills are per-session and exempt;
+  // Already-submitted gate: education fills are one per session (or offering);
   // anonymous fills have no identity to key on. ordinaryFillBlock returns the
   // prior submission for a bound staffing form (one-and-done) or for an ordinary
   // oneResponsePerMember form, mirroring submitMemberForm's 409 gate.
-  const block =
-    userId && !educationSessionId && !educationOfferingId
-      ? await ordinaryFillBlock(form.formId, userId)
-      : null;
+  const block = !userId
+    ? null
+    : educationSessionId || educationOfferingId
+      ? await educationFillBlock({
+          formId: form.formId,
+          userId,
+          sessionId: educationSessionId,
+          offeringId: educationOfferingId,
+        })
+      : await ordinaryFillBlock(form.formId, userId);
 
   const canEdit =
-    block && userId
+    block && userId && !educationSessionId && !educationOfferingId
       ? "ok" in (await loadEditableResponse({ token: params.token!, userId, request }))
       : false;
 
@@ -140,6 +180,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return {
     accessDenied: false as const,
     ...form,
+    previewText: formPreviewText(form.description, meta.closesAt),
     token: params.token!,
     educationSessionId,
     educationOfferingId,
@@ -150,6 +191,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     tileSeed: form.formId,
     saveProgress: true,
     userId,
+    editFormHref,
   };
 }
 
@@ -158,12 +200,12 @@ export default function MemberFormFill() {
   const data = useLoaderData<typeof loader>();
   if (data.accessDenied) {
     return (
-      <div className="os-shell min-h-screen bg-os-bg text-foreground">
+      <div className="os-shell min-h-screen bg-background text-foreground">
         <MemberFormShell allowExit>
           <div className="text-center py-10">
-            <h1 className="font-heading text-xl font-bold text-foreground">
+            <PageTitle>
               You don't have access to this form
-            </h1>
+            </PageTitle>
             <p className="text-sm text-muted-foreground mt-2">
               "{data.name}" is limited to a specific audience. If you think you
               should have access, contact whoever sent you this link.
@@ -173,21 +215,40 @@ export default function MemberFormFill() {
       </div>
     );
   }
+  if ("closed" in data) {
+    return (
+      <div className="os-shell min-h-screen bg-background text-foreground">
+        <MemberFormShell allowExit editFormHref={data.editFormHref}>
+          <div className="text-center py-10">
+            <PageTitle>
+              This form is closed
+            </PageTitle>
+            <p className="text-sm text-muted-foreground mt-2">
+              {data.closedAt
+                ? `"${data.name}" closed on ${data.closedAt}.`
+                : `"${data.name}" isn't taking responses right now.`}
+            </p>
+            <p className="text-sm text-muted-foreground mt-2">
+              {data.submittedAt
+                ? `You submitted it on ${data.submittedAt}.`
+                : "If you still need to respond, contact whoever sent you this link."}
+            </p>
+          </div>
+        </MemberFormShell>
+      </div>
+    );
+  }
   if (data.alreadySubmitted) {
     return (
-      <div className="os-shell min-h-screen bg-os-bg text-foreground">
-        <MemberFormShell allowExit>
+      <div className="os-shell min-h-screen bg-background text-foreground">
+        <MemberFormShell allowExit editFormHref={data.editFormHref}>
           <div className="text-center py-10">
-            <h1 className="font-heading text-xl font-bold text-foreground">
+            <PageTitle>
               You've already filled out this form
-            </h1>
+            </PageTitle>
             <p className="text-sm text-muted-foreground mt-2">
               You submitted "{data.name}" on{" "}
-              {new Date(data.alreadySubmitted.at).toLocaleDateString(undefined, {
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              })}
+              {formatDateShort(data.alreadySubmitted.at)}
               .
             </p>
             {data.canEdit && (
@@ -209,8 +270,8 @@ export default function MemberFormFill() {
     );
   }
   return (
-    <div className="os-shell min-h-screen bg-os-bg text-foreground">
-      <MemberFormShell allowExit flush={Boolean(data.tileSeed)}>
+    <div className="os-shell min-h-screen bg-background text-foreground">
+      <MemberFormShell allowExit flush={Boolean(data.tileSeed)} editFormHref={data.editFormHref}>
         <MemberFormFillView
           data={data}
           next={data.next}

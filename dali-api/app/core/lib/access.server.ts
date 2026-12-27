@@ -45,7 +45,7 @@ export async function loadAccess(): Promise<{ members: AccessMember[]; domains: 
       email: u.daliEmail,
       photoUrl: photos.get(u.id) ?? null,
       isLabMember: u.daliMember !== null,
-      isAlumni: u.membershipStatus !== "Active",
+      isAlum: u.membershipStatus !== "Active",
       access: accessOf({ isAdmin: envAdmin || u.adminMembership !== null, isStaff: u.adminMembership?.isStaff === true }),
       envAdmin,
       coreTitles: u.coreAssignments.map((a) => ({ id: a.id, title: a.leadTitle })),

@@ -26,7 +26,7 @@ async function hover(userId: string, name: string) {
   document.body.appendChild(container);
   root = createRoot(container);
   act(() => {
-    root.render(createElement(MentionHoverCard, { userId, children: "@someone" }));
+    root.render(createElement(MentionHoverCard, { userId, label: "someone", children: "@someone" }));
   });
   const chip = container.firstElementChild as HTMLElement;
   await act(async () => {
@@ -46,5 +46,46 @@ describe("MentionHoverCard initials", () => {
   it("shows a dot when the member has no name", async () => {
     const card = await hover("u-initials-2", "  ");
     expect(card?.querySelector("span")?.textContent).toBe("·");
+  });
+});
+
+describe("MentionHoverCard when the person can't be loaded", () => {
+  const over = async () => {
+    const chip = container.firstElementChild as HTMLElement;
+    await act(async () => {
+      chip.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    return container.querySelector('[role="tooltip"]')!;
+  };
+  const out = () => act(async () => void container.firstElementChild!.dispatchEvent(new MouseEvent("mouseout", { bubbles: true })));
+  const mount = (userId: string, fetchMock: () => Promise<unknown>) => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", fetchMock);
+    container = document.body.appendChild(document.createElement("div"));
+    root = createRoot(container);
+    act(() => root.render(createElement(MentionHoverCard, { userId, label: "Ada L", children: "@Ada L" })));
+  };
+
+  it("shows the mention's own name for someone who is gone, and asks once", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: false, status: 404 }));
+    mount("u-gone", fetchMock);
+    const card = await over();
+    expect(card.textContent).toContain("Ada L");
+    expect(card.querySelector("[class*=skeleton], .animate-pulse, [aria-busy]")).toBeNull();
+    await out();
+    await over();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("tries again on the next hover after a lost connection", async () => {
+    const fetchMock = vi
+      .fn<() => Promise<unknown>>()
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValue({ ok: true, json: async () => ({ member: { id: "u-blip", name: "Ada Lovelace", handle: null, photoUrl: null } }) });
+    mount("u-blip", fetchMock);
+    expect((await over()).textContent).toContain("Ada L");
+    await out();
+    expect((await over()).textContent).toContain("Ada Lovelace");
   });
 });

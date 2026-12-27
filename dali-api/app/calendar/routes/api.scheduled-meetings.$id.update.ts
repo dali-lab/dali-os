@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.scheduled-meetings.$id.update";
 import { z } from "zod";
-import { requireAuth, forbidden, isNonMember } from "~/lib/auth";
+import { requireAuth, forbidden, isLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
 import { MAX_GUEST_EMAILS } from "~/calendar/lib/guest-emails";
@@ -26,6 +26,7 @@ const Base = {
   roomIds: z.array(z.string().min(1)).max(10).optional(),
   // People with no DALI profile, invited by address through the Google event.
   guestEmails: z.array(z.string().trim().email().max(320)).max(MAX_GUEST_EMAILS).optional(),
+  optionalUserIds: z.array(z.string().min(1)).max(500).optional(),
 } as const;
 
 const UpdateSchema = z.discriminatedUnion("scopeType", [
@@ -50,7 +51,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const auth = await requireAuth(request);
   if (!auth.ok) return withCors(request, auth.response);
-  if (await isNonMember(auth, request)) return forbidden(request);
+  if (!(await isLabMemberSession(auth, request))) return forbidden(request);
 
   if (request.method !== "POST") {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
@@ -102,6 +103,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     description: body.description,
     roomIds,
     guestEmails: body.guestEmails,
+    optionalUserIds: body.optionalUserIds,
   });
 
   if (!result.ok) {

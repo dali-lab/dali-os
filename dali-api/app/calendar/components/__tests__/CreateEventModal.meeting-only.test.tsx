@@ -37,6 +37,7 @@ const SCHEDULING_DATA: SchedulingData = {
   myRoles: [],
   weekStartIso: "2026-11-01T05:00:00.000Z",
   defaultEventDest: null,
+  repeatTerms: [],
 };
 
 let container: HTMLDivElement;

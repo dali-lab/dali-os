@@ -4,16 +4,18 @@ import { Menu } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
 import { useDesktopVersion } from "~/lib/desktop";
 import { cn } from "~/lib/cn";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { deckUrl, presenterUrl, presentUrl } from "./urls";
 
-const SEGMENT = "os-btn-primary h-8";
+const SEGMENT = buttonClasses("primary", "md");
 
 export interface PresentMenuProps {
   pageId: string;
   currentSlideId: string | null;
+  empty?: boolean;
 }
 
-export function PresentMenu({ pageId, currentSlideId }: PresentMenuProps) {
+export function PresentMenu({ pageId, currentSlideId, empty = false }: PresentMenuProps) {
   const navigate = useNavigate();
   const toast = useToast();
   const desktop = useDesktopVersion() != null;
@@ -34,22 +36,30 @@ export function PresentMenu({ pageId, currentSlideId }: PresentMenuProps) {
     }
   };
 
+  if (empty) {
+    return (
+      <Button variant="secondary" disabledReason="Add a slide to present this deck">
+        <Presentation className="size-icon" aria-hidden />
+        <span className="max-sm:sr-only">Present</span>
+      </Button>
+    );
+  }
   return (
     <div className="inline-flex items-center">
       <button
         type="button"
-        className={cn(SEGMENT, "rounded-r-none")}
+        className={cn(SEGMENT, "rounded-r-none!")}
         onClick={() => navigate(presentUrl(pageId, currentSlideId))}
       >
-        <Presentation className="h-4 w-4" aria-hidden />
-        Present
+        <Presentation className="size-icon" aria-hidden />
+        <span className="max-sm:sr-only">Present</span>
       </button>
       <Menu
         align="right"
         ariaLabel="Present options"
         trigger={
-          <button type="button" aria-label="Present options" className={cn(SEGMENT, "rounded-l-none border-l border-os-bg/30 px-1.5")}>
-            <ChevronDown className="h-4 w-4" aria-hidden />
+          <button type="button" aria-label="Present options" className={cn(SEGMENT, "rounded-l-none! border-l border-os-on-accent/20 px-1.5!")}>
+            <ChevronDown className="size-icon" aria-hidden />
           </button>
         }
       >

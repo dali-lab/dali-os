@@ -5,7 +5,13 @@ vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn() };
 });
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/partners/lib/partner-org-records.server", () => ({
+  createPartnerOrg: vi.fn(),
+  updatePartnerOrg: vi.fn().mockResolvedValue(true),
+  mergePartnerOrgs: vi.fn(),
+  deletePartnerOrg: vi.fn(),
+}));
+vi.mock("~/partners/lib/org-details.server", () => ({ saveOrgDetails: vi.fn() }));
 // Stub the registry so the BY_NAME map side-effect doesn't pull in every
 // tool module. We only need the error classes here.
 vi.mock("~/mcp/registry", () => {
@@ -37,6 +43,12 @@ vi.mock("~/mcp/registry", () => {
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
+import {
+  createPartnerOrg,
+  deletePartnerOrg,
+  mergePartnerOrgs,
+} from "~/partners/lib/partner-org-records.server";
+import { saveOrgDetails } from "~/partners/lib/org-details.server";
 import { runManagePartnerOrg, MANAGE_PARTNER_ORG_TOOL } from "../manage-partner-org";
 
 const mockPrisma = prisma as unknown as {
@@ -83,18 +95,14 @@ describe("manage_partner_org", () => {
     ).rejects.toMatchObject({ name: "McpInvalidError" });
   });
 
-  it("creates an org and returns id + name", async () => {
+  it("creates an org through the owner and returns id + name", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.partnerOrg = {
-      create: vi.fn().mockResolvedValue({ id: "org-new", name: "Acme" }),
-      findUnique: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-    };
-    const out = await runManagePartnerOrg("u1", { action: "create", name: "Acme" });
+    vi.mocked(createPartnerOrg).mockResolvedValue({ id: "org-new", name: "Acme" });
+    const out = await runManagePartnerOrg("u1", { action: "create", name: "Acme", website: " acme.com " });
     expect(out).toMatchObject({ id: "org-new", name: "Acme" });
-    expect(mockPrisma.partnerOrg.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ name: "Acme" }) }),
+    expect(createPartnerOrg).toHaveBeenCalledWith(
+      { name: "Acme", website: "acme.com", isIndividual: false, via: "mcp" },
+      { actorUserId: "u1" },
     );
   });
 
@@ -105,104 +113,149 @@ describe("manage_partner_org", () => {
     ).rejects.toMatchObject({ name: "McpInvalidError" });
   });
 
-  it("delete throws when org has members", async () => {
+  it("delete throws when the owner says the org is not empty", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.partnerOrg = {
-      create: vi.fn(),
-      findUnique: vi.fn().mockResolvedValue({ id: "org-1" }),
-      update: vi.fn(),
-      delete: vi.fn(),
-    };
-    mockPrisma.partnerMembership = {
-      count: vi.fn().mockResolvedValue(2),
-      findFirst: vi.fn(),
-    };
-    mockPrisma.projectPartner = { count: vi.fn().mockResolvedValue(0) };
-    mockPrisma.partnerApplication = { count: vi.fn().mockResolvedValue(0) };
-    mockPrisma.partnerInvite = { count: vi.fn().mockResolvedValue(0), deleteMany: vi.fn() };
-
-    await expect(
-      runManagePartnerOrg("u1", { action: "delete", orgId: "org-1" }),
-    ).rejects.toMatchObject({ name: "McpInvalidError" });
+    vi.mocked(deletePartnerOrg).mockResolvedValue({ error: "not-empty" });
+    await expect(runManagePartnerOrg("u1", { action: "delete", orgId: "org-1" })).rejects.toMatchObject({
+      name: "McpInvalidError",
+    });
   });
 
   it("delete returns ok for an empty org", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.partnerOrg = {
-      create: vi.fn(),
-      findUnique: vi.fn().mockResolvedValue({ id: "org-1" }),
-      update: vi.fn(),
-      delete: vi.fn(),
-    };
-    mockPrisma.partnerMembership = { count: vi.fn().mockResolvedValue(0), findFirst: vi.fn() };
-    mockPrisma.projectPartner = { count: vi.fn().mockResolvedValue(0) };
-    mockPrisma.partnerApplication = { count: vi.fn().mockResolvedValue(0) };
-    mockPrisma.partnerInvite = {
-      count: vi.fn().mockResolvedValue(0),
-      deleteMany: vi.fn().mockResolvedValue({}),
-    };
-    mockPrisma.$transaction = vi.fn().mockImplementation(async (fn: unknown) => {
-      const cb = fn as (tx: typeof prisma) => Promise<unknown>;
-      return cb({
-        partnerInvite: { deleteMany: vi.fn() },
-        partnerOrg: { delete: vi.fn() },
-      } as unknown as typeof prisma);
-    });
-
+    vi.mocked(deletePartnerOrg).mockResolvedValue({ ok: true });
     const out = await runManagePartnerOrg("u1", { action: "delete", orgId: "org-1" });
     expect(out).toMatchObject({ ok: true });
+    expect(deletePartnerOrg).toHaveBeenCalledWith("org-1", { actorUserId: "u1" });
   });
 
   it("delete returns McpNotFoundError when org doesn't exist", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.partnerOrg = {
-      create: vi.fn(),
-      findUnique: vi.fn().mockResolvedValue(null),
-      update: vi.fn(),
-      delete: vi.fn(),
-    };
+    vi.mocked(deletePartnerOrg).mockResolvedValue({ error: "not-found" });
     await expect(
       runManagePartnerOrg("u1", { action: "delete", orgId: "missing" }),
     ).rejects.toMatchObject({ name: "McpNotFoundError" });
   });
 
   describe("update", () => {
-    it("writes the CRM fields and logs OrgUpdated", async () => {
+    const stored = {
+      id: "org-1",
+      name: "Acme",
+      website: "acme.com",
+      logoUrl: "acme.com/logo.png",
+      isIndividual: false,
+      primaryContactId: "m1",
+      type: "Company",
+      address: "1 Main St",
+      legalEntityName: "Acme LLC",
+      tags: ["ai"],
+      notes: "Long-time partner",
+      showcaseConsent: false,
+      referredByContactId: "c9",
+      memberships: [{ contact: { email: "ada@acme.com" } }],
+    };
+
+    function withStored(row: unknown = stored) {
       vi.mocked(isCore).mockResolvedValue(true);
       mockPrisma.partnerOrg = {
         create: vi.fn(),
-        findUnique: vi.fn().mockResolvedValue({ id: "org-1" }),
-        update: vi.fn().mockResolvedValue({}),
-        delete: vi.fn(),
-      };
-
-      const out = await runManagePartnerOrg("u1", {
-        action: "update",
-        orgId: "org-1",
-        name: "Acme",
-        type: "Company",
-        tags: ["ai"],
-        showcaseConsent: true,
-      });
-      expect(out).toMatchObject({ ok: true });
-      expect(mockPrisma.partnerOrg.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ type: "Company", tags: ["ai"], showcaseConsent: true }),
-        }),
-      );
-    });
-
-    it("rejects an invalid type", async () => {
-      vi.mocked(isCore).mockResolvedValue(true);
-      mockPrisma.partnerOrg = {
-        create: vi.fn(),
-        findUnique: vi.fn().mockResolvedValue({ id: "org-1" }),
+        findUnique: vi.fn().mockResolvedValue(row),
         update: vi.fn(),
         delete: vi.fn(),
       };
+      vi.mocked(saveOrgDetails).mockResolvedValue({ ok: true });
+    }
+
+    it("404s for an unknown org", async () => {
+      withStored(null);
+      await expect(
+        runManagePartnerOrg("u1", { action: "update", orgId: "missing" }),
+      ).rejects.toMatchObject({ name: "McpNotFoundError" });
+      expect(saveOrgDetails).not.toHaveBeenCalled();
+    });
+
+    it("keeps every omitted field, name included, at its stored value", async () => {
+      withStored();
+      const out = await runManagePartnerOrg("u1", { action: "update", orgId: "org-1", notes: "Renewed" });
+      expect(out).toEqual({ ok: true });
+      expect(saveOrgDetails).toHaveBeenCalledWith(
+        stored,
+        {
+          name: "Acme",
+          isIndividual: false,
+          email: "ada@acme.com",
+          website: "acme.com",
+          logoUrl: "acme.com/logo.png",
+          primaryContactId: "m1",
+          type: "Company",
+          address: "1 Main St",
+          legalEntityName: "Acme LLC",
+          tags: ["ai"],
+          notes: "Renewed",
+          showcaseConsent: false,
+          referredByContactId: "c9",
+        },
+        { actorUserId: "u1" },
+      );
+    });
+
+    it("clears fields passed as empty string, null or an empty list", async () => {
+      withStored();
+      await runManagePartnerOrg("u1", {
+        action: "update",
+        orgId: "org-1",
+        website: "",
+        logoUrl: null,
+        primaryContactId: "",
+        type: null,
+        address: " ",
+        legalEntityName: null,
+        tags: [],
+        notes: "",
+        referredByContactId: null,
+        showcaseConsent: true,
+      });
+      expect(vi.mocked(saveOrgDetails).mock.calls[0][1]).toMatchObject({
+        name: "Acme",
+        website: null,
+        logoUrl: null,
+        primaryContactId: null,
+        type: null,
+        address: null,
+        legalEntityName: null,
+        tags: [],
+        notes: null,
+        referredByContactId: null,
+        showcaseConsent: true,
+      });
+    });
+
+    it("routes an individual through the shared save with the contact's stored email", async () => {
+      withStored({ ...stored, isIndividual: true });
+      await runManagePartnerOrg("u1", { action: "update", orgId: "org-1", name: "Ada" });
+      expect(vi.mocked(saveOrgDetails).mock.calls[0][1]).toMatchObject({
+        name: "Ada",
+        isIndividual: true,
+        email: "ada@acme.com",
+      });
+    });
+
+    it("surfaces the shared save's refusal", async () => {
+      withStored();
+      vi.mocked(saveOrgDetails).mockResolvedValue({
+        error: "That address belongs to a DALI member or Dartmouth account. Partners use a separate work email.",
+      });
+      await expect(
+        runManagePartnerOrg("u1", { action: "update", orgId: "org-1", isIndividual: true, email: "a@dartmouth.edu" }),
+      ).rejects.toMatchObject({ name: "McpInvalidError", message: expect.stringContaining("DALI member") });
+    });
+
+    it("rejects an invalid type", async () => {
+      withStored();
       await expect(
         runManagePartnerOrg("u1", { action: "update", orgId: "org-1", name: "Acme", type: "NotAType" }),
       ).rejects.toMatchObject({ name: "McpInvalidError" });
+      expect(saveOrgDetails).not.toHaveBeenCalled();
     });
   });
 
@@ -214,82 +267,24 @@ describe("manage_partner_org", () => {
       ).rejects.toMatchObject({ name: "McpInvalidError" });
     });
 
-    it("repoints memberships and project links, dedupes, then deletes the source org", async () => {
+    it("merges through the owner as the caller", async () => {
       vi.mocked(isCore).mockResolvedValue(true);
-      mockPrisma.partnerOrg = {
-        create: vi.fn(),
-        findUnique: vi.fn().mockImplementation(({ where }: { where: { id: string } }) =>
-          where.id === "org-1"
-            ? Promise.resolve({ id: "org-1", name: "Duplicate Inc" })
-            : Promise.resolve({ id: "org-2" }),
-        ),
-        update: vi.fn(),
-        delete: vi.fn(),
-      };
-      mockPrisma.partnerMembership = {
-        findMany: vi
-          .fn()
-          .mockResolvedValueOnce([{ id: "m1", contactId: "c1" }, { id: "m2", contactId: "c2" }])
-          .mockResolvedValueOnce([{ contactId: "c2" }]),
-        findFirst: vi.fn(),
-      };
-      mockPrisma.projectPartner = {
-        findMany: vi
-          .fn()
-          .mockResolvedValueOnce([{ id: "pp1", projectId: "proj-1" }, { id: "pp2", projectId: "proj-2" }])
-          .mockResolvedValueOnce([{ projectId: "proj-2" }]),
-        count: vi.fn(),
-      };
-
-      const tx = {
-        partnerMembership: { updateMany: vi.fn() },
-        projectPartner: { updateMany: vi.fn(), deleteMany: vi.fn() },
-        partnerApplication: { updateMany: vi.fn() },
-        partnerActivity: { updateMany: vi.fn(), create: vi.fn() },
-        partnerInvite: { updateMany: vi.fn() },
-        partnerInvoice: { updateMany: vi.fn() },
-        partnerOrg: { delete: vi.fn() },
-      };
-      mockPrisma.$transaction = vi.fn().mockImplementation(async (fn: unknown) => {
-        const cb = fn as (txArg: typeof tx) => Promise<unknown>;
-        return cb(tx);
-      });
-
+      vi.mocked(mergePartnerOrgs).mockResolvedValue({ ok: true, survivorOrgId: "org-2" });
       const out = await runManagePartnerOrg("u1", {
         action: "merge_into",
         orgId: "org-1",
         survivorOrgId: "org-2",
       });
       expect(out).toMatchObject({ ok: true, survivorOrgId: "org-2" });
-      // m2's contact is already on the survivor — only m1 repoints.
-      expect(tx.partnerMembership.updateMany).toHaveBeenCalledWith({
-        where: { id: { in: ["m1"] } },
-        data: { orgId: "org-2" },
-      });
-      // pp2's project is already on the survivor — it's removed, not repointed.
-      expect(tx.projectPartner.updateMany).toHaveBeenCalledWith({
-        where: { id: { in: ["pp1"] } },
-        data: { partnerOrgId: "org-2" },
-      });
-      expect(tx.projectPartner.deleteMany).toHaveBeenCalledWith({
-        where: { id: { in: ["pp2"] } },
-      });
-      expect(tx.partnerOrg.delete).toHaveBeenCalledWith({ where: { id: "org-1" } });
+      expect(mergePartnerOrgs).toHaveBeenCalledWith({ orgId: "org-1", survivorOrgId: "org-2" }, { actorUserId: "u1" });
     });
 
-    it("404s when the survivor doesn't exist", async () => {
+    it("404s naming the organization the owner could not find", async () => {
       vi.mocked(isCore).mockResolvedValue(true);
-      mockPrisma.partnerOrg = {
-        create: vi.fn(),
-        findUnique: vi.fn().mockImplementation(({ where }: { where: { id: string } }) =>
-          where.id === "org-1" ? Promise.resolve({ id: "org-1", name: "X" }) : Promise.resolve(null),
-        ),
-        update: vi.fn(),
-        delete: vi.fn(),
-      };
+      vi.mocked(mergePartnerOrgs).mockResolvedValue({ error: "not-found", missingOrgId: "missing" });
       await expect(
         runManagePartnerOrg("u1", { action: "merge_into", orgId: "org-1", survivorOrgId: "missing" }),
-      ).rejects.toMatchObject({ name: "McpNotFoundError" });
+      ).rejects.toMatchObject({ name: "McpNotFoundError", message: expect.stringContaining("missing") });
     });
   });
 });

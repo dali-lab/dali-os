@@ -1,3 +1,5 @@
+import { formatDateShort, formatTimeOnly } from "~/lib/display";
+import { ymdFromDate } from "~/lib/timezone";
 // Client-safe half of the response tracker: who counts as expected, and the
 // wording and rules around reminding them. The queries live in
 // form-tracker.server.ts.
@@ -71,18 +73,6 @@ export function remindLabel(n: number): string {
   return `Remind ${n} ${plural(n, "person", "people")}`;
 }
 
-function sameDay(a: Date, b: Date): boolean {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
-}
-
-function clock(d: Date): string {
-  return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-}
-
 export type ReminderBlock = "cooldown" | "unpublished" | "dismissed-only";
 
 export function reminderBlock(args: {
@@ -106,6 +96,7 @@ export function reminderBlockMessage(
   block: ReminderBlock,
   lastRemindedAt: Date | null,
   now: Date,
+  timeZone: string,
 ): string {
   if (block === "unpublished") {
     return "This form isn't published, so a reminder would link to nothing.";
@@ -114,11 +105,10 @@ export function reminderBlockMessage(
     return "Everyone left dismissed the to-do, so there's nobody to remind.";
   }
   if (!lastRemindedAt) return "";
-  const when = sameDay(lastRemindedAt, now) ? "today" : "yesterday";
-  const next = sameDay(lastRemindedAt, now)
-    ? "tomorrow"
-    : `today after ${clock(lastRemindedAt)}`;
-  return `Last reminder ${when} at ${clock(lastRemindedAt)}. You can send another ${next}.`;
+  const today = ymdFromDate(lastRemindedAt, timeZone) === ymdFromDate(now, timeZone);
+  const at = formatTimeOnly(lastRemindedAt, timeZone);
+  const next = today ? "tomorrow" : `today after ${at}`;
+  return `Last reminder ${today ? "today" : "yesterday"} at ${at}. You can send another ${next}.`;
 }
 
 export function dismissedNote(dismissed: number): string | null {
@@ -128,7 +118,7 @@ export function dismissedNote(dismissed: number): string | null {
 }
 
 export function formatCloseDate(closesAt: Date, timeZone?: string): string {
-  return closesAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone });
+  return formatDateShort(closesAt, timeZone);
 }
 
 export function defaultReminderMessage(

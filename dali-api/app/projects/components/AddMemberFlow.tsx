@@ -1,12 +1,15 @@
+import { Pill } from "~/components/ui/Pill";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
-import { ChevronLeft, UserPlus, X } from "lucide-react";
-import { PersonPicker } from "~/components/ui/PersonPicker";
-import { OS_SURFACE_CLASS, filterPillClass } from "~/components/ui/floating/styles";
+import { ChevronLeft, X } from "lucide-react";
+import { SearchInput } from "~/components/ui/SearchInput";
+import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { Select } from "~/components/ui/floating";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 import type { Assignment, MemberInput } from "../lib/staffing-board";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 type ProjectOption = { id: string; name: string; iconEmoji?: string | null };
 
@@ -211,43 +214,59 @@ export function AddMemberFlow({
   }
 
   const selectClass =
-    "w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40";
+    "w-full rounded-md border border-border bg-os-field px-2 py-1.5 text-sm text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40";
 
   return (
     <div className="relative" ref={containerRef}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={cn(filterPillClass(), "focus:outline-none focus:ring-2 focus:ring-os-accent/40")}
+        className={buttonClasses("secondary")}
       >
-        <UserPlus className="w-4 h-4" />
         Add member
       </button>
 
       {open && (
         <div
-          className={cn("absolute right-0 mt-1 w-80 max-w-[calc(100vw-1rem)] z-50 p-2", OS_SURFACE_CLASS)}
+          className={cn("absolute right-0 mt-1 w-96 max-w-[calc(100vw-1rem)] p-3", Z.popover, OS_SURFACE_CLASS)}
         >
           {!selected ? (
             // ── Step 1: pick a person ──────────────────────────────────────
             <>
-              <PersonPicker
-                people={results.map((p) => ({
-                  id: p.userId,
-                  name: p.name,
-                  secondary: [p.email, p.onBoard ? "On board" : "Not on board"].filter(Boolean).join(" · "),
-                }))}
-                value={null}
-                onChange={(id) => setSelected(results.find((p) => p.userId === id) ?? null)}
-                onQueryChange={setQ}
-                filterLocally={false}
+              <SearchInput
+                variant="bare"
+                size="sm"
                 autoFocus
-                ariaLabel="Search members"
-                placeholder="Search members by name or email…"
-                noMatchesLabel={
-                  q.trim().length < 2 ? "Type two letters to search." : loading ? "Searching…" : "No members found."
-                }
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search members by name or email"
+                aria-label="Search members"
+                containerClassName="border-b border-border px-1 pb-2"
               />
+              <ul role="listbox" aria-label="Members" className="mt-1 flex max-h-64 flex-col overflow-y-auto">
+                {results.length === 0 ? (
+                  <li className="px-3 py-2 text-sm text-muted-foreground">
+                    {q.trim().length < 2 ? "Type two letters to search." : loading ? "Searching…" : "No members found."}
+                  </li>
+                ) : (
+                  results.map((p) => (
+                    <li key={p.userId} role="none">
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        onClick={() => setSelected(p)}
+                        className="flex w-full flex-col rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted"
+                      >
+                        <span className="font-medium text-foreground">{p.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {[p.email, p.onBoard ? "On board" : "Not on board"].filter(Boolean).join(" · ")}
+                        </span>
+                      </button>
+                    </li>
+                  ))
+                )}
+              </ul>
               {error && <p className="text-xs text-destructive mt-1.5">{error}</p>}
             </>
           ) : (
@@ -262,7 +281,7 @@ export function AddMemberFlow({
                 }}
                 className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground mb-2"
               >
-                <ChevronLeft className="w-3.5 h-3.5" aria-hidden />
+                <ChevronLeft className="size-icon-sm" aria-hidden />
                 <span className="text-sm text-foreground font-medium">{selected.name}</span>
                 <BoardBadge onBoard={selected.onBoard} />
               </button>
@@ -271,12 +290,12 @@ export function AddMemberFlow({
                 <div className="flex flex-col gap-2">
                   {selected.onBoard ? (
                     <section>
-                      <h4 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
+                      <h4 className="text-sm font-semibold text-foreground mb-1.5">
                         Staff on a project
                       </h4>
                       {availableProjects.length === 0 ? (
                         <p className="text-xs text-muted-foreground px-1">
-                          Already staffed on every project.
+                          {projects.length === 0 ? "No projects this term." : "Already staffed on every project."}
                         </p>
                       ) : (
                         <div className="flex flex-wrap gap-1.5">
@@ -285,7 +304,7 @@ export function AddMemberFlow({
                               key={p.id}
                               type="button"
                               onClick={() => staffOn(p.id)}
-                              className="inline-flex items-center gap-1.5 px-2 py-1 text-xs rounded border border-border bg-os-well hover:bg-muted transition-colors"
+                              className={buttonClasses("secondary", "sm")}
                             >
                               <ProjectIcon iconEmoji={p.iconEmoji} />
                               <span className="truncate max-w-[10rem]">{p.name}</span>
@@ -297,17 +316,15 @@ export function AddMemberFlow({
                   ) : (
                     <section className="flex flex-col gap-2">
                       <p className="text-xs text-muted-foreground">
-                        {selected.name} hasn&apos;t bid this cycle. Add them to the board — they land
+                        {selected.name} hasn&apos;t bid this cycle. Add them to the board and they land
                         in Unassigned, ready to staff onto a project.
                       </p>
-                      <button
-                        type="button"
-                        disabled={busy}
+                      <Button variant="primary" type="button"
+                        pending={busy}
                         onClick={addToBoard}
-                        className="os-btn-primary self-start disabled:opacity-50"
-                      >
-                        {busy ? "Adding…" : "Add to board"}
-                      </button>
+                        className="self-start">
+                        Add to board
+                      </Button>
                     </section>
                   )}
 
@@ -327,26 +344,27 @@ export function AddMemberFlow({
                 // External-mentor sub-form.
                 <section className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                    <h4 className="text-sm font-semibold text-foreground">
                       Add as external mentor
                     </h4>
                     <button
                       type="button"
                       onClick={() => setMentorMode(false)}
                       aria-label="Back"
-                      className="text-muted-foreground hover:text-foreground rounded p-0.5 hover:bg-muted"
+                      className="text-muted-foreground hover:text-foreground rounded-md p-0.5 hover:bg-muted"
                     >
-                      <X className="w-3.5 h-3.5" aria-hidden />
+                      <X className="size-icon-sm" aria-hidden />
                     </button>
                   </div>
                   <label className="flex flex-col gap-1 text-xs">
                     <span className="text-muted-foreground">Project</span>
                     <Select
                       ariaLabel="Project to mentor"
+                      emptyLabel="No projects this term"
                       value={mentorProjectId}
                       onChange={(v) => setMentorProjectId(v)}
                       options={projects.map((p) => ({ value: p.id, label: p.name }))}
-                      buttonClassName={selectClass}
+                      buttonClassName="w-full"
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-xs">
@@ -356,17 +374,15 @@ export function AddMemberFlow({
                       value={mentorDomainId}
                       onChange={(v) => setMentorDomainId(v)}
                       options={domains.map((d) => ({ value: d.id, label: d.name }))}
-                      buttonClassName={selectClass}
+                      buttonClassName="w-full"
                     />
                   </label>
-                  <button
-                    type="button"
-                    disabled={!mentorProjectId || !mentorDomainId || busy}
+                  <Button variant="primary" type="button"
+                    pending={busy} disabled={!mentorProjectId || !mentorDomainId}
                     onClick={addExternalMentor}
-                    className="os-btn-primary self-end disabled:opacity-50"
-                  >
-                    {busy ? "Adding…" : "Add mentor"}
-                  </button>
+                    className="self-end">
+                    Add mentor
+                  </Button>
                 </section>
               )}
 
@@ -381,13 +397,6 @@ export function AddMemberFlow({
 
 function BoardBadge({ onBoard }: { onBoard: boolean }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium rounded",
-        onBoard ? "bg-os-accent/15 text-os-accent" : "bg-muted text-muted-foreground",
-      )}
-    >
-      {onBoard ? "On board" : "Not on board"}
-    </span>
+    <Pill>{onBoard ? "On board" : "Not on board"}</Pill>
   );
 }

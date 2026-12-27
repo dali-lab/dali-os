@@ -4,20 +4,31 @@ import { ArrowLeft, KeyRound, Mail } from "lucide-react";
 import type { Route } from "./+types/login";
 import { humanDuration, EMAIL_OTP_TTL_SECONDS } from "~/email/lib/auth-email";
 import { requireAuth } from "~/lib/auth";
+import { offeringPreviewFor } from "~/education/lib/offering-preview.server";
+import { linkPreviewTags, type LinkPreviewTags } from "~/lib/preview-image/link-preview-tags";
 import { prisma } from "~/lib/db.server";
 import {
+  loginLandingUrl,
   pickSafeLoginNext,
   setLoginNextCookie,
 } from "~/lib/login-next";
 import { resolveLoginIdentifier } from "~/lib/user-email.server";
 import { auth } from "~/lib/betterauth.server";
 import { redirectRestoringAdmin } from "~/lib/impersonation-restore.server";
+import { alumniLandingFor } from "~/alumni/lib/alumni-onboarding.server";
+import { memberLandingFor } from "~/lib/member-landing.server";
 import { AuthButton } from "~/components/auth/AuthButton";
-import { CodeInput } from "~/components/auth/CodeInput";
+import { CodeInput } from "~/components/ui/CodeInput";
 import { AuthInput, AuthNotice, AuthShellV2 } from "~/components/auth/v2";
 import { cn } from "~/lib/cn";
 
-export const meta: Route.MetaFunction = () => [{ title: "DALI OS · Sign in" }];
+const PRIVATE_PAGE = { title: "Sign in to DALI OS", description: "This page is private. Sign in to open it." };
+
+export const meta: Route.MetaFunction = ({ data }) =>
+  linkPreviewTags({
+    ...((data as { preview?: LinkPreviewTags } | null | undefined)?.preview ?? PRIVATE_PAGE),
+    pageTitle: "DALI OS · Sign in",
+  });
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
@@ -25,27 +36,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     const url = new URL(request.url);
     const next = pickSafeLoginNext(url.searchParams.get("next"));
 
-    // Route by membership, not by auth.user.type. type is derived from
-    // daliEmail alone (auth.ts deriveAuthType), but an accepted member's
-    // Workspace provisioning is best-effort — daliEmail can still be null
-    // (Workspace unconfigured or the Directory call failed) while they ARE a
-    // member. Routing on type in that window would send a member back to the
-    // applicant /portal. The DALIMember row is the authoritative signal, so
-    // key off it: un-onboarded members go to /onboarding, others to the
-    // member app; only genuine non-members fall through to /portal.
-    const member = await prisma.dALIMember.findUnique({
-      where: { userId: auth.user.sub },
-      select: {
-        onboardedAt: true,
-        // Full-time staff skip the student onboarding flow.
-        user: { select: { adminMembership: { select: { isStaff: true } } } },
-      },
-    });
-    if (member) {
-      const isStaff = member.user.adminMembership?.isStaff === true;
-      if (!(member.onboardedAt || isStaff)) return redirect("/onboarding");
-      return redirect(next ?? "/");
-    }
+    const memberLanding = await memberLandingFor(auth.user.sub, next, request);
+    if (memberLanding) return redirect(memberLanding);
     // Signed-in partners land in their portal, not the applicant one.
     const partnerContact = await prisma.partnerContact.findUnique({
       where: { userId: auth.user.sub },
@@ -54,10 +46,14 @@ export async function loader({ request }: Route.LoaderArgs) {
     if (partnerContact) {
       return redirect(next?.startsWith("/partner") ? next : "/partner");
     }
-    return redirect("/portal");
+    return redirect(next && !next.startsWith("/login") ? next : "/portal");
   }
 
-  return redirectRestoringAdmin(request, pickSafeLoginNext(new URL(request.url).searchParams.get("next")) ?? "/");
+  const next = pickSafeLoginNext(new URL(request.url).searchParams.get("next"));
+  const restored = await redirectRestoringAdmin(request, next ?? "/");
+  if (restored) return restored;
+  const preview = await offeringPreviewFor(next);
+  return preview ? { preview } : null;
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -113,7 +109,7 @@ export async function action({ request }: Route.ActionArgs) {
       String(formData.get("displayEmail") ?? "").trim().toLowerCase() || identifier;
     const otp = String(formData.get("otp") ?? "").trim();
     try {
-      const { headers: baHeaders } = await auth.api.signInEmailOTP({
+      const { headers: baHeaders, response: signedIn } = await auth.api.signInEmailOTP({
         body: { email: identifier, otp },
         headers: request.headers,
         returnHeaders: true,
@@ -128,7 +124,7 @@ export async function action({ request }: Route.ActionArgs) {
       // First-time passkey nudge: route a successful code sign-in through the
       // passkey offer, then on to where they were headed. /welcome gates it —
       // no prompt if they already have a passkey or dismissed the offer.
-      const dest = next ?? "/";
+      const dest = await alumniLandingFor(signedIn.user.id, next ?? "/", request);
       return redirect(
         `/welcome?step=passkey&next=${encodeURIComponent(dest)}`,
         { headers: responseHeaders },
@@ -157,7 +153,7 @@ function LoginBetterAuth({ next, actionData }: {
   next: string | null;
   actionData: Awaited<ReturnType<typeof action>> | undefined;
 }) {
-  const link = "font-semibold text-os-accent transition-colors duration-150 hover:text-os-accent-hover";
+  const link = "font-semibold text-os-accent-ink transition-colors hover:text-os-accent-hover";
   const navigation = useNavigation();
   const submitting = navigation.state === "submitting";
   const submittingProvider = submitting ? navigation.formData?.get("provider") : null;
@@ -201,7 +197,7 @@ function LoginBetterAuth({ next, actionData }: {
         return;
       }
       // Session cookie is set; full reload so every loader sees the new session.
-      window.location.href = next ?? "/";
+      window.location.href = loginLandingUrl(next);
     } catch {
       setPasskeyError("Couldn't sign in with a passkey. Try again, or use your email.");
     } finally {
@@ -222,7 +218,7 @@ function LoginBetterAuth({ next, actionData }: {
         if (!available || cancelled) return;
         const { authClient } = await import("~/lib/auth-client");
         const { error } = await authClient.signIn.passkey({ autoFill: true });
-        if (!error && !cancelled) window.location.href = next ?? "/";
+        if (!error && !cancelled) window.location.href = loginLandingUrl(next);
       } catch {
         // No conditional mediation / user dismissed — ignore.
       }
@@ -241,7 +237,7 @@ function LoginBetterAuth({ next, actionData }: {
             mistyped address gets nothing but sees the same screen. Honest
             phrasing keeps the no-account case from waiting on a code that will
             never arrive. */}
-        <p className="rounded-xl border border-os-container bg-os-card p-4 text-sm leading-relaxed text-muted-foreground">
+        <p className="rounded-os-card border border-border bg-card p-4 text-sm leading-relaxed text-muted-foreground">
           If there's a DALI OS account for{" "}
           <span className="font-medium text-foreground">{codeSent.email}</span>,
           we've emailed a 6-digit code. Enter it below. Codes expire in{" "}
@@ -254,20 +250,19 @@ function LoginBetterAuth({ next, actionData }: {
           <input type="hidden" name="displayEmail" value={codeSent.email} />
           {next && <input type="hidden" name="next" value={next} />}
           <div key={`code-${shakeCount}`} className={shakeCount > 0 ? "motion-safe:animate-auth-shake" : undefined}>
-            <CodeInput name="otp" invalid={Boolean(actionError)} disabled={submittingProvider === "verify-code"} />
+            <CodeInput name="otp" autoFocus submitOnComplete invalid={Boolean(actionError)} disabled={submittingProvider === "verify-code"} />
           </div>
           <AuthButton
             type="submit"
             loading={submittingProvider === "verify-code"}
-            loadingLabel="Verifying…"
             disabled={submitting}
           >
             Verify code
           </AuthButton>
         </Form>
         <div className="flex items-center justify-between text-sm">
-          <a href="/login" className={cn("group inline-flex items-center gap-1.5", link)}>
-            <ArrowLeft className="h-4 w-4 transition-transform duration-150 ease-out group-hover:-translate-x-0.5" aria-hidden />
+          <a href={loginLandingUrl(next)} className={cn("group inline-flex items-center gap-1.5", link)}>
+            <ArrowLeft className="size-icon transition-transform motion-safe:group-hover:-translate-x-0.5" aria-hidden />
             Use a different email
           </a>
           <Form method="post">
@@ -277,9 +272,10 @@ function LoginBetterAuth({ next, actionData }: {
             <button
               type="submit"
               disabled={submitting || resent}
+              aria-busy={submittingProvider === "email-code" || undefined}
               className={cn(link, "disabled:text-muted-foreground")}
             >
-              {submittingProvider === "email-code" ? "Sending…" : resent ? "Code sent" : "Resend code"}
+              {resent ? "Code sent" : "Resend code"}
             </button>
           </Form>
         </div>
@@ -327,7 +323,6 @@ function LoginBetterAuth({ next, actionData }: {
           type="submit"
           icon={Mail}
           loading={submittingProvider === "email-code"}
-          loadingLabel="Sending…"
           disabled={submitting}
         >
           Email me a 6-digit code
@@ -348,7 +343,6 @@ function LoginBetterAuth({ next, actionData }: {
         icon={KeyRound}
         onClick={() => void signInWithPasskey()}
         loading={passkeyBusy}
-        loadingLabel="Waiting for passkey…"
         disabled={submitting || passkeyBusy}
       >
         Sign in with a passkey
@@ -389,7 +383,7 @@ export default function Login() {
   return (
     <AuthShellV2
       title={onCodeStep ? "Check your email" : "Sign in to DALI OS"}
-      error={urlError}
+      error={actionData ? null : urlError}
       stepKey={onCodeStep ? "code" : "email"}
     >
       <LoginBetterAuth next={next} actionData={actionData} />

@@ -1,17 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { quoted } from "~/lib/confirm-copy";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useFetcher } from "react-router";
 import { Check, Languages, Paperclip, PenLine, Send, Sparkles, SpellCheck, Trash2, Undo2, Wand2, X } from "lucide-react";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Toggle } from "~/components/ui/Toggle";
 import { Menu, MenuItem, Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
+import { DISCARD_CHANGES } from "~/components/ui/dialog-context";
+import { useLeaveGuard } from "~/components/leave-guard";
 import { useToast } from "~/components/ui/toast";
 import { AddressInput, type KnownAddress } from "~/email/components/AddressInput";
 import type { EmailPageData } from "~/email/lib/email.server";
 import { wordDiff } from "~/email/lib/word-diff";
-import { cn } from "~/lib/cn";
 import { formatBytes, uploadFileToS3 } from "~/lib/upload-client";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 type Draft = EmailPageData["drafts"][number];
 type Attachment = Draft["attachments"][number];
@@ -19,6 +23,7 @@ type Account = EmailPageData["accounts"][number];
 type ActionResult = { ok?: boolean; sent?: boolean; draftId?: string; error?: string };
 type AttachResult = { ok?: boolean; draftId?: string; attachments?: Attachment[]; error?: string };
 type AiTask = "draft" | "rephrase" | "proofread" | "translate";
+type Typed = Pick<Draft, "to" | "cc" | "bcc" | "subject" | "body">;
 export type RecipientDirectory = { people: KnownAddress[]; domains: string[] };
 
 // The quiet proofread offered while writing. It waits for a pause, skips short
@@ -28,10 +33,11 @@ const SUGGEST_IDLE_MS = 2500;
 const SUGGEST_MIN_CHARS = 40;
 const SUGGEST_MIN_GAP_MS = 15_000;
 
-const sameText = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+const openThread = (search: string) => new URLSearchParams(search).get("t");
+const sameTyped = (a: Typed, b: Typed) =>
+  a.to === b.to && a.cc === b.cc && a.bcc === b.bcc && a.subject === b.subject && a.body === b.body;
 
-const fieldClass =
-  "w-full rounded-[10px] border border-os-container bg-os-well px-3 py-2 text-sm text-foreground placeholder:text-os-muted outline-none hover:border-os-container-hi focus:border-os-accent";
+const sameText = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
 
 export function Composer({
   accounts,
@@ -41,6 +47,7 @@ export function Composer({
   replyTo,
   aiEnabled,
   directory,
+  confirmLeaveRef,
   onDone,
 }: {
   accounts: Account[];
@@ -50,6 +57,8 @@ export function Composer({
   replyTo?: string;
   aiEnabled: boolean;
   directory: RecipientDirectory;
+  /** Asks before the typed text is dropped. True when it's fine to go. */
+  confirmLeaveRef?: RefObject<(() => Promise<boolean>) | null>;
   onDone: () => void;
 }) {
   const fetcher = useFetcher<ActionResult>();
@@ -80,11 +89,35 @@ export function Composer({
   const account = accounts.find((a) => a.id === accountId);
   const connected = accounts.filter((a) => a.connected);
   const busy = fetcher.state !== "idle";
+  const uploadingFiles = uploading > 0;
+
+  const typed: Typed = { to, cc, bcc: showBcc ? bcc : "", subject, body };
+  const saved = useRef(typed);
+  const submitted = useRef<Typed | null>(null);
+  const dirty = () => !sameTyped(typed, submitted.current ?? saved.current);
+  const confirmLeave = async () => !dirty() || (await dialog.confirm(DISCARD_CHANGES));
+
+  useLeaveGuard({
+    dirty,
+    blocks: ({ currentLocation, nextLocation }) =>
+      currentLocation.pathname !== nextLocation.pathname ||
+      openThread(currentLocation.search) !== openThread(nextLocation.search),
+  });
+
+  useEffect(() => {
+    if (!confirmLeaveRef) return;
+    confirmLeaveRef.current = confirmLeave;
+    return () => {
+      confirmLeaveRef.current = null;
+    };
+  });
 
   useEffect(() => {
     const data = fetcher.data;
     if (fetcher.state !== "idle" || !data || handled.current === data) return;
     handled.current = data;
+    if (submitted.current && (data.ok || data.draftId)) saved.current = submitted.current;
+    submitted.current = null;
     if (data.draftId) setDraftId(data.draftId);
     if (data.error) toast.error(data.error);
     else if (data.sent) {
@@ -93,44 +126,43 @@ export function Composer({
     } else toast.success("Draft saved");
   }, [fetcher.state, fetcher.data, toast, onDone]);
 
+  // A teammate sent or discarded this draft: close it, unless there's newer text here.
+  const hadDraft = useRef(Boolean(draft));
+  useEffect(() => {
+    if (draft) hadDraft.current = true;
+    else if (hadDraft.current && !busy && !dirty()) {
+      hadDraft.current = false;
+      onDone();
+    }
+  });
+
+  const draftFields = () => ({
+    accountId,
+    threadId: threadId ?? "",
+    ...typed,
+    shared: shared ? "on" : "",
+  });
+
   const submit = (intent: "saveDraft" | "send") => {
-    fetcher.submit(
-      {
-        intent,
-        draftId,
-        accountId,
-        threadId: threadId ?? "",
-        to,
-        cc,
-        bcc: showBcc ? bcc : "",
-        subject,
-        body,
-        shared: shared ? "on" : "",
-      },
-      { method: "post" },
-    );
+    submitted.current = typed;
+    fetcher.submit({ intent, draftId, ...draftFields() }, { method: "post" });
   };
 
-  // Attach/detach go straight to the route action (not the shared fetcher) so
+  // Attach/detach post on their own (not through the shared fetcher) so
   // they don't fire the save/send toasts, and so uploads run one at a time —
   // the first pins the draft, later files reuse the id it returns.
   const postForm = async (fields: Record<string, string>): Promise<AttachResult> => {
     const form = new FormData();
     for (const [k, v] of Object.entries(fields)) form.append(k, v);
-    const res = await fetch("/email", { method: "POST", body: form, credentials: "include" });
-    return (await res.json()) as AttachResult;
+    const failed = fields.intent === "detach" ? "Couldn't remove that file." : "Couldn't attach that file.";
+    try {
+      const res = await fetch("/api/email/draft", { method: "POST", body: form, credentials: "include" });
+      const data = (await res.json()) as AttachResult;
+      return data.ok || data.error ? data : { error: failed };
+    } catch {
+      return { error: failed };
+    }
   };
-
-  const draftFields = () => ({
-    accountId,
-    threadId: threadId ?? "",
-    to,
-    cc,
-    bcc: showBcc ? bcc : "",
-    subject,
-    body,
-    shared: shared ? "on" : "",
-  });
 
   const addFiles = async (files: File[]) => {
     let id = draftId;
@@ -152,6 +184,7 @@ export function Composer({
           if (res.draftId) {
             id = res.draftId;
             setDraftId(res.draftId);
+            saved.current = typed;
           }
           if (res.attachments) setAttachments(res.attachments);
         }
@@ -176,14 +209,15 @@ export function Composer({
   const discard = async () => {
     if (draftId) {
       const ok = await dialog.confirm({
-        title: "Discard this draft?",
+        title: `Discard ${quoted(subject, "this draft")}?`,
         description: draft?.shared ? "It's shared, so it disappears for your teammates too." : undefined,
         confirmLabel: "Discard",
         tone: "destructive",
       });
       if (!ok) return;
+      submitted.current = typed;
       fetcher.submit({ intent: "deleteDraft", draftId, accountId }, { method: "post" });
-    }
+    } else if (!(await confirmLeave())) return;
     onDone();
   };
 
@@ -281,7 +315,7 @@ export function Composer({
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded-os-card bg-os-card p-3">
+    <div className="flex flex-col gap-2 rounded-os-card bg-card p-3 border border-border">
       {!threadId && !draftId && connected.length > 1 && (
         <Select
           ariaLabel="From"
@@ -298,7 +332,7 @@ export function Composer({
           onChange={setTo}
           known={directory.people}
           domains={directory.domains}
-          className={cn(fieldClass, !showBcc && "pr-14")}
+          className={!showBcc ? "pr-14" : undefined}
         />
         {!showBcc && (
           <button
@@ -317,7 +351,6 @@ export function Composer({
         onChange={setCc}
         known={directory.people}
         domains={directory.domains}
-        className={fieldClass}
       />
       {showBcc && (
         <AddressInput
@@ -327,19 +360,17 @@ export function Composer({
           onChange={setBcc}
           known={directory.people}
           domains={directory.domains}
-          className={fieldClass}
         />
       )}
       {!threadId && (
-        <input
+        <TextInput
           aria-label="Subject"
           placeholder="Subject"
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
-          className={fieldClass}
         />
       )}
-      <textarea
+      <TextArea
         aria-label="Message"
         placeholder={threadId ? "Write a reply" : "Write a message"}
         value={body}
@@ -348,16 +379,16 @@ export function Composer({
           setUndoBody(null);
         }}
         rows={8}
-        className={`${fieldClass} resize-y leading-relaxed`}
+        className="leading-relaxed"
         disabled={aiBusy}
       />
       {liveSuggestion && (
         <div
           role="status"
-          className="flex flex-col gap-2 rounded-[10px] border border-os-accent/40 bg-os-well p-3 motion-safe:animate-area-menu"
+          className="flex flex-col gap-2 rounded-lg border border-os-accent-ink/40 bg-popover p-3 motion-safe:animate-area-menu"
         >
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-os-accent">
-            <SpellCheck className="h-3.5 w-3.5" />
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-os-accent-ink">
+            <SpellCheck className="size-icon-sm" />
             Suggested edit
           </span>
           <p className="max-h-48 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed text-foreground">
@@ -366,7 +397,7 @@ export function Composer({
                   part.kind === "same" ? (
                     <span key={i}>{part.text}</span>
                   ) : part.kind === "added" ? (
-                    <ins key={i} className="rounded-sm bg-os-green/20 text-os-green no-underline">
+                    <ins key={i} className="rounded-md bg-os-green/20 text-os-green no-underline">
                       {part.text}
                     </ins>
                   ) : (
@@ -378,12 +409,12 @@ export function Composer({
               : liveSuggestion.text}
           </p>
           <div className="flex items-center gap-2">
-            <Button size="xs" onClick={acceptSuggestion}>
-              <Check className="h-3.5 w-3.5" />
+            <Button size="sm" onClick={acceptSuggestion}>
+              <Check className="size-icon-sm" />
               Use edit
             </Button>
-            <Button variant="ghost" size="xs" onClick={() => setSuggestion(null)}>
-              <X className="h-3.5 w-3.5" />
+            <Button variant="ghost" size="sm" onClick={() => setSuggestion(null)}>
+              <X className="size-icon-sm" />
               Dismiss
             </Button>
           </div>
@@ -404,24 +435,24 @@ export function Composer({
           {attachments.map((att) => (
             <span
               key={att.id}
-              className="inline-flex max-w-full items-center gap-1 rounded-full bg-os-container px-2.5 py-1 text-xs text-foreground"
+              className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs text-foreground"
             >
-              <Paperclip className="h-3 w-3 shrink-0" />
+              <Paperclip className="size-icon-sm shrink-0" />
               <span className="truncate">{att.filename}</span>
               <span className="shrink-0 text-os-muted">{formatBytes(att.sizeBytes)}</span>
               <button
                 type="button"
                 aria-label={`Remove ${att.filename}`}
                 onClick={() => removeAttachment(att.id)}
-                className="shrink-0 rounded-full p-0.5 text-os-muted hover:bg-os-hover hover:text-foreground"
+                className="shrink-0 rounded-full p-0.5 text-os-muted hover:bg-os-hover hover:text-foreground touch:-my-1.5 touch:p-2"
               >
-                <X className="h-3 w-3" />
+                <X className="size-icon-sm" />
               </button>
             </span>
           ))}
           {uploading > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-os-container px-2.5 py-1 text-xs text-os-muted">
-              <Paperclip className="h-3 w-3 animate-pulse" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
+              <Paperclip className="size-icon-sm animate-pulse" />
               Uploading…
             </span>
           )}
@@ -432,18 +463,17 @@ export function Composer({
           label="Attach files"
           icon={Paperclip}
           onClick={() => fileInputRef.current?.click()}
-          disabled={aiBusy}
+          disabled={aiBusy || busy || uploadingFiles}
         />
         {aiEnabled && (
-          <button
-            type="button"
-            disabled={aiBusy}
+          <Button
+            pending={aiBusy}
             onClick={() => runAi("draft")}
-            className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-3 py-1.5 text-xs font-medium text-foreground hover:bg-os-container-hi disabled:opacity-50"
+            variant="secondary" size="sm"
           >
-            <PenLine className="h-3.5 w-3.5" />
-            {aiBusy ? "Writing…" : "Write with AI"}
-          </button>
+            <PenLine className="size-icon-sm" />
+            Write with AI
+          </Button>
         )}
         {aiEnabled && (
           <Menu
@@ -452,20 +482,20 @@ export function Composer({
               <button
                 type="button"
                 disabled={aiBusy}
-                className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-3 py-1.5 text-xs font-medium text-foreground hover:bg-os-container-hi disabled:opacity-50"
+                className={buttonClasses("secondary", "sm")}
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <Sparkles className="size-icon-sm" />
                 AI tools
               </button>
             }
           >
-            <MenuItem icon={<Wand2 className="h-4 w-4" />} disabled={!body.trim()} onSelect={() => runAi("rephrase")}>
+            <MenuItem icon={<Wand2 className="size-icon" />} disabled={!body.trim()} onSelect={() => runAi("rephrase")}>
               Rephrase
             </MenuItem>
-            <MenuItem icon={<SpellCheck className="h-4 w-4" />} disabled={!body.trim()} onSelect={() => runAi("proofread")}>
+            <MenuItem icon={<SpellCheck className="size-icon" />} disabled={!body.trim()} onSelect={() => runAi("proofread")}>
               Proofread
             </MenuItem>
-            <MenuItem icon={<Languages className="h-4 w-4" />} disabled={!body.trim()} onSelect={() => runAi("translate")}>
+            <MenuItem icon={<Languages className="size-icon" />} disabled={!body.trim()} onSelect={() => runAi("translate")}>
               Translate
             </MenuItem>
           </Menu>
@@ -489,12 +519,12 @@ export function Composer({
           />
         )}
         <div className="ml-auto flex items-center gap-2">
-          <IconButton label="Discard draft" icon={Trash2} tone="destructive" onClick={discard} disabled={busy} />
-          <Button variant="secondary" size="sm" onClick={() => submit("saveDraft")} disabled={busy}>
+          <IconButton label="Discard draft" icon={Trash2} tone="destructive" onClick={discard} disabled={busy || uploadingFiles} />
+          <Button variant="secondary" onClick={() => submit("saveDraft")} disabled={busy || uploadingFiles}>
             Save draft
           </Button>
-          <Button size="sm" onClick={() => submit("send")} disabled={busy || aiBusy || uploading > 0 || !to.trim()}>
-            <Send className="h-3.5 w-3.5" />
+          <Button onClick={() => submit("send")} disabled={busy || aiBusy || uploadingFiles || !to.trim()}>
+            <Send className="size-icon-sm" />
             Send
           </Button>
         </div>

@@ -4,7 +4,6 @@ import { createElement } from "react";
 import { click, getButton, renderDom } from "~/test-utils/render";
 import { ApplyReviewModal, type ApplyReviewModalProps } from "~/components/portal/apply/ApplyReviewModal";
 import { UrlWarningModal } from "~/components/portal/apply/UrlWarningModal";
-import { ChallengeSwitchModal } from "~/components/portal/apply/ChallengeSwitchModal";
 import { WaitlistedModal } from "~/components/portal/apply/WaitlistedModal";
 import type { DomainShape } from "~/hiring/lib/apply-sections";
 import type { Question } from "~/types";
@@ -26,7 +25,7 @@ const reviewProps = (over: Partial<ApplyReviewModalProps> = {}): ApplyReviewModa
   startTermId: null,
   selectedDomainIds: ["dev", "design"],
   domains,
-  closedDomainIds: new Set(["design"]),
+  lockedDomains: { design: "inReview" },
   formQuestions: [q("why", "Why DALI?")],
   answers: { why: "To build" },
   domainAnswers: { dev: { devq: "Dev answer" }, design: { desq: "Design answer" }, pm: { pmq: "Product answer" } },
@@ -53,6 +52,19 @@ describe("ApplyReviewModal", () => {
     expect(text()).toContain("Submitting now: Development. Design is closed and under review, not resubmitted.");
   });
 
+  it("doesn't say a domain that closed unsent is under review", () => {
+    renderDom(createElement(ApplyReviewModal, reviewProps({ lockedDomains: { design: "unsent" } })));
+    expect(text()).not.toContain("under review");
+    expect(text()).toContain("Design closed before you submitted it, so it won't be reviewed.");
+    expect(text()).not.toContain("Design answer");
+  });
+
+  it("says a sent, closed domain comes back with a reopened application", () => {
+    renderDom(createElement(ApplyReviewModal, reviewProps({ selectedDomainIds: ["design"], lockedDomains: { design: "returning" } })));
+    expect(text()).toContain("Design goes back into review as you sent it.");
+    expect(text()).not.toContain("not resubmitted");
+  });
+
   it("shows the general answers and 'None selected' without domains", () => {
     renderDom(createElement(ApplyReviewModal, reviewProps({ selectedDomainIds: [] })));
     expect(text()).toContain("None selected");
@@ -68,7 +80,7 @@ describe("ApplyReviewModal", () => {
   it("words the title and buttons for a first submission and for an update", () => {
     const first = renderDom(createElement(ApplyReviewModal, reviewProps()));
     expect(text()).toContain("Review your application");
-    expect(getButton(document.body, "Confirm Submission")).toBeTruthy();
+    expect(getButton(document.body, "Confirm submission")).toBeTruthy();
     first.unmount();
     renderDom(createElement(ApplyReviewModal, reviewProps({ isAlreadySubmitted: true })));
     expect(text()).toContain("Review your changes");
@@ -77,14 +89,14 @@ describe("ApplyReviewModal", () => {
   it("confirms and goes back through its callbacks, and disables both while submitting", () => {
     const props = reviewProps();
     const view = renderDom(createElement(ApplyReviewModal, props));
-    click(getButton(document.body, "Confirm Submission"));
-    click(getButton(document.body, "Go Back and Edit"));
+    click(getButton(document.body, "Confirm submission"));
+    click(getButton(document.body, "Go back and edit"));
     expect(props.onConfirm).toHaveBeenCalledTimes(1);
     expect(props.onClose).toHaveBeenCalledTimes(1);
     view.unmount();
     renderDom(createElement(ApplyReviewModal, reviewProps({ submitting: true })));
-    expect(getButton(document.body, "Submitting...").disabled).toBe(true);
-    expect(getButton(document.body, "Go Back and Edit").disabled).toBe(true);
+    expect(getButton(document.body, "Confirm submission").disabled).toBe(true);
+    expect(getButton(document.body, "Go back and edit").disabled).toBe(true);
   });
 
   it("renders nothing when closed", () => {
@@ -106,22 +118,10 @@ describe("UrlWarningModal", () => {
   it("goes back to fix or submits anyway through its callbacks", () => {
     const props = { ...base, onFix: vi.fn(), onSubmitAnyway: vi.fn(), urlWarnings: { repo: "x" } };
     renderDom(createElement(UrlWarningModal, props));
-    click(getButton(document.body, "Go Back and Fix"));
-    click(getButton(document.body, "Submit Anyway"));
+    click(getButton(document.body, "Go back and fix"));
+    click(getButton(document.body, "Submit anyway"));
     expect(props.onFix).toHaveBeenCalledTimes(1);
     expect(props.onSubmitAnyway).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("ChallengeSwitchModal", () => {
-  it("cancels or confirms the switch", () => {
-    const onCancel = vi.fn();
-    const onConfirm = vi.fn();
-    renderDom(createElement(ChallengeSwitchModal, { open: true, onCancel, onConfirm }));
-    click(getButton(document.body, "Cancel"));
-    click(getButton(document.body, "Switch and Clear Answers"));
-    expect(onCancel).toHaveBeenCalledTimes(1);
-    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 });
 

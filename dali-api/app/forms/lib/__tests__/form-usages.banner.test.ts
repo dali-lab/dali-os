@@ -11,6 +11,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   for (const delegate of [
     "staffingCycleFormBinding",
+    "mentorshipTermForm",
     "applicationCycle",
     "cycleDomainForm",
     "educationOffering",
@@ -47,6 +48,10 @@ describe("banner usage", () => {
     expect(usages).toEqual([
       {
         kind: "banner",
+        key: "banner:bn1",
+        controlsOpen: false,
+        oneResponse: false,
+        ended: false,
         label: "Banner: Intake nudge",
         href: "/core/communications/banners/bn1",
       },

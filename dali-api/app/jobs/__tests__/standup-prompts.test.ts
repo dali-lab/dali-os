@@ -5,12 +5,15 @@ vi.mock("~/slack/lib/slack-client", () => ({
   slackConfigured: vi.fn().mockReturnValue(true),
   postMessage: vi.fn().mockResolvedValue({ ts: "1" }),
 }));
+const appEnv = vi.hoisted(() => vi.fn(() => "development"));
+vi.mock("~/lib/app-env", async (importOriginal) => ({ ...(await importOriginal<object>()), getAppEnv: appEnv }));
 vi.mock("~/lib/outbound.server", () => ({
   enqueueOutbound: vi.fn(async () => ({ id: "om-test", deduped: false })),
   drainNow: vi.fn(async () => {}),
 }));
 
 import { prisma } from "~/lib/db.server";
+import { slackConfigured } from "~/slack/lib/slack-client";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { runStandupPrompts } from "~/jobs/standup-prompts.server";
 
@@ -28,6 +31,8 @@ const SATURDAY = new Date("2026-07-18T14:30:00Z");
 
 beforeEach(() => {
   vi.clearAllMocks();
+  appEnv.mockReturnValue("development");
+  (slackConfigured as unknown as ReturnType<typeof vi.fn>).mockReturnValue(true);
   process.env.NOTIFY_SLACK_DM_OVERRIDE = "1";
   mockPrisma.project.findMany.mockResolvedValue([
     { id: "p1", slackChannelId: "C1" },
@@ -60,6 +65,20 @@ describe("standup-prompts", () => {
     expect(channelCalls.find((c: any) => c.target === "C1")).toBeDefined();
     expect(channelCalls.find((c: any) => c.target === "C2")).toBeDefined();
     expect(result.items).toBe(2);
+  });
+
+  it("keys each post on the ET day, so an evening retry after a partial failure reuses the morning's keys", async () => {
+    const lastSuccessAt = new Date("2026-07-14T14:30:00Z");
+    await runStandupPrompts({ now: WEEKDAY_1030_ET, lastSuccessAt, settings: { sendHourEt: 10 } });
+    // Wednesday 20:30 ET is Thursday in UTC.
+    await runStandupPrompts({ now: new Date("2026-07-16T00:30:00Z"), lastSuccessAt, settings: { sendHourEt: 10 } });
+    const keys = mockEnqueue.mock.calls.map((c: any[]) => c[0].dedupKey);
+    expect(keys).toEqual([
+      "slack.standup:p1:2026-07-15",
+      "slack.standup:p2:2026-07-15",
+      "slack.standup:p1:2026-07-15",
+      "slack.standup:p2:2026-07-15",
+    ]);
   });
 
   it("does not post before the send hour", async () => {
@@ -105,14 +124,12 @@ describe("standup-prompts", () => {
     });
 
     expect(mockEnqueue).not.toHaveBeenCalled();
-    expect(result.items).toBe(0);
+    expect(result).toEqual({ items: 0, note: "not prod" });
   });
 
-  it("keeps posting to other channels when one enqueue fails", async () => {
-    // If the first enqueue rejects, the job catches the error and continues
-    // enqueuing the remaining projects. The failed enqueue doesn't push an id,
-    // so it's not counted.
+  it("keeps posting to other channels when one enqueue fails, and counts the failure", async () => {
     mockEnqueue.mockRejectedValueOnce(new Error("channel_not_found"));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const result = await runStandupPrompts({
       now: WEEKDAY_1030_ET,
@@ -120,9 +137,30 @@ describe("standup-prompts", () => {
       settings: { sendHourEt: 10 },
     });
 
-    // Both projects were attempted (enqueue called twice: once throwing, once succeeding).
     expect(mockEnqueue).toHaveBeenCalledTimes(2);
-    // Only the successful enqueue contributes an id → items = 1.
-    expect(result.items).toBe(1);
+    expect(result).toMatchObject({ items: 1, failed: 1, errors: ["project p1: channel_not_found"] });
+    err.mockRestore();
+  });
+
+  it("throws in prod when Slack is not configured", async () => {
+    appEnv.mockReturnValue("prod");
+    (slackConfigured as unknown as ReturnType<typeof vi.fn>).mockReturnValue(false);
+
+    await expect(
+      runStandupPrompts({ now: WEEKDAY_1030_ET, lastSuccessAt: null, settings: { sendHourEt: 10 } }),
+    ).rejects.toThrow("SLACK_BOT_TOKEN is not set");
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
+  it("returns a note outside prod when Slack is not configured", async () => {
+    (slackConfigured as unknown as ReturnType<typeof vi.fn>).mockReturnValue(false);
+
+    const result = await runStandupPrompts({
+      now: WEEKDAY_1030_ET,
+      lastSuccessAt: null,
+      settings: { sendHourEt: 10 },
+    });
+
+    expect(result).toEqual({ items: 0, note: "slack not configured" });
   });
 });

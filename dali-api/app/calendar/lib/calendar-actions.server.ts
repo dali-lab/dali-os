@@ -1,6 +1,6 @@
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { forbidden, requireAuth } from "~/lib/auth";
-import { isLabMemberOrAlum } from "~/lib/roles";
+import { isLabMember } from "~/lib/roles";
 import { CalendarActionSchema, type CalendarAction } from "~/calendar/lib/calendar-schemas";
 import { handleCalendarAction } from "~/calendar/lib/calendar-actions/calendars.server";
 import { handleClassAction } from "~/calendar/lib/calendar-actions/classes.server";
@@ -233,13 +233,18 @@ export const CALENDAR_ACTION_HANDLERS: Record<string, CalendarActionHandler> = {
   "class-update": classAction("class-update"),
   "class-remove": classAction("class-remove"),
   "class-refresh": classAction("class-refresh"),
+  "class-keep-mine": classAction("class-keep-mine"),
+  "class-term-optout": classAction("class-term-optout"),
+  "class-xhour": classAction("class-xhour"),
   "event-create": eventAction("event-create"),
   "event-update": eventAction("event-update"),
   "event-delete": eventAction("event-delete"),
   "event-move": eventAction("event-move"),
   "event-rsvp": eventAction("event-rsvp"),
+  "event-add-meet": eventAction("event-add-meet"),
   "cal-create": calendarAction("cal-create"),
   "cal-rename": calendarAction("cal-rename"),
+  "cal-recolor": calendarAction("cal-recolor"),
   "cal-delete": calendarAction("cal-delete"),
   "set-working-segments": validated(handleSetWorkingSegments),
   "copy-weekdays": validated(handleCopyWeekdays),
@@ -293,7 +298,7 @@ async function dispatchCalendarAction(
 ) {
   if (
     MEMBER_ONLY_CALENDAR_INTENTS.has(rawIntent) &&
-    !(await isLabMemberOrAlum(userId, request))
+    !(await isLabMember(userId, request))
   ) {
     return forbidden(request);
   }

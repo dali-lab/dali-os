@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 // Every destructive confirmation in the app goes through one dialog
-// (app/components/ui/dialog.tsx) — see STYLE_GUIDE.md §6.3.1. Before that rule
+// (app/components/ui/dialog.tsx) — see STYLE_GUIDE.md section 8. Before that rule
 // was written the codebase had collected three other patterns: a file-local
 // ConfirmDialog component, bespoke <Modal> confirms with their own red button,
 // and inline "Delete → Confirm delete" button swaps. They all drifted from the

@@ -91,7 +91,7 @@ export type ApplicationDetailResponse = {
   /** PartnerContract-kind SigningDocuments with a published version — empty when the viewer can't edit. */
   contractDocuments: { id: string; title: string }[];
   /** Attendee picker for the Meetings tab's manual "log a meeting" form, and the PI picker. */
-  coreMembers: { userId: string; name: string }[];
+  coreMembers: { userId: string; name: string; photoUrl?: string | null }[];
   /** For the Statement of work tab's collab editor; null when no session token could be minted. */
   collabToken: string | null;
   userName: string;

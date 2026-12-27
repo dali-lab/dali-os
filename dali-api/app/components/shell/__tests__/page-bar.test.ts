@@ -80,15 +80,15 @@ describe("pageBarCrumbs", () => {
 });
 
 describe("pageBarCrumbs for alumni", () => {
-  const ALUM = { isAlumni: true, isNewMember: false };
+  const ALUM = { hasAlumniView: true, isNewMember: false };
   const ID = "clxyzabcdefghijklmnop";
   const leaf = (pathname: string, label: string) => [{ pathname, handle: { breadcrumb: () => label }, data: {} }];
-  const crumbsAt = (path: string, matches: unknown[], title: string, roles?: typeof ALUM, community = true) =>
+  const crumbsAt = (path: string, matches: unknown[], title: string, roles?: typeof ALUM) =>
     pageBarCrumbs({
       path,
       trail: resolvePageBarTrail(matches as never, path, "")?.crumbs ?? [],
       title,
-      flags: { community, "refer-a-partner": true },
+      flags: {},
       roles,
     }).map((c) => (c.to ? `${c.label} → ${c.to}` : c.label));
 
@@ -96,42 +96,39 @@ describe("pageBarCrumbs for alumni", () => {
     expect(crumbsAt("/", [], "", ALUM)).toEqual(["Home"]);
   });
 
-  it("puts Community under Lab, like the rail", () => {
-    for (const community of [true, false]) {
-      expect(crumbsAt("/community", leaf("/community", "Community"), "Community", ALUM, community)).toEqual([
-        "Lab → /projects",
-        "Community",
-      ]);
-    }
+  it("puts the map under Lab, like the rail", () => {
+    expect(crumbsAt("/community", leaf("/community", "Map"), "Map", ALUM)).toEqual([
+      "Lab → /currently",
+      "Map",
+    ]);
   });
 
-  it("puts the community pages straight under Lab, not under Community", () => {
+  it("files the gallery under Lab, not under the Map that shares its /community prefix", () => {
     expect(crumbsAt("/community/gallery", leaf("/community/gallery", "Gallery"), "Gallery", ALUM)).toEqual([
-      "Lab → /projects",
+      "Lab → /currently",
       "Gallery",
     ]);
     expect(
       crumbsAt(`/community/gallery/${ID}`, [...leaf("/community/gallery", "Gallery"), ...leaf(`/community/gallery/${ID}`, "Spring demo")], "Spring demo", ALUM),
-    ).toEqual(["Lab → /projects", "Gallery → /community/gallery", "Spring demo"]);
+    ).toEqual(["Lab → /currently", "Gallery → /community/gallery", "Spring demo"]);
     expect(crumbsAt("/community/opportunities", leaf("/community/opportunities", "Opportunities"), "Opportunities", ALUM)).toEqual([
-      "Lab → /projects",
+      "Lab → /currently",
       "Opportunities",
     ]);
-    expect(crumbsAt("/resources", [], "Resources", ALUM)).toEqual(["Lab → /projects", "Stories"]);
   });
 
-  it("files a story under Stories by its title", () => {
-    expect(crumbsAt(`/resources/blog/${ID}`, leaf(`/resources/blog/${ID}`, "Demo day"), "Demo day", ALUM)).toEqual([
-      "Lab → /projects",
-      "Stories → /resources",
+  it("files a story under Lab, then Stories, by its title", () => {
+    expect(crumbsAt(`/stories/${ID}`, leaf(`/stories/${ID}`, "Demo day"), "Demo day", ALUM)).toEqual([
+      "Lab → /currently",
+      "Stories → /stories",
       "Demo day",
     ]);
   });
 
-  it("files a member's profile under Community", () => {
+  it("files a member's profile under Map", () => {
     expect(crumbsAt(`/members/${ID}`, leaf(`/members/${ID}`, "Ada Lovelace"), "Ada Lovelace", ALUM)).toEqual([
-      "Lab → /projects",
-      "Community → /community",
+      "Lab → /currently",
+      "Map → /community",
       "Ada Lovelace",
     ]);
   });
@@ -142,35 +139,79 @@ describe("pageBarCrumbs for alumni", () => {
       "People → /members",
       "Ada Lovelace",
     ]);
-    expect(crumbsAt("/community", leaf("/community", "Community"), "Community")).toEqual(["Community"]);
+    expect(crumbsAt("/community", leaf("/community", "Map"), "Map")).toEqual(["Community → /community", "Map"]);
     expect(
       crumbsAt(`/community/gallery/${ID}`, [...leaf("/community/gallery", "Gallery"), ...leaf(`/community/gallery/${ID}`, "Spring demo")], "Spring demo"),
     ).toEqual(["Community → /community", "Gallery → /community/gallery", "Spring demo"]);
-    expect(crumbsAt(`/resources/blog/${ID}`, leaf(`/resources/blog/${ID}`, "Demo day"), "Demo day")).toEqual([
+    expect(crumbsAt(`/stories/${ID}`, leaf(`/stories/${ID}`, "Demo day"), "Demo day")).toEqual([
       "Community → /community",
-      "Stories → /resources",
+      "Stories → /stories",
       "Demo day",
     ]);
   });
 
   it("never links a page with no index", () => {
     expect(crumbsAt(`/coffee-chats/${ID}`, leaf(`/coffee-chats/${ID}`, "Coffee chat with Ada"), "", ALUM)).toEqual([
-      "Coffee Chats",
+      "Lab → /currently",
+      "Map → /community",
+      "Coffee chats",
       "Coffee chat with Ada",
     ]);
-    expect(crumbsAt(`/resources/write/${ID}`, [], "Draft", ALUM)).toEqual([
-      "Lab → /projects",
-      "Stories → /resources",
+    expect(crumbsAt(`/stories/write/${ID}`, [], "Draft", ALUM)).toEqual([
+      "Lab → /currently",
+      "Stories → /stories",
       "Write",
       "Details",
     ]);
   });
 });
 
+describe("pageBarCrumbs under Paperwork", () => {
+  const leaf = (pathname: string, label: string) => [{ pathname, handle: { breadcrumb: () => label }, data: {} }];
+  const crumbsAt = (path: string, matches: unknown[], title: string) =>
+    pageBarCrumbs({
+      path,
+      trail: resolvePageBarTrail(matches as never, path.split("?")[0], "")?.crumbs ?? [],
+      title,
+      flags: {},
+    }).map((c) => (c.to ? `${c.label} → ${c.to}` : c.label));
+
+  it("files Expenses under Paperwork, which claims it in the rail", () => {
+    expect(crumbsAt("/expenses", leaf("/expenses", "Expenses"), "Expenses")).toEqual([
+      "Lab → /projects",
+      "Paperwork → /paperwork",
+      "Expenses",
+    ]);
+    expect(crumbsAt("/expenses?expense=abc", leaf("/expenses", "Expenses"), "Expenses")).toEqual([
+      "Lab → /projects",
+      "Paperwork → /paperwork",
+      "Expenses",
+    ]);
+  });
+
+  it("files Refer a partner and its pages under Paperwork", () => {
+    expect(crumbsAt("/refer", [], "Refer a partner")).toEqual([
+      "Lab → /projects",
+      "Paperwork → /paperwork",
+      "Refer a partner",
+    ]);
+    expect(crumbsAt("/refer/new", [], "New referral")).toEqual([
+      "Lab → /projects",
+      "Paperwork → /paperwork",
+      "Refer → /refer",
+      "New",
+    ]);
+  });
+
+  it("does not repeat Paperwork on its own page", () => {
+    expect(crumbsAt("/paperwork", [], "Paperwork")).toEqual(["Lab → /projects", "Paperwork"]);
+  });
+});
+
 describe("fallbackPageLabel", () => {
   it("names the destinations and home", () => {
     expect(fallbackPageLabel("/calendar?view=week")).toBe("Calendar");
-    expect(fallbackPageLabel("/rooms")).toBe("Calendar");
+    expect(fallbackPageLabel("/calendar/rooms")).toBe("Calendar");
     expect(fallbackPageLabel("/")).toBe("Home");
   });
 

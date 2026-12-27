@@ -5,6 +5,7 @@
 // partner-survey-send job once a ProjectPartner's endedAt is set.
 
 import { prisma } from "~/lib/db.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { loadPublicForm, type PublicForm } from "~/forms/lib/public-form";
 import { getFrontendUrl } from "~/lib/app-env";
 import { sendPartnerSurveyEmail } from "./partner-emails.server";
@@ -41,19 +42,25 @@ export async function getSurveyFormBinding(): Promise<SurveyFormBinding | null> 
   };
 }
 
-// Replace-the-singleton, same defence as setApplicationFormBinding: validate
-// the formId exists so a stale/forged id can't create a dangling binding.
 export async function setSurveyFormBinding(
   formId: string,
   userId: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const form = await prisma.form.findUnique({ where: { id: formId }, select: { id: true } });
-  if (!form) return { ok: false, error: "That form no longer exists." };
-  await prisma.$transaction([
-    prisma.partnerSurveyFormBinding.deleteMany({}),
-    prisma.partnerSurveyFormBinding.create({ data: { formId, updatedById: userId } }),
-  ]);
-  return { ok: true };
+  opts?: { allowMove?: boolean },
+): Promise<{ ok: true } | { ok: false; error: string; needsMove?: boolean }> {
+  return withFormLock(formId, async () => {
+    const claimed = await claimForm({
+      formId,
+      selfKey: "partner-survey",
+      allowMove: opts?.allowMove,
+      actorId: userId,
+    });
+    if (!claimed.ok) return { ok: false, error: claimed.error, needsMove: claimed.needsMove };
+    await prisma.$transaction([
+      prisma.partnerSurveyFormBinding.deleteMany({}),
+      prisma.partnerSurveyFormBinding.create({ data: { formId, updatedById: userId } }),
+    ]);
+    return { ok: true } as const;
+  });
 }
 
 export async function clearSurveyFormBinding(): Promise<void> {
@@ -115,6 +122,7 @@ export async function sendPartnerSurvey(params: {
     select: {
       id: true,
       partnerOrg: { select: { id: true, name: true, primaryContactId: true } },
+      projectId: true,
       project: { select: { name: true } },
     },
   });
@@ -123,8 +131,21 @@ export async function sendPartnerSurvey(params: {
   const contact = await resolveOrgContact(link.partnerOrg.id, link.partnerOrg.primaryContactId);
   if (!contact) return { ok: false, error: "This organization has no contact to email." };
 
+  const byOrg = await prisma.partnerApplication.findFirst({
+    where: { resultingProjectId: link.projectId, partnerOrgId: link.partnerOrg.id },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  const application =
+    byOrg ??
+    (await prisma.partnerApplication.findFirst({
+      where: { resultingProjectId: link.projectId },
+      orderBy: { createdAt: "desc" },
+      select: { id: true },
+    }));
+
   const surveyUrl = `${getFrontendUrl()}/partner/survey/${link.id}`;
-  await sendPartnerSurveyEmail(contact.email, contact.name, link.project.name, surveyUrl, link.id);
+  await sendPartnerSurveyEmail(contact.email, contact.name, link.project.name, surveyUrl, link.id, application ? { applicationId: application.id } : undefined);
 
   await prisma.projectPartner.update({
     where: { id: link.id },

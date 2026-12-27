@@ -10,12 +10,12 @@ interface StatusMeta {
 }
 
 export const STATUS_META: Record<TaskStatus, StatusMeta> = {
-  Backlog: { label: 'Backlog', dot: 'bg-medium-gray', soft: 'bg-slate-100', text: 'text-slate-600' },
-  Todo: { label: 'To do', dot: 'bg-navy', soft: 'bg-pale-blue', text: 'text-navy' },
-  InProgress: { label: 'In progress', dot: 'bg-teal', soft: 'bg-[#DDF4F4]', text: 'text-[#137A7A]' },
-  InReview: { label: 'In review', dot: 'bg-yellow', soft: 'bg-light-yellow', text: 'text-dark-navy' },
-  Done: { label: 'Done', dot: 'bg-green', soft: 'bg-[#E3F2EC]', text: 'text-[#2F7A5F]' },
-  Cancelled: { label: 'Cancelled', dot: 'bg-slate-300', soft: 'bg-slate-100', text: 'text-slate-500' },
+  Backlog: { label: 'Backlog', dot: 'bg-[#8FA3B5]', soft: 'bg-slate-100', text: 'text-slate-600' },
+  Todo: { label: 'To do', dot: 'bg-[#7C5CE0]', soft: 'bg-[#ECE7FB]', text: 'text-[#4A32A0]' },
+  InProgress: { label: 'In progress', dot: 'bg-[#00A3A1]', soft: 'bg-[#DDF4F4]', text: 'text-[#137A7A]' },
+  InReview: { label: 'In review', dot: 'bg-[#E0930B]', soft: 'bg-[#FCEFD6]', text: 'text-[#7A4D00]' },
+  Done: { label: 'Done', dot: 'bg-[#2BA173]', soft: 'bg-[#E3F2EC]', text: 'text-[#2F7A5F]' },
+  Cancelled: { label: 'Cancelled', dot: 'bg-[#A9B9C9]', soft: 'bg-slate-100', text: 'text-slate-500' },
 };
 
 const NEXT_STEP: Record<TaskStatus, { status: TaskStatus; label: string } | null> = {

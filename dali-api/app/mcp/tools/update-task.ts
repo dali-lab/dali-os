@@ -3,6 +3,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
+import { loadBoardGrid, resolveSprintInput } from "./_board-sprints";
 import { TaskUpdateError, updateTask, type TaskPatch } from "~/projects/lib/task-update.server";
 
 const PRIORITIES = ["Low", "Normal", "High", "Urgent"] as const;
@@ -39,10 +40,30 @@ export const UPDATE_TASK_PROPERTIES = {
     type: "string",
     description: "Domain chip. Empty string = no domain.",
   },
+  sprintStartsOn: {
+    type: "string",
+    description:
+      "Move the task to the board's sprint that starts on this date (YYYY-MM-DD, from list_sprints). Empty string = Backlog (no sprint). A default deadline moves with the task; a deadline you set yourself stays.",
+  },
+  sprintNumber: {
+    type: "integer",
+    minimum: 0,
+    description: "Alternative to sprintStartsOn: the sprint number within the board's current term.",
+  },
+  offeringId: {
+    type: "string",
+    description: "EducationOffering this task belongs to. Empty string = none.",
+  },
   assigneeUserIds: {
     type: "array",
     items: { type: "string" },
     description: "Full replacement set. Empty array unassigns everyone.",
+  },
+  dependsOn: {
+    type: "array",
+    items: { type: "string" },
+    description:
+      "Full replacement set of task ids this task waits on, all in the same project. The task's own id is dropped. Omit to leave unchanged; empty array clears all dependencies. The task counts as blocked while any of them is not Done or Cancelled.",
   },
 };
 
@@ -56,7 +77,11 @@ type Input = {
   epicId?: string;
   storyId?: string;
   domainId?: string;
+  sprintStartsOn?: string;
+  sprintNumber?: number;
+  offeringId?: string;
   assigneeUserIds?: string[];
+  dependsOn?: string[];
 };
 
 export class UpdateTaskError extends Error {
@@ -94,6 +119,15 @@ export async function runUpdateTask(callerId: string, input: Input) {
   if (input.storyId !== undefined) patch.storyId = input.storyId === "" ? null : input.storyId;
   if (input.domainId !== undefined) patch.domainId = input.domainId === "" ? null : input.domainId;
   if (Array.isArray(input.assigneeUserIds)) patch.assigneeUserIds = input.assigneeUserIds;
+  if (Array.isArray(input.dependsOn)) patch.dependsOnTaskIds = input.dependsOn;
+
+  if (input.offeringId !== undefined) patch.offeringId = input.offeringId === "" ? null : input.offeringId;
+
+  if (input.sprintStartsOn !== undefined || input.sprintNumber !== undefined) {
+    const grid = await loadBoardGrid(task.projectId);
+    const sprint = grid ? resolveSprintInput(grid, input) : undefined;
+    if (sprint !== undefined) patch.sprintStartsOn = sprint ? new Date(sprint.startsOn) : null;
+  }
 
   try {
     const { noop } = await updateTask({ taskId: input.taskId, actorId: callerId, patch });

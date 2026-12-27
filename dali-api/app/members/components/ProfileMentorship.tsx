@@ -4,7 +4,8 @@ import { CalendarClock, CalendarDays, Lock, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
+import { TextInput } from "~/components/ui/TextInput";
 import { useOsChrome } from "~/components/os-chrome";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Popover, Select } from "~/components/ui/floating";
@@ -87,7 +88,7 @@ function useViewerZone() {
 function OneOnOnePill({ slot, compact = false }: { slot: OneOnOne; compact?: boolean }) {
   const when = formatOneOnOne(slot, useViewerZone());
   return (
-    <Pill tone="warning" size={compact ? "sm" : "md"}>
+    <Pill tone="warning">
       <CalendarDays className="size-3.5" aria-hidden />
       {compact ? when : `Next 1:1 · ${when}`}
     </Pill>
@@ -141,7 +142,7 @@ function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | n
             {slot && (
               <Button
                 variant="ghost"
-                size="xs"
+                size="sm"
                 onClick={() => {
                   send({ intent: "set-one-on-one", weekday: null });
                   close();
@@ -151,7 +152,7 @@ function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | n
               </Button>
             )}
             <Button
-              size="xs"
+              size="sm"
               onClick={() => {
                 send({
                   intent: "set-one-on-one",
@@ -218,10 +219,10 @@ function MenteeToggle({
     return last ? `${p.firstName} ${Array.from(last)[0]}.` : p.firstName;
   };
   return (
-    <SegmentedTabButtons
+    <Tabs
       label="Mentees"
-      size="toolbar"
-      className="shrink-0 flex-wrap"
+      size="sm"
+      className="shrink-0"
       items={mentees.map((m) => ({
         label: shortName(m.person),
         active: m.pairId === activeId,
@@ -277,8 +278,9 @@ function Goals({
         {canAdd && (
           <li>
             <label className="-mx-2 flex cursor-text items-center gap-3 rounded-os-item px-2 py-3 transition-colors focus-within:bg-os-hover">
-            <span aria-hidden className="size-4 shrink-0 rounded border border-border bg-background" />
-            <input
+            <span aria-hidden className="size-4 shrink-0 rounded-[4px] border border-border bg-background" />
+            <TextInput
+              variant="bare"
               aria-label="New goal"
               value={text}
               maxLength={200}
@@ -292,8 +294,7 @@ function Goals({
                 if (e.key === "Escape") setText("");
               }}
               placeholder="Add a goal"
-              style={{ backgroundColor: "transparent" }}
-              className="min-w-0 flex-1 appearance-none rounded-none border-0 p-0 text-sm leading-5 text-foreground shadow-none outline-none ring-0 placeholder:text-os-muted"
+              className="min-w-0 flex-1 text-sm leading-5"
             />
             </label>
           </li>

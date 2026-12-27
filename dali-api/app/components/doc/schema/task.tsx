@@ -2,6 +2,7 @@ import { createReactBlockSpec } from "@blocknote/react";
 import { TaskBlockView } from "../task/TaskBlockView";
 import { useDocProjectId } from "../task/task-block-context";
 import { taskConfig } from "./configs";
+import { parseTask } from "./html-parse";
 
 function TaskBlock({ taskId, projectId, label, editable }: { taskId: string; projectId: string; label: string; editable: boolean }) {
   const docProjectId = useDocProjectId();
@@ -9,6 +10,7 @@ function TaskBlock({ taskId, projectId, label, editable }: { taskId: string; pro
 }
 
 const createTaskBlock = createReactBlockSpec(taskConfig, {
+  parse: parseTask,
   // Hands clicks to the chips instead of ProseMirror, which would select the
   // block and close their pickers. The side menu still moves and deletes it.
   meta: { selectable: false },

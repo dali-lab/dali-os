@@ -43,7 +43,7 @@ describe("Resume line", () => {
                 isSelf: true,
                 resume: {
                   fileName,
-                  uploadedAt: "2026-12-13T00:00:00.000Z",
+                  uploadedAt: "2026-12-13T15:00:00.000Z",
                   sizeBytes: 1,
                 },
               }),

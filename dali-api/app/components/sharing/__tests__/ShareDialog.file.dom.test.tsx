@@ -162,6 +162,18 @@ describe("ShareDialog file mode", () => {
     expect(byLabel("General access role")).not.toBeNull();
   });
 
+  it("asks before taking away someone's access", async () => {
+    stubFetch();
+    await mount();
+    confirm.mockResolvedValueOnce(false);
+    await click(byLabel("Remove Ada Lovelace"));
+    expect(confirm.mock.calls[0][0]).toMatchObject({ title: "Remove Ada Lovelace?", tone: "destructive" });
+    expect(requests.some((r) => r.body.intent === "share-remove")).toBe(false);
+    confirm.mockResolvedValueOnce(true);
+    await click(byLabel("Remove Ada Lovelace"));
+    expect(requests.find((r) => r.body.intent === "share-remove")!.body.shareId).toBe("s1");
+  });
+
   it("copies the file page link", async () => {
     stubFetch();
     await mount();

@@ -1,3 +1,4 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 // Activity launcher (specs/archive/activities.md §7.5): the "an activity is live" entry
 // point + the surface modal, mounted in the shell (LayoutOS) next to
 // DesktopBanner. Two pieces, one owner of open state:
@@ -19,7 +20,11 @@ import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { activityKindLabel } from "~/lib/activities";
-import { useActiveActivities } from "./ActivitiesProvider";
+import {
+  OPEN_ACTIVITY_EVENT,
+  useActiveActivities,
+  type OpenActivityDetail,
+} from "./ActivitiesProvider";
 import { mechanicClient } from "~/activities/mechanics/registry";
 
 // Mirrors the /api/activities/:id loader return.
@@ -32,9 +37,13 @@ type ActivityData = {
   nameByUserId: Record<string, string>;
   progress: unknown;
   results: unknown;
+  unlocks?: Record<string, string>;
 };
 
-type View = { mode: "closed" } | { mode: "picker" } | { mode: "surface"; id: string };
+type View =
+  | { mode: "closed" }
+  | { mode: "picker" }
+  | { mode: "surface"; id: string; prefill?: string };
 
 const TITLE_ID = "activity-modal-title";
 
@@ -53,12 +62,24 @@ export function ActivityLauncher() {
     if (view.mode === "surface") load(`/api/activities/${view.id}`);
   }, [load, view]);
 
-  if (activities.length === 0) return null;
+  const openSurface = useCallback(
+    (id: string, prefill?: string) => {
+      setView({ mode: "surface", id, prefill });
+      load(`/api/activities/${id}`);
+    },
+    [load],
+  );
 
-  const openSurface = (id: string) => {
-    setView({ mode: "surface", id });
-    data.load(`/api/activities/${id}`);
-  };
+  useEffect(() => {
+    const onOpenEvent = (e: Event) => {
+      const { id, prefill } = (e as CustomEvent<OpenActivityDetail>).detail;
+      openSurface(id, prefill);
+    };
+    window.addEventListener(OPEN_ACTIVITY_EVENT, onOpenEvent);
+    return () => window.removeEventListener(OPEN_ACTIVITY_EVENT, onOpenEvent);
+  }, [openSurface]);
+
+  if (activities.length === 0) return null;
   const close = () => setView({ mode: "closed" });
 
   const single = activities.length === 1 ? activities[0] : null;
@@ -69,7 +90,7 @@ export function ActivityLauncher() {
     <>
       {/* Top-bar bar — matches DesktopBanner's slot + styling. */}
       <div className="flex flex-none items-center gap-2 border-b border-border bg-card px-4 py-2">
-        <Sparkles className="h-4 w-4 shrink-0 text-os-accent" aria-hidden />
+        <Sparkles className="size-icon shrink-0 text-os-accent-ink" aria-hidden />
         <span className="min-w-0 flex-1 truncate text-sm text-foreground">
           {single ? (
             <>
@@ -83,7 +104,7 @@ export function ActivityLauncher() {
             <span className="font-medium">{activities.length} activities are live</span>
           )}
         </span>
-        <button type="button" onClick={onOpen} className={buttonClasses("primary", "sm")}>
+        <button type="button" onClick={onOpen} className={buttonClasses("primary")}>
           {cta}
         </button>
       </div>
@@ -93,7 +114,7 @@ export function ActivityLauncher() {
           open
           onClose={close}
           labelledBy={TITLE_ID}
-          containerClassName={modalCardClass("max-w-lg")}
+          containerClassName={modalCardClass("medium")}
         >
           {view.mode === "picker" ? (
             <>
@@ -106,8 +127,8 @@ export function ActivityLauncher() {
                       onClick={() => openSurface(a.id)}
                       className="flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-left transition-colors hover:bg-muted"
                     >
-                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-os-accent/10">
-                        <Sparkles className="h-4 w-4 text-os-accent" />
+                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-os-accent-ink/10">
+                        <Sparkles className="size-icon text-os-accent-ink" />
                       </span>
                       <span className="flex flex-col">
                         <span className="font-medium text-foreground">{a.name}</span>
@@ -123,7 +144,9 @@ export function ActivityLauncher() {
             </>
           ) : (
             <SurfaceView
+              key={`${view.id}:${view.prefill ?? ""}`}
               id={view.id}
+              prefill={view.prefill}
               data={data.data?.activityId === view.id ? data.data : null}
               loading={data.state === "loading"}
               onClose={close}
@@ -138,12 +161,14 @@ export function ActivityLauncher() {
 
 function SurfaceView({
   id,
+  prefill,
   data,
   loading,
   onClose,
   onChanged,
 }: {
   id: string;
+  prefill?: string;
   data: ActivityData | null;
   loading: boolean;
   onClose: () => void;
@@ -176,9 +201,11 @@ function SurfaceView({
         onClose={onClose}
       />
       {!data ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">
-          {loading ? "Loading…" : "Couldn’t load this activity."}
-        </p>
+        loading ? (
+          <SkeletonText lines={4} label="Loading activity" className="py-4" />
+        ) : (
+          <p className="py-10 text-center text-sm text-muted-foreground">Couldn’t load this activity.</p>
+        )
       ) : mech ? (
         <mech.Surface
           activityId={data.activityId}
@@ -190,6 +217,8 @@ function SurfaceView({
           results={data.results}
           submitAction={`/api/activities/${id}`}
           onChanged={onChanged}
+          initialCode={prefill}
+          unlocks={data.unlocks}
         />
       ) : (
         <p className="py-10 text-center text-sm text-muted-foreground">

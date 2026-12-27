@@ -1,15 +1,11 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Pencil } from "lucide-react";
 import { useNavigate } from "react-router";
 import { desktopVersion } from "~/lib/desktop";
-import { FormQuestionField } from "~/components/form-builder/QuestionField";
-import { FormFieldList } from "~/forms/components/FormField";
+import { FormFillBody, type FillDraft } from "~/forms/components/FormFillBody";
+import { FormDoneMessage } from "~/forms/components/FormDone";
 import { PageIconPicker } from "~/components/doc-chrome/PageIconPicker";
-import {
-  useFormPager,
-  FormPagerNav,
-  FormPageHeading,
-} from "~/forms/components/FormPager";
 import {
   FormTileStrip,
   TILE_MOTION,
@@ -17,13 +13,11 @@ import {
 } from "~/forms/components/FormTileStrip";
 import { stripPattern } from "~/forms/lib/tile-strip";
 import { canAnimate, prefersReducedMotion } from "~/components/meeting-recorder/motion";
-import { pruneHiddenAnswers, visiblePages, visibleQuestions } from "~/forms/lib/form-logic";
 import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
 import { Button } from "~/components/ui/Button";
-import { useFormProgress } from "~/forms/components/useFormProgress";
-import { findMissingRequired, validateAnswerFormats } from "~/forms/lib/form-answers";
 import type { Question } from "~/types";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 
 // The shared authenticated form-fill UI. Rendered both by /forms/fill/:token
 // and inline by /onboarding (so onboarding has no cross-URL redirect — the tab
@@ -89,35 +83,18 @@ export function MemberFormFillView({
   submitUrl?: string;
 }) {
   const navigate = useNavigate();
-  const [answers, setAnswers] = useState<Record<string, string>>(
-    editing?.answers ?? data.prefill ?? {},
-  );
   const [state, setState] = useState<"idle" | "submitting" | "done">("idle");
-  const [error, setError] = useState<string | null>(null);
   const questions = data.questions;
-  const pages = useMemo(() => visiblePages(questions, answers), [questions, answers]);
-  const pager = useFormPager(pages);
-  const { goTo } = pager;
-  const progress = useFormProgress({
-    enabled: saveProgress && !preview && !editing,
-    token: data.token,
-    versionId: data.versionId,
-    versionUpdatedAt: data.versionUpdatedAt,
-    userId: progressUserId,
-    answers,
-    pageIndex: pager.index,
-    onRestore: (saved) => {
-      setAnswers(saved.answers);
-      goTo(saved.pageIndex);
-    },
-  });
-
-  function startOver() {
-    progress.clear();
-    setAnswers(data.prefill ?? {});
-    setError(null);
-    pager.reset();
-  }
+  const draft: FillDraft | undefined =
+    saveProgress && !preview && !editing
+      ? {
+          kind: "local",
+          token: data.token,
+          versionId: data.versionId,
+          versionUpdatedAt: data.versionUpdatedAt,
+          userId: progressUserId,
+        }
+      : undefined;
 
   const tiles = useMemo(() => (tileSeed ? stripPattern(tileSeed) : null), [tileSeed]);
   const [tilePhase, setTilePhase] = useState<TileStripPhase>("idle");
@@ -149,10 +126,6 @@ export function MemberFormFillView({
     );
   }, [tilePhase]);
 
-  function set(key: string, v: string) {
-    setAnswers((a) => ({ ...a, [key]: v }));
-  }
-
   function startFold() {
     setTilePhase("folding");
     const el = formRef.current;
@@ -160,41 +133,28 @@ export function MemberFormFillView({
     fade.current = el.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: TILE_MOTION.fade,
       delay: TILE_MOTION.fadeDelay,
-      easing: "ease-out",
+      easing: "cubic-bezier(0.23, 1, 0.32, 1)",
       fill: "forwards",
     });
   }
 
   function failSubmit(message: string) {
-    setError(message);
     setState("idle");
-    if (!tiles) return;
-    fade.current?.cancel();
-    fade.current = null;
-    setTilePhase("idle");
+    if (tiles) {
+      fade.current?.cancel();
+      fade.current = null;
+      setTilePhase("idle");
+    }
+    return message;
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    const visible = visibleQuestions(questions, answers);
-    const missing = findMissingRequired(visible, (q) => answers[q.key]);
-    if (missing.length > 0) {
-      setError(`"${missing[0].data.label}" is required.`);
-      return;
-    }
-    const formatErrors = validateAnswerFormats(visible, answers);
-    if (formatErrors.length > 0) {
-      setError(formatErrors[0].message);
-      return;
-    }
+  async function submit(submitted: Record<string, string>) {
     setState("submitting");
     if (tiles) startFold();
     if (preview) {
       setState("done");
       return;
     }
-    const submitted = pruneHiddenAnswers(questions, answers);
     try {
       const res = await fetch(editing || !submitUrl ? `/api/forms/fill/${data.token}` : submitUrl, {
         method: editing ? "PATCH" : "POST",
@@ -212,20 +172,16 @@ export function MemberFormFillView({
         ),
       });
       const out = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) {
-        failSubmit(out.error ?? `Submission failed (${res.status}).`);
-        return;
-      }
-      progress.clear();
+      if (!res.ok) return failSubmit(out.error ?? `Submission failed (${res.status}).`);
       setState("done");
     } catch {
-      failSubmit("Network error — please try again.");
+      return failSubmit("Network error. Try again.");
     }
   }
 
   const continueButton = next ? (
     <div className="mt-6">
-      <Button variant="primary" size="sm" onClick={() => navigate(next)}>
+      <Button variant="primary" onClick={() => navigate(next)}>
         Continue
       </Button>
     </div>
@@ -233,116 +189,47 @@ export function MemberFormFillView({
     allowExit && <FormDoneButton />
   );
 
-  const confirmation =
-    !editing && !isEmptyBlocks(data.confirmationMessage) ? (
-      <div className="text-sm text-muted-foreground mt-2">
-        <DocEditor
-          features="notes"
-          density="compact"
-          editable={false}
-          initialContent={data.confirmationMessage}
-        />
-      </div>
-    ) : null;
+  const doneMessage = doneContent ?? (
+    <FormDoneMessage
+      name={data.name}
+      confirmationMessage={data.confirmationMessage}
+      editing={Boolean(editing)}
+    />
+  );
 
   if (state === "done" && !tiles) {
     return (
       <div className="text-center py-10">
-        {doneContent ?? (
-          <>
-            <h1 className="font-heading text-xl font-bold text-foreground">
-              {editing ? "Response updated" : "Submitted"}
-            </h1>
-            {confirmation ?? (
-              <p className="text-sm text-muted-foreground mt-2">
-                {editing
-                  ? `Your response to “${data.name}” has been saved.`
-                  : `Your response to “${data.name}” has been recorded.`}
-              </p>
-            )}
-          </>
-        )}
+        {doneMessage}
         {continueButton}
       </div>
     );
   }
 
   const formBody = (
-    <>
-      <div className="flex items-center gap-3">
-        {data.iconEmoji && <PageIconPicker iconEmoji={data.iconEmoji} canEdit={false} onChange={() => {}} />}
-        <h1 className="min-w-0 font-heading text-2xl font-bold text-foreground">
-          {data.name}
-        </h1>
-      </div>
-      {!isEmptyBlocks(data.description) && (
-        <div className="mt-2 text-sm text-muted-foreground">
-          <DocEditor
-            features="notes"
-            density="compact"
-            editable={false}
-            initialContent={data.description}
-          />
-        </div>
-      )}
-
-      {error && (
-        <div className="mt-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
-        </div>
-      )}
-
-      {progress.restored && (
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-os-item bg-os-well px-3 py-2 text-sm text-muted-foreground">
-          <span>We saved your answers</span>
-          <Button type="button" variant="secondary" size="sm" onClick={startOver}>
-            Start over
-          </Button>
-        </div>
-      )}
-
-      <form onSubmit={submit} className="mt-6 flex flex-col gap-5">
-        <FormPageHeading page={pager.page} />
-        <FormFieldList
-          questions={pager.page.questions}
-          values={answers}
-          onChange={set}
-          renderField={(q) => (
-            <FormQuestionField
-              question={q}
-              value={answers[q.key] ?? ""}
-              onChange={(v) => set(q.key, v)}
-              uploadUrl={`/api/forms/fill/${data.token}/upload`}
-              disabled={preview && q.type === "file"}
-            />
+    <FormFillBody
+      questions={questions}
+      initialAnswers={editing?.answers ?? data.prefill}
+      uploadUrl={`/api/forms/fill/${data.token}/upload`}
+      draft={draft}
+      disableFiles={preview}
+      submitting={state !== "idle"}
+      submitLabel={editing ? "Save changes" : "Submit"}
+      onSubmit={submit}
+      header={
+        <>
+          <div className="flex items-center gap-3">
+            {data.iconEmoji && <PageIconPicker iconEmoji={data.iconEmoji} canEdit={false} onChange={() => {}} />}
+            <PageTitle>{data.name}</PageTitle>
+          </div>
+          {!isEmptyBlocks(data.description) && (
+            <div className="mt-2 text-sm text-muted-foreground">
+              <DocEditor features="notes" density="compact" editable={false} initialContent={data.description} />
+            </div>
           )}
-        />
-
-        <FormPagerNav
-          pager={pager}
-          getValue={(q) => answers[q.key]}
-          onInvalid={(q) => setError(`"${q.data.label}" is required.`)}
-          onAdvance={() => setError(null)}
-          submitSlot={
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              disabled={state === "submitting"}
-              className="self-start"
-            >
-              {state === "submitting"
-                ? editing
-                  ? "Saving…"
-                  : "Submitting…"
-                : editing
-                  ? "Save changes"
-                  : "Submit"}
-            </Button>
-          }
-        />
-      </form>
-    </>
+        </>
+      }
+    />
   );
 
   if (!tiles) return formBody;
@@ -352,25 +239,14 @@ export function MemberFormFillView({
       <FormTileStrip cells={tiles} phase={tilePhase} onFolded={() => setTilePhase("folded")} />
       {tilePhase === "settled" ? (
         <div key="done" ref={doneRef} className="p-5 sm:p-8">
-          {doneContent ?? (
-            <>
-              <h1 className="font-heading text-2xl font-bold text-foreground">
-                Thanks for submitting!
-              </h1>
-              {confirmation ?? (
-                <p className="text-sm text-muted-foreground mt-2">
-                  Your response to “{data.name}” has been recorded.
-                </p>
-              )}
-            </>
-          )}
+          {doneMessage}
           {continueButton}
         </div>
       ) : (
         <div key="form" ref={formRef} className="p-5 sm:p-8">
           <div className="flex items-center gap-2 mb-5">
             {allowExit && <FormExitButton />}
-            <span className="font-os-logo text-[15px] font-semibold text-os-accent">dali.os</span>
+            <FormBrandMark />
           </div>
           {formBody}
         </div>
@@ -405,7 +281,7 @@ function FormDoneButton() {
   if (!exit) return null;
   return (
     <div className="mt-6">
-      <Button variant="primary" size="sm" onClick={exit}>
+      <Button variant="primary" onClick={exit}>
         Done
       </Button>
     </div>
@@ -417,15 +293,12 @@ export function FormExitButton() {
   if (!exit) return null;
 
   return (
-    <button
-      type="button"
-      onClick={exit}
-      aria-label="Back"
-      className="-ml-1 mr-1 flex items-center justify-center rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-muted"
-    >
-      <ChevronLeft className="w-[18px] h-[18px]" />
-    </button>
+    <IconButton label="Back" icon={ChevronLeft} className="-ml-1 mr-1" onClick={exit} />
   );
+}
+
+function FormBrandMark() {
+  return <span className="font-os-logo text-base font-semibold text-os-accent-ink">dali.os</span>;
 }
 
 // The branded card chrome both routes wrap the form in. Onboarding opts out of
@@ -435,14 +308,16 @@ export function MemberFormShell({
   children,
   allowExit = false,
   flush = false,
+  editFormHref = null,
 }: {
   children: React.ReactNode;
   allowExit?: boolean;
   flush?: boolean;
+  editFormHref?: string | null;
 }) {
   return (
     <div className="min-h-screen bg-section-bg p-4 sm:p-8 pt-10 sm:pt-16">
-      <MemberFormCard allowExit={allowExit} flush={flush}>
+      <MemberFormCard allowExit={allowExit} flush={flush} editFormHref={editFormHref}>
         {children}
       </MemberFormCard>
     </div>
@@ -453,30 +328,28 @@ export function MemberFormCard({
   children,
   allowExit = false,
   flush = false,
+  editFormHref = null,
 }: {
   children: React.ReactNode;
   allowExit?: boolean;
   flush?: boolean;
+  editFormHref?: string | null;
 }) {
   return (
     <div
       className={
         flush
-          ? "mx-auto max-w-2xl bg-card border border-border rounded-os-card overflow-hidden"
-          : "mx-auto max-w-2xl bg-card border border-border rounded-os-card p-5 sm:p-8"
+          ? "relative mx-auto max-w-reading bg-card border border-border rounded-os-card overflow-hidden"
+          : "relative mx-auto max-w-reading bg-card border border-border rounded-os-card p-5 sm:p-8"
       }
     >
+      {editFormHref && (
+        <IconLink label="Edit form" icon={Pencil} className="absolute right-3 top-3 z-10 bg-card/90" to={editFormHref} />
+      )}
       {!flush && (
         <div className="flex items-center gap-2 mb-6">
           {allowExit && <FormExitButton />}
-          <div className="w-7 h-7 bg-os-accent rounded-md flex items-center justify-center">
-            <span className="text-white font-bold text-base leading-none font-heading">
-              D
-            </span>
-          </div>
-          <span className="font-heading text-sm font-bold text-foreground">
-            DALI OS
-          </span>
+          <FormBrandMark />
         </div>
       )}
       {children}

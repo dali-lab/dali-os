@@ -1,12 +1,7 @@
+import { Skeleton } from "~/components/ui/Skeleton";
 import { type ComponentProps, useEffect, useState } from "react";
 import { DocEditor, countWords } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
-
-// The body of a course material page, shared by the member and portal viewers.
-// A read-only material renders its content statically (SSR-safe). A shared doc
-// (studentEditable) renders the same live collaborative editor the instructor
-// uses — enrolled students co-edit it in place, which is what lets shared docs
-// live with their session instead of a separate Workspace tab.
 
 type DocContent = ComponentProps<typeof DocEditor>["initialContent"];
 
@@ -36,9 +31,9 @@ export function MaterialPageBody({
       );
     }
     return (
-      <div className="rounded-os-card bg-os-card p-2">
+      <div className="rounded-os-card bg-card p-2 border border-border">
         <p className="px-2 pb-1 pt-1 text-xs text-muted-foreground">
-          Shared doc — everyone enrolled can edit. Changes save automatically.
+          Shared doc. Everyone enrolled can edit, and changes save automatically.
         </p>
         {/* The collab editor can't render on the server, so gate on mount. */}
         {mounted ? (
@@ -55,16 +50,16 @@ export function MaterialPageBody({
             />
           </PresenceProvider>
         ) : (
-          <div className="h-40 animate-pulse rounded-md border border-border bg-muted/30" />
+          <Skeleton className="h-40" />
         )}
       </div>
     );
   }
 
   return (
-    <div className="rounded-os-card bg-os-card p-5">
+    <div className="rounded-os-card bg-card p-5 border border-border">
       {countWords(content) === 0 ? (
-        <p className="text-sm text-muted-foreground italic">Nothing written here yet.</p>
+        <p className="text-sm text-muted-foreground">Nothing written here yet.</p>
       ) : (
         // "document" so nothing a page-doc can hold gets schema-stripped.
         <DocEditor features="document" editable={false} initialContent={content} />

@@ -1,11 +1,5 @@
-// MCP `get_delibs_session` — deliberation session board state (columns +
-// candidates). Mirrors the GET logic of api.delibs.$id.ts.
-//
-// Access: hasCycleAccess + signed confidentiality agreement.
-// This is a read-only tool; MCP never mutates delibs (no close action).
-
 import { prisma } from "~/lib/db.server";
-import { hasCycleAccess } from "~/lib/roles";
+import { canReadDelibsSession } from "~/hiring/lib/delibs-access.server";
 import { confidentialityCleared, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { findRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { McpNotFoundError, McpForbiddenError } from "../../registry";
@@ -13,7 +7,7 @@ import { McpNotFoundError, McpForbiddenError } from "../../registry";
 export const GET_DELIBS_SESSION_TOOL = {
   name: "get_delibs_session",
   description:
-    "Get a deliberation session's board state: columns with candidate domainApplicationIds, round (id, label, and whether it's the final round), status, and domain. Requires cycle access and a signed confidentiality agreement.",
+    "Get a deliberation session's board state: columns with candidate domainApplicationIds, round (id, label, and whether it's the final round), status, and domain. Cycle managers read any session; a domain's reviewers read its active session. Requires a signed confidentiality agreement.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -42,8 +36,8 @@ export async function runGetDelibsSession(userId: string, input: Input): Promise
 
   if (!session) throw new McpNotFoundError("Deliberation session not found");
 
-  if (!(await hasCycleAccess(userId, session.applicationCycleId))) {
-    throw new McpForbiddenError("No access to this cycle");
+  if (!(await canReadDelibsSession(userId, session))) {
+    throw new McpForbiddenError("No access to this deliberation session");
   }
 
   const confState = await getCycleConfidentialityState(userId, session.applicationCycleId);

@@ -1,33 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  HANOVER,
-  DEFAULT_EVENT_WINDOW_DAYS,
-  NO_PEOPLE_FILTERS,
-  activityBucket,
-  filterByBounds,
-  filterEvents,
-  filterPeople,
-  groupByPlace,
-  hasPeopleFilters,
-  haversineKm,
-  locatePerson,
-  minZoomToFill,
-  clusterPlaces,
-  countEventFilters,
-  countPeopleFilters,
-  edgePosition,
-  mergeEdgePins,
-  placesWithin,
-  suggestPeople,
-  suggestPlaces,
-  type EdgeView,
-  placesLabel,
-  sortPeople,
-  whyLine,
-  type CommunityAlum,
-  type CommunityPerson,
-  type CommunityViewer,
-} from "../community";
+import { peopleFiltersFromSearch, HANOVER, NO_PEOPLE_FILTERS, activityBucket, filterByBounds, filterEvents, filterPeople, groupByPlace, hasPeopleFilters, haversineKm, locatePerson, minZoomToFill, clusterPlaces, edgePosition, mergeEdgePins, placesWithin, suggestPeople, suggestPlaces, type EdgeView, placesLabel, sortPeople, whyLine, type CommunityAlum, type CommunityPerson, type CommunityViewer } from "../community";
 
 const alum = (id: string, location: string, lat: number, lng: number): CommunityAlum => ({
   id,
@@ -336,27 +308,6 @@ describe("placesLabel", () => {
   });
 });
 
-describe("filter counts", () => {
-  it("counts each active filter once, however many values it holds", () => {
-    expect(countPeopleFilters(NO_PEOPLE_FILTERS)).toBe(0);
-    expect(
-      countPeopleFilters({
-        ...NO_PEOPLE_FILTERS,
-        who: "alumni",
-        classYears: [2019, 2020],
-        openTo: ["coffee", "resume"],
-        activeThisWeek: true,
-      }),
-    ).toBe(4);
-  });
-
-  it("treats the default event window as no filter", () => {
-    const base = { host: "all", mode: "all", withinDays: DEFAULT_EVENT_WINDOW_DAYS } as const;
-    expect(countEventFilters(base)).toBe(0);
-    expect(countEventFilters({ ...base, withinDays: null, host: "dali", mode: "online" })).toBe(3);
-  });
-});
-
 describe("place suggestions", () => {
   const spot = (key: string, label: string, lat: number, lng: number, n: number) => ({
     key,
@@ -490,5 +441,22 @@ describe("mergeEdgePins", () => {
     expect(rest).toEqual([]);
     expect(merged).toMatchObject({ key: "b", label: "Place b", count: 12, x: 780, y: 210 });
     expect(merged.keys.sort()).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("peopleFiltersFromSearch", () => {
+  it("filters to a project named in the link", () => {
+    expect(peopleFiltersFromSearch(new URLSearchParams("project=p1"), ["p1", "p2"])).toEqual({
+      ...NO_PEOPLE_FILTERS,
+      projectIds: ["p1"],
+    });
+  });
+
+  it("ignores a project the Map doesn't know, so the list never comes up empty for a bad link", () => {
+    expect(peopleFiltersFromSearch(new URLSearchParams("project=gone"), ["p1"])).toEqual(NO_PEOPLE_FILTERS);
+  });
+
+  it("starts unfiltered with no project in the link", () => {
+    expect(peopleFiltersFromSearch(new URLSearchParams(""), ["p1"])).toEqual(NO_PEOPLE_FILTERS);
   });
 });

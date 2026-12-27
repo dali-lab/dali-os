@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCompletionRule } from "~/education/lib/completion-rule";
+import { certificateRisk, parseCompletionRule } from "~/education/lib/completion-rule";
 
 function form(fields: Record<string, string>): FormData {
   const fd = new FormData();
@@ -46,5 +46,20 @@ describe("parseCompletionRule", () => {
 
   it("ignores a form with no amount at all", () => {
     expect(parseCompletionRule(form({}))).toEqual({});
+  });
+});
+
+describe("certificateRisk", () => {
+  it("speaks up only when a student has missed enough for it to matter", () => {
+    expect(certificateRisk(4, 1, 5, 1)).toBeNull();
+    expect(certificateRisk(4, 0, 4, 2)).toBe("spent");
+    expect(certificateRisk(4, 0, 3, 3)).toBe("out");
+    expect(certificateRisk(4, 4, 0, 6)).toBeNull();
+  });
+
+  it("stays quiet before the first session, when every session is needed, and with no certificate", () => {
+    expect(certificateRisk(6, 0, 6, 0)).toBeNull();
+    expect(certificateRisk(6, 1, 5, 1)).toBeNull();
+    expect(certificateRisk(null, 0, 2, 4)).toBeNull();
   });
 });

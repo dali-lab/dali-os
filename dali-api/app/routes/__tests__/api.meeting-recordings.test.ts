@@ -13,10 +13,8 @@ vi.mock("~/calendar/lib/meeting-recording.server", () => ({
 }));
 vi.mock("~/lib/transcription/provider", () => ({ isTranscriptionEnabled: vi.fn().mockReturnValue(true) }));
 vi.mock("~/lib/ai.server", () => ({ isAiEnabled: vi.fn().mockReturnValue(true) }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
 import { attachMeetingNote } from "~/calendar/lib/meeting-artifacts.server";
 import {
   canRecordInto,
@@ -60,14 +58,14 @@ describe("POST /api/meeting-recordings", () => {
       captureSource: "desktop",
       appVersion: "0.1.21",
       clientPlatform: "MacIntel",
-    });
+    }, expect.any(Request));
 
     await run({ documentName: "doc:p1:body", captureSource: "carrier-pigeon", appVersion: null, clientPlatform: "x".repeat(99) });
     expect(createRecording).toHaveBeenLastCalledWith("u1", "doc:p1:body", expect.anything(), {
       captureSource: undefined,
       appVersion: undefined,
       clientPlatform: "x".repeat(32),
-    });
+    }, expect.any(Request));
   });
 
   it("creates a recording directly from a documentName", async () => {
@@ -149,46 +147,23 @@ describe("POST /api/meeting-recordings", () => {
     expect(res.status).toBe(400);
   });
 
-  describe("audit log", () => {
-    it("logs recording.start with the note and meeting", async () => {
+  describe("start event", () => {
+    it("passes the note and meeting to the recording owner, with the request for the audit row", async () => {
       vi.mocked(attachMeetingNote).mockResolvedValue({ ok: true, notePageId: "p1", notebookId: null, createdNotebook: false, seriesNotebookId: null });
       await run({ scheduledMeetingId: "m1" });
-      expect(logAuditEvent).toHaveBeenCalledTimes(1);
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: "recording.start",
-          userId: "u1",
-          targetId: "rec1",
-          metadata: { documentName: "doc:p1:body", scheduledMeetingId: "m1" },
-        }),
+      expect(createRecording).toHaveBeenCalledWith(
+        "u1",
+        "doc:p1:body",
+        expect.objectContaining({ scheduledMeetingId: "m1" }),
+        expect.anything(),
+        expect.any(Request),
       );
     });
 
-    it("logs a null scheduledMeetingId for a plain document recording", async () => {
-      await run({ documentName: "doc:p1:body" });
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ metadata: { documentName: "doc:p1:body", scheduledMeetingId: null } }),
-      );
-    });
-
-    it("does not log when access is refused", async () => {
+    it("does not start when access is refused", async () => {
       vi.mocked(canRecordInto).mockResolvedValue(false);
       expect((await run({ documentName: "doc:p1:body" })).status).toBe(403);
-      expect(logAuditEvent).not.toHaveBeenCalled();
-    });
-
-    it("does not log when someone is already recording", async () => {
-      vi.mocked(createRecording).mockResolvedValue({
-        busy: { id: "live1", userId: "u2", ownerName: "Ada L", status: "Recording", createdAt: new Date() },
-      } as never);
-      expect((await run({ documentName: "doc:p1:body" })).status).toBe(409);
-      expect(logAuditEvent).not.toHaveBeenCalled();
-    });
-
-    it("does not log when the lab-wide cap is hit", async () => {
-      vi.mocked(createRecording).mockResolvedValue(null as never);
-      expect((await run({ documentName: "doc:p1:body" })).status).toBe(503);
-      expect(logAuditEvent).not.toHaveBeenCalled();
+      expect(createRecording).not.toHaveBeenCalled();
     });
   });
 });

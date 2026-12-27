@@ -50,7 +50,7 @@ test.describe('admin domain management', () => {
     // The confirm opens over the Manage domains dialog, so pick it by name.
     await page
       .getByRole('dialog', { name: `Delete ${name}?` })
-      .getByRole('button', { name: 'Delete domain', exact: true })
+      .getByRole('button', { name: 'Delete', exact: true })
       .click();
     await expect(row).toHaveCount(0);
   });

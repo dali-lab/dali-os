@@ -1,5 +1,6 @@
+import { Notice } from "~/components/ui/Notice";
 import { Link } from "react-router";
-import { ShieldAlert, ShieldOff } from "lucide-react";
+import { Lock } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
 
 interface ConfidentialityGateProps {
@@ -26,41 +27,27 @@ export function ConfidentialityGate({
 
   if (reason === "no_agreement") {
     return (
-      <div
-        className={
-          "rounded-lg border border-os-amber/40 bg-os-amber/10 px-4 py-6 text-center " +
-          (className ?? "")
-        }
-      >
-        <ShieldOff className="w-6 h-6 text-os-amber mx-auto mb-2" />
-        <p className="text-sm text-os-amber font-medium">
-          {cycleName
-            ? `${cycleName} data is hidden until the hiring lead binds a confidentiality agreement.`
-            : "Sensitive data is hidden until the hiring lead binds a confidentiality agreement to this cycle."}
-        </p>
-      </div>
+      <Notice tone="warning" icon={Lock} className={className}>
+        {cycleName
+          ? `${cycleName} is hidden until the hiring lead adds a confidentiality agreement.`
+          : "This is hidden until the hiring lead adds a confidentiality agreement to the cycle."}
+      </Notice>
     );
   }
 
   return (
-    <div
-      className={
-        "rounded-lg border border-border bg-muted/30 px-4 py-6 text-center " +
-        (className ?? "")
+    <Notice
+      icon={Lock}
+      className={className}
+      action={
+        <Link to={href} className={buttonClasses("primary")}>
+          Sign agreement
+        </Link>
       }
     >
-      <ShieldAlert className="w-6 h-6 text-os-accent mx-auto mb-2" />
-      <p className="text-sm text-foreground/80 font-medium">
-        {cycleName
-          ? `Sign the ${cycleName} confidentiality agreement to see its applications.`
-          : "Sign the confidentiality agreement to view this section."}
-      </p>
-      <Link
-        to={href}
-        className={buttonClasses("primary", "md")}
-      >
-        Sign agreement
-      </Link>
-    </div>
+      {cycleName
+        ? `Sign the ${cycleName} confidentiality agreement to see its applications.`
+        : "Sign the confidentiality agreement to see this."}
+    </Notice>
   );
 }

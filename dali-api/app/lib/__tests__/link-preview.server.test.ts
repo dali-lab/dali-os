@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { isFetchableUrl, parseLinkPreview } from "../link-preview.server";
+import { EventEmitter } from "node:events";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const hoisted = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock("node:https", () => ({ default: { get: hoisted.get } }));
+
+import { fetchLinkPreview, isFetchableUrl, parseLinkPreview } from "../link-preview.server";
 
 describe("isFetchableUrl", () => {
   it("accepts public http(s) URLs", () => {
@@ -36,11 +41,60 @@ describe("parseLinkPreview", () => {
     const html = `<title>Plain</title><meta content="/img/card.jpg" name="twitter:image">`;
     expect(parseLinkPreview(html, page)).toEqual({ image: "https://example.com/img/card.jpg", title: "Plain", description: null });
   });
+  it("decodes &amp; last so escaped entities stay literal", () => {
+    const html = `<meta property="og:title" content="Use &amp;lt;b&amp;gt; for bold">`;
+    expect(parseLinkPreview(html, page).title).toBe("Use &lt;b&gt; for bold");
+  });
   it("drops non-https images", () => {
     expect(parseLinkPreview(`<meta property="og:image" content="http://example.com/a.png">`, page).image).toBeNull();
     expect(parseLinkPreview(`<meta property="og:image" content="javascript:alert(1)">`, page).image).toBeNull();
   });
   it("is empty when nothing is advertised", () => {
     expect(parseLinkPreview("<p>hi</p>", page)).toEqual({ image: null, title: null, description: null });
+  });
+});
+
+describe("fetchLinkPreview deadline", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("gives up on a server that never answers, across redirect hops", async () => {
+    vi.useFakeTimers();
+    const destroyed: boolean[] = [];
+    hoisted.get.mockImplementation((_url: URL, _opts: unknown, cb: (res: unknown) => void) => {
+      const req = Object.assign(new EventEmitter(), { destroy: () => destroyed.push(true) });
+      if (hoisted.get.mock.calls.length === 1) {
+        const res = Object.assign(new EventEmitter(), { statusCode: 302, headers: { location: "https://example.org/b" }, resume: () => {} });
+        setTimeout(() => cb(res), 5000);
+      }
+      return req;
+    });
+    const result = fetchLinkPreview("https://example.com/a");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(hoisted.get).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(await result).toBeNull();
+    expect(destroyed.length).toBeGreaterThan(0);
+  });
+
+  it("refuses a redirect to a private host without requesting it", async () => {
+    hoisted.get.mockReset();
+    hoisted.get.mockImplementation((_url: URL, _opts: unknown, cb: (res: unknown) => void) => {
+      const req = Object.assign(new EventEmitter(), { destroy: () => {} });
+      const res = Object.assign(new EventEmitter(), { statusCode: 302, headers: { location: "http://169.254.169.254/latest" }, resume: () => {} });
+      queueMicrotask(() => cb(res));
+      return req;
+    });
+    expect(await fetchLinkPreview("https://example.com/a")).toBeNull();
+    expect(hoisted.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns null for a malformed Location header instead of throwing", async () => {
+    hoisted.get.mockImplementation((_url: URL, _opts: unknown, cb: (res: unknown) => void) => {
+      const req = Object.assign(new EventEmitter(), { destroy: () => {} });
+      const res = Object.assign(new EventEmitter(), { statusCode: 302, headers: { location: "http://[" }, resume: () => {} });
+      queueMicrotask(() => cb(res));
+      return req;
+    });
+    expect(await fetchLinkPreview("https://example.com/a")).toBeNull();
   });
 });

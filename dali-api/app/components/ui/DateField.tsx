@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { formatDateShort } from "~/lib/display";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Calendar, ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { fieldTriggerClass, fieldClass } from "~/components/ui/field-styles";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { Button } from "~/components/ui/Button";
 import { Z } from "~/components/ui/z";
+import { MonthGrid, dateKey, daysInMonth, shiftDay } from "~/components/ui/MonthGrid";
 
 // Custom date / datetime / time picker — a drop-in for the native inputs of the
 // same `type`, styled to match the app (trigger + portal calendar popover, like
@@ -40,11 +43,18 @@ export interface DateFieldProps {
   /** Replaces the trigger's look (e.g. a form's field dress), like Select's
    *  buttonClassName. Layout, icon and behaviour stay the same. */
   buttonClassName?: string;
+  /** "sm" is the 32px toolbar height; "md" is 34px in forms. */
+  size?: "sm" | "md";
+  /** Drops the field box, so buttonClassName is the whole look. */
+  bare?: boolean;
+  /** Replaces the trigger's label and icon. */
+  trigger?: ReactNode;
+  /** Turns the selected value into the trigger's label, in place of the default. */
+  formatValue?: (value: string) => string;
   ariaLabel?: string;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -79,25 +89,13 @@ function formatDisplay(mode: DateFieldMode, v: string | undefined): string | nul
   if (!p) return null;
   const time = `${p.hh % 12 === 0 ? 12 : p.hh % 12}:${pad(p.mm)} ${p.hh >= 12 ? "PM" : "AM"}`;
   if (mode === "time") return time;
-  // UTC-pinned so the label never shifts by a timezone.
-  const label = new Intl.DateTimeFormat(undefined, {
-    year: "numeric", month: "short", day: "numeric", timeZone: "UTC",
-  }).format(new Date(Date.UTC(p.y, p.m, p.d)));
-  return mode === "date" ? label : `${label} · ${time}`;
+  const label = formatDateShort(new Date(Date.UTC(p.y, p.m, p.d)), "UTC");
+  return mode === "date" ? label : `${label}, ${time}`;
 }
 
-const daysInMonth = (y: number, m: number) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-const firstWeekday = (y: number, m: number) => new Date(Date.UTC(y, m, 1)).getUTCDay();
-const dateKey = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
 // 24h ↔ 12h + meridiem. Storage stays 24h; the US-style UI shows 1-12 + AM/PM.
 const to12 = (hh24: number) => (hh24 % 12 === 0 ? 12 : hh24 % 12);
 const from12 = (h12: number, pm: boolean) => (h12 % 12) + (pm ? 12 : 0);
-
-/** Step a calendar day by `delta` days, crossing month/year boundaries. */
-function shiftDay(y: number, m: number, d: number, delta: number) {
-  const t = new Date(Date.UTC(y, m, d + delta));
-  return { y: t.getUTCFullYear(), m: t.getUTCMonth(), d: t.getUTCDate() };
-}
 
 // A single time segment (hour or minute) that types like a native time field:
 // focus selects the segment so you overtype, valid digits commit live, arrow
@@ -157,7 +155,7 @@ function TimePart({
           onCommit(value <= min ? max : value - 1);
         }
       }}
-      className="w-12 min-w-0 rounded-md border border-border bg-background px-1.5 py-1 text-center text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-os-accent/40"
+      className={cn(fieldClass({ variant: "field", size: "sm" }), "!w-12 min-w-0 !px-1.5 text-center tabular-nums")}
     />
   );
 }
@@ -179,6 +177,10 @@ export function DateField({
   placeholder,
   className,
   buttonClassName,
+  size = "md",
+  bare = false,
+  trigger,
+  formatValue,
   ariaLabel,
 }: DateFieldProps) {
   const isControlled = value !== undefined;
@@ -316,12 +318,9 @@ export function DateField({
   const maxKey = max && parts(mode, max) ? max.slice(0, 10) : null;
   const outOfRange = (k: string) => (minKey && k < minKey) || (maxKey && k > maxKey);
 
-  const display = formatDisplay(mode, current);
+  const display = current && formatValue && parts(mode, current) ? formatValue(current) : formatDisplay(mode, current);
   const showCalendar = mode !== "time";
   const showTime = mode !== "date";
-
-  const leadingBlanks = showCalendar && pane === "days" ? firstWeekday(viewY, viewM) : 0;
-  const dayCount = showCalendar && pane === "days" ? daysInMonth(viewY, viewM) : 0;
 
   // Honour min/max when they bound the years, so a "no past dates" field doesn't
   // offer 1926 and a birthday field doesn't offer 2036. Always wide enough to
@@ -381,13 +380,7 @@ export function DateField({
       ?.focus({ preventScroll: true });
   }, [open, pane, focusKey, viewY, viewM]);
 
-  function onGridKeyDown(e: React.KeyboardEvent) {
-    const deltas: Record<string, number> = {
-      ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, PageUp: -28, PageDown: 28,
-    };
-    const delta = deltas[e.key];
-    if (delta === undefined) return;
-    e.preventDefault();
+  function onGridNavigate(delta: number) {
     const from = parts("date", focusKey ?? undefined) ?? cur ?? {
       y: viewY, m: viewM, d: Math.min(today.getDate(), daysInMonth(viewY, viewM)),
     };
@@ -398,7 +391,7 @@ export function DateField({
   }
 
   const chipClass =
-    "rounded px-1.5 py-0.5 text-sm font-medium text-foreground hover:bg-muted focus:outline-none focus:ring-1 focus:ring-os-accent/40";
+    "rounded-md px-1.5 py-0.5 text-sm font-medium text-foreground hover:bg-muted focus:outline-none focus:ring-1 focus:ring-ring";
 
   return (
     <span className={cn("relative inline-block", className)}>
@@ -425,19 +418,23 @@ export function DateField({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => (open ? close() : setOpen(true))}
-        className={
-          buttonClassName
-            ? cn("inline-flex w-full items-center justify-between gap-2 disabled:opacity-60", buttonClassName)
-            : "inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border bg-background px-3 text-sm text-foreground transition-colors hover:bg-muted/40 disabled:opacity-60 disabled:hover:bg-transparent"
-        }
+        className={cn(
+          "inline-flex items-center justify-between gap-2",
+          !bare && cn(fieldTriggerClass(size), "w-full"),
+          buttonClassName,
+        )}
       >
-        <span className={cn("truncate", display ? "" : "text-muted-foreground")}>
-          {display ?? placeholder ?? (mode === "time" ? "Pick a time" : "Pick a date")}
-        </span>
-        {mode === "time" ? (
-          <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
-        ) : (
-          <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" />
+        {trigger ?? (
+          <>
+            <span className={cn("truncate", display ? "" : "text-muted-foreground")}>
+              {display ?? placeholder ?? (mode === "time" ? "Pick a time" : "Pick a date")}
+            </span>
+            {mode === "time" ? (
+              <Clock className="size-icon shrink-0 text-muted-foreground" />
+            ) : (
+              <Calendar className="size-icon shrink-0 text-muted-foreground" />
+            )}
+          </>
         )}
       </button>
 
@@ -469,9 +466,9 @@ export function DateField({
                     aria-label="Previous month"
                     disabled={pane !== "days"}
                     onClick={() => stepMonth(-1)}
-                    className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:invisible"
+                    className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:invisible"
                   >
-                    <ChevronLeft className="h-4 w-4" />
+                    <ChevronLeft className="size-icon" />
                   </button>
                   <span className="flex items-center gap-1">
                     <button
@@ -496,9 +493,9 @@ export function DateField({
                     aria-label="Next month"
                     disabled={pane !== "days"}
                     onClick={() => stepMonth(1)}
-                    className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:invisible"
+                    className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:invisible"
                   >
-                    <ChevronRight className="h-4 w-4" />
+                    <ChevronRight className="size-icon" />
                   </button>
                 </div>
 
@@ -511,9 +508,9 @@ export function DateField({
                         aria-pressed={m === viewM}
                         onClick={() => showMonth(viewY, m)}
                         className={cn(
-                          "rounded py-1.5 text-sm transition-colors",
+                          "rounded-md py-1.5 text-sm transition-colors",
                           m === viewM
-                            ? "bg-os-accent text-os-bg"
+                            ? "bg-os-accent text-os-on-accent"
                             : "text-foreground hover:bg-muted",
                         )}
                       >
@@ -540,9 +537,9 @@ export function DateField({
                           data-year-selected={selected ? "" : undefined}
                           onClick={() => showMonth(y, viewM)}
                           className={cn(
-                            "rounded py-1.5 text-sm tabular-nums transition-colors",
+                            "rounded-md py-1.5 text-sm tabular-nums transition-colors",
                             selected
-                              ? "bg-os-accent text-os-bg"
+                              ? "bg-os-accent text-os-on-accent"
                               : "text-foreground hover:bg-muted",
                           )}
                         >
@@ -554,57 +551,24 @@ export function DateField({
                 )}
 
                 {pane === "days" && (
-                  <div
-                    className="grid grid-cols-7 gap-0.5 text-center"
-                    onKeyDown={onGridKeyDown}
-                  >
-                    {WEEKDAYS.map((w, i) => (
-                      <span key={i} className="py-1 text-[11px] font-medium text-muted-foreground">
-                        {w}
-                      </span>
-                    ))}
-                    {Array.from({ length: leadingBlanks }, (_, i) => (
-                      <span key={`b${i}`} />
-                    ))}
-                    {Array.from({ length: dayCount }, (_, i) => {
-                      const d = i + 1;
-                      const k = dateKey(viewY, viewM, d);
-                      const selected = cur && cur.y === viewY && cur.m === viewM && cur.d === d;
-                      const isToday =
-                        today.getFullYear() === viewY && today.getMonth() === viewM && today.getDate() === d;
-                      const disabledDay = !!outOfRange(k);
-                      return (
-                        <button
-                          key={d}
-                          type="button"
-                          data-day={k}
-                          disabled={disabledDay}
-                          tabIndex={k === tabStopKey ? 0 : -1}
-                          onFocus={() => setFocusKey(k)}
-                          onClick={() => pickDay(viewY, viewM, d)}
-                          aria-current={isToday ? "date" : undefined}
-                          className={cn(
-                            "aspect-square rounded text-sm transition-colors",
-                            selected
-                              ? "bg-os-accent text-os-bg"
-                              : isToday
-                                ? "font-semibold text-os-accent ring-1 ring-inset ring-os-accent/60 hover:bg-muted"
-                                : "text-foreground hover:bg-muted",
-                            disabledDay && "cursor-not-allowed opacity-30 hover:bg-transparent",
-                          )}
-                        >
-                          {d}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <MonthGrid
+                    year={viewY}
+                    month={viewM}
+                    selected={cur && cur.y === viewY && cur.m === viewM ? { y: cur.y, m: cur.m, d: cur.d } : null}
+                    today={{ y: today.getFullYear(), m: today.getMonth(), d: today.getDate() }}
+                    tabStopKey={tabStopKey}
+                    isDisabled={(k) => !!outOfRange(k)}
+                    onFocusKey={setFocusKey}
+                    onPick={pickDay}
+                    onNavigate={onGridNavigate}
+                  />
                 )}
               </>
             )}
 
             {showTime && (
               <div className={cn("flex items-center gap-1.5", showCalendar && "mt-3 border-t border-border pt-3")}>
-                <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <Clock className="size-icon shrink-0 text-muted-foreground" />
                 <TimePart
                   value={to12(cur?.hh ?? 0)}
                   min={1}
@@ -632,7 +596,7 @@ export function DateField({
                         onClick={() => setTime(((cur?.hh ?? 0) % 12) + (pm ? 12 : 0), cur?.mm ?? 0)}
                         className={cn(
                           "px-2 py-1 text-xs font-medium transition-colors",
-                          active ? "bg-os-accent text-os-bg" : "text-muted-foreground hover:bg-muted",
+                          active ? "bg-os-accent text-os-on-accent" : "text-muted-foreground hover:bg-muted",
                         )}
                       >
                         {label}
@@ -641,7 +605,7 @@ export function DateField({
                   })}
                 </div>
                 {mode === "datetime-local" && (
-                  <Button size="xs" onClick={close} className="ml-auto shrink-0">
+                  <Button size="sm" onClick={close} className="ml-auto shrink-0">
                     Done
                   </Button>
                 )}

@@ -181,7 +181,8 @@ describe("buildAuditWhere", () => {
     const where = buildAuditWhere({ ...EMPTY, area: "staffing" });
     const actions = (where.action as { in: string[] }).in;
     expect(actions).toContain("staffing.assign");
-    expect(actions.every((a) => a.startsWith("staffing."))).toBe(true);
+    expect(actions).toContain("term-form.open");
+    expect(actions.every((a) => a.startsWith("staffing.") || a.startsWith("term-form."))).toBe(true);
   });
 
   it("lets an explicit action win over the area", () => {
@@ -213,7 +214,8 @@ describe("activeFilterParams", () => {
   it("serializes only the active filters", () => {
     const result = activeFilterParams({ ...EMPTY, action: "logout", person: "kiran" });
     expect(result.get("action")).toBe("logout");
-    expect(result.get("person")).toBe("kiran");
+    expect(result.get("q")).toBe("kiran");
+    expect(result.has("person")).toBe(false);
     expect(result.has("userId")).toBe(false);
     expect(result.has("from")).toBe(false);
   });

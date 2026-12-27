@@ -21,10 +21,20 @@ export function restoreFromTrashRequest(item: Trashable): Promise<Response> {
   return fetch("/api/drive/trash", { method: "POST", body: fd, credentials: "include" });
 }
 
+export type RehomedDrive = { workspaceType: string; workspaceId: string | null };
+
 async function applyAll<T>(items: T[], step: (item: T) => Promise<boolean>, failure: string) {
   let failed = 0;
   for (const item of items) if (!(await step(item))) failed++;
   if (failed > 0) throw new Error(failure);
+}
+
+/** Restore from Trash, saying where the item landed when its folder could not come back. */
+export async function restoreReporting(item: Trashable): Promise<{ ok: boolean; rehomedTo: RehomedDrive | null }> {
+  const res = await restoreFromTrashRequest(item);
+  if (!res.ok) return { ok: false, rehomedTo: null };
+  const body = (await res.clone?.().json().catch(() => null)) as { rehomedTo?: RehomedDrive | null } | null;
+  return { ok: true, rehomedTo: body?.rehomedTo ?? null };
 }
 
 /**
@@ -35,7 +45,8 @@ async function applyAll<T>(items: T[], step: (item: T) => Promise<boolean>, fail
 export async function runTrash<T extends Trashable>({
   items,
   deleteOne,
-  restoreOne = async (item) => (await restoreFromTrashRequest(item)).ok,
+  restoreOne,
+  driveName,
   hiding,
   history,
   toast,
@@ -44,6 +55,8 @@ export async function runTrash<T extends Trashable>({
   items: T[];
   deleteOne: (item: T) => Promise<Response>;
   restoreOne?: (item: T) => Promise<boolean>;
+  /** What a drive is called, to say where a restore that lost its folder put the item. */
+  driveName?: (drive: RehomedDrive) => string;
   hiding: Pick<PendingHidden, "hide">;
   history: Pick<DriveHistory, "record" | "undoEntry">;
   toast: MoveBatchToast & { success: MoveBatchToast["info"] };
@@ -52,11 +65,15 @@ export async function runTrash<T extends Trashable>({
   const pending = hiding.hide(items.map((i) => i.id));
   const trashed: T[] = [];
   const failed: T[] = [];
+  let inside = 0;
   let reason: string | undefined;
   for (const item of items) {
     const res = await deleteOne(item).catch(() => null);
-    if (res?.ok) trashed.push(item);
-    else {
+    if (res?.ok) {
+      trashed.push(item);
+      const body = (await res.clone?.().json().catch(() => null)) as { archivedDescendants?: number } | null;
+      inside += body?.archivedDescendants ?? 0;
+    } else {
       failed.push(item);
       reason ??= res ? await driveErrorFrom(res) : undefined;
     }
@@ -69,14 +86,27 @@ export async function runTrash<T extends Trashable>({
   }
   if (trashed.length === 0) return;
 
-  const message = trashedToast(trashed);
+  const message = trashedToast(trashed, inside);
   const titles = trashed.map((i) => i.title);
   const entry = history.record({
     label: "Delete",
-    undo: () => applyAll(trashed, restoreOne, "Couldn't restore everything"),
+    undo: async () => {
+      if (restoreOne) return applyAll(trashed, restoreOne, "Couldn't restore everything");
+      const landed = new Set<string>();
+      await applyAll(
+        trashed,
+        async (item) => {
+          const restored = await restoreReporting(item);
+          if (restored.ok && restored.rehomedTo && driveName) landed.add(driveName(restored.rehomedTo));
+          return restored.ok;
+        },
+        "Couldn't restore everything",
+      );
+      return landed.size === 1 ? restoredToast(titles, [...landed][0]) : undefined;
+    },
     redo: () => applyAll(trashed, async (item) => (await deleteOne(item).catch(() => null))?.ok === true, "Couldn't move everything to Trash again"),
     undoneMessage: restoredToast(titles),
-    redoneMessage: trashedToast(trashed),
+    redoneMessage: trashedToast(trashed, inside),
   });
   toast.success(message, {
     duration: ACTION_TOAST_MS,

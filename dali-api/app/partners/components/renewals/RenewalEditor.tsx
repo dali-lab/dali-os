@@ -1,6 +1,7 @@
 // The renewal decision fields, appended inside an expanded board card —
 // deciding happens on the card itself, not in a modal.
 
+import { termChoices } from "~/lib/terms.shared";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Select } from "~/components/ui/floating";
@@ -19,6 +20,8 @@ import {
   type RenewalColumn,
   type RenewalRole,
 } from "../../lib/partner-renewals";
+import { TextInput } from "~/components/ui/TextInput";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export type TermOption = { id: string; code: string };
 export type DomainOption = { id: string; name: string };
@@ -61,9 +64,6 @@ export function toFormFields(v: RenewalSubmission): Record<string, string> {
   if (v.intent === "not-continuing") fields.reason = v.reason ?? "";
   return fields;
 }
-
-const inputClass =
-  "w-full rounded-os-item border border-os-border bg-os-card px-2.5 py-1.5 text-sm text-foreground";
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return <span className="text-xs text-muted-foreground">{children}</span>;
@@ -129,7 +129,7 @@ export function RenewalEditorFields({
               ariaLabel="Term"
               value={termId}
               onChange={setTermId}
-              options={termOptions.map((t) => ({ value: t.id, label: t.code }))}
+              options={termChoices(termOptions, { includeAll: false })}
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -138,9 +138,9 @@ export function RenewalEditorFields({
           </div>
           <div className="flex flex-col gap-1.5">
             <FieldLabel>Fee</FieldLabel>
-            <input
+            <TextInput
+              size="sm"
               aria-label="Fee"
-              className={inputClass}
               inputMode="decimal"
               placeholder="Dollars"
               value={fee}
@@ -170,9 +170,9 @@ export function RenewalEditorFields({
           </div>
           <div className="flex flex-col gap-1.5">
             <FieldLabel>Fee per term</FieldLabel>
-            <input
+            <TextInput
+              size="sm"
               aria-label="Maintenance fee"
-              className={inputClass}
               inputMode="decimal"
               placeholder="Dollars"
               value={fee}
@@ -185,10 +185,10 @@ export function RenewalEditorFields({
       {decision === "not_continuing" && (
         <div className="flex flex-col gap-1.5">
           <FieldLabel>Reason</FieldLabel>
-          <input
+          <TextInput
+            size="sm"
             aria-label="Reason"
             autoFocus
-            className={inputClass}
             placeholder="Why is this project not continuing?"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
@@ -198,9 +198,9 @@ export function RenewalEditorFields({
 
       <div className="flex flex-col gap-1.5">
         <FieldLabel>Next step</FieldLabel>
-        <input
+        <TextInput
+          size="sm"
           aria-label="Next step"
-          className={inputClass}
           placeholder="What happens next?"
           value={nextStep}
           onChange={(e) => setNextStep(e.target.value)}
@@ -214,18 +214,18 @@ export function RenewalEditorFields({
       <div className="flex items-center gap-1.5 pt-0.5">
         <Link
           to={`/projects/${card.projectId}`}
-          className="text-xs text-os-accent hover:underline"
+          className="text-xs text-os-accent-ink hover:underline"
         >
           Open project
         </Link>
         <span className="flex-1" />
-        <button type="button" className="os-btn-ghost" onClick={onCancel}>
+        <button type="button" className={buttonClasses("ghost")} onClick={onCancel}>
           Cancel
         </button>
-        <button
+        <Button
           type="button"
+          variant="primary"
           disabled={!canSave}
-          className="os-btn-primary disabled:opacity-60"
           onClick={() =>
             onSave({
               intent: INTENT[decision],
@@ -241,7 +241,7 @@ export function RenewalEditorFields({
           }
         >
           Save
-        </button>
+        </Button>
       </div>
     </div>
   );

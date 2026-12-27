@@ -1,4 +1,5 @@
 import { parseVideoEmbed } from "~/lib/video-embed";
+import { pasteCopiedBlocks } from "./block-clipboard";
 import { enhancePasteHandler } from "./enhance-render";
 import { filesToUpload, insertMediaFiles, pasteTarget } from "./media-drop";
 import type { DocEditorInstance } from "./schema/build";
@@ -39,6 +40,7 @@ export function docPasteHandler(context: {
   defaultPasteHandler: Parameters<typeof enhancePasteHandler>[0]["defaultPasteHandler"];
 }): boolean | undefined {
   const { event, editor } = context;
+  if (pasteCopiedBlocks(editor as never, event.clipboardData)) return true;
   const files = filesToUpload(event.clipboardData);
   if (files.length && editor.uploadFile) {
     insertMediaFiles(editor, files, pasteTarget(editor));

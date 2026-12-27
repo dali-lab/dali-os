@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { logAuditEvent, writeAuditEvent } from "~/lib/audit";
 
 const mockPrisma = prisma as unknown as {
   auditLog: { create: ReturnType<typeof vi.fn> };
@@ -89,5 +89,19 @@ describe("logAuditEvent", () => {
 
     const call = mockPrisma.auditLog.create.mock.calls[0][0];
     expect(call.data.ip).toBe("5.5.5.5");
+  });
+});
+
+describe("writeAuditEvent", () => {
+  it("writes the same row logAuditEvent does", async () => {
+    await writeAuditEvent({ action: "logout", userId: "u-1", targetId: "t-1" });
+    expect(mockPrisma.auditLog.create).toHaveBeenCalledWith({
+      data: { action: "logout", userId: "u-1", targetId: "t-1", metadata: undefined, ip: null, userAgent: null },
+    });
+  });
+
+  it("throws a DB error so the caller can count it", async () => {
+    mockPrisma.auditLog.create.mockRejectedValueOnce(new Error("db down"));
+    await expect(writeAuditEvent({ action: "logout", userId: "u-1" })).rejects.toThrow("db down");
   });
 });

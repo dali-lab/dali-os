@@ -1,13 +1,8 @@
-// Filter bar for the People directory and the form-bound submission boards.
-// One Filter button opens a two-stage menu (pick a column, then pick values);
-// each filtered column becomes a pill with its own value dropdown and remove
-// control. Values within a column OR together, columns AND. Presentational:
-// the parent owns the filter list and applies it (see submission-filters.ts).
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 
-import { useCallback, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
 import type { LucideIcon } from "lucide-react";
-import { FilterBar, type FilterBarColumn } from "~/components/FilterBar";
+import { FilterBar, filterCountText, type FilterBarColumn, type FilterSearch } from "~/components/FilterBar";
 import { MultiSelectList, type MultiSelectOption } from "~/components/ui/floating";
 import {
   applicableFilters,
@@ -28,10 +23,21 @@ export type FilterColumn = {
   key: string;
   label: string;
   icon?: LucideIcon;
+  /** Clear leaves it alone (a term). */
+  scope?: boolean;
+  required?: boolean;
+  /** Picked somewhere else on the page: it still counts here, but gets no filter of its own. */
+  hidden?: boolean;
   // Option order when alphabetical is wrong for the column (terms, newest first).
   order?: readonly string[];
   // Display text for an option; the value itself is what rows are matched on.
   optionLabel?: (value: string) => string;
+  // Values an old link may still carry, by what they are called now.
+  renamed?: Readonly<Record<string, string>>;
+  // Leave off the per-option row counts when the values scope the data (a term) rather than tag rows.
+  hideCounts?: boolean;
+  // A picker of its own (a date range) in place of the value list. It reads and writes the column's values.
+  renderCustomPicker?: (ctx: { values: string[]; setValues: (next: string[]) => void }) => ReactNode;
 };
 
 // Filter state for a board plus the row predicate to hand useFilteredList
@@ -39,16 +45,19 @@ export type FilterColumn = {
 // params, so the view survives reload and the back button; `initial` applies
 // while the URL says nothing about filters.
 export function useColumnFilters(
-  columns: { key: string }[],
+  columns: Pick<FilterColumn, "key" | "renamed">[],
   initial: ColumnFilter[] = [],
   { inUrl = false }: { inUrl?: boolean } = {},
 ) {
   const [localFilters, setLocalFilters] = useState<ColumnFilter[]>(initial);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const urlFilters = useMemo(
-    () => (hasFilterParams(searchParams) ? readFilterParams(searchParams) : null),
-    [searchParams],
-  );
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
+  const urlFilters = useMemo(() => {
+    if (!hasFilterParams(searchParams)) return null;
+    return readFilterParams(searchParams).map((f) => {
+      const renamed = columns.find((c) => c.key === f.columnKey)?.renamed;
+      return renamed ? { ...f, values: [...new Set(f.values.map((v) => renamed[v] ?? v))] } : f;
+    });
+  }, [searchParams, columns]);
   const filters = inUrl ? (urlFilters ?? initial) : localFilters;
   const hasDefaults = initial.length > 0;
   const setFilters = useCallback(
@@ -76,6 +85,12 @@ export function ColumnFilters({
   onChange,
   shownCount,
   noun = ["row", "rows"],
+  showCount = true,
+  count,
+  search,
+  lead,
+  end,
+  extraColumns = [],
 }: {
   columns: FilterColumn[];
   // Unfiltered rows: the value picker offers every response in the column.
@@ -86,6 +101,15 @@ export function ColumnFilters({
   shownCount: number;
   // What a row is called in the count. Defaults to "row"/"rows".
   noun?: [singular: string, plural: string];
+  // Hide the count when the filters scope something other than the rows shown.
+  showCount?: boolean;
+  // Replaces the "N of M" line, for a page that says more.
+  count?: ReactNode;
+  search?: FilterSearch;
+  lead?: ReactNode;
+  end?: ReactNode;
+  /** Filters the parent holds outside `filters`. */
+  extraColumns?: FilterBarColumn[];
 }) {
   const columnKeys = columns.map((c) => c.key);
 
@@ -97,7 +121,7 @@ export function ColumnFilters({
     ).length;
   };
 
-  const barColumns: FilterBarColumn[] = columns.map((col) => {
+  const barColumns: FilterBarColumn[] = columns.filter((c) => !c.hidden).map((col) => {
     const selected = filterValues(filters, col.key);
     const labels = selected.map(col.optionLabel ?? ((v) => v));
     const onClear = () => onChange(clearFilterColumn(filters, col.key));
@@ -105,11 +129,20 @@ export function ColumnFilters({
       key: col.key,
       label: col.label,
       icon: col.icon,
+      scope: col.scope,
+      required: col.required,
       count: selected.length,
       summary: labels.length <= 2 ? labels.join(", ") : `${labels[0]} +${labels.length - 1}`,
       detail: labels.join(", "),
       onClear,
-      renderPicker: ({ autoFocus }) => (
+      renderPicker: ({ autoFocus }) =>
+        col.renderCustomPicker ? (
+          col.renderCustomPicker({
+            values: selected,
+            setValues: (next) =>
+              onChange([...filters.filter((f) => f.columnKey !== col.key), ...(next.length ? [{ columnKey: col.key, values: next }] : [])]),
+          })
+        ) : (
         <MultiSelectList
           values={selected}
           options={valueOptions(col, columnResponses(rows, col.key, col.order), countFor)}
@@ -120,17 +153,21 @@ export function ColumnFilters({
           searchPlaceholder={`Search ${col.label.toLowerCase()}`}
           autoFocus={autoFocus}
         />
-      ),
+        ),
     };
   });
 
   return (
     <FilterBar
-      columns={barColumns}
-      onClearAll={() => onChange([])}
-      count={`${shownCount === rows.length ? rows.length : `${shownCount} of ${rows.length}`} ${
-        rows.length === 1 ? noun[0] : noun[1]
-      }`}
+      columns={[...extraColumns, ...barColumns]}
+      lead={lead}
+      onClearAll={() => {
+        onChange(filters.filter((f) => columns.find((c) => c.key === f.columnKey)?.scope));
+        for (const c of extraColumns) if (c.count > 0 && !c.scope) c.onClear();
+      }}
+      search={search}
+      count={showCount ? (count ?? filterCountText(shownCount, rows.length, noun)) : undefined}
+      end={end}
     />
   );
 }
@@ -144,7 +181,7 @@ function valueOptions(
   return options.map((opt) => ({
     value: opt,
     label: labelOf(opt),
-    trailing: (
+    trailing: column.hideCounts ? undefined : (
       <span className="ml-auto pl-2 text-xs tabular-nums text-os-muted">{countFor(column.key, opt)}</span>
     ),
   }));

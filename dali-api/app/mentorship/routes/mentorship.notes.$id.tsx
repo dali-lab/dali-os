@@ -1,8 +1,10 @@
+import { LISTS, personLabel } from "~/lib/page-trails";
 import { data as withStatus, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/mentorship.notes.$id";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { getCollabToken } from "~/lib/collab-token.server";
@@ -11,7 +13,6 @@ import { canWarnMember, warningsFlagOn } from "../lib/warnings.server";
 import { ensureMentorNotePage } from "../lib/pair-notebook.server";
 import { readMentorNoteBlocks } from "../lib/note-body.server";
 import { weekNumberInTerm } from "../lib/week";
-import { BackLink } from "../components/BackLink";
 import { MentorNoteView, type MentorNoteData } from "../components/MentorNoteView";
 import type { MentorNoteOverlayError } from "../components/MentorNoteOverlay";
 
@@ -24,8 +25,11 @@ export const meta: Route.MetaFunction = () => [
 ];
 
 export const handle = {
-  docKey: "mentorship.notes",
-  docTitle: "Mentorship notes",
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.mentorship,
+    LISTS.mentorshipNotes,
+    { label: personLabel((data as { mentee?: { firstName: string; lastName: string } }).mentee, "Mentor note") },
+  ],
 };
 
 /** `?overlay` is the profile's note pop-up: a note the viewer can't open comes
@@ -48,7 +52,7 @@ export async function loader(args: Route.LoaderArgs) {
 async function loadNote({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   if (!(await canViewMentorship(auth.user.sub))) {
     throw new Response("Forbidden", { status: 403 });
   }
@@ -82,7 +86,7 @@ async function loadNote({ request, params }: Route.LoaderArgs) {
   recordRouteVisit(
     auth.user.sub,
     `/mentorship/notes/${note.id}`,
-    `${fullName(note.mentee)} — mentor note`,
+    `${fullName(note.mentee)}, mentor note`,
     request,
   );
 
@@ -113,7 +117,7 @@ async function loadNote({ request, params }: Route.LoaderArgs) {
     contentJson: await readMentorNoteBlocks({ pageId }),
     vibe: note.vibe,
     mentor: note.mentor,
-    mentee: note.mentee,
+    mentee: { ...note.mentee, photoUrl: await resolvePhotoUrl(note.mentee.photoUrl) },
     projectName: project?.name ?? "Unknown",
     termCode: term?.code ?? "?",
     domainDisplay: domain?.displayName ?? "Unknown",
@@ -129,13 +133,12 @@ export default function MentorNoteEditor() {
   const data = useLoaderData() as MentorNoteData | MentorNoteOverlayError;
   return (
     <main className="flex w-full min-w-0 flex-col gap-4">
-      <BackLink to="/mentorship/browse">Back to Mentorship Notes</BackLink>
       {"error" in data ? (
-        <p className="text-sm text-os-grey" role="alert">
+        <p className="text-sm text-muted-foreground" role="alert">
           {data.error === "forbidden" ? "You can't open this note." : "This note no longer exists."}
         </p>
       ) : (
-        <MentorNoteView data={data} />
+        <MentorNoteView key={data.id} data={data} />
       )}
     </main>
   );

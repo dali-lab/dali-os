@@ -1,18 +1,30 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { prismaMock } = vi.hoisted(() => ({
-  prismaMock: { project: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() } },
+  prismaMock: {
+    project: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
+    infraFlyOrgToken: { findMany: vi.fn(), findUnique: vi.fn() },
+  },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
+vi.mock("../crypto.server", () => ({
+  decryptSecret: (s: string) => `plain:${s}`,
+  encryptSecret: (s: string) => `enc:${s}`,
+}));
 
 import {
   buildInfraConfigUpdate,
+  getFlyWriteTokenForOrg,
+  getProjectInfraCreds,
   infraConfigFromForm,
-  inheritFlyTokens,
+  listEnabledInfraProjectCreds,
   listInfraProjects,
 } from "../project-infra.server";
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  prismaMock.infraFlyOrgToken.findMany.mockResolvedValue([]);
+});
 
 describe("buildInfraConfigUpdate neonProjectIds", () => {
   it("leaves linked databases unchanged when not submitted", () => {
@@ -65,6 +77,7 @@ describe("infraConfigFromForm", () => {
           ["flyAppNames", "worker"],
           ["neonOrgId", "org-dali-1"],
           ["neonProjectIds", "np-a"],
+          ["flyWholeOrg", "on"],
           ["infraEnabled", "on"],
         ]),
       ),
@@ -73,15 +86,17 @@ describe("infraConfigFromForm", () => {
       flyAppNames: ["web", "worker"],
       neonOrgId: "org-dali-1",
       neonProjectIds: ["np-a"],
+      flyWholeOrg: true,
       infraEnabled: true,
       flyReadToken: undefined,
       flyWriteToken: undefined,
     });
   });
 
-  it("treats a missing checkbox as sweep off and empty lists as cleared", () => {
+  it("treats missing checkboxes as off and empty lists as cleared", () => {
     const out = infraConfigFromForm(form([["flyOrgSlug", ""]]));
     expect(out.infraEnabled).toBe(false);
+    expect(out.flyWholeOrg).toBe(false);
     expect(out.flyAppNames).toEqual([]);
     expect(out.neonProjectIds).toEqual([]);
   });
@@ -93,54 +108,90 @@ describe("infraConfigFromForm", () => {
   });
 });
 
-describe("inheritFlyTokens", () => {
-  it("copies another project's encrypted tokens when joining its org without typing any", async () => {
-    prismaMock.project.findUnique.mockResolvedValue({ flyOrgSlug: null, flyReadTokenEnc: null });
-    prismaMock.project.findFirst.mockResolvedValue({ flyReadTokenEnc: "enc-r", flyWriteTokenEnc: "enc-w" });
-    expect(await inheritFlyTokens("p2", { flyOrgSlug: "dali-os" })).toEqual({
-      flyOrgSlug: "dali-os",
-      flyReadTokenEnc: "enc-r",
-      flyWriteTokenEnc: "enc-w",
-    });
-    expect(prismaMock.project.findFirst.mock.calls[0][0].where).toEqual({
-      id: { not: "p2" },
-      flyOrgSlug: "dali-os",
-      flyReadTokenEnc: { not: null },
-    });
+describe("buildInfraConfigUpdate flyWholeOrg", () => {
+  it("saves the whole-org flag when submitted", () => {
+    expect(buildInfraConfigUpdate({ flyWholeOrg: true }).flyWholeOrg).toBe(true);
+    expect(buildInfraConfigUpdate({ flyWholeOrg: false }).flyWholeOrg).toBe(false);
   });
 
-  it("copies a read token alone when the donor has no write token", async () => {
-    prismaMock.project.findUnique.mockResolvedValue(null);
-    prismaMock.project.findFirst.mockResolvedValue({ flyReadTokenEnc: "enc-r", flyWriteTokenEnc: null });
-    expect(await inheritFlyTokens("p2", { flyOrgSlug: "dali-os" })).toEqual({ flyOrgSlug: "dali-os", flyReadTokenEnc: "enc-r" });
+  it("leaves it unchanged when not submitted", () => {
+    expect(buildInfraConfigUpdate({ flyOrgSlug: "ultrasound" })).not.toHaveProperty("flyWholeOrg");
+  });
+});
+
+const configRow = {
+  id: "p1",
+  name: "Ultrasound",
+  flyOrgSlug: "ultrasound" as string | null,
+  flyAppNames: [],
+  neonOrgId: null,
+  neonProjectIds: [],
+  flyReadTokenEnc: "own-r" as string | null,
+  flyWriteTokenEnc: "own-w" as string | null,
+  flyWholeOrg: true,
+  infraEnabled: true,
+};
+
+describe("Fly token lookup", () => {
+  it("prefers the org token over the project's own tokens", async () => {
+    prismaMock.project.findUnique.mockResolvedValue(configRow);
+    prismaMock.infraFlyOrgToken.findMany.mockResolvedValue([{ orgSlug: "ultrasound", tokenEnc: "org" }]);
+    const creds = await getProjectInfraCreds("p1");
+    expect(creds).toMatchObject({ flyReadToken: "plain:org", flyWriteToken: "plain:org", flyWholeOrg: true });
+    expect(prismaMock.infraFlyOrgToken.findMany.mock.calls[0][0].where).toEqual({ orgSlug: { in: ["ultrasound"] } });
   });
 
-  it("keeps the project's own token for the same org", async () => {
-    prismaMock.project.findUnique.mockResolvedValue({ flyOrgSlug: "dali-os", flyReadTokenEnc: "own" });
-    expect(await inheritFlyTokens("p2", { flyOrgSlug: "dali-os" })).toEqual({ flyOrgSlug: "dali-os" });
+  it("falls back to the project's own tokens without an org token", async () => {
+    prismaMock.project.findUnique.mockResolvedValue(configRow);
+    const creds = await getProjectInfraCreds("p1");
+    expect(creds).toMatchObject({ flyReadToken: "plain:own-r", flyWriteToken: "plain:own-w" });
+  });
+
+  it("skips the org token read for a project with no Fly org", async () => {
+    prismaMock.project.findUnique.mockResolvedValue({ ...configRow, flyOrgSlug: null, flyReadTokenEnc: null, flyWriteTokenEnc: null });
+    expect(await getProjectInfraCreds("p1")).toMatchObject({ flyReadToken: null, flyWriteToken: null });
+    expect(prismaMock.infraFlyOrgToken.findMany).not.toHaveBeenCalled();
+  });
+
+  it("never uses another org's token", async () => {
+    prismaMock.project.findUnique.mockResolvedValue({ ...configRow, flyReadTokenEnc: null, flyWriteTokenEnc: null });
+    prismaMock.infraFlyOrgToken.findMany.mockResolvedValue([{ orgSlug: "dali-os", tokenEnc: "other" }]);
+    expect(await getProjectInfraCreds("p1")).toMatchObject({ flyReadToken: null, flyWriteToken: null });
+  });
+
+  it("reads org tokens once for the whole sweep set", async () => {
+    prismaMock.project.findMany.mockResolvedValue([
+      configRow,
+      { ...configRow, id: "p2", flyOrgSlug: "dali-os", flyReadTokenEnc: null, flyWriteTokenEnc: null },
+    ]);
+    prismaMock.infraFlyOrgToken.findMany.mockResolvedValue([{ orgSlug: "dali-os", tokenEnc: "os" }]);
+    const creds = await listEnabledInfraProjectCreds();
+    expect(creds.map((c) => c.flyReadToken)).toEqual(["plain:own-r", "plain:os"]);
+    expect(prismaMock.infraFlyOrgToken.findMany).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("getFlyWriteTokenForOrg", () => {
+  it("returns the org token when there is one", async () => {
+    prismaMock.infraFlyOrgToken.findUnique.mockResolvedValue({ tokenEnc: "org" });
+    expect(await getFlyWriteTokenForOrg("ultrasound")).toBe("plain:org");
     expect(prismaMock.project.findFirst).not.toHaveBeenCalled();
   });
 
-  it("replaces tokens when switching to an org another project uses", async () => {
-    prismaMock.project.findUnique.mockResolvedValue({ flyOrgSlug: "old-org", flyReadTokenEnc: "old" });
-    prismaMock.project.findFirst.mockResolvedValue({ flyReadTokenEnc: "enc-r", flyWriteTokenEnc: null });
-    expect((await inheritFlyTokens("p2", { flyOrgSlug: "dali-os" })).flyReadTokenEnc).toBe("enc-r");
+  it("falls back to a write token from a project in the org", async () => {
+    prismaMock.infraFlyOrgToken.findUnique.mockResolvedValue(null);
+    prismaMock.project.findFirst.mockResolvedValue({ flyWriteTokenEnc: "w" });
+    expect(await getFlyWriteTokenForOrg("dali-os")).toBe("plain:w");
+    expect(prismaMock.project.findFirst.mock.calls[0][0].where).toEqual({
+      flyOrgSlug: "dali-os",
+      flyWriteTokenEnc: { not: null },
+    });
   });
 
-  it("never overrides typed tokens", async () => {
-    const typed = { flyOrgSlug: "dali-os", flyReadTokenEnc: "typed" };
-    expect(await inheritFlyTokens("p2", typed)).toBe(typed);
-    expect(prismaMock.project.findUnique).not.toHaveBeenCalled();
-  });
-
-  it("does nothing without a Fly org", async () => {
-    expect(await inheritFlyTokens("p2", { neonOrgId: "org" })).toEqual({ neonOrgId: "org" });
-  });
-
-  it("leaves the data alone when no other project is in the org", async () => {
-    prismaMock.project.findUnique.mockResolvedValue(null);
+  it("returns null when nothing in the org has a write token", async () => {
+    prismaMock.infraFlyOrgToken.findUnique.mockResolvedValue(null);
     prismaMock.project.findFirst.mockResolvedValue(null);
-    expect(await inheritFlyTokens("p2", { flyOrgSlug: "new-org" })).toEqual({ flyOrgSlug: "new-org" });
+    expect(await getFlyWriteTokenForOrg("new-org")).toBeNull();
   });
 });
 
@@ -154,6 +205,7 @@ describe("listInfraProjects", () => {
     neonProjectIds: [],
     flyReadTokenEnc: "secret",
     flyWriteTokenEnc: null,
+    flyWholeOrg: false,
     infraEnabled: true,
   };
 
@@ -163,17 +215,11 @@ describe("listInfraProjects", () => {
     expect(prismaMock.project.findMany.mock.calls[0][0].where).toHaveProperty("OR");
   });
 
-  it("lists every project when asked for all", async () => {
+  it("lists every active standard project when asked for all, and keeps configured ones", async () => {
     prismaMock.project.findMany.mockResolvedValue([]);
     await listInfraProjects({ all: true });
-    expect(prismaMock.project.findMany.mock.calls[0][0].where).toBeUndefined();
-  });
-
-  it("scopes all to the term but keeps configured projects", async () => {
-    prismaMock.project.findMany.mockResolvedValue([]);
-    await listInfraProjects({ all: true, termId: "t26f" });
     const where = prismaMock.project.findMany.mock.calls[0][0].where;
-    expect(where.OR[0]).toEqual({ projectTerms: { some: { termId: "t26f" } } });
+    expect(where.OR[0]).toEqual({ kind: "Standard", status: { not: "Archived" } });
     expect(where.OR[1]).toHaveProperty("OR");
   });
 
@@ -187,9 +233,21 @@ describe("listInfraProjects", () => {
       flyAppNames: [],
       neonOrgId: null,
       neonProjectIds: [],
+      flyWholeOrg: false,
       infraEnabled: true,
       hasFlyReadToken: true,
       hasFlyWriteToken: false,
+      hasFlyOrgToken: false,
     });
+  });
+
+  it("counts an org token as both read and write access", async () => {
+    prismaMock.project.findMany.mockResolvedValue([
+      { ...row, flyOrgSlug: "ultrasound", flyReadTokenEnc: null },
+    ]);
+    prismaMock.infraFlyOrgToken.findMany.mockResolvedValue([{ orgSlug: "ultrasound", tokenEnc: "org" }]);
+    const [info] = await listInfraProjects();
+    expect(info).toMatchObject({ hasFlyReadToken: true, hasFlyWriteToken: true, hasFlyOrgToken: true });
+    expect(JSON.stringify(info)).not.toContain("tokenEnc");
   });
 });

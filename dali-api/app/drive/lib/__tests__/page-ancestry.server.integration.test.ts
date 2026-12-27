@@ -3,7 +3,6 @@ import { prisma } from "~/lib/db.server";
 import { MAX_PAGE_DEPTH } from "~/lib/pages.server";
 import {
   chainDepth,
-  chainGoverningScope,
   chainHasAncestor,
   loadAncestorChain,
   loadAncestorChains,
@@ -71,13 +70,10 @@ describe("loadAncestorChain", () => {
   it("feeds the pure helpers real answers", async () => {
     const u = await makeUser();
     const ids = await chainOf(u.id, 3);
-    await prisma.page.update({ where: { id: ids[1] }, data: { scopeKind: "Private" } });
-    await prisma.page.update({ where: { id: ids[0] }, data: { scopeKind: "Lab" } });
     const chain = await loadAncestorChain(ids[3]);
     expect(chainDepth(chain)).toBe(3);
     expect(chainHasAncestor(chain, ids[0])).toBe(true);
     expect(chainHasAncestor(chain, "other")).toBe(false);
-    expect(chainGoverningScope(chain)?.id).toBe(ids[1]);
   });
 
   it("reports a runaway-deep chain as -1 and a chain at the maximum depth as its depth", async () => {

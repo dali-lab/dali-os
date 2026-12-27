@@ -79,6 +79,66 @@ describe("submitMemberForm education branch", () => {
     );
   });
 
+  it("refuses a second feedback response for the same session with a 409", async () => {
+    mockPrisma.educationSession.findUnique.mockResolvedValue({ id: "sess-1", offeringId: "off-1" });
+    mockPrisma.educationFormBinding.findUnique.mockResolvedValue({ formId: "form-1" });
+    mockPrisma.educationApplication.findUnique.mockResolvedValue({ status: "Approved" });
+    mockPrisma.formSubmission.findFirst.mockResolvedValue({ id: "old", createdAt: new Date() });
+
+    const result = await submitMemberForm({
+      token: "tok",
+      versionId: "ver-1",
+      userId: "user-1",
+      answers: { q1: "again" },
+      education: { sessionId: "sess-1" },
+    });
+
+    expect(result).toEqual({ error: "You've already filled out this form.", status: 409 });
+    expect(mockPrisma.formSubmission.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          formId: "form-1",
+          userId: "user-1",
+          slot: "session-feedback",
+          educationOfferingId: "off-1",
+          educationSessionId: "sess-1",
+        },
+      }),
+    );
+    expect(mockPrisma.formSubmission.create).not.toHaveBeenCalled();
+  });
+
+  it("scopes the exit survey to the offering, one per instructor", async () => {
+    mockPrisma.educationFormBinding.findUnique.mockResolvedValue({ formId: "form-1" });
+    mockPrisma.instructorAssignment.findFirst.mockResolvedValue({ id: "ia" });
+    mockPrisma.formSubmission.findFirst.mockResolvedValue({ id: "old", createdAt: new Date() });
+    const result = await submitMemberForm({
+      token: "tok",
+      versionId: "ver-1",
+      userId: "user-1",
+      answers: { q1: "x" },
+      education: { offeringId: "off-1" },
+    });
+    expect(result).toMatchObject({ status: 409 });
+    expect(mockPrisma.formSubmission.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ slot: "instructor-exit", educationOfferingId: "off-1", educationSessionId: null }),
+      }),
+    );
+  });
+
+  it("refuses to fill a form that is in the trash", async () => {
+    mockPrisma.form.findUnique.mockResolvedValue({ ...formRow(), archivedAt: new Date() });
+    const result = await submitMemberForm({
+      token: "tok",
+      versionId: "ver-1",
+      userId: "user-1",
+      answers: { q1: "x" },
+    });
+    expect(result).toMatchObject({ status: 404 });
+    expect(mockPrisma.formSubmission.create).not.toHaveBeenCalled();
+  });
+
   it("rejects a submitter who isn't an approved enrollee", async () => {
     mockPrisma.educationSession.findUnique.mockResolvedValue({
       id: "sess-1",

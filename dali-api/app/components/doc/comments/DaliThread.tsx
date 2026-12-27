@@ -1,3 +1,4 @@
+import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useState, type FocusEvent } from "react";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import type { BlockNoteEditor } from "@blocknote/core";
@@ -8,6 +9,7 @@ import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Menu } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
 import { ReactionBar, ReactionPicker } from "~/components/ReactionBar";
 import { FEEDBACK_EMOJI } from "~/lib/feedback";
 import type { DaliThreadStore } from "./DaliThreadStore";
@@ -42,6 +44,7 @@ function CommentBody({
 }) {
   const Components = useComponentsContext()!;
   const { comments, store } = useStore();
+  const toast = useToast();
   const editor = useCreateBlockNote({
     initialContent: comment.body,
     trailingBlock: false,
@@ -53,8 +56,12 @@ function CommentBody({
   }, [editing, editor]);
 
   async function save() {
-    await store.updateComment({ commentId: comment.id, threadId, comment: { body: editor.document } });
-    onDone();
+    try {
+      await store.updateComment({ commentId: comment.id, threadId, comment: { body: editor.document } });
+      onDone();
+    } catch {
+      toast.error("Couldn't save your comment. Try again.");
+    }
   }
   function cancel() {
     editor.replaceBlocks(editor.document, comment.body);
@@ -73,10 +80,10 @@ function CommentBody({
       />
       {editing && (
         <div className="flex gap-2">
-          <Button size="sm" onClick={() => void save()} disabled={empty}>
+          <Button onClick={() => void save()} disabled={empty}>
             Save
           </Button>
-          <Button size="sm" variant="ghost" onClick={cancel}>
+          <Button variant="ghost" onClick={cancel}>
             Cancel
           </Button>
         </div>
@@ -114,21 +121,21 @@ export function DaliComment({ comment, thread, isRoot }: { comment: CommentData;
   return (
     <div className="bn-thread-comment group/comment relative flex flex-col gap-1.5" data-comment-id={comment.id}>
       {!editing && (
-        <div className="dali-comment-actions absolute right-0 top-0 z-10 flex items-center gap-0.5 rounded-full bg-os-card opacity-0 transition-opacity focus-within:opacity-100 group-hover/comment:opacity-100 has-[[aria-expanded=true]]:opacity-100 touch:opacity-100">
+        <div className="dali-comment-actions absolute right-0 top-0 z-10 flex items-center gap-0.5 rounded-full bg-card opacity-0 transition-opacity focus-within:opacity-100 group-hover/comment:opacity-100 has-[[aria-expanded=true]]:opacity-100 touch:opacity-100">
           {reactions.length === 0 && <ReactionPicker palette={FEEDBACK_EMOJI} onReact={react} />}
           {(canEdit || canDelete) && (
             <Menu
               align="right"
-              ariaLabel="Comment actions"
-              trigger={<IconButton label="More actions" icon={MoreHorizontal} iconClassName="size-4" />}
+              ariaLabel="Actions for this comment"
+              trigger={<IconButton label="Actions for this comment" icon={MoreHorizontal} iconClassName="size-4" />}
             >
               {canEdit && (
-                <Menu.Item icon={<Pencil className="h-3.5 w-3.5" />} onSelect={() => setEditing(true)}>
+                <Menu.Item icon={<Pencil className="size-icon-sm" />} onSelect={() => setEditing(true)}>
                   Edit
                 </Menu.Item>
               )}
               {canDelete && (
-                <Menu.Item destructive icon={<Trash2 className="h-3.5 w-3.5" />} onSelect={() => void remove()}>
+                <Menu.Item destructive icon={<Trash2 className="size-icon-sm" />} onSelect={() => void remove()}>
                   Delete
                 </Menu.Item>
               )}
@@ -139,8 +146,8 @@ export function DaliComment({ comment, thread, isRoot }: { comment: CommentData;
       <div className="flex items-center gap-2 pr-16">
         <Avatar size="sm" name={meta.author ?? ""} photoUrl={meta.authorPhotoUrl ?? null} />
         <span className="truncate text-sm font-semibold text-foreground">{meta.author ?? "Unknown"}</span>
-        <span className="shrink-0 text-xs text-os-grey">
-          {comment.createdAt.toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {relativeTime(comment.createdAt.toISOString())}
         </span>
       </div>
       <CommentBody key={JSON.stringify(comment.body)} comment={comment} threadId={thread.id} editing={editing} onDone={() => setEditing(false)} />
@@ -154,10 +161,15 @@ export function DaliComment({ comment, thread, isRoot }: { comment: CommentData;
 function ReplyComposer({ thread, editor }: { thread: ThreadData; editor: BlockNoteEditor<any, any, any> }) {
   const Components = useComponentsContext()!;
   const { store } = useStore();
+  const toast = useToast();
   const empty = useEditorState({ editor, selector: ({ editor: e }) => e.isEmpty });
   async function save() {
-    await store.addComment({ threadId: thread.id, comment: { body: editor.document } });
-    editor.removeBlocks(editor.document);
+    try {
+      await store.addComment({ threadId: thread.id, comment: { body: editor.document } });
+      editor.removeBlocks(editor.document);
+    } catch {
+      toast.error("Couldn't save your comment. Try again.");
+    }
   }
   return (
     <>
@@ -171,7 +183,7 @@ function ReplyComposer({ thread, editor }: { thread: ThreadData; editor: BlockNo
       />
       {!empty && (
         <div className="flex justify-end">
-          <Button size="sm" onClick={() => void save()}>
+          <Button onClick={() => void save()}>
             Save
           </Button>
         </div>
@@ -218,7 +230,7 @@ export function DaliThread({
           <div key={c.id} className="contents">
             <DaliComment comment={c} thread={thread} isRoot={c.id === list[0].id} />
             {collapsed && i === 0 && (
-              <p className="bn-thread-expand-prompt text-xs text-os-grey">
+              <p className="bn-thread-expand-prompt text-xs text-muted-foreground">
                 {list.length - 2} more {list.length - 2 === 1 ? "reply" : "replies"}
               </p>
             )}

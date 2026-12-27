@@ -89,6 +89,8 @@ export function expandClassOccurrences(
       const [eh, em] = hm(mtg.endMin);
       const s = zonedWallTimeUtc(y, mo, da, sh, sm, tz);
       if (s.getTime() < lo || s.getTime() > hi) continue;
+      if (mtg.startDate && s.getTime() < new Date(mtg.startDate).getTime()) continue;
+      if (mtg.endDate && s.getTime() >= new Date(mtg.endDate).getTime() + 24 * 60 * 60 * 1000) continue;
       out.push({
         startIso: s.toISOString(),
         endIso: zonedWallTimeUtc(y, mo, da, eh, em, tz).toISOString(),

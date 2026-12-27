@@ -7,21 +7,20 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/activities.server", () => ({
-  listActivitiesForAdmin: vi.fn(),
   createActivity: vi.fn(),
   updateActivity: vi.fn(),
   setActivityStatus: vi.fn(),
   deleteActivity: vi.fn(),
 }));
-vi.mock("~/lib/activities", () => ({ isActivityKind: vi.fn() }));
+vi.mock("~/lib/activities", () => ({
+  isActivityKind: vi.fn(),
+  DEFAULT_HINT_POLICY: { mode: "free", penalty: 0, delayMinutes: 0 },
+}));
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
 import {
-  listActivitiesForAdmin,
   createActivity,
   updateActivity,
   setActivityStatus,
@@ -62,7 +61,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(isCore).mockResolvedValue(true);
   vi.mocked(isActivityKind).mockReturnValue(true);
-  vi.mocked(listActivitiesForAdmin).mockResolvedValue([ACTIVITY_ROW]);
   vi.mocked(createActivity).mockResolvedValue({ id: "act-new" } as any);
   vi.mocked(updateActivity).mockResolvedValue({} as any);
   vi.mocked(setActivityStatus).mockResolvedValue({} as any);
@@ -82,67 +80,20 @@ describe("manage_activity", () => {
   it("throws McpForbiddenError when caller is not Core", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
     await expect(
-      runManageActivity(makeCtx("u-nobody"), { action: "list" }),
+      runManageActivity(makeCtx("u-nobody"), { action: "create", name: "x", kind: "scavenger_hunt" }),
     ).rejects.toMatchObject({ name: "McpForbiddenError", status: 403 });
-    expect(listActivitiesForAdmin).not.toHaveBeenCalled();
+    expect(createActivity).not.toHaveBeenCalled();
   });
 
-  describe("action: list", () => {
-    const row = (id: string, day: number) => ({
-      ...ACTIVITY_ROW,
-      id,
-      startsAt: new Date(`2026-09-${String(day).padStart(2, "0")}T00:00:00Z`),
-    });
-
-    it("walks pages newest first with the cursor and ends with a null cursor", async () => {
-      vi.mocked(listActivitiesForAdmin).mockResolvedValue([row("a-1", 1), row("a-3", 3), row("a-2", 2)]);
-      const first = (await runManageActivity(makeCtx(), { action: "list", limit: 2 })) as {
-        activities: { id: string }[];
-        page: { nextCursor: string | null; hasMore: boolean; total: number };
-      };
-      expect(first.activities.map((a) => a.id)).toEqual(["a-3", "a-2"]);
-      expect(first.page).toMatchObject({ hasMore: true, limit: 2, total: 3 });
-
-      const second = (await runManageActivity(makeCtx(), {
-        action: "list",
-        limit: 2,
-        cursor: first.page.nextCursor!,
-      })) as typeof first;
-      expect(second.activities.map((a) => a.id)).toEqual(["a-1"]);
-      expect(second.page.nextCursor).toBeNull();
-      expect(second.page.hasMore).toBe(false);
-    });
-
-    it("breaks start-time ties on id", async () => {
-      vi.mocked(listActivitiesForAdmin).mockResolvedValue([row("b", 1), row("a", 1)]);
-      const out = (await runManageActivity(makeCtx(), { action: "list" })) as {
-        activities: { id: string }[];
-      };
-      expect(out.activities.map((a) => a.id)).toEqual(["a", "b"]);
-    });
-
-    it("returns activities with ISO timestamps", async () => {
-      const out = (await runManageActivity(makeCtx(), { action: "list" })) as {
-        activities: any[];
-      };
-      expect(out).toHaveProperty("activities");
-      expect(out.activities).toHaveLength(1);
-      expect(out.activities[0]).toMatchObject({
-        id: "act-1",
-        kind: "scavenger_hunt",
-        name: "Fall Hunt",
-        status: "Draft",
-        startsAt: "2026-09-01T00:00:00.000Z",
-        endsAt: "2026-09-08T00:00:00.000Z",
-        participantCount: 0,
-        eventCount: 0,
-      });
-    });
+  it("no longer lists", async () => {
+    expect((MANAGE_ACTIVITY_TOOL.inputSchema.properties.action as { enum: string[] }).enum).not.toContain("list");
+    await expect(runManageActivity(makeCtx(), { action: "list" })).rejects.toMatchObject({ name: "McpInvalidError" });
   });
 
   describe("action: create", () => {
-    it("creates an activity and logs audit event", async () => {
-      const out = await runManageActivity(makeCtx(), {
+    it("creates an activity through the owner with the request", async () => {
+      const ctx = makeCtx();
+      const out = await runManageActivity(ctx, {
         action: "create",
         name: "Spring Hunt",
         kind: "scavenger_hunt",
@@ -154,9 +105,7 @@ describe("manage_activity", () => {
       expect(createActivity).toHaveBeenCalledWith(
         expect.objectContaining({ name: "Spring Hunt", kind: "scavenger_hunt" }),
         "u-core",
-      );
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ action: "activities.create", targetId: "act-new" }),
+        ctx.request,
       );
     });
 
@@ -177,8 +126,9 @@ describe("manage_activity", () => {
   });
 
   describe("action: update", () => {
-    it("updates an activity and logs audit event", async () => {
-      const out = await runManageActivity(makeCtx(), {
+    it("updates an activity through the owner with the request", async () => {
+      const ctx = makeCtx();
+      const out = await runManageActivity(ctx, {
         action: "update",
         activityId: "act-1",
         name: "Renamed Hunt",
@@ -187,9 +137,8 @@ describe("manage_activity", () => {
       expect(updateActivity).toHaveBeenCalledWith(
         "act-1",
         expect.objectContaining({ name: "Renamed Hunt" }),
-      );
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ action: "activities.update", targetId: "act-1" }),
+        "u-core",
+        ctx.request,
       );
     });
 
@@ -208,17 +157,15 @@ describe("manage_activity", () => {
   });
 
   describe("action: set_status", () => {
-    it("transitions status and logs audit event", async () => {
-      const out = await runManageActivity(makeCtx(), {
+    it("transitions status through the owner with the request", async () => {
+      const ctx = makeCtx();
+      const out = await runManageActivity(ctx, {
         action: "set_status",
         activityId: "act-1",
         status: "Published",
       });
       expect(out).toEqual({ ok: true });
-      expect(setActivityStatus).toHaveBeenCalledWith("act-1", "Published");
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ action: "activities.status", metadata: { status: "Published" } }),
-      );
+      expect(setActivityStatus).toHaveBeenCalledWith("act-1", "Published", "u-core", ctx.request);
     });
 
     it("throws McpInvalidError for invalid status", async () => {
@@ -245,15 +192,13 @@ describe("manage_activity", () => {
 
   describe("action: delete", () => {
     it("deletes a Draft activity with no events", async () => {
-      const out = await runManageActivity(makeCtx(), {
+      const ctx = makeCtx();
+      const out = await runManageActivity(ctx, {
         action: "delete",
         activityId: "act-1",
       });
       expect(out).toEqual({ ok: true });
-      expect(deleteActivity).toHaveBeenCalledWith("act-1");
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ action: "activities.delete", targetId: "act-1" }),
-      );
+      expect(deleteActivity).toHaveBeenCalledWith("act-1", "u-core", ctx.request);
     });
 
     it("throws McpInvalidError when activity has events", async () => {
@@ -293,5 +238,109 @@ describe("manage_activity", () => {
     await expect(
       runManageActivity(makeCtx(), { action: "explode" }),
     ).rejects.toMatchObject({ name: "McpInvalidError", status: 400 });
+  });
+});
+
+describe("manage_activity: hunt codes", () => {
+  const findUnique = () => prisma.activity.findUnique as ReturnType<typeof vi.fn>;
+  const EXISTING = {
+    id: "act-1",
+    kind: "scavenger_hunt",
+    config: {
+      codes: [{ id: "keep-me", value: "SMILE", label: "Old", points: 1, hint: "", spot: "gallery-react" }],
+      leaderboard: "public",
+      hintPolicy: { mode: "free", penalty: 0, delayMinutes: 0 },
+    },
+  };
+  const sentConfig = () => vi.mocked(updateActivity).mock.calls[0][1].config as any;
+
+  beforeEach(() => findUnique().mockResolvedValue(EXISTING));
+
+  it("replaces the code list, keeping an existing code's id by value", async () => {
+    await runManageActivity(makeCtx(), {
+      action: "update",
+      activityId: "act-1",
+      codes: [
+        { value: "smile", label: "Gallery", description: "Every picture deserves a reaction.", spot: "gallery-react", points: 2 },
+        { value: "SUDIKOFF", label: "Stories", hint: "Read the lore." },
+      ],
+    });
+    const cfg = sentConfig();
+    expect(cfg.codes).toHaveLength(2);
+    expect(cfg.codes[0]).toMatchObject({
+      id: "keep-me",
+      value: "smile",
+      label: "Gallery",
+      description: "Every picture deserves a reaction.",
+      points: 2,
+      spot: "gallery-react",
+    });
+    expect(cfg.codes[1]).toMatchObject({ value: "SUDIKOFF", hint: "Read the lore.", points: 1 });
+    expect(cfg.codes[1].id).not.toBe("keep-me");
+    expect(cfg.codes[1].spot).toBeUndefined();
+    expect(cfg.leaderboard).toBe("public");
+  });
+
+  it("keeps a check-in code's meeting, read from a link, and drops it elsewhere", async () => {
+    await runManageActivity(makeCtx(), {
+      action: "update",
+      activityId: "act-1",
+      codes: [
+        { value: "HERE", spot: "calendar-checkin", targetId: "https://os.example/calendar/meeting/mtg123456" },
+        { value: "STAR", spot: "drive-star", targetId: "mtg123456" },
+      ],
+    });
+    const [checkin, star] = sentConfig().codes;
+    expect(checkin.targetId).toBe("mtg123456");
+    expect(star).not.toHaveProperty("targetId");
+  });
+
+  it("keeps an existing code's id when the caller passes it", async () => {
+    await runManageActivity(makeCtx(), {
+      action: "update",
+      activityId: "act-1",
+      codes: [{ id: "keep-me", value: "NEWVALUE" }],
+    });
+    expect(sentConfig().codes[0]).toMatchObject({ id: "keep-me", value: "NEWVALUE" });
+  });
+
+  it("sets the hint policy and leaderboard without touching codes", async () => {
+    await runManageActivity(makeCtx(), {
+      action: "update",
+      activityId: "act-1",
+      hintMode: "points",
+      hintPenalty: 2,
+      leaderboard: "core",
+      instructionsUrl: "https://docs.example/clues",
+    });
+    const cfg = sentConfig();
+    expect(cfg.codes).toEqual(EXISTING.config.codes);
+    expect(cfg.hintPolicy).toEqual({ mode: "points", penalty: 2, delayMinutes: 0 });
+    expect(cfg.leaderboard).toBe("core");
+    expect(cfg.instructionsUrl).toBe("https://docs.example/clues");
+  });
+
+  it("leaves config alone on a plain rename", async () => {
+    await runManageActivity(makeCtx(), { action: "update", activityId: "act-1", name: "New name" });
+    expect(vi.mocked(updateActivity).mock.calls[0][1]).not.toHaveProperty("config");
+  });
+
+  it.each([
+    ["an unknown spot", [{ value: "X", spot: "nowhere" }], /Unknown spot "nowhere"/],
+    ["a blank value", [{ value: "  " }], /needs a value/],
+    ["duplicate values", [{ value: "A" }, { value: "a" }], /same value/],
+  ])("rejects %s", async (_label, codes, message) => {
+    await expect(
+      runManageActivity(makeCtx(), { action: "update", activityId: "act-1", codes: codes as any }),
+    ).rejects.toMatchObject({ name: "McpInvalidError", message: expect.stringMatching(message) });
+    expect(updateActivity).not.toHaveBeenCalled();
+  });
+
+  it("refuses hunt settings on an activity that isn't a hunt", async () => {
+    findUnique().mockResolvedValue({ ...EXISTING, kind: "theme" });
+    await expect(
+      runManageActivity(makeCtx(), { action: "update", activityId: "act-1", leaderboard: "off" }),
+    ).rejects.toMatchObject({ name: "McpInvalidError" });
+    expect(updateActivity).not.toHaveBeenCalled();
   });
 });

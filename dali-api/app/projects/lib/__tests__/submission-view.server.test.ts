@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     staffingCycleFormBinding: { findFirst: vi.fn() },
-    formVersion: { findFirst: vi.fn() },
     formSubmission: { findMany: vi.fn() },
     project: { findMany: vi.fn() },
     domain: { findMany: vi.fn() },
@@ -20,7 +19,7 @@ import { buildSubmissionView } from "../submission-view.server";
 const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
 
 const QUESTIONS = [
-  { key: "q1", type: "reference", data: { label: "First choice" } },
+  { key: "q1", type: "reference", data: { label: "First choice", referenceSource: "projects:active" } },
   { key: "q2", type: "checkbox", data: { label: "Days" } },
   { key: "q3", type: "text", data: { label: "Notes" } },
 ];
@@ -34,14 +33,30 @@ const MAPPING = {
   ],
 };
 
-function sub(userId: string | null, first: string, last: string, answers: Record<string, unknown>, email: string | null = null) {
-  return { id: `s-${userId}`, userId, answers, user: { firstName: first, lastName: last, daliEmail: email }, enteredBy: null };
+function sub(
+  userId: string | null,
+  first: string,
+  last: string,
+  answers: Record<string, unknown>,
+  email: string | null = null,
+  formVersion: { versionNumber: number; questions: unknown[] } = { versionNumber: 1, questions: QUESTIONS },
+  rankedChoiceBlocks: unknown = null,
+) {
+  return {
+    id: `s-${userId}`,
+    userId,
+    createdAt: new Date("2026-11-01T12:00:00Z"),
+    answers,
+    formVersion,
+    form: { rankedChoiceBlocks },
+    user: { firstName: first, lastName: last, daliEmail: email },
+    enteredBy: null,
+  };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   db.staffingCycleFormBinding.findFirst.mockResolvedValue({ columnMapping: MAPPING });
-  db.formVersion.findFirst.mockResolvedValue({ questions: QUESTIONS });
   db.formSubmission.findMany.mockResolvedValue([]);
   db.project.findMany.mockResolvedValue([]);
   db.domain.findMany.mockResolvedValue([]);
@@ -66,14 +81,16 @@ describe("buildSubmissionView row identity", () => {
 });
 
 describe("buildSubmissionView lookups", () => {
-  it("without a form, has no mapping, columns or questions and skips those queries", async () => {
+  it("without a form, has no mapping or columns and skips the binding query", async () => {
     db.formSubmission.findMany.mockResolvedValue([sub("u1", "Ada", "Lovelace", { q3: "hi" })]);
     const view = await buildSubmissionView({ cycleIds: ["c1"], slot: "intent-to-work" as never, formId: null });
     expect(db.staffingCycleFormBinding.findFirst).not.toHaveBeenCalled();
-    expect(db.formVersion.findFirst).not.toHaveBeenCalled();
     expect(view.mapping).toBeNull();
     expect(view.allColumns).toEqual([]);
     expect(view.rows[0].detailFields.map((f) => f.key)).toEqual([
+      "q:q1",
+      "q:q2",
+      "q:q3",
       "builtin:submitter",
       "builtin:hiredRoles",
       "builtin:projectHistory",
@@ -82,16 +99,12 @@ describe("buildSubmissionView lookups", () => {
     ]);
   });
 
-  it("reads the binding for the given cycles and slot, and the newest form version", async () => {
+  it("reads the binding for the given cycles and slot", async () => {
     await buildSubmissionView({ cycleIds: ["c1", "c2"], slot: "project-bids" as never, formId: "f1" });
     expect(db.staffingCycleFormBinding.findFirst.mock.calls[0][0].where).toEqual({
       formId: "f1",
       slot: "project-bids",
       staffingCycleId: { in: ["c1", "c2"] },
-    });
-    expect(db.formVersion.findFirst.mock.calls[0][0]).toMatchObject({
-      where: { form: { id: "f1" } },
-      orderBy: { versionNumber: "desc" },
     });
   });
 
@@ -121,28 +134,101 @@ describe("buildSubmissionView rows", () => {
     expect(grace.detailFields.find((f) => f.key === "q:q3")?.value).toBe("new");
   });
 
-  it("resolves reference answers to project or domain names, falling back to the raw id", async () => {
+  it("resolves reference answers to project names by id, falling back to the raw id", async () => {
     db.formSubmission.findMany.mockResolvedValue([
       sub("u1", "Ada", "Lovelace", { q1: "proj-1" }),
-      sub("u2", "Grace", "Hopper", { q1: "dom-1" }),
       sub("u3", "Alan", "Turing", { q1: "unknown-id" }),
     ]);
     db.project.findMany.mockResolvedValue([{ id: "proj-1", name: "Example Project" }]);
-    db.domain.findMany.mockResolvedValue([{ id: "dom-1", displayName: "Engineering" }]);
     const view = await buildSubmissionView({ cycleIds: ["c1"], slot: "project-bids" as never, formId: "f1" });
     const byName = Object.fromEntries(view.rows.map((r) => [r.name, r.detailFields.find((f) => f.key === "q:q1")?.value]));
-    expect(byName).toEqual({ "Ada Lovelace": "Example Project", "Grace Hopper": "Engineering", "Alan Turing": "unknown-id" });
-    expect(db.project.findMany.mock.calls[0][0].where.id.in.sort()).toEqual(["dom-1", "proj-1", "unknown-id"]);
+    expect(byName).toEqual({ "Ada Lovelace": "Example Project", "Alan Turing": "unknown-id" });
+    expect(db.project.findMany.mock.calls[0][0].where).toEqual({ id: { in: ["proj-1", "unknown-id"] } });
   });
 
-  it("skips the name lookups when no reference answer is present", async () => {
-    db.formSubmission.findMany.mockResolvedValue([sub("u1", "Ada", "Lovelace", { q3: "x" })]);
-    await buildSubmissionView({ cycleIds: ["c1"], slot: "project-bids" as never, formId: "f1" });
-    expect(db.project.findMany).not.toHaveBeenCalled();
-    expect(db.domain.findMany).not.toHaveBeenCalled();
+  it("resolves domain answers whatever the viewer is eligible for", async () => {
+    const domainQuestions = [
+      { key: "q1", type: "reference", data: { label: "Domain", referenceSource: "domains:my-eligibility" } },
+    ];
+    db.formSubmission.findMany.mockResolvedValue([
+      sub("u2", "Grace", "Hopper", { q1: "dom-1" }, null, { versionNumber: 1, questions: domainQuestions }),
+    ]);
+    db.domain.findMany.mockResolvedValue([{ id: "dom-1", displayName: "Engineering" }]);
+    const view = await buildSubmissionView({ cycleIds: ["c1"], slot: "project-bids" as never, formId: "f1" });
+    expect(view.rows[0].detailFields.find((f) => f.key === "q:q1")?.value).toBe("Engineering");
   });
 
-  it("stringifies arrays as comma lists, objects as JSON and blanks as empty", async () => {
+  it("reads each response's own version: a renamed question keeps its old label and a removed one still shows", async () => {
+    const v1 = {
+      versionNumber: 1,
+      questions: [
+        { key: "q3", type: "text", data: { label: "Old notes label" } },
+        { key: "gone", type: "text", data: { label: "Removed question" } },
+      ],
+    };
+    const v2 = { versionNumber: 2, questions: [{ key: "q3", type: "text", data: { label: "New notes label" } }] };
+    db.formSubmission.findMany.mockResolvedValue([
+      sub("u1", "Ada", "Lovelace", { q3: "a", gone: "kept" }, null, v1),
+      sub("u2", "Grace", "Hopper", { q3: "b" }, null, v2),
+    ]);
+    const view = await buildSubmissionView({ cycleIds: ["c1"], slot: "project-bids" as never, formId: "f1" });
+    const fields = (i: number) => view.rows[i].detailFields.filter((f) => f.source === "question").map((f) => [f.label, f.value]);
+    expect(fields(0)).toEqual([["Old notes label", "a"], ["Removed question", "kept"]]);
+    expect(fields(1)).toEqual([["New notes label", "b"]]);
+    expect(view.rows[0].cells["q:q3"]).toBe("a");
+  });
+
+  it("drops layout and rule-hidden questions, and lists files by name with a link entry each", async () => {
+    const questions = [
+      { key: "a", type: "select", data: { label: "A", options: ["x", "y"] } },
+      { key: "hid", type: "text", data: { label: "Hidden", showIf: { questionKey: "a", op: "is", value: "y" } } },
+      { key: "brk", type: "pageBreak", data: { label: "Page 2" } },
+      { key: "f", type: "file", data: { label: "Files" } },
+    ];
+    db.formSubmission.findMany.mockResolvedValue([
+      sub("u1", "Ada", "Lovelace", {
+        a: "x",
+        hid: "stale",
+        f: ["uploads/u/11111111-1111-4111-8111-111111111111-cv.pdf"],
+      }, null, { versionNumber: 1, questions }),
+    ]);
+    const view = await buildSubmissionView({ cycleIds: ["c1"], slot: "project-bids" as never, formId: "f1" });
+    const fields = view.rows[0].detailFields.filter((f) => f.source === "question");
+    expect(fields.map((f) => f.key)).toEqual(["q:a", "q:f"]);
+    expect(fields[1].value).toBe("cv.pdf");
+    expect(fields[1].files).toEqual([{ name: "cv.pdf", key: "uploads/u/11111111-1111-4111-8111-111111111111-cv.pdf" }]);
+  });
+
+  it("tags questions in a ranked choice block with their choice and carries the submitted time", async () => {
+    const questions = [
+      { key: "p1", type: "select", data: { label: "Project", options: ["A"] } },
+      { key: "n1", type: "text", data: { label: "Why" } },
+      { key: "p2", type: "select", data: { label: "Project", options: ["A"] } },
+      { key: "n2", type: "text", data: { label: "Why" } },
+      { key: "free", type: "text", data: { label: "Anything else" } },
+    ];
+    const blocks = {
+      version: 1,
+      blocks: [
+        { choiceKey: "p1", followUpKeys: ["n1"] },
+        { choiceKey: "p2", followUpKeys: ["n2"] },
+      ],
+    };
+    db.formSubmission.findMany.mockResolvedValue([
+      sub("u1", "Ada", "Lovelace", {}, null, { versionNumber: 1, questions }, blocks),
+    ]);
+    const view = await buildSubmissionView({ cycleIds: ["c1"], slot: "project-bids" as never, formId: "f1" });
+    expect(view.rows[0].detailFields.filter((f) => f.source === "question").map((f) => [f.key, f.group])).toEqual([
+      ["q:p1", "Choice 1"],
+      ["q:n1", "Choice 1"],
+      ["q:p2", "Choice 2"],
+      ["q:n2", "Choice 2"],
+      ["q:free", undefined],
+    ]);
+    expect(view.rows[0].submittedAt).toBe("2026-11-01T12:00:00.000Z");
+  });
+
+  it("joins arrays with commas, writes objects as JSON and leaves blanks empty", async () => {
     db.formSubmission.findMany.mockResolvedValue([
       sub("u1", "Ada", "Lovelace", { q2: ["Mon", "Tue"], q3: { a: 1 } }),
       sub("u2", "Grace", "Hopper", { q2: "", q3: null }),

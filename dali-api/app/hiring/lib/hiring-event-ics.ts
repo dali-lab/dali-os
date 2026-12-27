@@ -16,13 +16,13 @@ export interface HiringEventIcsParams {
   attendee: IcsAttendee;
 }
 
-function uid(eventId: string): string {
+export function hiringEventIcsUid(eventId: string): string {
   return `hiring-event-${eventId}@dali.dartmouth.edu`;
 }
 
 export function buildHiringEventIcs(params: HiringEventIcsParams): string {
   return buildIcs({
-    uid: uid(params.eventId),
+    uid: hiringEventIcsUid(params.eventId),
     method: "REQUEST",
     summary: params.summary,
     startTime: params.startTime,

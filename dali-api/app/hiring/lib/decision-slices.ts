@@ -16,7 +16,7 @@ export const DECISION_SLICES: Record<DecisionSlice, { title: string; empty: stri
     include: (d) => d.stage === 'Draft',
   },
   outcomes: {
-    title: 'Decisions ready to release',
+    title: 'Decisions to release',
     empty: 'No decisions awaiting release.',
     include: (d) => d.stage === 'Final',
   },

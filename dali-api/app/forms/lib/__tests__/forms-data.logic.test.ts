@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/forms/lib/form-page.server", () => ({
   createForm: vi.fn(),
   renameForm: vi.fn(),
@@ -60,6 +64,8 @@ beforeEach(() => {
   db.application.findFirst.mockResolvedValue(null);
   db.domainApplication.findFirst.mockResolvedValue(null);
   db.staffingCycleFormBinding.findMany.mockResolvedValue([]);
+  db.formVersion.create.mockResolvedValue({ id: "ver-new", versionNumber: 2 });
+  db.formVersion.update.mockResolvedValue({ versionNumber: 2 });
   db.$transaction.mockImplementation(async (arg: unknown) =>
     typeof arg === "function" ? (arg as (tx: unknown) => unknown)(prisma) : [],
   );

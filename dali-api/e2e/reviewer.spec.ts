@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 import { resetCycleStatus } from './helpers';
 
 const cycleId = 'cycle-fall-2026';
-const baseURL = 'http://localhost:3001';
+const baseURL = () => test.info().project.use.baseURL ?? 'http://localhost:3001';
 
 // My work's review queue is the shared KanbanBoard: a column's name is a plain
 // div inside the column shell, not a heading, so match the column by its
@@ -13,7 +13,7 @@ const boardColumn = (page: Page, name: string) =>
 
 /** Log in as hiring lead and advance the cycle to the given status. */
 async function advanceCycleTo(browser: any, status: string) {
-  const ctx = await browser.newContext({ baseURL });
+  const ctx = await browser.newContext({ baseURL: baseURL() });
   const page = await ctx.newPage();
   await page.goto(`/dev-login-as?daliEmail=jordan.taylor@dali.dartmouth.edu`);
   await page.waitForLoadState('networkidle');
@@ -34,7 +34,7 @@ test.describe.serial('reviewer workflow', () => {
     test('dashboard loads', async ({ page }) => {
       await page.goto('/hiring');
       await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible();
-      await expect(page.getByText(/^Pending$|assigned applications yet/).first()).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText(/^Not started$|assigned applications yet/).first()).toBeVisible({ timeout: 10_000 });
     });
 
   });
@@ -51,8 +51,8 @@ test.describe.serial('reviewer workflow', () => {
     test('dashboard shows review columns', async ({ page }) => {
       await page.goto('/hiring');
       await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible();
-      await expect(boardColumn(page, 'Pending')).toBeVisible({ timeout: 10_000 });
-      await expect(boardColumn(page, 'Submitted')).toBeVisible();
+      await expect(boardColumn(page, 'Not started')).toBeVisible({ timeout: 10_000 });
+      await expect(boardColumn(page, 'Done')).toBeVisible();
     });
 
     test('shows assigned applicant reviews', async ({ page }) => {
@@ -73,17 +73,28 @@ test.describe.serial('reviewer workflow', () => {
 
       await expect(page.getByRole('heading', { name: 'Your review' })).toBeVisible({ timeout: 10_000 });
 
-      // Engineering rubric criteria from seed data
-      await expect(page.getByText('Technical Depth')).toBeVisible();
-      await expect(page.getByText('Problem Solving')).toBeVisible();
+      const reopen = page.getByRole('button', { name: 'Unsubmit and edit' });
+      const submit = page.getByRole('button', { name: 'Submit review' });
+      await expect(reopen.or(submit)).toBeVisible();
+      if (await reopen.isVisible()) {
+        await expect(page.getByRole('definition').filter({ hasText: 'Strong hire' })).toBeVisible();
+        await expect(page.getByRole('radiogroup')).toHaveCount(0);
+        await reopen.click();
+      }
+
+      await expect(page.getByRole('radiogroup', { name: 'Technical Depth' })).toBeVisible();
+      await expect(page.getByRole('radiogroup', { name: 'Problem Solving' })).toBeVisible();
 
       // Recommendation options
-      await expect(page.getByText('Strong Hire')).toBeVisible();
-      await expect(page.getByText('No Hire', { exact: true })).toBeVisible();
+      await expect(page.getByRole('radio', { name: 'Strong hire', exact: true })).toBeVisible();
+      await expect(page.getByRole('radio', { name: 'No hire', exact: true })).toBeVisible();
 
       // Collaborative notes sections on the review panel.
-      await expect(page.getByRole('heading', { name: 'Internal feedback' })).toBeVisible();
-      await expect(page.getByRole('heading', { name: /Rejection rationale/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Feedback for the team' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Reason, if we say no/ })).toBeVisible();
+
+      await submit.click();
+      await expect(reopen).toBeVisible();
     });
   });
 

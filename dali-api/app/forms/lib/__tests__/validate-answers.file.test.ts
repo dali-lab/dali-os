@@ -73,6 +73,12 @@ describe.each([
     }
   });
 
+  it("rejects a file another signed-in person uploaded to the same question", async () => {
+    const theirs = "uploads/applications/shots/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_someone_a.png";
+    expect(await run(fileQ(), { shots: theirs })).toMatchObject({ status: 400 });
+    expect(await run(fileQ(), { shots: theirs }, { shots: theirs })).toBeNull();
+  });
+
   it("requires a required file", async () => {
     for (const shots of [undefined, "", "[]"]) {
       expect(await run(fileQ(), { shots })).toEqual({
@@ -100,5 +106,14 @@ describe.each([
     const answers: Record<string, unknown> = { ...stored };
     expect(await run(fileQ(), answers, stored)).toBeNull();
     expect(answers.shots).toEqual({ key: "files/cv.pdf" });
+  });
+});
+
+describe("validateAnswers file questions (uploader)", () => {
+  it("accepts the filler's own tagged upload and no one else's", async () => {
+    const mine = "uploads/applications/shots/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_user1_a.png";
+    expect(await validateAnswers([fileQ()], { shots: mine }, "user1")).toBeNull();
+    expect(await validateAnswers([fileQ()], { shots: mine }, "user2")).toMatchObject({ status: 400 });
+    expect(await validateAnswers([fileQ()], { shots: mine }, null)).toMatchObject({ status: 400 });
   });
 });

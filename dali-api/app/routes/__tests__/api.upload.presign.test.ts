@@ -4,7 +4,8 @@ vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
 // Factory mock: the real roles module reaches ~/lib/db.
-vi.mock("~/lib/roles", () => ({ isLabMemberOrAlum: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isLabMember: vi.fn() }));
+vi.mock("~/education/lib/submission-files.server", () => ({ canUploadSubmissionFile: vi.fn() }));
 vi.mock("~/lib/s3.server", () => ({
   getUploadPost: vi.fn(),
   getDownloadUrl: vi.fn(),
@@ -14,15 +15,21 @@ vi.mock("~/lib/s3.server", () => ({
 
 import { requireAuth } from "~/lib/auth";
 import { getUploadPost, isS3Configured } from "~/lib/s3.server";
-import { isLabMemberOrAlum } from "~/lib/roles";
+import { isLabMember } from "~/lib/roles";
+import { canUploadSubmissionFile } from "~/education/lib/submission-files.server";
 import { _resetForTests } from "~/lib/rate-limit";
 import { MAX_FILE_STORE_BYTES, MAX_FORM_UPLOAD_BYTES, MAX_UPLOAD_BYTES } from "~/lib/file-validation";
 import { action } from "~/routes/api.upload.presign";
 
 const USER_ID = "user-1";
+const TAG = "u_user-002d1";
+const MINTED = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const minted = (dir: string, rest: string) =>
+  expect.stringMatching(new RegExp(`^uploads/${dir}/${MINTED}${rest.replace(/[.\\]/g, "\\$&")}$`));
+const lastSignedKey = () => vi.mocked(getUploadPost).mock.calls.at(-1)![0];
 const OTHER_USER_ID = "user-2";
 
-function makeRequest(body: unknown = { key: "foo.png", contentType: "image/png" }) {
+function makeRequest(body: unknown = { key: "doc-images/foo.png", contentType: "image/png" }) {
   return new Request("http://localhost/api/upload/presign", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -49,7 +56,7 @@ beforeEach(() => {
     user: { sub: USER_ID, email: "u@x.com", type: "user" },
   } as any);
   vi.mocked(getUploadPost).mockResolvedValue(PRESIGNED_POST as any);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  vi.mocked(isLabMember).mockResolvedValue(true);
 });
 
 describe("POST /api/upload/presign response shape", () => {
@@ -64,16 +71,16 @@ describe("POST /api/upload/presign response shape", () => {
     expect(getUploadPost).not.toHaveBeenCalled();
   });
 
-  it("returns url, fields, and a scoped key on success", async () => {
+  it("returns url, fields, and the key the server built", async () => {
     const res = await action({ request: makeRequest() } as any);
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toEqual({
       url: PRESIGNED_POST.url,
       fields: PRESIGNED_POST.fields,
-      key: "uploads/foo.png",
+      key: minted("doc-images", `-${TAG}_foo.png`),
     });
-    expect(body.key.startsWith("uploads/")).toBe(true);
+    expect(lastSignedKey()).toBe(body.key);
   });
 
   it("returns 401 when unauthenticated", async () => {
@@ -96,7 +103,7 @@ describe("POST /api/upload/presign response shape", () => {
 
   it("returns 400 when contentType is on the global denylist", async () => {
     const res = await action({
-      request: makeRequest({ key: "foo.bin", contentType: "application/x-msdownload" }),
+      request: makeRequest({ key: "doc-images/foo.bin", contentType: "application/x-msdownload" }),
     } as any);
     expect(res.status).toBe(400);
     expect(getUploadPost).not.toHaveBeenCalled();
@@ -104,7 +111,7 @@ describe("POST /api/upload/presign response shape", () => {
 
   it("returns 400 when key extension is on the global denylist", async () => {
     const res = await action({
-      request: makeRequest({ key: "foo.exe", contentType: "application/octet-stream" }),
+      request: makeRequest({ key: "doc-images/foo.exe", contentType: "application/octet-stream" }),
     } as any);
     expect(res.status).toBe(400);
     expect(getUploadPost).not.toHaveBeenCalled();
@@ -124,7 +131,7 @@ describe("POST /api/upload/presign response shape", () => {
 
   it("returns 400 when contentType is missing", async () => {
     const res = await action({
-      request: makeRequest({ key: "foo.png" }),
+      request: makeRequest({ key: "doc-images/foo.png" }),
     } as any);
     expect(res.status).toBe(400);
     expect(getUploadPost).not.toHaveBeenCalled();
@@ -189,7 +196,7 @@ describe("POST /api/upload/presign response shape", () => {
   it("returns 400 when accept is not a string", async () => {
     const res = await action({
       request: makeRequest({
-        key: "foo.png",
+        key: "doc-images/foo.png",
         contentType: "image/png",
         accept: 123,
       }),
@@ -201,7 +208,7 @@ describe("POST /api/upload/presign response shape", () => {
   it("returns 413 when contentLength exceeds the cap", async () => {
     const res = await action({
       request: makeRequest({
-        key: "foo.png",
+        key: "doc-images/foo.png",
         contentType: "image/png",
         contentLength: MAX_UPLOAD_BYTES + 1,
       }),
@@ -212,10 +219,10 @@ describe("POST /api/upload/presign response shape", () => {
 
   it("signs the 10 MB policy for keys outside the file store", async () => {
     const res = await action({
-      request: makeRequest({ key: "avatars/me.png", contentType: "image/png", contentLength: 1024 }),
+      request: makeRequest({ key: "avatars/user-1/me.png", contentType: "image/png", contentLength: 1024 }),
     } as any);
     expect(res.status).toBe(200);
-    expect(getUploadPost).toHaveBeenCalledWith("uploads/avatars/me.png", "image/png", {
+    expect(getUploadPost).toHaveBeenCalledWith(minted("avatars/user-1", "-me.png"), "image/png", {
       maxBytes: MAX_UPLOAD_BYTES,
       expiresIn: 300,
     });
@@ -232,7 +239,8 @@ describe("POST /api/upload/presign response shape", () => {
         }),
       } as any);
       expect(res.status).toBe(200);
-      expect(getUploadPost).toHaveBeenCalledWith(`uploads/${key}`, "application/pdf", {
+      const dir = key.slice(0, key.lastIndexOf("/"));
+      expect(getUploadPost).toHaveBeenCalledWith(minted(dir, `-${TAG}_uuid-deck.pdf`), "application/pdf", {
         maxBytes: MAX_FILE_STORE_BYTES,
         expiresIn: 900,
       });
@@ -249,36 +257,45 @@ describe("POST /api/upload/presign response shape", () => {
     } as any);
     expect(res.status).toBe(200);
     expect(getUploadPost).toHaveBeenCalledWith(
-      "uploads/project-files/proj1/uuid-deck.pdf",
+      minted("project-files/proj1", `-${TAG}_uuid-deck.pdf`),
       "application/pdf",
       { maxBytes: MAX_FILE_STORE_BYTES, expiresIn: 900 },
     );
   });
 
-  it("keeps a non-member (partner, applicant) at 10 MB even in the file store", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
-    const big = await action({
-      request: makeRequest({
-        key: "drive-files/uuid-deck.pdf",
-        contentType: "application/pdf",
-        contentLength: 50 * 1024 * 1024,
-      }),
+  it("refuses a non-member (partner, applicant) under a project's files", async () => {
+    vi.mocked(isLabMember).mockResolvedValue(false);
+    const res = await action({
+      request: makeRequest({ key: "project-files/proj1/uuid-deck.pdf", contentType: "application/pdf" }),
     } as any);
-    expect(big.status).toBe(413);
-    expect((await big.json()).error).toContain("10 MB");
+    expect(res.status).toBe(403);
+    expect(getUploadPost).not.toHaveBeenCalled();
+  });
 
-    const small = await action({
-      request: makeRequest({ key: "drive-files/uuid-deck.pdf", contentType: "application/pdf" }),
+  it.each(["drive-files/uuid-deck.pdf", "lab-files/uuid-deck.pdf"])(
+    "lets a Drive editor who isn't a lab member (an instructor) upload under %s with the 10 MB policy",
+    async (key) => {
+      vi.mocked(isLabMember).mockResolvedValue(false);
+      const res = await action({ request: makeRequest({ key, contentType: "application/pdf" }) } as any);
+      expect(res.status).toBe(200);
+      const dir = key.slice(0, key.lastIndexOf("/"));
+      expect(getUploadPost).toHaveBeenCalledWith(minted(dir, `-${TAG}_uuid-deck.pdf`), "application/pdf", {
+        maxBytes: MAX_UPLOAD_BYTES,
+        expiresIn: 300,
+      });
+    },
+  );
+
+  it("returns 413 for a non-member's Drive upload past 10 MB", async () => {
+    vi.mocked(isLabMember).mockResolvedValue(false);
+    const res = await action({
+      request: makeRequest({ key: "drive-files/uuid-deck.pdf", contentType: "application/pdf", contentLength: MAX_UPLOAD_BYTES + 1 }),
     } as any);
-    expect(small.status).toBe(200);
-    expect(getUploadPost).toHaveBeenCalledWith("uploads/drive-files/uuid-deck.pdf", "application/pdf", {
-      maxBytes: MAX_UPLOAD_BYTES,
-      expiresIn: 300,
-    });
+    expect(res.status).toBe(413);
   });
 
   it("gives an applicant (not a lab member) the 50 MB form-upload policy", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     const res = await action({
       request: makeRequest({
         key: "applications/portfolio/uuid-portfolio.pdf",
@@ -288,11 +305,11 @@ describe("POST /api/upload/presign response shape", () => {
     } as any);
     expect(res.status).toBe(200);
     expect(getUploadPost).toHaveBeenCalledWith(
-      "uploads/applications/portfolio/uuid-portfolio.pdf",
+      minted("applications/portfolio", `-${TAG}_uuid-portfolio.pdf`),
       "application/pdf",
       { maxBytes: MAX_FORM_UPLOAD_BYTES, expiresIn: 900 },
     );
-    expect(isLabMemberOrAlum).not.toHaveBeenCalled();
+    expect(isLabMember).not.toHaveBeenCalled();
   });
 
   it("returns 413 past 50 MB for a form upload", async () => {
@@ -309,8 +326,8 @@ describe("POST /api/upload/presign response shape", () => {
   });
 
   it("doesn't look up membership for an ordinary upload", async () => {
-    await action({ request: makeRequest({ key: "avatars/me.png", contentType: "image/png" }) } as any);
-    expect(isLabMemberOrAlum).not.toHaveBeenCalled();
+    await action({ request: makeRequest({ key: "avatars/user-1/me.png", contentType: "image/png" }) } as any);
+    expect(isLabMember).not.toHaveBeenCalled();
   });
 
   it.each(["payroll-imports/x.csv", "uploads/payroll-imports/uuid-timesheet.csv", "resumes/x", "uploads/resumes/x"])(
@@ -340,7 +357,7 @@ describe("POST /api/upload/presign response shape", () => {
   it("still returns 413 for an 11 MB avatar", async () => {
     const res = await action({
       request: makeRequest({
-        key: "avatars/me.png",
+        key: "avatars/user-1/me.png",
         contentType: "image/png",
         contentLength: 11 * 1024 * 1024,
       }),
@@ -352,13 +369,123 @@ describe("POST /api/upload/presign response shape", () => {
   it("returns 400 when contentLength is malformed", async () => {
     const res = await action({
       request: makeRequest({
-        key: "foo.png",
+        key: "doc-images/foo.png",
         contentType: "image/png",
         contentLength: "huge",
       }),
     } as any);
     expect(res.status).toBe(400);
     expect(getUploadPost).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/upload/presign key binding", () => {
+  const EXISTING = "0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11";
+
+  it("never signs the key the client asked for, so an existing object can't be replaced", async () => {
+    for (const key of [
+      `doc-images/${EXISTING}-figure.png`,
+      `uploads/doc-images/${EXISTING}-figure.png`,
+      `banners/${EXISTING}-hero.png`,
+      `uploads/project-images/p1/${EXISTING}.png`,
+      `avatars/${USER_ID}/${EXISTING}.png`,
+    ]) {
+      const res = await action({ request: makeRequest({ key, contentType: "image/png" }) } as any);
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.key).not.toContain(EXISTING);
+      expect(lastSignedKey()).toBe(body.key);
+    }
+  });
+
+  it("signs a different key each time for the same request", async () => {
+    const keys = new Set<string>();
+    for (let i = 0; i < 3; i++) {
+      const res = await action({ request: makeRequest() } as any);
+      keys.add((await res.json()).key);
+    }
+    expect(keys.size).toBe(3);
+  });
+
+  it.each([
+    "${filename}",
+    "uploads/${filename}",
+    "doc-images/${filename}",
+    "applications/q1/${filename}",
+    "doc-images/a{b}.png",
+    "doc-images/../resumes/u1/cv.pdf",
+    "doc-images//x.png",
+  ])("refuses the template or traversal key %j", async (key) => {
+    const res = await action({ request: makeRequest({ key, contentType: "text/csv" }) } as any);
+    expect(res.status).toBe(400);
+    expect(getUploadPost).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "foo.png",
+    "somewhere-new/x.png",
+    "expense-receipts/user-1/x",
+    "expense-statements/x.csv",
+    "drive-downloads/x.zip",
+    "drive-files/nested/x.pdf",
+  ])("refuses %s, which no feature uploads to", async (key) => {
+    const res = await action({ request: makeRequest({ key, contentType: "image/png" }) } as any);
+    expect(res.status).toBe(400);
+    expect(getUploadPost).not.toHaveBeenCalled();
+  });
+
+  it.each([`avatars/${OTHER_USER_ID}/x.png`, `gallery/${OTHER_USER_ID}/x.png`, `gallery-originals/${OTHER_USER_ID}/x.png`])(
+    "refuses another person's folder (%s)",
+    async (key) => {
+      const res = await action({ request: makeRequest({ key, contentType: "image/png" }) } as any);
+      expect(res.status).toBe(403);
+      expect(getUploadPost).not.toHaveBeenCalled();
+    },
+  );
+
+  it("mints the fixed names the emoji and feedback routes check", async () => {
+    const emoji = await action({
+      request: makeRequest({ key: `custom-emoji/${EXISTING}-emoji.png`, contentType: "image/png" }),
+    } as any);
+    expect((await emoji.json()).key).toEqual(minted("custom-emoji", "-emoji.png"));
+    const shot = await action({
+      request: makeRequest({ key: `feedback/${EXISTING}.png`, contentType: "image/png" }),
+    } as any);
+    expect((await shot.json()).key).toEqual(minted("feedback", ".png"));
+  });
+
+  it.each([
+    ["whiteboard-images/x.html", "text/html"],
+    ["whiteboard-images/x.xhtml", "application/xhtml+xml"],
+    ["whiteboard-images/x.js", "text/javascript"],
+    ["whiteboard-images/x.png", "application/octet-stream"],
+    [`avatars/${USER_ID}/x.svg`, "image/svg+xml"],
+    ["project-images/p1/x.html", "text/html"],
+    ["banners/x.html", "text/html"],
+  ])("refuses %s as %s whatever accept the client sends", async (key, contentType) => {
+    const res = await action({ request: makeRequest({ key, contentType, accept: contentType }) } as any);
+    expect(res.status).toBe(400);
+    expect(getUploadPost).not.toHaveBeenCalled();
+  });
+
+  it("stores a small copy only under the name of an image issued to the caller", async () => {
+    const image = await action({ request: makeRequest({ key: "doc-images/photo.png", contentType: "image/png" }) } as any);
+    const { key } = await image.json();
+    const thumbKey = key.replace("uploads/doc-images/", "uploads/doc-images/thumbs/");
+
+    const thumb = await action({ request: makeRequest({ key: thumbKey, contentType: "image/webp" }) } as any);
+    expect(thumb.status).toBe(200);
+    expect((await thumb.json()).key).toBe(thumbKey);
+
+    for (const foreign of [
+      `doc-images/thumbs/${EXISTING}-figure.png`,
+      thumbKey.replace(TAG, "u_user-002d2"),
+      `project-images/p1/thumbs/${EXISTING}.png`,
+    ]) {
+      const res = await action({ request: makeRequest({ key: foreign, contentType: "image/webp" }) } as any);
+      expect(res.status).toBe(400);
+    }
+    expect(getUploadPost).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -406,5 +533,18 @@ describe("POST /api/upload/presign rate limiting", () => {
       const res = await action({ request: makeRequest() } as any);
       expect(res.status).toBe(401);
     }
+  });
+
+  it("signs a submission upload only for a student enrolled for that assignment", async () => {
+    const body = { key: "education/submissions/a1/essay.pdf", contentType: "application/pdf" };
+    vi.mocked(canUploadSubmissionFile).mockResolvedValue(false);
+    expect((await action({ request: makeRequest(body) } as any)).status).toBe(403);
+    expect(getUploadPost).not.toHaveBeenCalled();
+    expect(canUploadSubmissionFile).toHaveBeenCalledWith(USER_ID, "a1");
+
+    vi.mocked(canUploadSubmissionFile).mockResolvedValue(true);
+    const res = await action({ request: makeRequest(body) } as any);
+    expect(res.status).toBe(200);
+    expect(lastSignedKey()).toEqual(minted("education/submissions/a1", `-${TAG}_essay.pdf`));
   });
 });

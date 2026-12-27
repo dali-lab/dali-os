@@ -9,70 +9,85 @@
 // Also here: type filter, search, drag-and-drop internal move, drag-to-upload,
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
-import { useEffect } from "react";
+import { Spinner } from "~/components/ui/Spinner";
+import { useEffect, useState } from "react";
 import { X, FolderOpen } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
-import { categorize } from "~/lib/file-type";
 import { buttonClasses } from "~/components/ui/Button";
+import { FilePreview } from "~/components/FilePreview";
+import { Modal } from "~/components/Modal";
 import { Z } from "~/components/ui/z";
-import { kindLabel } from "./browser-items";
+import { isPreviewable, kindLabel } from "./browser-items";
 import { itemIcon } from "./item-icons";
+import { IconButton } from "~/components/ui/IconButton";
+
+type Signed = { state: "loading" } | { state: "failed" } | { state: "ready"; url: string; contentType: string };
+
+/** A short-lived inline link, asked for only when the preview opens. */
+function useSignedPreview(item: DriveItem): Signed {
+  const [signed, setSigned] = useState<Signed>({ state: "loading" });
+  useEffect(() => {
+    if (!isPreviewable(item)) {
+      setSigned({ state: "failed" });
+      return;
+    }
+    let live = true;
+    setSigned({ state: "loading" });
+    fetch(`/api/drive/preview?fileId=${encodeURIComponent(item.id)}`, { credentials: "include" })
+      .then(async (res) => {
+        const body = res.ok ? ((await res.json()) as { url: string; contentType: string }) : null;
+        if (live) setSigned(body ? { state: "ready", url: body.url, contentType: body.contentType } : { state: "failed" });
+      })
+      .catch(() => live && setSigned({ state: "failed" }));
+    return () => {
+      live = false;
+    };
+  }, [item]);
+  return signed;
+}
 
 export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose: () => void }) {
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      }
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  const cat = item.type === "file" ? categorize({ fileName: item.title || "" }) : "other";
-  const isImage = cat === "image";
-  const isPdf = cat === "pdf";
+  const signed = useSignedPreview(item);
 
   return (
-    <div
-      className={`fixed inset-0 ${Z.top} flex items-center justify-center bg-black/70 p-6`}
-      data-testid="drive-quick-preview"
-      onClick={onClose}
+    <Modal
+      open
+      onClose={onClose}
+      labelledBy="drive-quick-preview-title"
+      layer={Z.top}
+      containerClassName="relative flex max-h-full w-full max-w-[960px] flex-col overflow-hidden os-surface outline-none"
     >
-      <div
-        className="relative flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-card shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div data-testid="drive-quick-preview" className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
           <span className="flex min-w-0 items-center gap-2">
             {itemIcon(item)}
-            <span className="truncate font-medium text-foreground">{item.title || "Untitled"}</span>
+            <span id="drive-quick-preview-title" className="truncate font-medium text-foreground">{item.title || "Untitled"}</span>
           </span>
           <div className="flex items-center gap-2">
             {item.href && (
               <a
                 href={item.href}
-                className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-sm text-foreground hover:bg-muted/60"
+                className={buttonClasses("secondary")}
               >
-                <FolderOpen className="h-3.5 w-3.5" /> Open
+                <FolderOpen className="size-icon-sm" /> Open
               </a>
             )}
-            <button
-              type="button"
-              aria-label="Close preview"
-              onClick={onClose}
-              className="rounded p-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <IconButton label="Close preview" icon={X} onClick={onClose} />
           </div>
         </div>
         <div className="flex min-h-[50vh] flex-1 items-center justify-center overflow-auto bg-muted/30 p-4">
-          {isImage && item.href ? (
-            <img src={item.href} alt={item.title || "Preview"} className="max-h-[70vh] max-w-full object-contain" />
-          ) : isPdf && item.href ? (
-            <iframe src={item.href} title={item.title || "Preview"} className="h-[70vh] w-full rounded border border-border bg-card" />
+          {signed.state === "loading" ? (
+            <span data-testid="drive-quick-preview-loading"><Spinner label="Loading the preview" size="lg" /></span>
+          ) : signed.state === "ready" ? (
+            <div className="flex w-full min-w-0 flex-col items-center">
+              <FilePreview
+                previewUrl={signed.url}
+                downloadUrl={`/api/files/${item.id}/download`}
+                contentType={signed.contentType}
+                fileName={item.title || "Untitled"}
+                canFullscreen={false}
+              />
+            </div>
           ) : (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
               <span className="scale-[2.5]">{itemIcon(item)}</span>
@@ -82,16 +97,16 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
               {item.href && (
                 <a
                   href={item.href}
-                  className={buttonClasses("primary", "sm")}
+                  className={buttonClasses("primary")}
                 >
-                  <FolderOpen className="h-3.5 w-3.5" /> Open
+                  <FolderOpen className="size-icon-sm" /> Open
                 </a>
               )}
             </div>
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

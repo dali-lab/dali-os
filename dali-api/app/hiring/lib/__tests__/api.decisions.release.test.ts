@@ -1,8 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
+  hasLabMemberRecord: vi.fn(async () => true),
 }));
 vi.mock("~/lib/roles");
 vi.mock("~/lib/outbound.server", () => ({
@@ -30,7 +37,6 @@ vi.mock("~/members/lib/welcome.server", () => ({
       tempPassword: provision?.daliTempPassword ?? "password-fallback",
     }),
   ),
-  acceptanceLogoHtml: vi.fn(() => "<logo/>"),
 }));
 vi.mock("~/members/lib/provisioning.server", () => ({
   provisionNewMember: vi.fn().mockResolvedValue({
@@ -46,13 +52,14 @@ vi.mock("~/lib/audit", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
+import { hasLabMemberRecord, requireAuth } from "~/lib/auth";
+import { isCore, isCycleAdmin } from "~/lib/roles";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { promoteToMember } from "~/members/lib/membership.server";
 import { sendWelcome, acceptanceEmailVars } from "~/members/lib/welcome.server";
 import { provisionNewMember } from "~/members/lib/provisioning.server";
 import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { action } from "~/hiring/routes/api.decisions.$id.release";
 
 const mockEnqueue = enqueueOutbound as unknown as ReturnType<typeof vi.fn>;
@@ -76,6 +83,8 @@ const USER_ID = "user-hl";
 const MEMBER_ID = "member-hl";
 const DECISION_ID = "dec-1";
 const CYCLE_ID = "cycle-1";
+const at = (newStatus: string, day: number) => ({ newStatus, createdAt: new Date(Date.UTC(2026, 9, day)) });
+const SUBMITTED = [at("Submitted", 1)];
 
 function setupAuth() {
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: USER_ID } } as any);
@@ -102,22 +111,31 @@ function setupFinalDecision(type: "Rejected" | "InvitedToInterview" | "Accepted"
 function setupApplicantContext(
   opts: {
     domainName?: string | null;
+    domainDisplayName?: string;
     startTermCode?: string | null;
     cycleTermCode?: string | null;
     offerRespondBy?: Date | null;
     waitlistRespondBy?: Date | null;
+    startTermIds?: string[];
+    statusUpdates?: { newStatus: string; createdAt: Date }[];
+    closureReason?: string | null;
   } = {},
 ) {
   const domainName = opts.domainName === undefined ? "Engineering" : opts.domainName;
   mockPrisma.domainApplication.findUnique.mockResolvedValue({
     id: "da-1",
-    domain: domainName ? { id: "dom-1", name: domainName, displayName: domainName } : null,
+    closureReason: opts.closureReason ?? null,
+    domain: domainName ? { id: "dom-1", name: domainName, displayName: opts.domainDisplayName ?? domainName } : null,
     application: {
       userId: "applicant-user-id",
       applicationCycleId: CYCLE_ID,
+      statusUpdates: opts.statusUpdates ?? SUBMITTED,
+      startTermId: opts.startTermCode ? `t-${opts.startTermCode}` : null,
       startTerm: opts.startTermCode ? { code: opts.startTermCode } : null,
       applicationCycle: {
         applicants: "Students",
+        termId: opts.cycleTermCode ? `t-${opts.cycleTermCode}` : null,
+        startTermIds: opts.startTermIds ?? [],
         term: opts.cycleTermCode ? { code: opts.cycleTermCode } : null,
         offerRespondBy: opts.offerRespondBy ?? null,
         waitlistRespondBy: opts.waitlistRespondBy ?? null,
@@ -143,7 +161,8 @@ beforeEach(() => {
   // dev-redirect path is asserted in its own test below.
   process.env.DALI_APP_ENV = "prod";
   (mockPrisma as any).dALIMember = { findUnique: vi.fn() };
-  (mockPrisma as any).decision = { findUnique: vi.fn(), create: vi.fn() };
+  (mockPrisma as any).decision = { findUnique: vi.fn(), findFirst: vi.fn().mockResolvedValue(null), create: vi.fn(), findMany: vi.fn(async () => []) };
+  (mockPrisma as any).$queryRaw = vi.fn().mockResolvedValue([]);
   (mockPrisma as any).domainApplication = {
     findUnique: vi.fn(),
     updateMany: vi.fn().mockResolvedValue({ count: 0 }),
@@ -151,6 +170,7 @@ beforeEach(() => {
   (mockPrisma as any).emailTemplate = { findUnique: vi.fn() };
   (mockPrisma as any).user = { findUnique: vi.fn() };
   (mockPrisma as any).gmailIntegration = { findFirst: vi.fn() };
+  (mockPrisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
 });
 
 afterAll(() => {
@@ -162,6 +182,15 @@ function makeRequest() {
 }
 
 describe("POST /api/hiring/decisions/:id/release", () => {
+  it("refuses someone who isn't a lab member and sends nothing", async () => {
+    setupAuth();
+    setupFinalDecision("Accepted");
+    vi.mocked(hasLabMemberRecord).mockResolvedValueOnce(false);
+    const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+    expect(res.status).toBe(403);
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
   it("sends the shared Accepted email", async () => {
     setupAuth();
     setupFinalDecision("Accepted");
@@ -185,7 +214,10 @@ describe("POST /api/hiring/decisions/:id/release", () => {
     // The letter renders the credential placeholders itself, and the logo is
     // appended in code.
     expect(emailCall.bodyHtml).toContain("Log in with email-pending and password-fallback.");
-    expect(emailCall.bodyHtml).toContain("<logo/>");
+    expect(emailCall.bodyHtml).toContain('class="mf-card"');
+    expect(emailCall.bodyHtml).not.toContain("Notification settings");
+    expect(emailCall.bodyText).toMatch(/DALI Lab · Dartmouth College$/);
+    expect(emailCall.bodyHtml).not.toContain("logo-blue.png");
   });
 
   it("refuses an Accepted release whose letter dropped a credential placeholder", async () => {
@@ -228,6 +260,17 @@ describe("POST /api/hiring/decisions/:id/release", () => {
     expect(emailCall.bodyHtml).toContain("Hi Ada, regarding Design.");
   });
 
+  it("names the domain by its full name, not the short display name", async () => {
+    setupAuth();
+    setupFinalDecision("Rejected");
+    setupApplicantContext({ domainName: "Fullstack Development", domainDisplayName: "Fullstack Dev" });
+    mockPrisma.emailTemplate.findUnique.mockResolvedValue({ subject: "Your {{domain}} application", body: "Hi {{firstName}}" });
+
+    await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+    const emailCall = mockEnqueue.mock.calls.map((c: any[]) => c[0]).find((a: any) => a.channel === "email");
+    expect(emailCall.subject).toBe("Your Fullstack Development application");
+  });
+
   it("refuses to release when the domain application has no linked domain at all", async () => {
     // A DomainApplication must have either a challengeVersion → domain (Standard)
     // or a direct `domain` (InternToFull). If both are missing the data is
@@ -259,6 +302,57 @@ describe("POST /api/hiring/decisions/:id/release", () => {
     expect(mockEnqueue).not.toHaveBeenCalled();
   });
 
+  it("refuses to release for a domain the applicant withdrew from", async () => {
+    setupAuth();
+    setupFinalDecision("Rejected");
+    setupApplicantContext();
+    const da = await (mockPrisma.domainApplication.findUnique as unknown as () => Promise<object>)();
+    mockPrisma.domainApplication.findUnique.mockResolvedValue({ ...da, closureReason: "WithdrawnByApplicant" });
+
+    const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+    expect(res.status).toBe(409);
+    expect(mockPrisma.decision.create).not.toHaveBeenCalled();
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["withdrawn", { statusUpdates: [at("Submitted", 1), at("Withdrawn", 2)] }, /withdrew their application/],
+    ["reopened and not sent again", { statusUpdates: [at("Submitted", 1), at("Withdrawn", 2), at("Draft", 3)] }, /hasn't submitted it again/],
+    ["accepted to another domain", { closureReason: "AcceptedElsewhere" }, /accepted to another domain/],
+  ])("refuses to release when the applicant is %s", async (_name, change, message) => {
+    setupAuth();
+    setupFinalDecision("Accepted");
+    setupApplicantContext(change);
+    const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(message);
+    expect(mockPrisma.decision.create).not.toHaveBeenCalled();
+    expect(promoteToMember).not.toHaveBeenCalled();
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
+  it("releases to someone who withdrew, reopened and sent it again", async () => {
+    setupAuth();
+    setupFinalDecision("Accepted");
+    setupApplicantContext({ statusUpdates: [at("Submitted", 1), at("Withdrawn", 2), at("Draft", 3), at("Submitted", 4)] });
+    mockPrisma.emailTemplate.findUnique.mockResolvedValue({ subject: "Welcome!", body: CREDS });
+    const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+    expect(res.status).toBe(201);
+  });
+
+  it("still sends the letter when an acceptance side effect throws", async () => {
+    setupAuth();
+    setupFinalDecision("Accepted");
+    setupApplicantContext();
+    mockPrisma.emailTemplate.findUnique.mockResolvedValue({ subject: "Welcome!", body: CREDS });
+    vi.mocked(promoteToMember).mockRejectedValueOnce(new Error("db hiccup"));
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+    expect(res.status).toBe(201);
+    expect(mockEnqueue).toHaveBeenCalledWith(expect.objectContaining({ eventType: "hiring.decision.release" }));
+    errSpy.mockRestore();
+  });
+
   it("returns 409 when the decision is not Final", async () => {
     setupAuth();
     mockPrisma.decision.findUnique.mockResolvedValue({
@@ -269,6 +363,7 @@ describe("POST /api/hiring/decisions/:id/release", () => {
       notes: null,
       waitlistRank: null,
     });
+    setupApplicantContext();
 
     const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
     expect(res.status).toBe(409);
@@ -276,12 +371,27 @@ describe("POST /api/hiring/decisions/:id/release", () => {
     expect(mockEnqueue).not.toHaveBeenCalled();
   });
 
+  it("returns 403 for a Core member on a cycle they are not the admin of", async () => {
+    setupAuth();
+    setupFinalDecision();
+    setupApplicantContext();
+    vi.mocked(isCycleAdmin).mockResolvedValue(false);
+
+    const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+    expect(res.status).toBe(403);
+    expect(mockPrisma.decision.create).not.toHaveBeenCalled();
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
   it("returns 403 when the caller is not a hiring lead", async () => {
-    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: USER_ID } } as any);
+    setupAuth();
+    setupFinalDecision();
+    setupApplicantContext();
     vi.mocked(isCore).mockResolvedValue(false);
 
     const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
     expect(res.status).toBe(403);
+    expect(vi.mocked(isCycleAdmin)).toHaveBeenCalledWith(USER_ID, CYCLE_ID);
     expect(mockPrisma.decision.create).not.toHaveBeenCalled();
     expect(mockEnqueue).not.toHaveBeenCalled();
   });
@@ -295,7 +405,8 @@ describe("POST /api/hiring/decisions/:id/release", () => {
       application: {
         userId: "applicant-user-id",
         applicationCycleId: CYCLE_ID,
-        applicationCycle: { applicants: "Students" },
+        statusUpdates: SUBMITTED,
+        applicationCycle: { applicants: "Students", startTermIds: [] },
         user: {
           firstName: "Grace",
           dartmouthEmail: null,
@@ -472,11 +583,10 @@ describe("POST /api/hiring/decisions/:id/release", () => {
     expect(promoteToMember).not.toHaveBeenCalled();
     expect(provisionNewMember).not.toHaveBeenCalled();
     expect(sendWelcome).not.toHaveBeenCalled();
-    // …but the decision email still goes out — without credentials or the logo.
+    // …but the decision email still goes out, without credentials.
     const emailCall = mockEnqueue.mock.calls.map((c: any[]) => c[0]).find((a: any) => a.channel === "email");
     expect(emailCall).toBeDefined();
     expect(acceptanceEmailVars).not.toHaveBeenCalled();
-    expect(emailCall.bodyHtml).not.toContain("<logo/>");
   });
 
   it("still releases (201) when provisioning throws — failure is isolated", async () => {
@@ -608,6 +718,41 @@ describe("POST /api/hiring/decisions/:id/release — {{startTerm}} and {{respond
     expect((await res.json()).error).toMatch(/\{\{startTerm\}\}/);
   });
 
+  it("refuses an Accepted letter quoting {{startTerm}} when the cycle offers a choice the applicant never made", async () => {
+    setupAuth();
+    setupFinalDecision("Accepted");
+    setupApplicantContext({ startTermCode: null, cycleTermCode: "26F", startTermIds: ["t-27W", "t-27S"], offerRespondBy: OFFER_BY });
+    templates({ subject: "Welcome", body: "Starting in {{startTerm}}." });
+
+    const res = await release();
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/this applicant has no start term/);
+    expect(mockPrisma.decision.create).not.toHaveBeenCalled();
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
+  it("uses the cycle's single offered start term, not its own term, when the applicant has no pick", async () => {
+    setupAuth();
+    setupFinalDecision("Accepted");
+    setupApplicantContext({ startTermCode: null, cycleTermCode: "26F", startTermIds: ["t-27W"], offerRespondBy: OFFER_BY });
+    (mockPrisma as any).term = { findUnique: vi.fn().mockResolvedValue({ code: "27W" }) };
+    templates({ subject: "Welcome", body: "Starting in {{startTerm}}." });
+
+    const res = await release();
+    expect(res.status).toBe(201);
+    expect(sentEmail().bodyHtml).toContain("Starting in 27W.");
+  });
+
+  it("keeps a stored start term the cycle never offered, such as a deferral", async () => {
+    setupAuth();
+    setupFinalDecision("Accepted");
+    setupApplicantContext({ startTermCode: "27X", cycleTermCode: "26F", startTermIds: ["t-27W", "t-27S"], offerRespondBy: OFFER_BY });
+    templates({ subject: "Welcome", body: "Starting in {{startTerm}}." });
+
+    await release();
+    expect(sentEmail().bodyHtml).toContain("Starting in 27X.");
+  });
+
   it("refuses a Waitlisted release quoting {{respondBy}} with no waitlist date, even with an offer date", async () => {
     setupAuth();
     setupFinalDecision("Waitlisted");
@@ -628,4 +773,73 @@ describe("POST /api/hiring/decisions/:id/release — {{startTerm}} and {{respond
     const res = await release();
     expect(res.status).toBe(201);
   });
+});
+
+describe("release events", () => {
+  async function releaseWith(type: "Accepted" | "Rejected") {
+    setupAuth();
+    setupFinalDecision(type);
+    setupApplicantContext();
+    mockPrisma.emailTemplate.findUnique.mockResolvedValue({ subject: "S", body: `Hi {{firstName}} ${CREDS}` });
+    return action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+  }
+
+  it("emits hiring.decision.released in the transaction with the actor and the cycle", async () => {
+    const res = await releaseWith("Rejected");
+    expect(res.status).toBe(201);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.decision.released",
+      entityId: "dec-released",
+      actor: { kind: "member", userId: USER_ID },
+      data: {
+        cycleId: CYCLE_ID,
+        domainApplicationId: "da-1",
+        decisionType: "Rejected",
+        parentDecisionId: DECISION_ID,
+      },
+      auditMetadata: { decisionId: "dec-released" },
+      request: expect.any(Request),
+    });
+  });
+
+  it("closes the sibling domain applications inside the same transaction on accept only", async () => {
+    await releaseWith("Accepted");
+    expect(mockPrisma.domainApplication.updateMany).toHaveBeenCalledOnce();
+    vi.clearAllMocks();
+    await releaseWith("Rejected");
+    expect(mockPrisma.domainApplication.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("promotes, emails and notifies only after the event is emitted", async () => {
+    await releaseWith("Accepted");
+    const emitOrder = vi.mocked(emit).mock.invocationCallOrder[0]!;
+    expect(vi.mocked(promoteToMember).mock.invocationCallOrder[0]!).toBeGreaterThan(emitOrder);
+    expect(mockEnqueue.mock.invocationCallOrder[0]!).toBeGreaterThan(emitOrder);
+  });
+
+  it("emits nothing and sends nothing when the released decision cannot be written", async () => {
+    setupAuth();
+    setupFinalDecision("Accepted");
+    setupApplicantContext();
+    mockPrisma.emailTemplate.findUnique.mockResolvedValue({ subject: "S", body: `Hi {{firstName}} ${CREDS}` });
+    mockPrisma.decision.create.mockRejectedValue(new Error("boom"));
+    await expect(
+      action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any),
+    ).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+    expect(promoteToMember).not.toHaveBeenCalled();
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
+  it("logs the side effects under the effects action, not the claimed release action", async () => {
+    await releaseWith("Accepted");
+    expect(logAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "decision.release.effects", targetId: "dec-released" }),
+    );
+  });
+});
+
+beforeEach(async () => {
+  const roles = await import("~/lib/roles");
+  vi.mocked(roles.isCycleAdmin).mockImplementation(async (userId) => !!(await roles.isCore(userId)));
 });

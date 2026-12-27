@@ -41,8 +41,8 @@ function TestSession({ studio, onClose }: { studio: StudioLab; onClose: () => vo
       exitLabel="Close test"
       extraAction={
         status === "submitted" ? (
-          <button type="button" onClick={() => setStatus("approved")} className={buttonClasses("secondary", "sm")}>
-            <GraduationCap className="h-3.5 w-3.5" aria-hidden />
+          <button type="button" onClick={() => setStatus("approved")} className={buttonClasses("secondary")}>
+            <GraduationCap className="size-icon-sm" aria-hidden />
             Simulate approval
           </button>
         ) : undefined
@@ -69,7 +69,7 @@ export function StudioTestDialog({ open, studio, onClose }: { open: boolean; stu
 
   if (!open || typeof document === "undefined") return null;
   return createPortal(
-    <div ref={ref} role="dialog" aria-modal="true" aria-label={`Testing ${studio.title}`} className={`fixed inset-0 ${Z.takeoverTop} bg-os-bg font-os text-foreground`}>
+    <div ref={ref} role="dialog" aria-modal="true" aria-label={`Testing ${studio.title}`} className={`fixed inset-0 ${Z.takeoverTop} bg-background font-os text-foreground`}>
       <TestSession studio={studio} onClose={onClose} />
     </div>,
     document.body,

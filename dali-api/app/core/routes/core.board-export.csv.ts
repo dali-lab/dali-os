@@ -1,6 +1,6 @@
 import type { Route } from "./+types/core.board-export.csv";
 import { redirect } from "react-router";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { canViewStaffing } from "~/lib/roles";
 import { csvResponse, rowsToCsv } from "~/lib/csv";
@@ -12,7 +12,7 @@ import { filterBoardRows } from "~/projects/lib/board-filters";
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
   if (!(await canViewStaffing(auth.user.sub))) return redirect("/");
 
@@ -29,8 +29,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   const rows = filterBoardRows(view.rows, columns.map((c) => c.key), params);
 
   const csv = rowsToCsv([
-    ["Member", "Email", ...columns.map((c) => c.label)],
-    ...rows.map((r) => [r.name, r.email ?? "", ...columns.map((c) => r.cells[c.key] ?? "")]),
+    ["Member", "Email", "Submitted at", ...columns.map((c) => c.label)],
+    ...rows.map((r) => [r.name, r.email ?? "", r.submittedAt, ...columns.map((c) => r.cells[c.key] ?? "")]),
   ]);
   const term = cycles?.isAll ? "all-terms" : (cycles?.cycleName ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return csvResponse(csv, `${slot}-${term || "board"}-${new Date().toISOString().slice(0, 10)}.csv`, {

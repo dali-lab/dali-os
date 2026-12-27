@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
+import { TextInput } from "~/components/ui/TextInput";
 import { Form, useNavigation } from "react-router";
-import { Film, Loader2, Plus, X } from "lucide-react";
+import { Film, Plus, X } from "lucide-react";
 import {
   MAX_UPLOAD_BYTES,
   MAX_UPLOAD_LABEL,
@@ -164,7 +165,7 @@ export function ShowcaseMediaEditor({
                   )
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                    <Film className="h-6 w-6" />
+                    <Film className="size-icon-xl" />
                   </div>
                 )}
                 {canEdit && (
@@ -172,19 +173,21 @@ export function ShowcaseMediaEditor({
                     type="button"
                     aria-label="Remove media"
                     onClick={() => setRows(rows.filter((_, j) => j !== i))}
-                    className="absolute right-1.5 top-1.5 inline-flex items-center justify-center rounded-md bg-black/55 p-1 text-white hover:bg-black/70"
+                    className="absolute right-1.5 top-1.5 inline-flex items-center justify-center rounded-md bg-[var(--os-on-art-chip)] p-1 text-[var(--os-on-art-ink)] hover:bg-[var(--os-on-art-chip-hover)]"
                   >
-                    <X className="h-4 w-4" />
+                    <X className="size-icon" />
                   </button>
                 )}
               </div>
-              <input
+              <TextInput
+                variant="quiet"
+                size="sm"
                 name="mediaCaption"
                 defaultValue={row.caption}
                 placeholder="Caption (optional)"
                 disabled={!canEdit}
                 aria-label="Media caption"
-                className="w-full bg-transparent text-xs text-muted-foreground border border-transparent rounded px-1 hover:border-dashed hover:border-border focus:outline-none focus:border-solid focus:border-os-accent/60 focus:bg-background transition-colors disabled:hover:border-transparent"
+                className="text-xs text-muted-foreground"
               />
             </div>
           ))}
@@ -192,7 +195,7 @@ export function ShowcaseMediaEditor({
       )}
 
       {rows.length === 0 && (
-        <p className="text-sm text-muted-foreground italic px-1">
+        <p className="px-1 text-sm text-muted-foreground">
           No media yet.
         </p>
       )}
@@ -205,30 +208,24 @@ export function ShowcaseMediaEditor({
         className="hidden"
       />
 
-      {error && <p className="text-xs text-os-red">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
 
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <Button
             onClick={() => fileRef.current?.click()}
-            disabled={uploading}
-            className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-solid disabled:opacity-60"
+            pending={uploading}
+            variant="secondary" size="sm"
           >
-            {uploading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Plus className="w-3.5 h-3.5" />
-            )}
-            {uploading ? "Uploading…" : "Add image or video"}
-          </button>
-          <button
+            <Plus className="size-icon-sm" aria-hidden />
+            Add image or video
+          </Button>
+          <Button
             type="submit"
-            disabled={saving || uploading}
-            className={buttonClasses("primary", "sm")}
+            pending={saving} disabled={uploading}
           >
-            {saving ? "Saving…" : "Save media"}
-          </button>
+            Save media
+          </Button>
           <span className="text-xs text-muted-foreground">
             Up to {MAX_UPLOAD_LABEL} each. Save to publish your uploads.
           </span>

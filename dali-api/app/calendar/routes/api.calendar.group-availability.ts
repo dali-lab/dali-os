@@ -1,9 +1,9 @@
 import type { Route } from "./+types/api.calendar.group-availability";
 import { z } from "zod";
-import { requireAuth, forbidden, isNonMember } from "~/lib/auth";
+import { requireAuth, forbidden, isLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
-import { computeUserFreeBusy } from "~/calendar/lib/availability.server";
+import { computeGroupFreeBusy } from "~/calendar/lib/availability.server";
 import { buildAvailabilityDays } from "~/calendar/lib/availability-buckets.server";
 
 const Schema = z.object({
@@ -22,7 +22,7 @@ export async function action({ request }: Route.ActionArgs) {
   // nothing, so it stays available to an impersonated (read-only) session.
   const auth = await requireAuth(request, { allowImpersonatedWrite: true });
   if (!auth.ok) return withCors(request, auth.response);
-  if (await isNonMember(auth, request))
+  if (!(await isLabMemberSession(auth, request)))
     return forbidden(request);
 
   if (request.method !== "POST") {
@@ -40,10 +40,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   const userIds = Array.from(new Set(body.userIds));
 
-  // Per-user: load availability inputs and compute busy/free.
-  const perUser = await Promise.all(
-    userIds.map((uid) => computeUserFreeBusy(uid, windowStart, windowEnd, body.timezone)),
-  );
+  const perUser = await computeGroupFreeBusy(userIds, windowStart, windowEnd, body.timezone);
 
   const days = buildAvailabilityDays(perUser, {
     durationMinutes: body.durationMinutes,
