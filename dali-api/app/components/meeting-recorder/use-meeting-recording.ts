@@ -4,6 +4,7 @@
 // rendering lives here; RecordingRail / RecordStartSheet / RecordingTranscript
 // / EnhanceBar take this hook's return value as props.
 
+import { BEFORE_ENHANCE_LABEL } from "~/collab/version-labels";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
@@ -1203,7 +1204,7 @@ export function useMeetingRecording({
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: documentName, label: "Before enhance" }),
+        body: JSON.stringify({ name: documentName, label: BEFORE_ENHANCE_LABEL }),
       }).catch(() => null);
       if (!live()) return;
 

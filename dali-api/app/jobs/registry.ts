@@ -134,6 +134,7 @@ import {
   TRASH_RETENTION_MAX_DAYS,
   runDriveTrashPurge,
 } from "~/jobs/drive-trash-purge.server";
+import { runDocVersionPrune } from "~/jobs/doc-version-prune.server";
 
 
 export const JOBS: JobDefinition[] = [
@@ -414,6 +415,20 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runDriveTrashPurge,
+  },
+  {
+    name: "doc-version-prune",
+    description:
+      "Thins out old auto-saved versions of documents, decks and other live items: the last one of each hour, then of each day, then of each month. Versions people named and the newest version of each item are always kept. Only reports what it would delete until Delete old versions is set to 1. Deleted versions can't be brought back.",
+    intervalMinutes: 1440,
+    enabledByDefault: false,
+    settings: [
+      { key: "deleteVersions", label: "Delete old versions (0 = report only, 1 = delete)", unit: "", min: 0, max: 1, default: 0 },
+      { key: "keepAllDays", label: "Keep every version for", unit: "days", min: 1, max: 365, default: 7 },
+      { key: "hourlyUntilDays", label: "Then one an hour until", unit: "days old", min: 1, max: 3650, default: 30 },
+      { key: "dailyUntilDays", label: "Then one a day until", unit: "days old", min: 1, max: 3650, default: 365 },
+    ],
+    handler: runDocVersionPrune,
   },
   {
     name: "task-auto-archive",
