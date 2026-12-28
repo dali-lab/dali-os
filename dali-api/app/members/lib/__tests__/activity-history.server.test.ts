@@ -6,7 +6,7 @@ vi.mock("~/lib/db.server", () => ({ prisma: db }));
 import { loadActivityHistory } from "../activity-history.server";
 
 const S26 = { code: "26S", sortKey: 20262, startDate: new Date("2026-03-30"), endDate: new Date("2026-06-05") };
-const base = { targetId: "u1", onboardedAt: null, education: null, now: new Date("2026-05-01T00:00:00Z") };
+const base = { targetId: "u1", joined: null, education: null, now: new Date("2026-05-01T00:00:00Z") };
 
 beforeEach(() => {
   db.projectAssignment.findMany.mockResolvedValue([]);
@@ -71,13 +71,32 @@ describe("courses in a member's history", () => {
 });
 
 describe("projects in a member's history", () => {
-  it("links the project, dated by the term's first day unless they joined later", async () => {
+  it("links the project, dated by the term's first day unless they joined during it", async () => {
     const row = (id: string, createdAt: string) => ({
       id, level: "P2", createdAt: new Date(createdAt), project: { id: `p-${id}`, name: id }, domain: { name: "Engineering" }, term: S26,
     });
-    db.projectAssignment.findMany.mockResolvedValue([row("early", "2026-03-01"), row("late", "2026-04-20T15:00:00Z")]);
-    const [late, early] = await events({});
+    db.projectAssignment.findMany.mockResolvedValue([
+      row("early", "2026-03-01"), row("late", "2026-04-20T15:00:00Z"), row("imported", "2026-10-15T15:00:00Z"),
+    ]);
+    const [late, early, imported] = await events({});
+    expect(imported).toMatchObject({ href: "/projects/p-imported", date: "2026-03-30" });
     expect(early).toMatchObject({ href: "/projects/p-early", date: "2026-03-30" });
     expect(late).toMatchObject({ href: "/projects/p-late", date: "2026-04-20T15:00:00.000Z" });
+  });
+});
+
+describe("joining the lab in a member's history", () => {
+  it("shows only the term when that is all we know", async () => {
+    const [e] = await events({ joined: { at: S26.startDate, termOnly: true } });
+    expect(e).toMatchObject({ verb: "Joined", title: "DALI", term: "26S", date: null });
+  });
+
+  it("shows the day for someone who onboarded on DALI OS", async () => {
+    const [e] = await events({ joined: { at: new Date("2026-04-27T12:00:00Z"), termOnly: false } });
+    expect(e).toMatchObject({ title: "DALI", term: "26S", date: "2026-04-27T12:00:00.000Z" });
+  });
+
+  it("leaves the line out when the join date is unknown", async () => {
+    expect(await events({ joined: null })).toEqual([]);
   });
 });

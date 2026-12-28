@@ -1,7 +1,8 @@
 import { prisma } from "~/lib/db.server";
 import type { OfferingType } from "~/education/lib/offering-type";
 import { attendanceCopy, type AttendanceSummary } from "~/education/lib/session-time";
-import { groupHistory, type HistoryGroup } from "./activity-history";
+import { groupHistory, termForDate, type HistoryGroup } from "./activity-history";
+import type { JoinedLab } from "./joined-lab";
 
 type Education = {
   attended: Array<{
@@ -21,13 +22,13 @@ type Education = {
  *  (only when the viewer may see education), and joining the lab. */
 export async function loadActivityHistory({
   targetId,
-  onboardedAt,
+  joined,
   education,
   agreements = [],
   now = new Date(),
 }: {
   targetId: string;
-  onboardedAt: Date | null;
+  joined: JoinedLab | null;
   education: Education;
   /** Signed agreements, when the viewer may see compliance. */
   agreements?: Array<{ signatureId: string; documentName: string; context: string; signedAt: string; href?: string }>;
@@ -42,18 +43,25 @@ export async function loadActivityHistory({
         createdAt: true,
         project: { select: { id: true, name: true } },
         domain: { select: { name: true } },
-        term: { select: { code: true, startDate: true } },
+        term: { select: { code: true, startDate: true, endDate: true } },
       },
     }),
     prisma.term.findMany({ select: { code: true, sortKey: true, startDate: true, endDate: true } }),
   ]);
+
+  const historyTerms = terms.map((t) => ({
+    code: t.code,
+    sortKey: t.sortKey,
+    startDate: t.startDate.toISOString(),
+    endDate: t.endDate.toISOString(),
+  }));
 
   const events = [
     ...assignments.map((a) => ({
       key: `project-${a.id}`,
       termCode: a.term.code,
       // A term start is a calendar day, so it goes as one and never shifts with the reader's time zone.
-      date: a.createdAt > a.term.startDate ? a.createdAt.toISOString() : a.term.startDate.toISOString().slice(0, 10),
+      date: a.createdAt > a.term.startDate && a.createdAt <= a.term.endDate ? a.createdAt.toISOString() : a.term.startDate.toISOString().slice(0, 10),
       verb: "Joined",
       title: a.project.name,
       meta: `Project · ${a.domain.name}`,
@@ -108,13 +116,18 @@ export async function loadActivityHistory({
       meta: "Continuing education",
       strong: false,
     })),
-    ...(onboardedAt
-      ? [{ key: "joined-dali", date: onboardedAt.toISOString(), verb: "Joined", title: "DALI", meta: "Lab member", strong: true }]
+    ...(joined
+      ? [{
+          key: "joined-dali",
+          termCode: termForDate(joined.at.toISOString(), historyTerms)?.code,
+          date: joined.termOnly ? null : joined.at.toISOString(),
+          verb: "Joined",
+          title: "DALI",
+          meta: "Lab member",
+          strong: true,
+        }]
       : []),
   ];
 
-  return groupHistory(
-    events,
-    terms.map((t) => ({ code: t.code, sortKey: t.sortKey, startDate: t.startDate.toISOString(), endDate: t.endDate.toISOString() })),
-  );
+  return groupHistory(events, historyTerms);
 }

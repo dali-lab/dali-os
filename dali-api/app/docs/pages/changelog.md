@@ -80,6 +80,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - The `hiring.application.submitted` event lists in `domainIds` only the domains that were sent.
 - `list_applications` refuses a reviewer, interviewer or domain lead who hasn't signed the cycle's confidentiality agreement, as `get_application` does.
 - During blind review, `list_events` and `GET /api/v1/events` no longer say who the applicant is: `actor.id` is null on an event the applicant caused, and `applicantUserId` is empty. A reviewer's `domainIds` lists only the domains they review. Applicants see their own events in full.
+- `get_member_profile` returns the real `joinedAt` for members from before DALI OS: the first day of their first term on a project or Core. It was the day their record was imported.
 
 ## November 2026
 

@@ -19,6 +19,7 @@ import {
 import { redirect, replace } from "react-router";
 import { loadLevelUpRequest, type LevelUpRequest } from "~/members/lib/level-up-request.server";
 import { loadActivityHistory } from "~/members/lib/activity-history.server";
+import { joinedLab } from "~/members/lib/joined-lab";
 import type { HistoryGroup } from "~/members/lib/activity-history";
 import {
   hasMentorship,
@@ -535,7 +536,7 @@ export async function loadProfilePage({
       phoneNumber: true,
       birthday: true,
       createdAt: true,
-      daliMember: { select: { onboardedAt: true } },
+      daliMember: { select: { createdAt: true, onboardedAt: true } },
       dietaryRestrictions: true,
       domainEligibilities: {
         select: {
@@ -690,7 +691,7 @@ export async function loadProfilePage({
     editableAssignments,
     history: await loadActivityHistory({
       targetId,
-      onboardedAt: memberDaliMember?.onboardedAt ?? null,
+      joined: joinedLab(memberDaliMember),
       education,
       // /sign/:bindingId shows the viewer's own signature, so only your own profile links to it.
       agreements: compliance?.agreements.map((a) => ({ ...a, href: isSelf ? `/sign/${a.bindingId}` : undefined })),
