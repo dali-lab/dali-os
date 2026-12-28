@@ -88,14 +88,15 @@ const aside = () => container.querySelector("aside")!;
 const text = () => aside().textContent ?? "";
 
 describe("OfferingSignUpPage", () => {
-  it("offers one sign-up for every session, with the deadline, the seats and the certificate", () => {
+  it("offers one sign-up for every session, with the deadline and the seats, and no certificate line", () => {
     mount();
     const link = aside().querySelector('a[href="/education/o1/apply"]');
     expect(link?.textContent).toBe("Sign up");
     expect(text()).toContain("One sign-up covers every session.");
     expect(text()).toMatch(/days? left to sign up/);
     expect(text()).toContain("15 of 20 left");
-    expect(text()).toContain("80% of sessions");
+    expect(text()).not.toContain("Certificate");
+    expect(text()).not.toContain("80% of sessions");
     expect(container.textContent).toContain("Mon, Jan 11");
   });
 

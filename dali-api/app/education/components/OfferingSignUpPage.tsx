@@ -162,7 +162,6 @@ export function OfferingSignUpPage({
   const facts: [string, ReactNode][] = [
     ["Seats", full ? (reviewed ? "Full" : "Full, with a waitlist") : `${course.capacity - course.approvedCount} of ${course.capacity} left`],
     ["Sessions", n === 0 ? "To be announced" : `${n}, ${range}`],
-    ...(course.certificate ? [["Certificate", course.certificate] as [string, string]] : []),
   ];
 
   const signUp = (
