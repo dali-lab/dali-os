@@ -18,6 +18,7 @@ vi.mock("~/lib/roles", () => ({
   isCore: vi.fn().mockResolvedValue(false),
   isAdmin: vi.fn().mockResolvedValue(false),
   isLabMember: vi.fn(),
+  isCurrentMember: vi.fn().mockResolvedValue(true),
 }));
 vi.mock("~/mentorship/lib/warnings.server", () => ({ openWarningMemberIds: vi.fn(async () => []), warningsEnabledFor: vi.fn(async () => false) }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
@@ -28,8 +29,8 @@ vi.mock("~/members/lib/membership.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isAdmin, isCore } from "~/lib/roles";
-import { loader } from "~/members/routes/members";
+import { isAdmin, isCore, isCurrentMember } from "~/lib/roles";
+import { handle, loader } from "~/members/routes/members";
 
 describe("members loader", () => {
   it("leaves the Legacy history bucket out of the Domain filter", async () => {
@@ -62,6 +63,17 @@ describe("members loader", () => {
     vi.mocked(isCore).mockResolvedValueOnce(true);
     const asCore = (await loader({ request: new Request("http://x/members") } as never)) as { domains: unknown };
     expect(asCore.domains).toEqual([{ id: "d1", name: "UIUX" }]);
+  });
+
+  it("offers the Groups tab to current members, not to the alumni view", async () => {
+    const load = async () => (await loader({ request: new Request("http://x/members") } as never)) as { canOpenGroups: boolean };
+    const current = await load();
+    expect(current.canOpenGroups).toBe(true);
+    expect(handle.breadcrumbTrail(current)?.map((c) => c.label)).toEqual(["People", "Directory"]);
+    vi.mocked(isCurrentMember).mockResolvedValueOnce(false);
+    const alum = await load();
+    expect(alum.canOpenGroups).toBe(false);
+    expect(handle.breadcrumbTrail(alum)).toBeNull();
   });
 
   it("offers the Core title and domain lead bulk actions to Admins only", async () => {

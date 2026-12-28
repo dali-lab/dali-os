@@ -4,6 +4,7 @@ vi.mock("~/lib/db.server", () => ({
   prisma: {
     page: { findMany: vi.fn(), groupBy: vi.fn() },
     scheduledMeeting: { findMany: vi.fn(), findUnique: vi.fn() },
+    project: { findMany: vi.fn() },
   },
 }));
 vi.mock("~/lib/pageAccess.server", () => ({
@@ -69,6 +70,7 @@ beforeEach(() => {
   m.page.groupBy.mockResolvedValue([]);
   m.scheduledMeeting.findMany.mockResolvedValue([]);
   m.scheduledMeeting.findUnique.mockResolvedValue(null);
+  m.project.findMany.mockResolvedValue([]);
 });
 
 describe("listNotebooks", () => {
@@ -176,6 +178,33 @@ describe("listNotebooks", () => {
       archivedAt: null,
       title: { contains: "week", mode: "insensitive" },
     });
+  });
+
+  it("also matches notebooks in projects whose name fits the query", async () => {
+    m.project.findMany.mockResolvedValue([{ id: "p1" }, { id: "p2" }]);
+
+    await listNotebooks({ actorId: "u1", q: " dali " });
+
+    const contains = { contains: "dali", mode: "insensitive" };
+    expect(m.project.findMany.mock.calls[0][0].where).toEqual({ name: contains });
+    const where = m.page.findMany.mock.calls[0][0].where;
+    expect(where).toMatchObject({ kind: "Notebook", archivedAt: null });
+    expect(where.OR).toEqual([{ title: contains }, { workspaceType: "Project", workspaceId: { in: ["p1", "p2"] } }]);
+  });
+
+  it("still drops a project match the viewer can't edit", async () => {
+    m.project.findMany.mockResolvedValue([{ id: "p1" }]);
+    m.page.findMany.mockResolvedValueOnce([nb("a", { workspaceType: "Project", workspaceId: "p1" })]);
+    access([], ["a"]);
+
+    expect(await listNotebooks({ actorId: "u1", q: "dali" })).toEqual([]);
+  });
+
+  it("matches titles only inside a single space", async () => {
+    await listNotebooks({ actorId: "u1", q: "dali", space: { workspaceType: "Project", workspaceId: "p1" } });
+
+    expect(m.project.findMany).not.toHaveBeenCalled();
+    expect(m.page.findMany.mock.calls[0][0].where).not.toHaveProperty("OR");
   });
 
   it("filters by nothing when the query is blank", async () => {

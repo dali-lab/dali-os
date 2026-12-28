@@ -1,6 +1,5 @@
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageTitle } from "~/components/PageTitle";
-import { Button } from "~/components/ui/Button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { canEditGroup } from "~/members/lib/group-access";
 import {
@@ -13,7 +12,7 @@ import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import type { Route } from "./+types/members";
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { isCore } from "~/lib/roles";
+import { isCore, isCurrentMember } from "~/lib/roles";
 import { openWarningMemberIds, warningsEnabledFor } from "~/mentorship/lib/warnings.server";
 import { canGrantRoles as viewerCanGrantRoles } from "~/admin/lib/role-grants.server";
 import { graduateProgramLabel } from "~/lib/dartmouth-people";
@@ -55,8 +54,15 @@ import {
 import { MembersBulkBar } from "~/members/components/MembersBulkBar";
 import { rangeIds, selectedRows } from "~/members/lib/bulk-export";
 import { NewMemberDialog } from "~/members/components/NewMemberDialog";
+import { PEOPLE_TAB_LABELS, PeopleTabs } from "~/members/components/PeopleTabs";
+import { LISTS } from "~/lib/page-trails";
+
 export const meta: Route.MetaFunction = () => [{ title: "Directory · People · DALI OS" }];
 
+export const handle = {
+  breadcrumbTrail: (data: unknown) =>
+    (data as { canOpenGroups?: boolean }).canOpenGroups ? [LISTS.people, { label: PEOPLE_TAB_LABELS.directory }] : null,
+};
 
 // The filter bar's columns. A list-valued cell (domains, projects, roles,
 // companies) matches a picked value on any one of its entries.
@@ -98,11 +104,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     (k) => url.searchParams.get(k) ?? "",
   );
 
-  // None of these three depend on each other's result — the linked
-  // domain/project lookups only need the parsed url params and canEdit only
-  // needs the viewer id — so they run as one wave instead of a chain of
-  // sequential round-trips.
-  const [linkedDomain, linkedProject, canEdit, canGrantRoles, groupRows] = await Promise.all([
+  const [linkedDomain, linkedProject, canEdit, canGrantRoles, canOpenGroups, groupRows] = await Promise.all([
     domainParam
       ? prisma.domain.findUnique({ where: { id: domainParam }, select: { displayName: true } })
       : null,
@@ -111,6 +113,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       : null,
     isCore(auth.user.sub, request),
     viewerCanGrantRoles(auth.user.sub),
+    isCurrentMember(auth.user.sub, request),
     prisma.groupDefinition.findMany({
       where: { type: "Static", systemKey: null, archivedAt: null },
       orderBy: { name: "asc" },
@@ -234,6 +237,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     initialFilters,
     canEdit,
     canGrantRoles,
+    canOpenGroups,
     status,
     groups: groupRows
       .filter((g) =>
@@ -284,6 +288,7 @@ export default function MembersList() {
     initialFilters,
     canEdit,
     canGrantRoles,
+    canOpenGroups,
     status,
     groups,
     domains,
@@ -348,6 +353,12 @@ export default function MembersList() {
 
       {creating && canEdit && <NewMemberDialog onClose={() => setCreating(false)} />}
 
+      <PeopleTabs
+        open="directory"
+        canOpenGroups={canOpenGroups}
+        controls={canEdit ? [{ key: "new-member", label: "New member", icon: Plus, primary: true, onClick: () => setCreating(true) }] : []}
+      />
+
       <ColumnFilters
         lead={<StatusTabs status={status} />}
         search={{
@@ -361,14 +372,6 @@ export default function MembersList() {
         onChange={columnFilters.setFilters}
         shownCount={filtered.length}
         noun={status === "alumni" ? ["alum", "alumni"] : ["member", "members"]}
-        end={
-          canEdit && (
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus className="size-icon" aria-hidden />
-              New member
-            </Button>
-          )
-        }
       />
 
       {filtered.length === 0 ? (

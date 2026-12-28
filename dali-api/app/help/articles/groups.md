@@ -8,11 +8,11 @@ questions: ["How do I create a group?","What is the difference between the two k
 
 Groups are named sets of members. You pick a group instead of adding people one by one, for example when inviting people to an event, sharing a document or sending an announcement.
 
-Every current member can open the Groups page and see each group's roster. Anyone can create a custom group. People in a custom group can change it, and Core and Admin can change any custom group.
+Every current member can open the Groups tab and see each group's roster. Anyone can create a custom group. People in a custom group can change it, and Core and Admin can change any custom group.
 
 ## Open the page
 
-Go to [Groups](/members/groups) under **Lab** in the sidebar. Groups are listed in sections: **Custom groups**, **Lab-wide**, **Projects**, **Domains**, **Terms** and **Offerings**.
+Open **People** under **Lab** in the sidebar, then the [Groups](/members/groups) tab. Groups are listed in sections: **Custom groups**, **Lab-wide**, **Projects**, **Domains**, **Terms** and **Offerings**.
 
 - The list opens on **Active** groups. Switch to **Archived** at the start of the row to see archived ones.
 - Search by group name.

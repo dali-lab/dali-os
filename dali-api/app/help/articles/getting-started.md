@@ -32,7 +32,7 @@ The sidebar has the same pieces on every page, top to bottom:
 
 The section switcher shows only the sections your roles allow.
 
-- **Lab**: **Projects**, **People**, **Groups**, **Mentorship** (mentors and Core), **Attendance**, and **Paperwork** (expenses, partner referrals and other lab tasks).
+- **Lab**: **Projects**, **People**, **Mentorship** (mentors and Core), **Attendance**, and **Paperwork** (expenses, partner referrals and other lab tasks).
 - **Community**: **Map**, **Opportunities**, **Gallery** and **Stories**.
 - **Education**: **Hub**, **Offerings**, **Journeys** (pinned under Drive instead in your first term), **Taskboard** and **Teaching** (Core and instructors), **CE credit** (if you owe one), and **CE compliance** (Core only).
 - **Core**: staffing, partners, term forms, agreements, expense review and the other lab processes. Only Core sees it.

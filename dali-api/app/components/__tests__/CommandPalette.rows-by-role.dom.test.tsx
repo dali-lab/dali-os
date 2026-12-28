@@ -65,3 +65,17 @@ describe("CommandPalette New expense", () => {
     expect(onOpen).toHaveBeenCalledWith("/expenses", "Expenses", false);
   });
 });
+
+describe("CommandPalette Groups", () => {
+  it("opens the Groups tab for a current member", () => {
+    const onOpen = vi.fn();
+    mount({ roles: {}, onOpen });
+    act(() => row("Groups")!.click());
+    expect(onOpen).toHaveBeenCalledWith("/members/groups", "Groups", false);
+  });
+
+  it("is absent in the alumni view", () => {
+    mount({ roles: { hasAlumniView: true } });
+    expect(row("Groups")).toBeUndefined();
+  });
+});
