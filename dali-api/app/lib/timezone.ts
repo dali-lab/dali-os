@@ -336,6 +336,15 @@ function zoneNamePart(
   );
 }
 
+/** "EST" for a zone right now, or "" for one Intl does not know. For search words, not for the page. */
+export function zoneAbbreviation(timezone: string): string {
+  try {
+    return zoneNamePart(new Date(), timezone, "short");
+  } catch {
+    return "";
+  }
+}
+
 /**
  * A zone's reader-facing name: "ET", "PT", "Japan Time", "India Time".
  *
@@ -435,6 +444,21 @@ export function zoneName(timezone: string): string {
     .find((p) => p.type === "timeZoneName")?.value;
   if (!generic || generic.startsWith("GMT")) return timezone;
   return generic.replace(/ Time$/, " time");
+}
+
+/**
+ * The zone as short as it can honestly be: "ET", "PT", "CT" where the region has a
+ * short generic name, else the city ("London", "Kolkata"). The card uses this
+ * beside the local time; pickers keep `formatZoneLabel` so zones stay telling apart.
+ */
+export function formatZoneShort(timezone: string | null | undefined): string {
+  if (!isValidTimezone(timezone)) return timezone ?? "";
+  const abbr =
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone, timeZoneName: "shortGeneric" })
+      .formatToParts(new Date())
+      .find((p) => p.type === "timeZoneName")?.value ?? "";
+  if (/^[A-Z]{2,4}$/.test(abbr)) return abbr;
+  return timezone.split("/").pop()?.replace(/_/g, " ") ?? timezone;
 }
 
 /**

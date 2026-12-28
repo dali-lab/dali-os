@@ -148,8 +148,9 @@ async function mount(
   });
 }
 
-const click = async (el: Element) =>
+const click = async (el: Element | null) =>
   act(async () => {
+    if (!el) throw new Error("click: element not found");
     (el as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true }));
   });
 const button = (name: string | RegExp) =>

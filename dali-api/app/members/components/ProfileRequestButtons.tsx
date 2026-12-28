@@ -1,7 +1,8 @@
-import { buttonClasses } from "~/components/ui/Button";
 import { Coffee, FileText } from "lucide-react";
 import { useFetcher } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
+import { cn } from "~/lib/cn";
+import { ID_CARD_PRESSABLE } from "./ProfileIdCard";
 import { cooldownCopy, type CoffeeChatKind, type RequestState, type RequestsBetween } from "~/members/lib/coffee-chat";
 import { RequestHistory } from "./RequestHistory";
 
@@ -28,23 +29,11 @@ const REQUEST_BUTTONS = {
   },
 } as const;
 
-function RequestButton({
-  kind,
-  firstName,
-  state,
-}: {
-  kind: CoffeeChatKind;
-  firstName: string;
-  state: RequestState;
-}) {
+function useRequest(kind: CoffeeChatKind, firstName: string, state: RequestState) {
   const fetcher = useFetcher<{ error?: string } | null>();
   const { confirm } = useDialog();
-  const busy = fetcher.state !== "idle";
-  const done = state.state === "waiting" || busy;
-  const disabled = done || state.state === "cooldown";
   const copy = REQUEST_BUTTONS[kind];
-  const Icon = copy.icon;
-
+  const done = state.state === "waiting" || fetcher.state !== "idle";
   async function send() {
     const ok = await confirm({
       title: copy.title(firstName),
@@ -53,43 +42,61 @@ function RequestButton({
     });
     if (ok) fetcher.submit({ intent: copy.intent }, { method: "post" });
   }
+  return { copy, done, send, error: fetcher.data?.error };
+}
 
+function CardRequest({
+  kind,
+  firstName,
+  state,
+  primary,
+}: {
+  kind: CoffeeChatKind;
+  firstName: string;
+  state: RequestState;
+  /** The first ask is the solid button; any after it take the card's quiet style. */
+  primary: boolean;
+}) {
+  const { copy, done, send, error } = useRequest(kind, firstName, state);
+  const Icon = copy.icon;
   return (
-    <div className="mt-1 flex shrink-0 flex-col items-end gap-1">
+    <div className="flex flex-col gap-1">
       <button
         type="button"
         onClick={() => void send()}
-        disabled={disabled}
-        className={buttonClasses("secondary", "sm")}
+        disabled={done || state.state === "cooldown"}
+        className={cn(
+          "flex w-full items-center justify-center gap-2 rounded-os-item px-4 py-2.5 text-sm font-semibold disabled:opacity-70",
+          primary ? "bg-os-id-cta text-os-id-chip hover:opacity-90" : "bg-os-id-chip/80 text-os-id-chip-ink hover:bg-os-id-chip",
+          ID_CARD_PRESSABLE,
+        )}
       >
-        <Icon className="size-icon-sm" />
+        <Icon className="size-4" aria-hidden />
         {done ? copy.sentLabel : copy.label}
       </button>
-      {state.state === "cooldown" && <p className="max-w-[16rem] text-right text-xs text-muted-foreground">{cooldownCopy(kind, state.opensAt)}</p>}
-      {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
+      {state.state === "cooldown" && <p className="text-xs text-os-id-sub">{cooldownCopy(kind, state.opensAt)}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }
 
-export function ProfileRequestButtons({
-  isSelf,
+export function ProfileRequestCta({
   openTo,
   firstName,
   requests,
 }: {
-  isSelf: boolean;
   openTo: { coffeeChats: boolean; resumeReviews: boolean };
   firstName: string;
   requests: RequestsBetween;
 }) {
   const hasHistory = requests.history.length > 0;
-  if (isSelf || !(openTo.coffeeChats || openTo.resumeReviews || hasHistory)) return null;
+  if (!(openTo.coffeeChats || openTo.resumeReviews || hasHistory)) return null;
   return (
-    <div className="flex flex-col gap-3 sm:shrink-0 sm:items-end">
-      <div className="flex flex-wrap gap-1.5 sm:justify-end">
-        {openTo.coffeeChats && <RequestButton kind="CoffeeChat" firstName={firstName} state={requests.coffeeChat} />}
-        {openTo.resumeReviews && <RequestButton kind="ResumeReview" firstName={firstName} state={requests.resumeReview} />}
-      </div>
+    <div className="flex flex-col gap-2">
+      {openTo.coffeeChats && <CardRequest kind="CoffeeChat" firstName={firstName} state={requests.coffeeChat} primary />}
+      {openTo.resumeReviews && (
+        <CardRequest kind="ResumeReview" firstName={firstName} state={requests.resumeReview} primary={!openTo.coffeeChats} />
+      )}
       {hasHistory && <RequestHistory entries={requests.history} firstName={firstName} />}
     </div>
   );

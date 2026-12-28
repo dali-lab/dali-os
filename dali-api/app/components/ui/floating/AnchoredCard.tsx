@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
 import {
   autoUpdate,
   flip,
@@ -6,6 +6,7 @@ import {
   FloatingPortal,
   offset,
   shift,
+  type Placement,
   useDismiss,
   useFloating,
   useInteractions,
@@ -15,6 +16,9 @@ import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import { isInFloatingLayer } from "./outside";
+
+/** Where a card opens from: a rect, or the element itself so the card follows it when the page scrolls. */
+export type CardAnchor = DOMRect | Element;
 
 const MARGIN = 8;
 const UNANCHORED_TOP = 72;
@@ -34,9 +38,11 @@ export function AnchoredCard({
   draggable = false,
   excludeRef,
   placement = "right-start",
+  fallbackPlacement,
+  grow = false,
   children,
 }: {
-  anchor?: DOMRect | null;
+  anchor?: CardAnchor | null;
   onClose: () => void;
   ariaLabel?: string;
   className?: string;
@@ -44,10 +50,14 @@ export function AnchoredCard({
   draggable?: boolean;
   /** A press on this node (usually the trigger) is not an outside press. */
   excludeRef?: RefObject<HTMLElement | null>;
-  /** "over" opens the card on top of the anchor rect itself (clamped to the
-   *  viewport) instead of beside it — continuity when one card replaces
-   *  another in place. */
-  placement?: "right-start" | "bottom-start" | "over";
+  /** Which side of the anchor the card opens on. "over" opens it on top of the
+   *  anchor rect itself (clamped to the viewport) instead of beside it, for
+   *  continuity when one card replaces another in place. */
+  placement?: Placement | "over";
+  /** Where it flips to when there is no room. */
+  fallbackPlacement?: Placement;
+  /** Opens by growing out of the anchor (a hover preview becoming the full card) instead of appearing. */
+  grow?: boolean;
   children: ReactNode;
 }) {
   const [dragPos, setDragPos] = useState<{ left: number; top: number } | null>(null);
@@ -56,7 +66,7 @@ export function AnchoredCard({
   const narrow = useIsMobile();
   const anchored = !!anchor && !narrow;
 
-  const { refs, floatingStyles, context, elements } = useFloating({
+  const { refs, floatingStyles, context, elements, isPositioned } = useFloating({
     open: true,
     onOpenChange: (open) => {
       if (!open) onClose();
@@ -66,7 +76,7 @@ export function AnchoredCard({
     whileElementsMounted: autoUpdate,
     middleware: [
       offset(MARGIN),
-      flip({ padding: MARGIN, fallbackPlacements: [placement === "bottom-start" ? "top-start" : "left-start"] }),
+      flip({ padding: MARGIN, fallbackPlacements: [fallbackPlacement ?? (placement === "bottom-start" ? "top-start" : "left-start")] }),
       shift({ padding: MARGIN }),
     ],
   });
@@ -81,11 +91,13 @@ export function AnchoredCard({
     }
     const el = floatingEl;
     if (!el) return;
-    const place = () =>
+    const place = () => {
+      const at = anchor instanceof Element ? anchor.getBoundingClientRect() : anchor;
       setOverPos({
-        left: Math.max(MARGIN, Math.min(anchor.left, window.innerWidth - el.offsetWidth - MARGIN)),
-        top: Math.max(MARGIN, Math.min(anchor.top, window.innerHeight - el.offsetHeight - MARGIN)),
+        left: Math.max(MARGIN, Math.min(at.left, window.innerWidth - el.offsetWidth - MARGIN)),
+        top: Math.max(MARGIN, Math.min(at.top, window.innerHeight - el.offsetHeight - MARGIN)),
       });
+    };
     place();
     const ro = new ResizeObserver(place);
     ro.observe(el);
@@ -97,9 +109,35 @@ export function AnchoredCard({
   }, [over, anchored, anchor, floatingEl]);
 
   useLayoutEffect(() => {
-    refs.setPositionReference(anchor ? { getBoundingClientRect: () => anchor } : null);
+    if (!anchor) refs.setPositionReference(null);
+    else if (anchor instanceof Element) {
+      // Live: the card keeps to the element through scrolls and resizes, and holds
+      // its last place if the element is swapped out from under it.
+      let last = anchor.getBoundingClientRect();
+      refs.setPositionReference({
+        contextElement: anchor,
+        getBoundingClientRect: () => {
+          if (anchor.isConnected) last = anchor.getBoundingClientRect();
+          return last;
+        },
+      });
+    } else refs.setPositionReference({ getBoundingClientRect: () => anchor });
     setDragPos(null);
   }, [anchor, refs]);
+
+  // Where the card grows from: the anchor's centre, in the card's own coordinates.
+  // Measured once the card has its place, then the grow plays (see .os-grow).
+  const [origin, setOrigin] = useState<string | null>(null);
+  const grown = useRef(false);
+  useLayoutEffect(() => {
+    if (!grow || !anchor || !isPositioned || grown.current) return;
+    const card = refs.floating.current;
+    if (!card) return;
+    grown.current = true;
+    const r = card.getBoundingClientRect();
+    const a = anchor instanceof Element ? anchor.getBoundingClientRect() : anchor;
+    setOrigin(`${a.left + a.width / 2 - r.left}px ${a.top + a.height / 2 - r.top}px`);
+  }, [grow, anchor, isPositioned, refs]);
 
   const dismiss = useDismiss(context, {
     outsidePressEvent: "mousedown",
@@ -141,7 +179,7 @@ export function AnchoredCard({
     : over && anchored
       ? overPos
         ? { position: "fixed" as const, left: overPos.left, top: overPos.top }
-        : { position: "fixed" as const, left: anchor!.left, top: anchor!.top, visibility: "hidden" as const }
+        : { position: "fixed" as const, left: 0, top: 0, visibility: "hidden" as const }
       : anchored
         ? floatingStyles
         : { position: "fixed" as const, left: "50%", top: UNANCHORED_TOP, transform: "translateX(-50%)" };
@@ -167,7 +205,15 @@ export function AnchoredCard({
           )}
           style={style}
         >
-          {children}
+          {grow && anchor ? (
+            // The outer node is placed by floating-ui (it writes a transform), so
+            // the grow lives on this inner one. Hidden until its origin is known.
+            <div className={origin ? "os-grow" : "opacity-0"} style={origin ? { transformOrigin: origin } : undefined}>
+              {children}
+            </div>
+          ) : (
+            children
+          )}
         </div>
       </FloatingFocusManager>
     </FloatingPortal>

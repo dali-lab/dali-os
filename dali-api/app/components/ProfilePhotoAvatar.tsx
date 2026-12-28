@@ -30,9 +30,9 @@ export function ProfilePhotoAvatar({
   name: string;
   initialPreviewUrl: string | null;
   canEdit: boolean;
-  size?: "md" | "lg";
+  size?: "card" | "md" | "lg";
 }) {
-  const dim = size === "lg" ? "w-[168px] h-[168px]" : "w-32 h-32";
+  const dim = size === "lg" ? "w-[168px] h-[168px]" : size === "card" ? "w-[72px] h-[72px]" : "w-32 h-32";
   const rounded = "rounded-full";
   const fetcher = useFetcher();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -189,7 +189,10 @@ export function ProfilePhotoAvatar({
             onClick={() => fileRef.current?.click()}
             aria-label={previewUrl ? "Replace profile photo" : "Upload profile photo"}
             title={previewUrl ? "Replace photo" : "Upload photo"}
-            className="absolute -bottom-1.5 -right-1.5 w-9 h-9 rounded-full bg-os-accent text-os-on-accent border-2 border-background shadow-sm flex items-center justify-center transition-opacity hover:opacity-90 disabled:opacity-60"
+            className={cn(
+              "absolute bottom-0 right-0 rounded-full bg-os-accent text-os-on-accent border-2 border-background shadow-sm flex items-center justify-center transition-opacity hover:opacity-90 disabled:opacity-60 touch:before:absolute touch:before:-inset-[9px] touch:before:rounded-full touch:before:content-['']",
+              size === "card" ? "w-7 h-7" : "w-8 h-8",
+            )}
           >
             <Camera className="size-icon" />
           </button>

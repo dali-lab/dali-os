@@ -7,9 +7,9 @@ const read = (p: string) => readFileSync(resolve(__dirname, "../..", p), "utf8")
 describe("status meanings use the os status tokens", () => {
   it.each([
     ["education/components/manage/OverviewTab.tsx", "text-os-green"],
-    ["members/components/ComplianceBlock.tsx", 'tone={ce.compliant ? "success" : "warning"}'],
+    ["members/components/ProfileActivity.tsx", "text-os-green"],
     ["components/ui/Notice.tsx", "text-os-green"],
-    ["members/components/MemberProfileView.tsx", '"bg-os-green"'],
+    ["members/components/ProfileIdCard.tsx", "bg-os-green"],
     ["admin/components/PayrollUploadModal.tsx", "text-os-green"],
     ["projects/components/FinalizeModal.tsx", 'size-icon-sm text-os-green" aria-hidden />\n              {savedNote}'],
   ])("%s marks success with os-green", (file, needle) => {

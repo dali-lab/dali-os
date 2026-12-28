@@ -18,6 +18,7 @@ const row = (id: string, over: Partial<MemberRow> = {}): MemberRow => ({
   onboardedAt: null,
   birthday: null,
   cells: {},
+  hasWarning: false,
   ...over,
 });
 

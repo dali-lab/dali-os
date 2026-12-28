@@ -59,8 +59,8 @@ function WaitingActions({ id, firstName }: { id: string; firstName: string }) {
 export function RequestHistory({ entries, firstName }: { entries: RequestHistoryEntry[]; firstName: string }) {
   if (entries.length === 0) return null;
   return (
-    <section aria-label="Requests between you" className="flex w-full flex-col gap-2 sm:w-72">
-      <h2 className="text-xs font-semibold text-muted-foreground sm:text-right">Requests between you</h2>
+    <section aria-label="Requests between you" className="flex w-full flex-col gap-2">
+      <h2 className="text-xs font-semibold text-os-id-sub">Requests between you</h2>
       <ul className="flex flex-col gap-2">
         {entries.map((entry) => {
           const Icon = KIND_ICON[entry.kind];

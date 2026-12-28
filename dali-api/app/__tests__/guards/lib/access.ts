@@ -93,6 +93,7 @@ export const AUTHORIZATION_HELPERS: Record<string, Tier> = {
   isOfferingManager: "scoped",
   isProjectMember: "scoped",
   isUploadKeyIssuedTo: "scoped",
+  pairForParticipant: "scoped",
   requireCoreOrDomainLead: "scoped",
   requireEmsSource: "scoped",
   requireEnrollment: "scoped",

@@ -29,6 +29,8 @@ export type GridCell = {
   vibe: Vibe | null;
   due: boolean;
   canCreate: boolean;
+  /** Set false when the viewer can't open this submitted note. */
+  canOpen?: boolean;
 };
 
 export type GridMenteeRow = {

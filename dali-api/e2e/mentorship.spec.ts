@@ -21,12 +21,13 @@ test.describe('mentor notes', () => {
     await loginAs({ daliEmail: MENTOR });
     await page.goto('/mentorship');
     await expect(page.getByRole('button', { name: 'My mentees' })).toBeVisible();
-    await expect(page.getByText('Mira Chen')).toBeVisible();
+    await expect(page.getByText('Mira Chen').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
 
     const created = page.waitForResponse(
       (r) => r.request().method() === 'POST' && r.url().includes('/api/mentorship/notes'),
     );
-    await page.getByRole('button', { name: /Open note for week/ }).first().click();
+    await page.getByRole('button', { name: /open note$|^Write .* note$/ }).first().click();
     const createdRes = await created;
     expect(createdRes.ok()).toBe(true);
     noteId = ((await createdRes.json()) as { id: string }).id;
@@ -34,7 +35,6 @@ test.describe('mentor notes', () => {
     const overlay = page.getByRole('dialog', { name: 'Mira Chen' });
     await expect(overlay).toBeVisible();
     await expect(page).toHaveURL(/\/mentorship$/);
-    await expect(overlay.getByText('Author: Admin User')).toBeVisible();
 
     const saved = page.waitForResponse(
       (r) => r.request().method() === 'PATCH' && r.url().includes(`/api/mentorship/notes/${noteId}`),
@@ -44,6 +44,7 @@ test.describe('mentor notes', () => {
 
     await page.goto(`/mentorship/notes/${noteId}`);
     await expect(page.getByRole('heading', { name: 'Notes on Mira Chen' })).toBeVisible();
+    await expect(page.getByText('Author: Admin User')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Excellent' })).toHaveAttribute('aria-pressed', 'true');
     expect(await readMentorNote(noteId)).toEqual({ vibe: 'Good', mentorId });
 

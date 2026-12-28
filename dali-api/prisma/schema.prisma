@@ -430,6 +430,9 @@ model User {
   pageDocsCreated    PageDoc[]       @relation("PageDocCreatedBy")
   pageDocsLastEdited PageDoc[]       @relation("PageDocLastEditedBy")
   resourcesPages     ResourcesPage[]
+  mentorshipWarnings              MentorshipWarning[] @relation("WarningMember")
+  mentorshipWarningsMade          MentorshipWarning[] @relation("WarningCreator")
+  mentorshipWarningsInvestigating MentorshipWarning[] @relation("WarningInvestigator")
 
   // ─── Payroll: Reconcile back-relation ─────────────────────────────────────
   timesheetImports     TimesheetImport[]
@@ -4030,6 +4033,7 @@ model Term {
   classTermOptOuts      MemberClassTermOptOut[]
   projectChartStrings   ProjectChartString[]
   mentorshipForms       MentorshipTermForm[]
+  mentorshipFormAssignments MentorshipFormAssignment[]
   mentorshipSubmissions FormSubmission[]
   coreMilestones        CoreMilestone[]
   maintenanceStarts     ProjectMaintenance[]
@@ -4208,6 +4212,44 @@ model MentorshipPair {
   @@index([mentorUserId, termId])
 }
 
+// What a mentor and mentee keep together for one term, keyed by the people
+// and the term rather than MentorshipPair (finalize rewrites pair rows): their
+// weekly 1:1 time, the goals the mentee sets, and the notepad they share.
+model MentorshipPairDetails {
+  id               String   @id @default(cuid())
+  mentorUserId     String
+  menteeUserId     String
+  termId           String
+  // Weekly 1:1: day of week (0 = Sunday), minutes after midnight, and the
+  // IANA zone those are in.
+  oneOnOneWeekday  Int?
+  oneOnOneMinute   Int?
+  oneOnOneTimeZone String?
+  // The notepad both of them edit (a restricted Lab page shared to each).
+  sharedPageId     String?  @unique
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  goals MentorshipGoal[]
+
+  @@unique([mentorUserId, menteeUserId, termId])
+  @@index([menteeUserId, termId])
+}
+
+model MentorshipGoal {
+  id          String    @id @default(cuid())
+  detailsId   String
+  text        String
+  doneAt      DateTime?
+  position    Int       @default(0)
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  details MentorshipPairDetails @relation(fields: [detailsId], references: [id], onDelete: Cascade)
+
+  @@index([detailsId])
+}
+
 // The week 5 check-in forms Core links to a term's mentorship notes page, one
 // per domain and side of the pairing. Each person's response shows beside
 // their name.
@@ -4227,6 +4269,23 @@ model MentorshipTermForm {
 
   @@unique([termId, domainId, role])
   @@index([domainId])
+  @@index([formId])
+}
+
+// A form Core assigns to every mentorship pair of a term for one week. Status
+// is read from the form's submissions; nothing here records completion.
+model MentorshipFormAssignment {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  termId      String
+  term        Term     @relation(fields: [termId], references: [id], onDelete: Cascade)
+  formId      String
+  form        Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  week        Int
+  createdById String?
+
+  @@unique([termId, formId, week])
+  @@index([termId])
   @@index([formId])
 }
 
@@ -6105,6 +6164,7 @@ model Form {
   hiringCyclesAsContinuedInterestForm ApplicationCycle[]              @relation("CycleContinuedInterestForm")
   hiringDomainChallenges              CycleDomainForm[]
   mentorshipTermForms                 MentorshipTermForm[]
+  mentorshipFormAssignments           MentorshipFormAssignment[]
 
   @@index([folderPageId])
   @@index([createdById])
@@ -9159,6 +9219,38 @@ model BannerImpression {
   createdAt  DateTime  @default(now())
 
   @@unique([bannerId, userId])
+}
+
+// A Core-entered participation concern about a member (missed mentorship
+// meeting, missed lab, other). Manual only; read and written exclusively
+// through the Core-gated /mentorship/warnings route. reason/status are
+// validated strings (see mentorship/lib/warnings.ts).
+model MentorshipWarning {
+  id          String   @id @default(cuid())
+  memberId    String
+  reason      String
+  notes       String   @default("")
+  occurredOn  DateTime @db.Date
+  status      String   @default("open")
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  investigatorId  String?
+  linkUrl         String   @default("")
+  willAcceptReapp Boolean?
+  stage           String   @default("pending")
+  meeting1On      DateTime? @db.Date
+  meeting1Notes   String   @default("")
+  meeting2On      DateTime? @db.Date
+  meeting2Notes   String   @default("")
+
+  member       User  @relation("WarningMember", fields: [memberId], references: [id], onDelete: Cascade)
+  createdBy    User? @relation("WarningCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  investigator User? @relation("WarningInvestigator", fields: [investigatorId], references: [id], onDelete: SetNull)
+
+  @@index([memberId])
+  @@index([status, occurredOn])
 }
 
 // Core's free-text status note for a project or partner application, shown

@@ -116,6 +116,7 @@ export default [
     route("core/term-forms", "core/routes/core.term-forms.tsx"),
     route("core/term-forms/:slot", "core/routes/core.term-forms.$slot.tsx"),
     route("core/settings", "core/routes/core.settings.tsx"),
+    route("core/warnings", "mentorship/routes/mentorship.warnings.tsx"),
     route("core/access", "core/routes/core.access.tsx"),
     route("core/drive-folders", "core/routes/core.drive-folders.tsx"),
     route("core/slack", "core/routes/core.slack.tsx"),
@@ -1038,11 +1039,13 @@ export default [
   // Mentorship API — weekly notes, templates, mentor↔mentee pairs.
   route("api/mentorship/notes", "mentorship/routes/api.mentorship.notes.ts"),
   route("api/mentorship/notes/:id", "mentorship/routes/api.mentorship.notes.$id.ts"),
+  route("api/mentorship/warnings", "mentorship/routes/api.mentorship.warnings.ts"),
   route("api/mentorship/count", "mentorship/routes/api.mentorship.count.ts"),
   route("api/mentorship/nudge", "mentorship/routes/api.mentorship.nudge.ts"),
   route("api/mentorship/templates", "mentorship/routes/api.mentorship.templates.ts"),
   route("api/mentorship/templates/:id", "mentorship/routes/api.mentorship.templates.$id.ts"),
   route("api/mentorship/pairs", "mentorship/routes/api.mentorship.pairs.ts"),
+  route("api/mentorship/pairs/:id/details", "mentorship/routes/api.mentorship.pairs.$id.details.ts"),
   route("api/mentorship/roster", "mentorship/routes/api.mentorship.roster.ts"),
 
   // AI document-writing assistant — requires an AI provider key to be active

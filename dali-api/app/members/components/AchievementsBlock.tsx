@@ -1,5 +1,6 @@
 import {
   Compass,
+  Lock,
   Flame,
   GraduationCap,
   Layers,
@@ -10,14 +11,10 @@ import {
   UserSearch,
   Users,
 } from "lucide-react";
-import { Tooltip } from "~/components/ui/floating";
+import { useEffect, useRef, useState } from "react";
 import { useOsChrome } from "~/components/os-chrome";
-import { cn } from "~/lib/cn";
+import { Tooltip } from "~/components/ui/floating";
 import type { Achievement, AchievementKey } from "~/members/lib/achievements.server";
-
-// Medals for the profile's Activity tab. Each milestone gets its own shape and
-// palette rather than one badge in four colours — they're read as a group, and
-// silhouette separates them faster than hue does.
 
 const MEDAL: Record<
   AchievementKey,
@@ -28,7 +25,6 @@ const MEDAL: Record<
     ring: "ring-accent-teal/30",
     fill: "bg-accent-teal/15",
     ink: "text-accent-teal",
-    // Circle — the starting badge.
     shape: "rounded-full",
   },
   "first-term": {
@@ -36,15 +32,13 @@ const MEDAL: Record<
     ring: "ring-os-accent-ink/30",
     fill: "bg-os-accent-ink/15",
     ink: "text-os-accent-ink",
-    // Rounded square.
-    shape: "rounded-xl",
+    shape: "rounded-os-item",
   },
   "multi-domain": {
     Icon: Layers,
     ring: "ring-accent-green/30",
     fill: "bg-accent-green/15",
     ink: "text-accent-green",
-    // Hexagon, via clip-path below.
     shape: "rounded-md [clip-path:polygon(25%_2%,75%_2%,100%_50%,75%_98%,25%_98%,0%_50%)]",
   },
   promoted: {
@@ -52,7 +46,6 @@ const MEDAL: Record<
     ring: "ring-accent-teal/30",
     fill: "bg-accent-teal/15",
     ink: "text-accent-teal",
-    // Upward chevron.
     shape: "[clip-path:polygon(50%_0%,100%_38%,100%_100%,0%_100%,0%_38%)]",
   },
   veteran: {
@@ -60,7 +53,6 @@ const MEDAL: Record<
     ring: "ring-os-amber",
     fill: "bg-os-amber/15",
     ink: "text-os-amber",
-    // Shield.
     shape: "rounded-t-xl [clip-path:polygon(0%_0%,100%_0%,100%_62%,50%_100%,0%_62%)]",
   },
   student: {
@@ -68,15 +60,13 @@ const MEDAL: Record<
     ring: "ring-accent-pink/30",
     fill: "bg-accent-pink/15",
     ink: "text-accent-pink",
-    // Rounded square, distinguished from first-term by hue and glyph.
-    shape: "rounded-xl",
+    shape: "rounded-os-item",
   },
   mentor: {
     Icon: Users,
     ring: "ring-accent-green/30",
     fill: "bg-accent-green/15",
     ink: "text-accent-green",
-    // Arch — two figures under one roof.
     shape: "rounded-t-full",
   },
   "big-period": {
@@ -84,7 +74,6 @@ const MEDAL: Record<
     ring: "ring-os-accent-ink/30",
     fill: "bg-os-accent-ink/15",
     ink: "text-os-accent-ink",
-    // Diamond.
     shape: "[clip-path:polygon(50%_0%,100%_50%,50%_100%,0%_50%)]",
   },
   "talent-scout": {
@@ -92,7 +81,6 @@ const MEDAL: Record<
     ring: "ring-accent-yellow/40",
     fill: "bg-accent-yellow/20",
     ink: "text-os-amber",
-    // Octagon.
     shape: "[clip-path:polygon(30%_0%,70%_0%,100%_30%,100%_70%,70%_100%,30%_100%,0%_70%,0%_30%)]",
   },
   prolific: {
@@ -100,52 +88,111 @@ const MEDAL: Record<
     ring: "ring-border",
     fill: "bg-muted",
     ink: "text-foreground",
-    // Page with a folded corner.
     shape: "rounded-md [clip-path:polygon(0%_0%,78%_0%,100%_22%,100%_100%,0%_100%)]",
   },
 };
 
-export function AchievementsBlock({ achievements }: { achievements: Achievement[] }) {
-  // Earned medals only — an unearned one is a list of things you haven't done,
-  // which is worse to look at than nothing on your own profile and nobody
-  // else's business on someone else's. The section itself always renders, so
-  // the tab keeps its shape and the first medal appears in a place the member
-  // has already seen.
+export function AchievementsBlock({
+  achievements,
+  showLocked = false,
+}: {
+  achievements: Achievement[];
+  showLocked?: boolean;
+}) {
   const earned = achievements.filter((a) => a.earned);
-  const { panel, sectionShell, sectionTitle } = useOsChrome();
-
+  const shown = showLocked ? [...earned, ...achievements.filter((a) => !a.earned)] : earned;
+  const listRef = useRef<HTMLUListElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  // The first row's real height, so collapsed shows that row and no sliver of the next.
+  const [rowHeight, setRowHeight] = useState<number | null>(null);
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const measure = () => {
+      const first = el.firstElementChild as HTMLElement | null;
+      const items = [...el.children] as HTMLElement[];
+      setOverflows(!!first && items.some((c) => c.offsetTop > first.offsetTop));
+      if (first) {
+        const row = items.filter((c) => c.offsetTop === first.offsetTop);
+        setRowHeight(Math.max(...row.map((c) => c.offsetTop + c.offsetHeight)) + first.offsetTop);
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [shown.length]);
+  const { sectionTitle } = useOsChrome();
+  if (shown.length === 0) return null;
   return (
-    <section className={sectionShell}>
-      <h2 className={sectionTitle}>Achievements</h2>
-
-      <div className={cn(panel, "p-5")}>
-        {earned.length === 0 && (
-          <p className="text-sm text-muted-foreground">No achievements yet.</p>
+    <section className="flex flex-col gap-3 rounded-os-card bg-card p-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className={sectionTitle}>Achievements</h2>
+        {(overflows || expanded) && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls="achievements-list"
+            onClick={() => setExpanded((v) => !v)}
+            data-alt={expanded ? "See more" : "See less"}
+            className="relative inline-grid justify-items-end text-sm font-semibold text-os-accent-ink hover:underline after:invisible after:[grid-area:1/1] after:content-[attr(data-alt)] touch:before:absolute touch:before:-inset-x-1.5 touch:before:-inset-y-[13px] touch:before:content-['']"
+          >
+            <span className="[grid-area:1/1]">{expanded ? "See less" : "See more"}</span>
+          </button>
         )}
-
-        <ul className="grid grid-cols-4 gap-4 sm:grid-cols-6 lg:grid-cols-8">
-          {earned.map((a) => {
-            const m = MEDAL[a.key];
-            const { Icon } = m;
-            return (
-              <li key={a.key} className="flex flex-col items-center gap-1.5">
-                <Tooltip content={`${a.title}: ${a.description}`} variant="rich">
-                  <span
-                    aria-hidden
-                    className={`flex h-11 w-11 items-center justify-center ring-1 ${m.shape} ${m.fill} ${m.ring}`}
-                  >
-                    <Icon className={`size-icon-lg ${m.ink}`} />
-                  </span>
-                </Tooltip>
-                <span className="text-center text-xs font-medium leading-tight text-foreground">
-                  {a.title}
-                </span>
-                <span className="sr-only">{a.description}</span>
-              </li>
-            );
-          })}
-        </ul>
       </div>
+
+      <ul
+        ref={listRef}
+        id="achievements-list"
+        style={!expanded && rowHeight ? { maxHeight: rowHeight } : undefined}
+        className={`relative flex flex-wrap items-start gap-4 p-0.5 ${expanded ? "" : "max-h-[84px] overflow-hidden"}`}
+      >
+        {shown.map((a) => (
+          <li key={a.key} className="flex w-24 flex-col items-center gap-1.5">
+            <Tooltip variant="rich" openOnTap content={<MedalCard achievement={a} />}>
+              <span tabIndex={0} aria-label={`${a.title}: ${a.description}`} className="rounded-md">
+                {a.earned ? <Medal achievementKey={a.key} /> : <LockedMedal />}
+              </span>
+            </Tooltip>
+            <span className={`text-center text-xs font-medium leading-tight ${a.earned ? "text-foreground" : "text-os-muted"}`}>
+              {a.title}
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
+  );
+}
+
+function LockedMedal() {
+  return (
+    <span
+      aria-hidden
+      className="flex h-11 w-11 items-center justify-center rounded-os-item bg-os-well"
+    >
+      <Lock className="size-icon text-os-muted" />
+    </span>
+  );
+}
+
+function Medal({ achievementKey }: { achievementKey: AchievementKey }) {
+  const m = MEDAL[achievementKey];
+  const { Icon } = m;
+  return (
+    <span aria-hidden className={`flex h-11 w-11 items-center justify-center ring-1 ${m.shape} ${m.fill} ${m.ring}`}>
+      <Icon className={`h-5 w-5 ${m.ink}`} />
+    </span>
+  );
+}
+
+export function MedalCard({ achievement }: { achievement: Achievement }) {
+  return (
+    <div className="flex max-w-[220px] flex-col gap-0.5">
+      <span className="font-semibold">{achievement.title}</span>
+      <span>{achievement.description}</span>
+    </div>
   );
 }

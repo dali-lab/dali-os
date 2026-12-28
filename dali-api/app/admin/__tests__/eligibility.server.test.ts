@@ -141,6 +141,12 @@ describe("removeEligibility", () => {
     });
   });
 
+  it("only deletes the member's own row when scoped to a member", async () => {
+    db.domainEligibility.findUnique.mockResolvedValue({ userId: "someone-else", domainId: "d1", level: "P1" });
+    await removeEligibility({ id: "e1", userId: "u1", actorId: "a" });
+    expect(db.domainEligibility.deleteMany).not.toHaveBeenCalled();
+  });
+
   it("does nothing for an unknown row", async () => {
     db.domainEligibility.findUnique.mockResolvedValue(null);
     await removeEligibility({ id: "nope", actorId: "a" });

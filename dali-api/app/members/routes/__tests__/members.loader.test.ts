@@ -19,6 +19,7 @@ vi.mock("~/lib/roles", () => ({
   isAdmin: vi.fn().mockResolvedValue(false),
   isLabMember: vi.fn(),
 }));
+vi.mock("~/mentorship/lib/warnings.server", () => ({ openWarningMemberIds: vi.fn(async () => []), warningsEnabledFor: vi.fn(async () => false) }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/members/lib/membership.server", () => ({
   createOrPromoteMember: vi.fn(),

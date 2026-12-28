@@ -77,7 +77,8 @@ export async function applyEligibilityWithNotify(
 }
 
 export async function removeEligibility(
-  args: { id: string; actorId: string; request?: Request },
+  /** Pass userId to only delete the row if it belongs to that member. */
+  args: { id: string; userId?: string; actorId: string; request?: Request },
   tx?: EventTx,
 ) {
   await withEventsTx(tx, async (db) => {
@@ -85,7 +86,7 @@ export async function removeEligibility(
       where: { id: args.id },
       select: { userId: true, domainId: true, level: true },
     });
-    if (!row) return;
+    if (!row || (args.userId && row.userId !== args.userId)) return;
     const { count } = await db.domainEligibility.deleteMany({ where: { id: args.id } });
     if (count === 0) return;
     await emit(db, {

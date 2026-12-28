@@ -6,6 +6,7 @@ import { usePlaceSearch } from "~/members/lib/use-place-search";
 
 const FREE_PREFIX = "free:";
 const CITY_PREFIX = "city:";
+const CLEAR = "clear";
 
 export type BasedInValue = {
   currentLocation: string | null;
@@ -31,18 +32,8 @@ export function BasedInFeedback({ value }: { value: BasedInValue }) {
       </p>
     );
   }
-  const as =
-    [value.currentLocationCity, value.currentLocationRegion, value.currentLocationCountry]
-      .filter(Boolean)
-      .join(", ") || value.currentLocation;
-  return (
-    <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-      <MapPin className="size-icon-sm shrink-0 text-os-accent-ink" aria-hidden />
-      <span>
-        On the map as <strong className="font-semibold text-foreground">{as}</strong>
-      </span>
-    </p>
-  );
+  // A place that is on the map needs no note; only one that is not does.
+  return null;
 }
 
 function BoldPrefix({ text, query }: { text: string; query: string }) {
@@ -61,14 +52,23 @@ export function BasedInField({ value, variant = "based-in" }: { value: BasedInVa
   const [geonameId, setGeonameId] = useState(value.currentLocationGeonameId?.toString() ?? "");
   const { places, query, search } = usePlaceSearch();
 
-  const options: SelectOption<string>[] = places.map((p) => ({
+  // With a place set, the list opens on a "No location" row, so clearing is a pick, not a button.
+  const clearOption: SelectOption<string>[] = text
+    ? [{ value: CLEAR, label: "No location", icon: <MapPin className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden /> }]
+    : [];
+  const options: SelectOption<string>[] = [...clearOption, ...places.map((p) => ({
     value: `${CITY_PREFIX}${p.geonameId}`,
     label: p.name,
     description: [p.region, p.country].filter(Boolean).join(", "),
     icon: <MapPin className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />,
-  }));
+  }))];
 
   function choose(v: string) {
+    if (v === CLEAR) {
+      setText("");
+      setGeonameId("");
+      return;
+    }
     if (v.startsWith(FREE_PREFIX)) {
       setText(v.slice(FREE_PREFIX.length));
       setGeonameId("");
@@ -105,18 +105,9 @@ export function BasedInField({ value, variant = "based-in" }: { value: BasedInVa
             icon: <Plus className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />,
           })}
           renderLabel={renderLabel}
-          className="w-full"
+          openOnFocus={false}
+          className="w-full min-w-0 flex-1"
         />
-        {text && (
-          <IconButton
-            label="Clear"
-            icon={X}
-            onClick={() => {
-              setText("");
-              setGeonameId("");
-            }}
-          />
-        )}
       </div>
       {!hometown && geonameId === "" && text !== "" && text === value.currentLocation && (
         <BasedInFeedback value={value} />

@@ -4,7 +4,9 @@ const prisma = vi.hoisted(() => ({
   dALIMember: { findUnique: vi.fn() },
   onboardingProfileFormBinding: { findFirst: vi.fn() },
   formSubmission: { count: vi.fn() },
-  user: { findUnique: vi.fn() },
+  user: { findUnique: vi.fn(), findMany: vi.fn(async () => []) },
+  mentorshipWarning: { findMany: vi.fn(async () => []) },
+  term: { findMany: vi.fn(async () => []) },
   domain: { findMany: vi.fn() },
   projectAssignment: { findMany: vi.fn(), findFirst: vi.fn() },
   mentorshipPair: { findMany: vi.fn(), groupBy: vi.fn() },
@@ -17,6 +19,7 @@ const prisma = vi.hoisted(() => ({
   cECredit: { count: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma }));
+vi.mock("~/lib/core-members.server", () => ({ listActiveCoreMembers: vi.fn(async () => []) }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   redirectToPortalUnlessLabMember: vi.fn(),
@@ -33,6 +36,7 @@ vi.mock("~/signing/lib/state.server", () => ({ listMySignedDocuments: vi.fn(asyn
 vi.mock("~/lib/pixel-lab-access.server", () => ({ canEnterPixelLab: vi.fn(async () => true) }));
 vi.mock("~/lib/roles", () => ({
   canViewForms: vi.fn(async () => false),
+  coreRoleLabel: (title: string | null) => title || "Core",
   currentTerm: vi.fn(async () => ({ id: "t1", code: "26F" })),
   getUserRoles: vi.fn(async () => ({ isStaff: false, hasAlumniView: false })),
   instructorRoleLabel: vi.fn(() => "Instructor"),
@@ -57,20 +61,26 @@ vi.mock("~/members/lib/coffee-chat.server", () => ({
   loadRequestsBetween: vi.fn(async () => ({ coffeeChat: { state: "open" }, resumeReview: { state: "open" }, history: [] })),
   sendCoffeeChatInvite: vi.fn(),
 }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
+vi.mock("~/members/lib/activity-history.server", () => ({ loadActivityHistory: vi.fn(async () => []) }));
+vi.mock("~/members/lib/level-up-request.server", () => ({ loadLevelUpRequest: vi.fn(async () => null) }));
+vi.mock("~/members/lib/profile-mentorship.server", () => ({
+  loadProfileMentorship: vi.fn(async ({ mode }: { mode: string }) => ({ mode, mentor: null, mentees: [], pastMentors: [], pastMentees: [] })),
+  hasMentorship: vi.fn(() => true),
+}));
 vi.mock("~/education/lib/engagement.server", () => ({
   getEducationProfile: vi.fn(async () => ({ attended: [], taught: [], ceCredits: [] })),
 }));
-vi.mock("~/mentorship/lib/visibility", () => ({
-  mentorshipPairWhere: vi.fn(async () => ({})),
-  mentorNoteWhere: vi.fn(async () => ({})),
-}));
 
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
-import { isAdmin, isCore, isLabMentor } from "~/lib/roles";
+import { canViewForms, getUserRoles, isAdmin, isCore, isLabMentor } from "~/lib/roles";
+import { listActiveGroupsForUser } from "~/lib/groups.server";
 import { getEducationProfile } from "~/education/lib/engagement.server";
-import { mentorshipPairWhere } from "~/mentorship/lib/visibility";
 import { myCeStatus } from "~/education/lib/ce-credits.server";
 import { canEnterPixelLab } from "~/lib/pixel-lab-access.server";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
+import { loadLevelUpRequest } from "~/members/lib/level-up-request.server";
+import { hasMentorship, loadProfileMentorship } from "~/members/lib/profile-mentorship.server";
 import { loadProfilePage } from "../profile-page.server";
 
 const request = new Request("http://localhost/members/u2");
@@ -98,6 +108,8 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isAdmin).mockResolvedValue(false);
   vi.mocked(isLabMentor).mockResolvedValue(false);
+  vi.mocked(canViewForms).mockResolvedValue(false);
+  vi.mocked(getUserRoles).mockResolvedValue({ isStaff: false, hasAlumniView: false } as never);
   prisma.user.findUnique.mockResolvedValue(MEMBER);
   prisma.domain.findMany.mockResolvedValue([]);
   prisma.projectAssignment.findMany.mockResolvedValue([]);
@@ -211,10 +223,10 @@ describe("loadProfilePage", () => {
       canManageEligibility: false,
       compliance: null,
       education: null,
-      mentorshipPanel: null,
+      mentorship: null,
     });
     expect(getEducationProfile).not.toHaveBeenCalled();
-    expect(mentorshipPairWhere).not.toHaveBeenCalled();
+    expect(loadProfileMentorship).not.toHaveBeenCalled();
   });
 
   it("shows compliance, education and mentorship to Core without an eligibility ceiling lookup for unstaffed members", async () => {
@@ -223,8 +235,47 @@ describe("loadProfilePage", () => {
     expect(data.canManageEligibility).toBe(true);
     expect(data.compliance).toMatchObject({ ce: null, agreements: [], staffingForms: [] });
     expect(data.education).not.toBeNull();
-    expect(data.mentorshipPanel).toEqual({ pairs: [], recentNoteCount: 0 });
+    expect(data.mentorship?.mode).toBe("admin");
     expect(prisma.mentorshipPair.groupBy).not.toHaveBeenCalled();
+  });
+
+  it("hides warning cases while the warnings flag is off", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(isFeatureEnabled).mockResolvedValue(false);
+    expect((await run()).warningCase).toBeNull();
+  });
+
+  it("loads warning cases for Core on someone else's profile only", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
+    vi.mocked(getUserRoles).mockResolvedValue({ isStaff: false, isCore: true, hasAlumniView: false } as never);
+    expect((await run()).warningCase).toEqual({ warnings: [], people: [] });
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
+    expect((await run("u1")).warningCase).toBeNull();
+  });
+
+  it("loads the member's level-up request for Core and for the member themself", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const req = { submittedAt: "2026-11-12T00:00:00.000Z", answers: [{ label: "Why?", value: "Ready" }] };
+    vi.mocked(loadLevelUpRequest).mockResolvedValue(req);
+    expect((await run()).levelUpRequest).toEqual(req);
+    expect(loadLevelUpRequest).toHaveBeenCalledWith("u2", expect.any(String));
+    vi.mocked(loadLevelUpRequest).mockClear();
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
+    expect((await run("u1")).levelUpRequest).toEqual(req);
+    expect(loadLevelUpRequest).toHaveBeenCalledWith("u1", expect.any(String));
+  });
+
+  it("never loads a level-up request for a viewer who is not Core", async () => {
+    expect((await run()).levelUpRequest).toBeNull();
+    expect(loadLevelUpRequest).not.toHaveBeenCalled();
+  });
+
+  it("hides warning cases from a lab mentor who is not Core", async () => {
+    vi.mocked(isLabMentor).mockResolvedValue(true);
+    expect((await run()).warningCase).toBeNull();
   });
 
   it("leaves CE outstanding for a staffed member who has a credit but no reflection", async () => {
@@ -244,20 +295,20 @@ describe("loadProfilePage", () => {
     expect(data.compliance?.ce).toEqual({ termCode: "26F", credits: 1, compliant: true, reflected: true });
   });
 
-  it("shows the mentorship panel to a lab mentor who is not Core", async () => {
+  it("gives a lab mentor who is not Core the public mentorship view", async () => {
     vi.mocked(isLabMentor).mockResolvedValue(true);
     const data = await run();
     expect(data.canManageEligibility).toBe(false);
-    expect(data.mentorshipPanel).not.toBeNull();
+    expect(data.mentorship?.mode).toBe("public");
     expect(data.compliance).toBeNull();
   });
 
-  it("never shows the mentorship panel on the viewer's own profile", async () => {
+  it("gives the member their own mentorship view, even when they are Core", async () => {
     prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
     prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
     vi.mocked(isCore).mockResolvedValue(true);
     const data = await run("u1");
-    expect(data.mentorshipPanel).toBeNull();
+    expect(data.mentorship?.mode).toBe("self");
     expect(data.requests).toEqual({ coffeeChat: { state: "open" }, resumeReview: { state: "open" }, history: [] });
     expect(data.compliance).not.toBeNull();
   });
@@ -275,9 +326,23 @@ describe("loadProfilePage", () => {
     expect(vi.mocked(loadRequestsBetween)).not.toHaveBeenCalled();
   });
 
-  it("lets an admin edit someone else's profile", async () => {
+  it("hides the tab when the member has no pairings on record", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(hasMentorship).mockReturnValueOnce(false);
+    expect((await run()).mentorship).toBeNull();
+  });
+
+  it("lets an admin edit someone else's profile and work experience", async () => {
     vi.mocked(isAdmin).mockResolvedValue(true);
-    expect((await run()).canEdit).toBe(true);
+    const data = await run();
+    expect(data.canEdit).toBe(true);
+    expect(data.canEditWork).toBe(true);
+  });
+
+  it("keeps work experience read-only for an ordinary peer", async () => {
+    const data = await run();
+    expect(data.canEdit).toBe(false);
+    expect(data.canEditWork).toBe(false);
   });
 });
 
@@ -322,15 +387,15 @@ describe("loadProfilePage private data", () => {
     expect((await run("u1")).canRevokeWalletPass).toBe(true);
   });
 
-  it("does not load notes, the shared inbox, favorites or wallet setup", async () => {
+  it("does not load notes, the shared inbox, favorites or someone else's wallet links", async () => {
     const data = await run();
     expect(data).not.toHaveProperty("notes");
     expect(data).not.toHaveProperty("sharedWithMe");
     expect(data).not.toHaveProperty("favoriteIds");
-    expect(data).not.toHaveProperty("wallet");
+    expect(data.wallet).toBeNull();
   });
 
-  it("shows the eligibility ceiling and mentee counts only to Core, for the current term", async () => {
+  it("loads this term's assignments with their level guards for Core only", async () => {
     const row = {
       id: "a1",
       level: "P2",
@@ -338,7 +403,6 @@ describe("loadProfilePage private data", () => {
       projectId: "p1",
       project: { id: "p1", name: "Analytical Engine", iconEmoji: null },
       domain: { name: "Engineering" },
-      term: { id: "t1", code: "26F", sortKey: 20263 },
     };
     prisma.projectAssignment.findMany.mockResolvedValue([row]);
     prisma.user.findUnique.mockResolvedValue({
@@ -347,14 +411,42 @@ describe("loadProfilePage private data", () => {
     });
     prisma.mentorshipPair.groupBy.mockResolvedValue([{ projectId: "p1", domainId: "d1", _count: { _all: 2 } }]);
 
-    const peer = await run();
-    expect(peer.projectHistory[0].assignments[0]).toMatchObject({ eligibilityLevel: null, activeMenteeCount: 0 });
+    expect((await run()).editableAssignments).toEqual([]);
     expect(prisma.mentorshipPair.groupBy).not.toHaveBeenCalled();
+    const peerQueries = prisma.projectAssignment.findMany.mock.calls.length;
 
     vi.mocked(isCore).mockResolvedValue(true);
     const core = await run();
+    expect(prisma.projectAssignment.findMany.mock.calls.length).toBeGreaterThan(peerQueries);
+    expect(prisma.projectAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "u2", termId: "t1" } }),
+    );
     expect(prisma.mentorshipPair.groupBy.mock.calls[0][0].where).toEqual({ mentorUserId: "u2", termId: "t1" });
-    expect(core.projectHistory[0].assignments[0]).toMatchObject({ eligibilityLevel: "P3", activeMenteeCount: 2 });
+    expect(core.editableAssignments).toEqual([
+      {
+        id: "a1",
+        level: "P2",
+        project: row.project,
+        domain: { name: "Engineering" },
+        eligibilityLevel: "P3",
+        activeMenteeCount: 2,
+      },
+    ]);
+  });
+
+  it("lists active domains only for Core adding a role on someone else's profile", async () => {
+    prisma.domain.findMany.mockResolvedValue([{ id: "d1", displayName: "Engineering" }]);
+    expect((await run()).allDomains).toEqual([]);
+    expect(prisma.domain.findMany).not.toHaveBeenCalled();
+
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect((await run()).allDomains).toEqual([{ id: "d1", displayName: "Engineering" }]);
+
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
+    prisma.domain.findMany.mockClear();
+    expect((await run("u1")).allDomains).toEqual([]);
+    expect(prisma.domain.findMany).not.toHaveBeenCalled();
   });
 
   it("labels the hired roles held this term", async () => {
@@ -364,7 +456,7 @@ describe("loadProfilePage private data", () => {
     prisma.technigalaAssignment.findMany.mockResolvedValue([{ id: "t" }]);
     const data = await run();
     expect(data.roleLabels).toEqual([
-      "Core · Director",
+      "Director",
       "Core",
       "Engineering Lead",
       "Instructor",
@@ -372,10 +464,37 @@ describe("loadProfilePage private data", () => {
     ]);
   });
 
-  it("only flags the reviews row when the member has unsubmitted reviews", async () => {
+  it("counts unsubmitted reviews only for the member themself", async () => {
     prisma.applicationReview.count.mockResolvedValue(3);
-    const data = await run();
-    expect(data).toMatchObject({ pendingReviews: 3, showReviewsRow: true });
+    expect((await run()).pendingReviews).toBe(0);
+    expect(prisma.applicationReview.count).not.toHaveBeenCalled();
+
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
+    expect((await run("u1")).pendingReviews).toBe(3);
+  });
+
+  it("sends group memberships only to viewers who may see groups", async () => {
+    vi.mocked(listActiveGroupsForUser).mockResolvedValue([{ id: "g1", name: "Alumni" }] as never);
+    expect((await run()).groups).toEqual([]);
+    expect(listActiveGroupsForUser).not.toHaveBeenCalled();
+
+    vi.mocked(canViewForms).mockResolvedValue(true);
+    await run();
+    expect(listActiveGroupsForUser).toHaveBeenCalledWith("u2", request);
+  });
+
+  it("keeps a personal email from viewers who can't edit when a school address is shown instead", async () => {
+    const withEmails = { ...MEMBER, daliEmail: "ada@dali.dartmouth.edu", personalEmail: "ada@example.com" };
+    prisma.user.findUnique.mockResolvedValue(withEmails);
+    expect((await run()).member.personalEmail).toBeNull();
+
+    prisma.user.findUnique.mockResolvedValue({ ...withEmails, daliEmail: null });
+    expect((await run()).member.personalEmail).toBe("ada@example.com");
+
+    prisma.user.findUnique.mockResolvedValue(withEmails);
+    vi.mocked(isAdmin).mockResolvedValue(true);
+    expect((await run()).member.personalEmail).toBe("ada@example.com");
   });
 
   it("serialises dates and omits the raw department class", async () => {

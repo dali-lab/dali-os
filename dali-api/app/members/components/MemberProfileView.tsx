@@ -1,10 +1,4 @@
-import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
-import { formatDateShort } from "~/lib/display";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { useTabHref } from "~/hooks/useTabHref";
-import { Notice } from "~/components/ui/Notice";
-import { PageTitle } from "~/components/PageTitle";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Link,
   useFetcher,
@@ -12,71 +6,56 @@ import {
   useRevalidator,
   useSearchParams,
 } from "react-router";
-import { Select, Tooltip, InfoTip } from "~/components/ui/floating";
+import { Combobox, Menu, Select, Tooltip } from "~/components/ui/floating";
 import {
-  AtSign,
-  Briefcase,
-  Cake,
-  Clock,
+  Activity,
+  ArrowRight,
+  ChevronDown,
   FileText,
-  Fingerprint,
-  Github,
-  Globe,
-  GraduationCap,
-  Layers,
-  Linkedin,
+  Heart,
   Lock,
-  Mail,
-  MapPin,
-  MapPinned,
   MessageSquare,
-  Pencil,
-  Phone,
-  Plus,
-  Sparkles,
-  Trash2,
+  MoreHorizontal,
   Upload,
-  User as UserIcon,
-  UsersRound,
-  Utensils,
+  User as ProfileTabIcon,
   Wallet,
-  X,
 } from "lucide-react";
-import { ProjectIcon } from "~/components/ProjectIcon";
-import { ProfilePhotoAvatar } from "~/components/ProfilePhotoAvatar";
 import { Avatar } from "~/components/ui/Avatar";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { PresenceBar } from "~/components/collab/PresenceBar";
-import {
-  DetailEditRow,
-  DetailRow,
-  OS_DETAIL_ICON,
-  PageTabRow,
-} from "~/components/os-page";
-import { Activity, Heart, User as ProfileTabIcon } from "lucide-react";
+import { PageTabRow } from "~/components/os-page";
+import { useTabHref } from "~/hooks/useTabHref";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateShort } from "~/lib/display";
+import { birthdayInputValue, formatBirthday } from "~/lib/birthday";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { Pill } from "~/components/ui/Pill";
-import { Toggle } from "~/components/ui/Toggle";
-import { OPEN_TO_CHOICES } from "~/members/lib/open-to";
-import { RolesSection, ReportCorrection } from "~/components/alumni-onboarding/RolesSection";
-import { BasedInField, structuredPlace } from "./BasedInField";
-import { ProfileRequestButtons } from "./ProfileRequestButtons";
+import { BasedInField } from "./BasedInField";
+import { ProfileRequestCta } from "./ProfileRequestButtons";
+import type { LevelUpRequest } from "~/members/lib/level-up-request.server";
+import { ID_CARD_PRESSABLE, ProfileIdCard } from "./ProfileIdCard";
+import { LINK_ROWS, MAIN_ROWS, MORE_ROWS, ROW, ROW_LABEL, RowIcon, type RowField } from "./profile-rows";
+import { CARD_PRESSABLE, TEXT_ACTION, TOUCH_TARGET } from "./profile-styles";
+import { ProfileMentorshipTab } from "./ProfileMentorship";
 import { AchievementsBlock } from "./AchievementsBlock";
-import { ComplianceBlock } from "./ComplianceBlock";
-import { BirthdayField } from "~/components/ui/BirthdayField";
-import { birthdayInputValue, formatBirthday } from "~/lib/birthday";
-import { levelChangeBlock } from "~/projects/lib/level-rules";
-import { Radio } from "~/components/ui/Radio";
-import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
-import { useToast } from "~/components/ui/toast";
-import { Button, buttonClasses } from "~/components/ui/Button";
-import { IconButton } from "~/components/ui/IconButton";
+import { HistoryTimeline, StandingCard } from "./ProfileActivity";
+import { AlumniDetailsCard } from "./AlumniDetailsCard";
 import { PixelBoardLink } from "./PixelBoardLink";
 import { PixelCharacter } from "./PixelCharacter";
 import { PixelLinks } from "./PixelLinks";
-import { MAX_LAB_GREETING } from "~/members/lib/profile-limits";
-import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
+import { CardHeader, NoneYet, PROFILE_CARD } from "./profile-card";
+import { ReportCorrection, RolesSection } from "~/components/alumni-onboarding/RolesSection";
+import { BirthdayField } from "~/components/ui/BirthdayField";
+import { Notice } from "~/components/ui/Notice";
+import { Radio } from "~/components/ui/Radio";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
+import { levelChangeBlock } from "~/projects/lib/level-rules";
+import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
+import { Button } from "~/components/ui/Button";
+import { iconButtonClass } from "~/components/ui/IconButton";
+import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { ImportWorkHistoryModal } from "./ImportWorkHistoryModal";
 import { WorkExperienceFields, type WorkExperienceFieldValues } from "./WorkExperienceFields";
 import { modalCardClass } from "~/components/os-chrome";
@@ -86,8 +65,7 @@ import {
   type WorkExperienceItem,
 } from "~/members/lib/work-experience";
 import type { Level } from "~/admin/lib/eligibility";
-import { formatZoneLabel } from "~/lib/timezone";
-import { TimeZoneField } from "~/components/settings/TimeZoneField";
+import { APPLICATION_TZ, formatZoneLabel, formatZoneShort, zoneAbbreviation } from "~/lib/timezone";
 import type {
   ProfileMember,
   ProfilePageData,
@@ -95,27 +73,18 @@ import type {
 } from "~/members/lib/profile-page.server";
 import { useAvatarStatus } from "~/components/presence/PresenceStatusProvider";
 import { formatLastActive } from "~/lib/presence";
-import { isNewMember, isBirthdayToday } from "~/members/lib/warmth";
-import { NewBadge, BirthdayBadge } from "~/members/components/WarmthBadges";
-import { attendanceCopy } from "~/education/lib/session-time";
-import { TextInput } from "~/components/ui/TextInput";
-import { TextArea } from "~/components/ui/TextArea";
-
-// A member reads as a project does: the same hero (the photo as this page's
-// icon, the name at 32px, its labelled clusters to the right), the same tab
-// strip, and the same sections — a title on the page ground with its content on
-// one card under it. See app/components/os-page.tsx for the shared parts.
+import { WarningCaseSection } from "~/mentorship/components/WarningCaseSection";
 
 const TABS = ["profile", "activity", "mentorship"] as const;
 type Tab = (typeof TABS)[number];
-
-const TAB_ICONS = { profile: ProfileTabIcon, activity: Activity, mentorship: Heart } as const;
 
 const TAB_LABELS: Record<Tab, string> = {
   profile: "Profile",
   activity: "Activity",
   mentorship: "Mentorship",
 };
+
+const TAB_ICONS = { profile: ProfileTabIcon, activity: Activity, mentorship: Heart } as const;
 
 function isTab(x: string | null): x is Tab {
   return (TABS as readonly string[]).includes(x ?? "");
@@ -133,15 +102,14 @@ export function MemberProfileView({
     roleLabels,
     isStaff,
     hasAlumniView,
-    projectHistory,
     rolesView,
     pendingReviews,
-    showReviewsRow,
     isSelf,
     resume,
     requests,
     openTo,
     canEdit,
+    canEditWork,
     canManageEligibility,
     allDomains,
     photoUrlResolved,
@@ -153,19 +121,14 @@ export function MemberProfileView({
     presencePhotoUrl,
     presenceSubtitle,
     allowedLevels,
-    mentorshipPanel,
+    mentorship,
     achievements,
     compliance,
+    wallet,
     canRevokeWalletPass,
     groups,
     canSeeGroups,
   } = data;
-
-  const hasEducation =
-    !!data.education &&
-    (data.education.attended.length > 0 ||
-      data.education.taught.length > 0 ||
-      data.education.ceCredits.length > 0);
 
   // Tabs live in the URL (?tab=) like the project page's, so a tab is a link
   // worth sending and switching one keeps your place on the page.
@@ -173,7 +136,7 @@ export function MemberProfileView({
   const tabParam = searchParams.get("tab");
   const wantTab = isTab(tabParam) ? tabParam : "profile";
   const tab: Tab =
-    wantTab === "mentorship" && !mentorshipPanel ? "profile" : wantTab;
+    wantTab === "mentorship" && !mentorship ? "profile" : wantTab;
   const { tabHref } = useTabHref();
 
   // The project hub deep-links to a member's assignments (#project-assignments)
@@ -204,51 +167,97 @@ export function MemberProfileView({
       : presence?.lastActiveAt
         ? formatLastActive(new Date(presence.lastActiveAt), new Date())
         : null;
-  const showNewBadge =
-    !hasAlumniView &&
-    isNewMember(
-      {
-        onboardedAt: member.onboardedAt ? new Date(member.onboardedAt) : null,
-        createdAt: new Date(member.createdAt),
-      },
-      new Date(),
-    );
-  const showBirthday =
-    !!member.birthday && isBirthdayToday(new Date(member.birthday), new Date());
+  const [editingAbout, setEditingAbout] = useState(false);
+  const savingAbout = useFetcher({ key: ABOUT_FORM_ID }).state !== "idle";
+  const editableAssignments = new Map(data.editableAssignments.map((a) => [a.id, a]));
+  const openWarnings = data.warningCase?.warnings.filter((w) => w.status === "open").length ?? 0;
 
   const page = (
-    <div className="flex flex-col gap-6">
+    <div className="os-profile flex flex-col gap-3">
       <PresenceBar className="self-end" />
 
-      <MemberHeader
+      <div className="@container grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,1fr)] 2xl:gap-8">
+      <ProfileIdCard
         member={member}
         photoUrlResolved={photoUrlResolved}
         canEdit={canEdit}
         isSelf={isSelf}
-        requests={requests}
-        openTo={openTo}
         isStaff={isStaff}
-        hasAlumniView={hasAlumniView}
-        hasPixelBoard={hasPixelBoard}
-        pixelCharacter={pixelCharacter}
+        isAlumni={hasAlumniView}
+        groups={canSeeGroups ? groups : []}
         presenceState={presence?.state ?? null}
         presenceLabel={presenceLabel}
-        showNewBadge={showNewBadge}
-        showBirthday={showBirthday}
+        presencePending={presence === undefined}
+        pass={
+          (isSelf && wallet) || canRevokeWalletPass ? (
+            <WalletPassRow wallet={wallet} isSelf={isSelf} canRevoke={canRevokeWalletPass} />
+          ) : undefined
+        }
+        onEditProfile={canEdit ? () => setEditingAbout(true) : undefined}
+        editor={editingAbout && canEdit ? <AboutEditor member={member} onClose={() => setEditingAbout(false)} /> : undefined}
+        sublineEditor={editingAbout && canEdit ? <SublineEditor member={member} /> : undefined}
+        editorActions={
+          <>
+            <button
+              type="button"
+              onClick={() => setEditingAbout(false)}
+              className={cn("rounded-os-item bg-os-id-chip/80 px-4 py-2.5 text-sm font-semibold text-os-id-chip-ink hover:bg-os-id-chip", ID_CARD_PRESSABLE)}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form={ABOUT_FORM_ID}
+              disabled={savingAbout}
+              className={cn("rounded-os-item bg-os-id-ink px-5 py-2.5 text-sm font-semibold text-os-id-card hover:opacity-90 disabled:opacity-70", ID_CARD_PRESSABLE)}
+            >
+              Save
+            </button>
+          </>
+        }
+        more={moreAboutRows(member)}
+        pixelSelf={
+          pixelCharacter ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <PixelCharacter config={pixelCharacter} name={member.firstName} />
+              {isSelf && <PixelLinks />}
+            </div>
+          ) : undefined
+        }
+        cta={
+          isSelf ? undefined : (
+            <div className="flex flex-col gap-2 empty:hidden">
+              <ProfileRequestCta openTo={openTo} firstName={member.firstName} requests={requests} />
+              <PixelBoardLink
+                memberId={member.id}
+                hasPixelBoard={hasPixelBoard}
+                isSelf={isSelf}
+                className={cn(
+                  "flex w-full items-center justify-center rounded-os-item bg-os-id-chip/80 px-4 py-2.5 text-sm font-semibold text-os-id-chip-ink hover:bg-os-id-chip",
+                  ID_CARD_PRESSABLE,
+                )}
+              />
+            </div>
+          )
+        }
       />
 
+      <div className="flex min-w-0 flex-col lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px]">
+      <div className="shrink-0">
       <PageTabRow
         label="Profile sections"
-        tabs={TABS.filter((t) => t !== "mentorship" || mentorshipPanel).map((t) => ({
+        tabs={TABS.filter((t) => t !== "mentorship" || mentorship).map((t) => ({
           label: TAB_LABELS[t],
           icon: TAB_ICONS[t],
+          count: t === "activity" && openWarnings > 0 ? openWarnings : undefined,
           active: tab === t,
           href: tabHref(t),
         }))}
       />
+      </div>
 
       {actionError && (
-        <Notice tone="danger">
+        <Notice tone="danger" className="mt-3">
           {actionError}
         </Notice>
       )}
@@ -256,57 +265,103 @@ export function MemberProfileView({
       {/* One well for every tab, with a floor under it so a short tab doesn't
           collapse the page under your scroll offset — same as the project
           page's tab body. */}
-      <div className="flex flex-col gap-6 min-h-[25vh]">
+      <div
+        role="region"
+        id="profile-tabpanel"
+        aria-label={TAB_LABELS[tab]}
+        className="flex min-h-[25vh] flex-col gap-4 pt-4 no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+      >
         {tab === "profile" && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <AboutCard member={member} canEdit={canEdit} />
-            <ContactCard member={member} canEdit={canEdit} />
-            {hasAlumniView && <AlumniDetailsCard member={member} openTo={openTo} canEdit={canEdit} />}
-            <DomainsCard
-              roleLabels={roleLabels}
-              eligibilities={member.domainEligibilities}
-              allDomains={allDomains}
-              canManage={canManageEligibility}
-              allowedLevels={allowedLevels}
-            />
-            {canSeeGroups && <GroupsCard groups={groups} />}
+          <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <WorkExperienceCard
               memberId={member.id}
               experiences={member.workExperiences}
-              canEdit={canEdit}
+              canEdit={canEditWork}
               isSelf={isSelf}
               resume={resume}
             />
-            {!isSelf && canRevokeWalletPass && (
-              <WalletCard />
-            )}
+            <div
+              className={cn(
+                "flex flex-col gap-4 empty:hidden",
+                !showsWorkCard(member.workExperiences, canEditWork, resume) && "xl:col-span-2",
+              )}
+            >
+              {hasAlumniView && <AlumniDetailsCard member={member} openTo={openTo} canEdit={canEdit} />}
+              <DomainsCard
+                memberName={`${member.firstName} ${member.lastName}`}
+                levelUpRequest={data.levelUpRequest}
+                roleLabels={roleLabels}
+                eligibilities={member.domainEligibilities}
+                allDomains={allDomains}
+                canManage={canManageEligibility}
+                isSelf={isSelf}
+                allowedLevels={allowedLevels}
+              />
+            </div>
+            <div className="xl:col-span-2">
+              <AchievementsBlock achievements={achievements} showLocked={isSelf || canManageEligibility} />
+            </div>
           </div>
         )}
 
         {tab === "activity" && (
           <>
-            <AchievementsBlock achievements={achievements} />
-
-            <ActivitySection
-              isSelf={isSelf}
-              projectHistory={projectHistory}
-              pendingReviews={pendingReviews}
-              showReviewsRow={showReviewsRow}
-              canEditLevel={canManageEligibility}
-              rolesView={rolesView}
-            />
-
-            {hasEducation && data.education && (
-              <EducationSection education={data.education} />
+            {data.warningCase && (
+              <WarningCaseSection warnings={data.warningCase.warnings} people={data.warningCase.people} />
             )}
 
-            <ComplianceBlock compliance={compliance} isSelf={isSelf} asCard />
+            {rolesView && (
+              <section id="alumni-roles" className={PROFILE_CARD}>
+                <CardHeader title="Roles at DALI" />
+                <div className="flex flex-col gap-3 px-5 pb-5 pt-2">
+                  <RolesSection roles={rolesView} />
+                  <ReportCorrection />
+                </div>
+              </section>
+            )}
+
+            {isSelf && pendingReviews > 0 && (
+              <Link
+                to="/hiring?view=reviews"
+                className={cn("flex items-center gap-2 rounded-os-card bg-card px-5 py-3 text-sm text-foreground hover:bg-os-card-hover", CARD_PRESSABLE)}
+              >
+                <MessageSquare className="size-icon text-muted-foreground" aria-hidden />
+                {`${pendingReviews} review${pendingReviews === 1 ? "" : "s"} in progress`}
+              </Link>
+            )}
+
+            {compliance ? (
+              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+                <StandingCard compliance={compliance} isSelf={isSelf} termCode={data.termCode} />
+                <HistoryTimeline
+                  groups={data.history}
+                  plain
+                  renderTrailing={
+                    canManageEligibility && !isSelf
+                      ? (e) => {
+                          const a = e.assignmentId ? editableAssignments.get(e.assignmentId) : undefined;
+                          return a ? <ProfileLevelEditor assignment={a} /> : null;
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+            ) : (
+              <HistoryTimeline groups={data.history} plain />
+            )}
           </>
         )}
 
-        {tab === "mentorship" && mentorshipPanel && (
-          <MentorshipPanel data={mentorshipPanel} memberId={member.id} />
+        {tab === "mentorship" && mentorship && (
+          <ProfileMentorshipTab
+            data={mentorship}
+            memberFirstName={member.firstName}
+            collabToken={collabToken}
+            userName={presenceUserName}
+          />
         )}
+      </div>
+      </div>
       </div>
     </div>
   );
@@ -327,222 +382,7 @@ export function MemberProfileView({
   );
 }
 
-// ─── Hero ───────────────────────────────────────────────────────────────────
-
-function MemberHeader({
-  member,
-  photoUrlResolved,
-  canEdit,
-  isSelf,
-  requests,
-  openTo,
-  isStaff,
-  hasAlumniView,
-  hasPixelBoard,
-  pixelCharacter,
-  presenceState,
-  presenceLabel,
-  showNewBadge,
-  showBirthday,
-}: {
-  member: ProfileMember;
-  photoUrlResolved: string | null;
-  canEdit: boolean;
-  isSelf: boolean;
-  requests: ProfilePageData["requests"];
-  openTo: ProfilePageData["openTo"];
-  isStaff: boolean;
-  hasAlumniView: boolean;
-  hasPixelBoard: boolean;
-  pixelCharacter: ProfilePageData["pixelCharacter"];
-  presenceState: string | null;
-  presenceLabel: string | null;
-  showNewBadge: boolean;
-  showBirthday: boolean;
-}) {
-  return (
-    <header className="flex flex-wrap items-center justify-between gap-4 sm:gap-7 lg:flex-nowrap">
-      <ProfilePhotoAvatar
-        userId={member.id}
-        name={`${member.firstName} ${member.lastName}`}
-        initialPreviewUrl={photoUrlResolved}
-        canEdit={canEdit}
-        size="lg"
-      />
-
-      <div className="order-last flex w-full min-w-0 flex-col gap-3 sm:order-none sm:w-auto sm:flex-1">
-        <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
-          <div className="min-w-0 flex flex-col gap-1">
-            <PageTitle>
-              {member.firstName} {member.lastName}
-            </PageTitle>
-            {member.handle && (
-              <span className="text-sm text-muted-foreground">@{member.handle}</span>
-            )}
-          </div>
-          <div className="flex flex-wrap items-start gap-1.5 sm:flex-nowrap">
-            <PixelBoardLink memberId={member.id} hasPixelBoard={hasPixelBoard} isSelf={isSelf} />
-            <ProfileRequestButtons
-              isSelf={isSelf}
-              openTo={openTo}
-              firstName={member.firstName}
-              requests={requests}
-            />
-          </div>
-        </div>
-
-        {/* Status / warmth badges + presence */}
-        {(isStaff || hasAlumniView || member.gradProgram || showNewBadge || showBirthday || presenceLabel) && (
-          <div className="flex flex-wrap items-center gap-2">
-            {isStaff && (
-              <Pill>Staff</Pill>
-            )}
-            {hasAlumniView && (
-              <Pill>Alumni</Pill>
-            )}
-            {member.gradProgram && (
-              <Pill>{member.gradProgram}</Pill>
-            )}
-            {showNewBadge && <NewBadge />}
-            {showBirthday && <BirthdayBadge />}
-            {presenceLabel && (
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Tooltip
-                  content={
-                    presenceState === "active"
-                      ? "Active now: seen within the last minute."
-                      : "Recently active: last seen more than a minute ago."
-                  }
-                  variant="rich"
-                >
-                  <span
-                    aria-hidden
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      presenceState === "active"
-                        ? "bg-os-green"
-                        : "border border-os-amber bg-os-field"
-                    }`}
-                  />
-                </Tooltip>
-                {presenceLabel}
-              </p>
-            )}
-          </div>
-        )}
-
-      </div>
-      {pixelCharacter && (
-        <div className="contents lg:flex lg:shrink-0 lg:items-center">
-          <PixelCharacter config={pixelCharacter} name={member.firstName} />
-          {isSelf && <PixelLinks />}
-        </div>
-      )}
-    </header>
-  );
-}
-
 // ─── Profile card helpers ────────────────────────────────────────────────────
-
-/** Shared colored-icon header for each profile grid card. */
-function CardHeader({
-  icon,
-  tone,
-  title,
-  trailing,
-}: {
-  icon: ReactNode;
-  tone: "violet" | "teal" | "pink" | "blue" | "amber" | "cyan";
-  title: string;
-  trailing?: ReactNode;
-}) {
-  return (
-    <div className="flex items-center gap-3 px-5 pt-4 pb-3">
-      <span
-        className="w-[34px] h-[34px] rounded-lg flex items-center justify-center shrink-0"
-        style={{ background: `var(--os-role-${tone}-fill)`, color: `var(--os-role-${tone}-ink)` }}
-      >
-        {icon}
-      </span>
-      <h2 className="text-base font-bold text-foreground flex-1">{title}</h2>
-      {trailing && <div className="shrink-0">{trailing}</div>}
-    </div>
-  );
-}
-
-/** A profile card's own save, which keeps the card open with what was typed until the server takes it. */
-function useCardSave() {
-  const fetcher = useFetcher<{ error?: string } | null>();
-  const formRef = useRef<HTMLFormElement | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const submitted = useRef(false);
-  useEffect(() => {
-    if (fetcher.state !== "idle") {
-      submitted.current = true;
-    } else if (submitted.current) {
-      submitted.current = false;
-      if (fetcher.data?.error) setError(fetcher.data.error);
-      else setEditing(false);
-    }
-  }, [fetcher.state, fetcher.data]);
-  return {
-    Form: fetcher.Form,
-    formRef,
-    editing,
-    setEditing(next: boolean) {
-      setError(null);
-      setEditing(next);
-    },
-    error,
-    busy: fetcher.state !== "idle",
-    save() {
-      setError(null);
-      if (formRef.current) void fetcher.submit(formRef.current, { preventScrollReset: true });
-    },
-  };
-}
-
-/** Inline edit / cancel+save controls for a profile card header. */
-function CardEditControls({
-  editing,
-  onEdit,
-  onCancel,
-  onSave,
-  busy,
-}: {
-  editing: boolean;
-  onEdit: () => void;
-  onCancel: () => void;
-  onSave: () => void;
-  busy?: boolean;
-}) {
-  if (editing) {
-    return (
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="text-xs font-semibold text-muted-foreground hover:text-foreground px-2.5 py-1 rounded-full hover:bg-muted transition-colors"
-        >
-          Cancel
-        </button>
-        <Button variant="primary" onClick={onSave} pending={busy}>
-          Save
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <button
-      type="button"
-      onClick={onEdit}
-      className={buttonClasses("secondary", "sm")}
-    >
-      <Pencil className="size-icon-sm" />
-      Edit
-    </button>
-  );
-}
 
 // Hidden inputs for all personal text fields NOT owned by the current card.
 // Required so the `profile` action doesn't clear fields it doesn't receive.
@@ -585,7 +425,7 @@ function PersonalHiddenFields({
   );
 }
 
-// ─── About card ─────────────────────────────────────────────────────────────
+// ─── Edit profile ───────────────────────────────────────────────────────────
 
 const ABOUT_FIELDS = new Set([
   "pronouns",
@@ -600,280 +440,158 @@ const ABOUT_FIELDS = new Set([
   "dietaryRestrictions",
 ]);
 
-function AboutCard({
-  member,
-  canEdit,
-}: {
-  member: ProfileMember;
-  canEdit: boolean;
-}) {
-  const { Form, formRef, editing, setEditing, error, busy, save } = useCardSave();
-  const [resetKey, setResetKey] = useState(0);
-  const { formClass } = useOsChrome();
-  const ic = OS_DETAIL_ICON;
+/** One line of the inline editor. It is the card's own line (same icon, same 36px row, same
+ *  gap) with the text turned into a field; the label is spoken and the field carries it as
+ *  its placeholder. The field is pulled left by its own padding so typed text sits exactly
+ *  where the read-only text did. */
+function InlineEditRow({ field, htmlFor, children }: { field: RowField; htmlFor?: string; children: ReactNode }) {
+  return (
+    <div className={cn(ROW, "items-start")}>
+      <span className="flex h-9 items-center">
+        <RowIcon field={field} />
+      </span>
+      <div className="-ml-2 min-w-0 flex-1">
+        <label htmlFor={htmlFor} className="sr-only">
+          {ROW_LABEL[field]}
+        </label>
+        {children}
+      </div>
+    </div>
+  );
+}
 
-  function cancel() {
-    setResetKey((k) => k + 1);
-    setEditing(false);
-  }
+/** Edit profile, in place: the blue card's own lines turn into fields. */
+export const ABOUT_FORM_ID = "profile-about-form";
+
+/** Pronouns and handle, in the line under the name where they read. */
+export function SublineEditor({ member }: { member: ProfileMember }) {
+  const { formClass } = useOsChrome();
+  const fid = useId();
+  return (
+    <div className={cn(formClass, "os-profile-form flex flex-col gap-1")}>
+      <label htmlFor={`${fid}-pronouns`} className="sr-only">
+        Pronouns
+      </label>
+      <TextInput
+        id={`${fid}-pronouns`}
+        form={ABOUT_FORM_ID}
+        name="pronouns"
+        defaultValue={member.pronouns ?? ""}
+        placeholder="Pronouns"
+        className="w-full min-w-0"
+      />
+      <label htmlFor={`${fid}-handle`} className="sr-only">
+        Handle
+      </label>
+      <div className="relative">
+        <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-os-id-sub">
+          @
+        </span>
+        <TextInput
+          id={`${fid}-handle`}
+          form={ABOUT_FORM_ID}
+          name="handle"
+          defaultValue={member.handle ?? ""}
+          placeholder="handle"
+          // Clears the "@" that sits inside the well.
+          style={{ paddingLeft: "1.75rem" }}
+          className="w-full min-w-0"
+        />
+      </div>
+    </div>
+  );
+}
+
+export function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () => void }) {
+  const { formClass } = useOsChrome();
+  const fid = useId();
+  const fetcher = useFetcher<{ error?: string } | null>({ key: ABOUT_FORM_ID });
+  // Closes once the server takes it, so a refused save keeps what was typed.
+  const submitted = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (fetcher.state !== "idle") {
+      submitted.current = true;
+    } else if (submitted.current) {
+      submitted.current = false;
+      if (fetcher.data?.error) setError(fetcher.data.error);
+      else onClose();
+    }
+  }, [fetcher.state, fetcher.data, onClose]);
+
+  const text = (name: string, label: string, value: string | null | undefined, extra?: { type?: string; inputMode?: "tel" }) => (
+    <TextInput
+      id={`${fid}-${name}`}
+      name={name}
+      type={extra?.type ?? "text"}
+      inputMode={extra?.inputMode}
+      defaultValue={value ?? ""}
+      placeholder={label}
+      className="w-full"
+    />
+  );
+
+  // Every field, keyed by the row it replaces. The order comes from MAIN_ROWS /
+  // MORE_ROWS / LINK_ROWS, the same lists the read-only card walks.
+  const fields: Record<RowField, ReactNode> = {
+    majors: text("majors", "Majors, separated by commas", member.majors.join(", ")),
+    minors: text("minors", "Minors, separated by commas", member.minors.join(", ")),
+    classYear: text("classYear", "Class year", member.classYear?.toString(), { type: "number" }),
+    currentLocation: <BasedInField value={member} />,
+    timeZone: <TimeZoneField name="timeZone" defaultValue={member.timeZone ?? ""} />,
+    email: (
+      <EmailListEdit
+        daliEmail={member.daliEmail}
+        dartmouthEmail={member.dartmouthEmail}
+        personalEmail={member.personalEmail}
+        preferredEmail={member.preferredEmail}
+      />
+    ),
+    netId: text("netId", "NetID", member.netId),
+    hometown: text("hometown", "Hometown", member.hometown),
+    birthday: <BirthdayField name="birthday" defaultValue={birthdayInputValue(member.birthday)} className="w-full" />,
+    dietaryRestrictions: (
+      <TextArea
+        id={`${fid}-dietaryRestrictions`}
+        name="dietaryRestrictions"
+        rows={1}
+        autosize
+        defaultValue={member.dietaryRestrictions ?? ""}
+        placeholder="Dietary restrictions"
+        className="w-full"
+      />
+    ),
+    githubUsername: text("githubUsername", "GitHub username", member.githubUsername),
+    linkedinUrl: text("linkedinUrl", "LinkedIn URL", member.linkedinUrl, { type: "url" }),
+    personalSite: text("personalSite", "Personal site", member.personalSite, { type: "url" }),
+    phoneNumber: text("phoneNumber", "Phone", member.phoneNumber, { inputMode: "tel" }),
+  };
+  const row = (field: RowField) => (
+    <InlineEditRow key={field} field={field} htmlFor={`${fid}-${field}`}>
+      {fields[field]}
+    </InlineEditRow>
+  );
 
   return (
-    <Form method="post" preventScrollReset ref={formRef} className="h-full">
+    <fetcher.Form method="post" preventScrollReset id={ABOUT_FORM_ID} onSubmit={() => setError(null)} className="flex shrink-0 flex-col gap-4">
+      {error && <Notice tone="danger">{error}</Notice>}
       <input type="hidden" name="intent" value="profile" />
-      <PersonalHiddenFields member={member} exclude={ABOUT_FIELDS} />
-      <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
-        <CardHeader
-          icon={<UserIcon className="size-icon" />}
-          tone="violet"
-          title="About"
-          trailing={
-            canEdit && (
-              <CardEditControls
-                editing={editing}
-                onEdit={() => setEditing(true)}
-                onCancel={cancel}
-                onSave={save}
-                busy={busy}
-              />
-            )
-          }
-        />
-        {editing && error && (
-          <div className="px-5 pb-4">
-            <Notice tone="danger">{error}</Notice>
-          </div>
-        )}
-        <div key={resetKey} className={cn("px-5 pb-5", editing && cn(formClass, "grid grid-cols-[max-content_1fr]"))}>
-          {editing ? (
-            <>
-              <DetailEditRow icon={<UserIcon className={ic} />} label="Pronouns">
-                <TextInput
-                  name="pronouns"
-                  defaultValue={member.pronouns ?? ""}
-                />
-              </DetailEditRow>
-              <DetailEditRow
-                icon={<AtSign className={ic} />}
-                label="Handle"
-                infoTip={<InfoTip content="How people @mention you" />}
-              >
-                <TextInput
-                  name="handle"
-                  defaultValue={member.handle ?? ""}
-                />
-              </DetailEditRow>
-              <DetailEditRow icon={<Fingerprint className={ic} />} label="NetID">
-                <TextInput
-                  name="netId"
-                  defaultValue={member.netId ?? ""}
-                />
-              </DetailEditRow>
-              <DetailEditRow icon={<GraduationCap className={ic} />} label="Majors">
-                <TextInput
-                  name="majors"
-                  placeholder="Separate with commas"
-                  defaultValue={member.majors.join(", ")}
-                />
-              </DetailEditRow>
-              <DetailEditRow icon={<GraduationCap className={ic} />} label="Minors">
-                <TextInput
-                  name="minors"
-                  placeholder="Separate with commas"
-                  defaultValue={member.minors.join(", ")}
-                />
-              </DetailEditRow>
-              <DetailEditRow
-                icon={<GraduationCap className={ic} />}
-                label="Class year"
-              >
-                <TextInput
-                  name="classYear"
-                  type="number"
-                  defaultValue={member.classYear?.toString() ?? ""}
-                />
-              </DetailEditRow>
-              <DetailEditRow icon={<MapPin className={ic} />} label="Hometown">
-                <TextInput
-                  name="hometown"
-                  defaultValue={member.hometown ?? ""}
-                />
-              </DetailEditRow>
-              <DetailEditRow icon={<MapPinned className={ic} />} label="Based in">
-                <BasedInField value={member} />
-              </DetailEditRow>
-              <DetailEditRow icon={<Cake className={ic} />} label="Birthday">
-                <BirthdayField
-                  name="birthday"
-                  defaultValue={birthdayInputValue(member.birthday)}
-                  className="w-full"
-                />
-              </DetailEditRow>
-              <DetailEditRow
-                icon={<Utensils className={ic} />}
-                label="Dietary restrictions"
-              >
-                <TextArea
-                  name="dietaryRestrictions"
-                  rows={2}
-                  defaultValue={member.dietaryRestrictions ?? ""}
-                />
-              </DetailEditRow>
-            </>
-          ) : (
-            <>
-              <DetailRow icon={<UserIcon className={ic} />} label="Pronouns">
-                {member.pronouns ?? EMPTY_VALUE}
-              </DetailRow>
-              <DetailRow icon={<AtSign className={ic} />} label="Handle">
-                {member.handle ? `@${member.handle}` : EMPTY_VALUE}
-              </DetailRow>
-              <DetailRow icon={<Fingerprint className={ic} />} label="NetID">
-                {member.netId ?? EMPTY_VALUE}
-              </DetailRow>
-              <DetailRow icon={<GraduationCap className={ic} />} label="Majors">
-                {member.majors.join(", ") || EMPTY_VALUE}
-              </DetailRow>
-              <DetailRow icon={<GraduationCap className={ic} />} label="Minors">
-                {member.minors.join(", ") || EMPTY_VALUE}
-              </DetailRow>
-              <DetailRow
-                icon={<GraduationCap className={ic} />}
-                label="Class year"
-              >
-                {member.classYear?.toString() ?? EMPTY_VALUE}
-              </DetailRow>
-              <DetailRow icon={<MapPin className={ic} />} label="Hometown">
-                {member.hometown ?? EMPTY_VALUE}
-              </DetailRow>
-              <DetailRow icon={<MapPinned className={ic} />} label="Based in">
-                {structuredPlace(member) ?? EMPTY_VALUE}
-              </DetailRow>
-              <DetailRow icon={<Cake className={ic} />} label="Birthday">
-                {formatBirthday(member.birthday) ?? EMPTY_VALUE}
-              </DetailRow>
-              <DetailRow icon={<Utensils className={ic} />} label="Dietary">
-                {member.dietaryRestrictions ?? EMPTY_VALUE}
-              </DetailRow>
-            </>
-          )}
+      <PersonalHiddenFields member={member} exclude={EDITOR_FIELDS} />
+      <div data-testid="edit-profile-fields" className={cn(formClass, "os-profile-form flex flex-col gap-4")}>
+        <div className="flex flex-col gap-3">{MAIN_ROWS.map(row)}</div>
+        <div className="flex flex-col gap-2.5">
+          {/* Where the card's "Show more" sits; here it is simply open. */}
+          <p className="flex items-center gap-1 self-start text-sm font-medium text-os-id-ink">
+            More about you
+            <ChevronDown aria-hidden className="size-icon rotate-180" />
+          </p>
+          <div className="flex flex-col gap-3">{MORE_ROWS.map(row)}</div>
         </div>
-      </article>
-    </Form>
+        <div className="flex flex-col gap-3">{LINK_ROWS.map(row)}</div>
+      </div>
+    </fetcher.Form>
   );
 }
-
-// ─── Alumni details card ─────────────────────────────────────────────────────
-
-function splitTopics(text: string): string[] {
-  return text.split(",").map((t) => t.trim()).filter(Boolean);
-}
-
-function AlumniDetailsCard({
-  member,
-  openTo,
-  canEdit,
-}: {
-  member: ProfileMember;
-  openTo: ProfilePageData["openTo"];
-  canEdit: boolean;
-}) {
-  const { Form, formRef, editing, setEditing, error, busy, save } = useCardSave();
-  const [resetKey, setResetKey] = useState(0);
-  const [topicsText, setTopicsText] = useState(member.askMeAbout.join(", "));
-  const { formClass } = useOsChrome();
-  const isOn = (key: (typeof OPEN_TO_CHOICES)[number]["key"]) =>
-    key === "resumeReviews" ? openTo.resumeReviews || openTo.portfolioReviews : openTo[key];
-  const openList = OPEN_TO_CHOICES.filter((c) => isOn(c.key)).map((c) => c.title);
-
-  function cancel() {
-    setTopicsText(member.askMeAbout.join(", "));
-    setResetKey((k) => k + 1);
-    setEditing(false);
-  }
-
-  return (
-    <Form method="post" preventScrollReset ref={formRef} className="h-full">
-      <input type="hidden" name="intent" value="update-alumni-details" />
-      <input type="hidden" name="askMeAbout" value={JSON.stringify(splitTopics(topicsText))} />
-      <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
-        <CardHeader
-          icon={<Sparkles className="size-icon" />}
-          tone="violet"
-          title="Alumni details"
-          trailing={
-            canEdit && (
-              <CardEditControls editing={editing} onEdit={() => setEditing(true)} onCancel={cancel} onSave={save} busy={busy} />
-            )
-          }
-        />
-        {editing && error && (
-          <div className="px-5 pb-4">
-            <Notice tone="danger">{error}</Notice>
-          </div>
-        )}
-        <div key={resetKey} className={cn("px-5 pb-5", editing && cn(formClass, "flex flex-col gap-4"))}>
-          {editing ? (
-            <>
-              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                Ask me about
-                <TextInput
-                  value={topicsText}
-                  onChange={(e) => setTopicsText(e.target.value)}
-                  placeholder="Grad school, moving to New York"
-                />
-                <span className="text-os-muted">Separate topics with commas.</span>
-              </label>
-              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                A fun fact
-                <TextInput name="funFact" defaultValue={member.funFact ?? ""} />
-              </label>
-              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                Outside of work
-                <TextInput name="outsideOfWork" defaultValue={member.outsideOfWork ?? ""} />
-              </label>
-              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                Lab greeting
-                <TextInput
-                  name="labGreeting"
-                  defaultValue={member.labGreeting ?? ""}
-                  maxLength={MAX_LAB_GREETING}
-                  placeholder="Hey! Ask me about anything design."
-                />
-                <span className="text-os-muted">What people hear when they talk to you in the lab.</span>
-              </label>
-              <div className="flex flex-col gap-2">
-                <span className="text-xs text-muted-foreground">Open to</span>
-                {OPEN_TO_CHOICES.map((c) => (
-                  <Toggle key={c.key} tone="os" name={c.key} label={c.title} defaultChecked={isOn(c.key)} />
-                ))}
-              </div>
-            </>
-          ) : (
-            <>
-              <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Ask me about">
-                {member.askMeAbout.length > 0 ? member.askMeAbout.join(", ") : EMPTY_VALUE}
-              </DetailRow>
-              <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Fun fact">
-                {member.funFact ?? EMPTY_VALUE}
-              </DetailRow>
-              <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Outside of work">
-                {member.outsideOfWork ?? EMPTY_VALUE}
-              </DetailRow>
-              <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Lab greeting">
-                {member.labGreeting ?? EMPTY_VALUE}
-              </DetailRow>
-              <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Open to">
-                {openList.length > 0 ? openList.join(", ") : EMPTY_VALUE}
-              </DetailRow>
-            </>
-          )}
-        </div>
-      </article>
-    </Form>
-  );
-}
-
-// ─── Contact card ────────────────────────────────────────────────────────────
 
 const CONTACT_FIELDS = new Set([
   "phoneNumber",
@@ -885,247 +603,89 @@ const CONTACT_FIELDS = new Set([
   "timeZone",
 ]);
 
-function ContactCard({
-  member,
-  canEdit,
-}: {
-  member: ProfileMember;
-  canEdit: boolean;
-}) {
-  const { Form, formRef, editing, setEditing, error, busy, save } = useCardSave();
-  const [resetKey, setResetKey] = useState(0);
-  const { formClass } = useOsChrome();
-  const ic = OS_DETAIL_ICON;
-  const emails = memberEmails(member);
+const EDITOR_FIELDS = new Set([...ABOUT_FIELDS, ...CONTACT_FIELDS]);
 
-  function cancel() {
-    setResetKey((k) => k + 1);
-    setEditing(false);
-  }
+// ─── More about and roles ───────────────────────────────────────────────────
 
-  return (
-    <Form method="post" preventScrollReset ref={formRef} className="h-full">
-      <input type="hidden" name="intent" value="profile" />
-      <PersonalHiddenFields member={member} exclude={CONTACT_FIELDS} />
-      <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
-        <CardHeader
-          icon={<Mail className="size-icon" />}
-          tone="teal"
-          title="Contact"
-          trailing={
-            canEdit && (
-              <CardEditControls
-                editing={editing}
-                onEdit={() => setEditing(true)}
-                onCancel={cancel}
-                onSave={save}
-                busy={busy}
-              />
-            )
-          }
-        />
-        {editing && error && (
-          <div className="px-5 pb-4">
-            <Notice tone="danger">{error}</Notice>
-          </div>
-        )}
-        <div key={resetKey} className={cn("px-5 pb-5", editing && cn(formClass, "grid grid-cols-[max-content_1fr]"))}>
-          {editing ? (
-            <>
-              <DetailEditRow
-                icon={<Mail className={ic} />}
-                label="Email"
-                infoTip={<InfoTip content="DALI and Dartmouth emails are managed by your institution." />}
-              >
-                <EmailListEdit
-                  daliEmail={member.daliEmail}
-                  dartmouthEmail={member.dartmouthEmail}
-                  personalEmail={member.personalEmail}
-                  preferredEmail={member.preferredEmail}
-                />
-              </DetailEditRow>
-              <DetailEditRow icon={<Phone className={ic} />} label="Phone">
-                <TextInput
-                  name="phoneNumber"
-                  inputMode="tel"
-                  defaultValue={member.phoneNumber ?? ""}
-                />
-              </DetailEditRow>
-              <DetailEditRow
-                icon={<Globe className={ic} />}
-                label="Personal site"
-              >
-                <TextInput
-                  name="personalSite"
-                  type="url"
-                  defaultValue={member.personalSite ?? ""}
-                />
-              </DetailEditRow>
-              <DetailEditRow icon={<Clock className={ic} />} label="Time zone">
-                <TimeZoneField
-                  name="timeZone"
-                  defaultValue={member.timeZone ?? ""}
-                />
-              </DetailEditRow>
-              <DetailEditRow
-                icon={<Github className={ic} />}
-                label="GitHub username"
-              >
-                <TextInput
-                  name="githubUsername"
-                  defaultValue={member.githubUsername ?? ""}
-                />
-              </DetailEditRow>
-              <DetailEditRow
-                icon={<Linkedin className={ic} />}
-                label="LinkedIn URL"
-              >
-                <TextInput
-                  name="linkedinUrl"
-                  type="url"
-                  defaultValue={member.linkedinUrl ?? ""}
-                />
-              </DetailEditRow>
-            </>
-          ) : (
-            <>
-              <DetailRow icon={<Mail className={ic} />} label="Email">
-                {emails.length === 0 ? (
-                  EMPTY_VALUE
-                ) : (
-                  <span className="flex flex-col items-end gap-0.5">
-                    {emails.map((e) => (
-                      <span key={e} className="flex items-center gap-1.5 break-all">
-                        {e}
-                        {member.preferredEmail?.toLowerCase() === e.toLowerCase() && (
-                          <Pill className="shrink-0">Primary</Pill>
-                        )}
-                      </span>
-                    ))}
-                  </span>
-                )}
-              </DetailRow>
-              <DetailRow icon={<Phone className={ic} />} label="Phone">
-                {member.phoneNumber ?? EMPTY_VALUE}
-              </DetailRow>
-              <DetailRow icon={<Globe className={ic} />} label="Personal site">
-                {member.personalSite ? (
-                  <a
-                    href={member.personalSite}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-os-accent-ink hover:underline break-all"
-                  >
-                    {member.personalSite
-                      .replace(/^https?:\/\//, "")
-                      .replace(/\/$/, "")}
-                  </a>
-                ) : (
-                  EMPTY_VALUE
-                )}
-              </DetailRow>
-              <DetailRow icon={<Clock className={ic} />} label="Time zone">
-                {member.timeZone ? formatZoneLabel(member.timeZone) : EMPTY_VALUE}
-              </DetailRow>
-              <DetailRow icon={<Github className={ic} />} label="GitHub">
-                {member.githubUsername ? (
-                  <a
-                    href={`https://github.com/${member.githubUsername}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-os-accent-ink hover:underline break-all"
-                  >
-                    {member.githubUsername}
-                  </a>
-                ) : (
-                  EMPTY_VALUE
-                )}
-              </DetailRow>
-              <DetailRow icon={<Linkedin className={ic} />} label="LinkedIn">
-                {member.linkedinUrl ? (
-                  <a
-                    href={member.linkedinUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-os-accent-ink hover:underline break-all"
-                  >
-                    {member.linkedinUrl
-                      .replace(/^https?:\/\//, "")
-                      .replace(/\/$/, "")}
-                  </a>
-                ) : (
-                  EMPTY_VALUE
-                )}
-              </DetailRow>
-            </>
-          )}
-        </div>
-      </article>
-    </Form>
-  );
+export function moreAboutRows(member: ProfileMember) {
+  return [
+    { field: "minors", label: "Minors", value: member.minors.join(", ") },
+    { field: "netId", label: "NetID", value: member.netId },
+    { field: "hometown", label: "Hometown", value: member.hometown },
+    { field: "birthday", label: "Birthday", value: formatBirthday(member.birthday) },
+    { field: "dietaryRestrictions", label: "Dietary", value: member.dietaryRestrictions },
+  ].filter((r) => Boolean(r.value));
 }
 
-// ─── Domains card ────────────────────────────────────────────────────────────
-
-function DomainsCard({
+export function DomainsCard({
+  memberName,
+  levelUpRequest,
   roleLabels = [],
   eligibilities,
   allDomains,
   canManage,
+  isSelf = false,
   allowedLevels,
 }: {
+  memberName: string;
+  isSelf?: boolean;
+  levelUpRequest: LevelUpRequest | null;
   roleLabels?: string[];
   eligibilities: ProfileMember["domainEligibilities"];
   allDomains: Array<{ id: string; displayName: string }>;
   canManage: boolean;
   allowedLevels: readonly Level[];
 }) {
+  const [adding, setAdding] = useState(false);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const wasAdding = useRef(false);
+  useEffect(() => {
+    if (wasAdding.current && !adding) addRef.current?.focus();
+    wasAdding.current = adding;
+  }, [adding]);
   const assignedDomainIds = new Set(eligibilities.map((e) => e.domain.id));
   const available = allDomains.filter((d) => !assignedDomainIds.has(d.id));
+  const canAdd = canManage && !isSelf && available.length > 0;
+  const requestedOn = levelUpRequest ? eligibilities.find((e) => e.level !== "P3")?.id : undefined;
+
+  if (roleLabels.length === 0 && eligibilities.length === 0 && !canAdd) return null;
 
   return (
-    <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
+    <article className={cn(PROFILE_CARD, "flex-1")}>
       <CardHeader
-        icon={<Layers className="size-icon" />}
-        tone="pink"
-        title="Roles, domains & levels"
+        title="Roles"
         trailing={
-          !canManage ? (
-            <span className="text-xs text-os-muted">Core or Admin only</span>
-          ) : undefined
+          canAdd &&
+          !adding && (
+            <button ref={addRef} type="button" aria-label="Add role" onClick={() => setAdding(true)} className={cn(CARD_PILL_CLASS, CARD_PRESSABLE)}>
+              + Add
+            </button>
+          )
         }
       />
-      <div className="px-5 pb-5 flex flex-col gap-2">
-        {roleLabels.length > 0 && (
-          <div className="flex flex-wrap gap-2 mb-1">
-            {roleLabels.map((r) => (
-              <Pill key={r}>{r}</Pill>
-            ))}
-          </div>
-        )}
-        {eligibilities.length === 0 && !canManage && (
-          <p className="text-sm text-muted-foreground">
-            No domain eligibilities yet.
+      <div className="flex flex-col px-5 pb-5">
+        {roleLabels.length === 0 && eligibilities.length === 0 && !adding && <NoneYet />}
+        {roleLabels.map((r) => (
+          <p key={r} className="border-b border-border py-3 text-sm font-medium text-foreground last:border-b-0">
+            {r}
           </p>
-        )}
+        ))}
         {eligibilities.map((e) => (
           <EligibilityRow
             key={e.id}
             eligibility={e}
             canManage={canManage}
+            isSelf={isSelf}
             allowedLevels={allowedLevels}
+            request={e.id === requestedOn ? levelUpRequest ?? undefined : undefined}
+            memberName={memberName}
           />
         ))}
-        {canManage && available.length > 0 && (
-          <AddEligibility domains={available} allowedLevels={allowedLevels} />
+        {canAdd && adding && (
+          <div className="pt-3">
+            <AddEligibility domains={available} allowedLevels={allowedLevels} onDone={() => setAdding(false)} />
+          </div>
         )}
-        {canManage &&
-          available.length === 0 &&
-          eligibilities.length === allDomains.length && (
-            <p className="text-xs text-os-muted">
-              All active domains are assigned.
-            </p>
-          )}
       </div>
     </article>
   );
@@ -1133,7 +693,11 @@ function DomainsCard({
 
 // ─── Work experience card ────────────────────────────────────────────────────
 
-function WorkExperienceCard({
+export function showsWorkCard(experiences: WorkExperienceItem[], canEdit: boolean, resume: ProfilePageData["resume"]) {
+  return experiences.length > 0 || canEdit || !!resume;
+}
+
+export function WorkExperienceCard({
   memberId,
   experiences,
   canEdit,
@@ -1154,7 +718,7 @@ function WorkExperienceCard({
 
   async function onDelete(w: WorkExperienceItem) {
     const ok = await confirm({
-      title: `Remove ${w.position} at ${w.company}?`,
+      title: "Remove this job?",
       description: `${w.position} at ${w.company}`,
       confirmLabel: "Remove",
       tone: "destructive",
@@ -1162,25 +726,24 @@ function WorkExperienceCard({
     if (ok) remove.submit({ intent: "delete-experience", experienceId: w.id }, { method: "post" });
   }
 
+  if (!showsWorkCard(experiences, canEdit, resume)) return null;
+
   return (
-    <article className="rounded-os-card bg-card overflow-hidden sm:col-span-2 border border-border">
+    <article className={cn("@container h-full", PROFILE_CARD)}>
       <CardHeader
-        icon={<Briefcase className="size-icon" />}
-        tone="blue"
         title="Work experience"
         trailing={
           canEdit && (
             <div className="flex items-center gap-1.5">
               {isSelf && (
-                <Button variant="secondary" size="sm" onClick={() => setImporting(true)}>
+                <button type="button" onClick={() => setImporting(true)} className={CARD_PILL_CLASS}>
                   <Upload className="size-icon-sm" />
                   Import
-                </Button>
+                </button>
               )}
-              <Button variant="secondary" size="sm" onClick={() => setEditing("new")}>
-                <Plus className="size-icon-sm" />
-                Add
-              </Button>
+              <button type="button" onClick={() => setEditing("new")} className={CARD_PILL_CLASS}>
+                + Add
+              </button>
             </div>
           )
         }
@@ -1188,42 +751,52 @@ function WorkExperienceCard({
       {resume && (
         <ResumeLine memberId={memberId} resume={resume} isSelf={isSelf} />
       )}
-      <div className="px-5 pb-5">
-        {experiences.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No work experience yet.</p>
-        ) : (
-          experiences.map((w) => (
-            <div
-              key={w.id}
-              className="flex items-start gap-4 border-b border-border py-3 last:border-0 last:pb-0"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-foreground">{w.position}</p>
-                <p className="text-sm text-foreground">{w.company}</p>
-                <p className="mt-0.5 text-sm text-muted-foreground">
-                  {[formatMonthRange(w.startMonth, w.endMonth), w.location, workModeLabel(w.workMode)]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                {w.description && (
-                  <p className="mt-1.5 whitespace-pre-line text-sm text-foreground">{w.description}</p>
+      {experiences.length === 0 && !resume && (
+        <div className="px-5 pb-5">
+          <NoneYet />
+        </div>
+      )}
+      <ul className="flex flex-col px-5 pb-5 empty:hidden">
+        {experiences.map((w) => {
+          const place = [w.location, workModeLabel(w.workMode)].filter(Boolean).join(" · ");
+          return (
+            <li key={w.id} className="flex flex-col gap-2 border-b border-border py-4 first:pt-1 last:border-0 last:pb-0">
+              <div className="flex items-start gap-3">
+                {/* Role and dates share the first line, company and place the second. */}
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
+                  <div className="flex flex-col @xs:flex-row @xs:items-baseline @xs:justify-between @xs:gap-4">
+                    <p className="min-w-0 text-sm font-medium text-foreground">{w.position}</p>
+                    <p className="shrink-0 text-sm text-muted-foreground tabular-nums">{formatMonthRange(w.startMonth, w.endMonth)}</p>
+                  </div>
+                  <div className="flex flex-col text-sm text-muted-foreground @xs:flex-row @xs:items-baseline @xs:justify-between @xs:gap-4">
+                    <p className="min-w-0">{w.company}</p>
+                    {place && <p className="@xs:max-w-[55%] @xs:text-right">{place}</p>}
+                  </div>
+                </div>
+                {canEdit && (
+                  <Menu
+                    align="right"
+                    ariaLabel={`${w.position} actions`}
+                    trigger={
+                      <button type="button" aria-label={`Change ${w.position}`} className={iconButtonClass("sm", cn(ICON_TAP_AREA, "-my-1"))}>
+                        <MoreHorizontal className="size-icon" aria-hidden />
+                      </button>
+                    }
+                  >
+                    <Menu.Item onSelect={() => setEditing(w)}>Edit</Menu.Item>
+                    <Menu.Item destructive onSelect={() => void onDelete(w)}>
+                      Remove
+                    </Menu.Item>
+                  </Menu>
                 )}
               </div>
-              {canEdit && (
-                <div className="flex shrink-0 items-center">
-                  <IconButton label="Edit" icon={Pencil} onClick={() => setEditing(w)} />
-                  <IconButton
-                    label="Remove"
-                    icon={Trash2}
-                    tone="destructive"
-                    onClick={() => void onDelete(w)}
-                  />
-                </div>
+              {w.description && (
+                <p className="whitespace-pre-line text-sm text-foreground wrap-anywhere">{w.description}</p>
               )}
-            </div>
-          ))
-        )}
-      </div>
+            </li>
+          );
+        })}
+      </ul>
       {editing && (
         <WorkExperienceModal
           experience={editing === "new" ? null : editing}
@@ -1240,6 +813,18 @@ function WorkExperienceCard({
     </article>
   );
 }
+
+// Grows a short text control's tap area to 44px tall on touch screens without moving anything.
+const TAP_AREA = "relative touch:before:absolute touch:before:-inset-x-1.5 touch:before:-inset-y-[13px] touch:before:content-['']";
+
+// The job row's paired icon buttons sit edge to edge, so they only grow taller.
+const ICON_TAP_AREA = "relative touch:before:absolute touch:before:inset-x-0 touch:before:-inset-y-[9px] touch:before:content-['']";
+
+const CARD_PILL_CLASS = cn(
+  "inline-flex items-center gap-1 text-sm",
+  TEXT_ACTION,
+  TAP_AREA,
+);
 
 const RESUME_ACTION_CLASS = "font-semibold text-muted-foreground hover:text-foreground transition-colors";
 
@@ -1293,34 +878,38 @@ function ResumeLine({
   }
 
   return (
-    <div className="flex items-center gap-2 px-5 pb-3 text-sm text-muted-foreground">
-      <FileText className="size-icon shrink-0" aria-hidden />
-      <span className="min-w-0 truncate text-foreground">{resume.fileName}</span>
-      <span className="shrink-0">Uploaded {formatDateShort(resume.uploadedAt, timeZone)}</span>
-      <a href={endpoint} target="_blank" rel="noreferrer" className={RESUME_ACTION_CLASS}>
-        View
-      </a>
-      {isSelf && (
-        <>
-          <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={RESUME_ACTION_CLASS}>
-            Replace
-          </button>
-          <button type="button" disabled={busy} onClick={() => void remove()} className={RESUME_ACTION_CLASS}>
-            Remove
-          </button>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".pdf"
-            aria-label="Replace resume"
-            className="sr-only"
-            onChange={(e) => {
-              replace(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-        </>
-      )}
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 pb-3 text-sm text-muted-foreground">
+      <span className="flex min-w-0 flex-1 basis-40 items-center gap-2">
+        <FileText className="size-icon shrink-0" aria-hidden />
+        <span className="min-w-0 truncate text-foreground" title={resume.fileName}>{resume.fileName}</span>
+      </span>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span>Uploaded {formatDateShort(resume.uploadedAt, timeZone)}</span>
+        <a href={endpoint} target="_blank" rel="noreferrer" className={RESUME_ACTION_CLASS}>
+          View
+        </a>
+        {isSelf && (
+          <>
+            <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={RESUME_ACTION_CLASS}>
+              Replace
+            </button>
+            <button type="button" disabled={busy} onClick={() => void remove()} className={RESUME_ACTION_CLASS}>
+              Remove
+            </button>
+            <input
+              ref={inputRef}
+              type="file"
+              accept=".pdf"
+              aria-label="Replace resume"
+              className="sr-only"
+              onChange={(e) => {
+                replace(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </>
+        )}
+      </span>
     </div>
   );
 }
@@ -1374,9 +963,7 @@ function WorkExperienceModal({
         <input type="hidden" name="intent" value="save-experience" />
         {experience && <input type="hidden" name="experienceId" value={experience.id} />}
         {fetcher.data?.error && (
-          <Notice tone="danger">
-            {fetcher.data.error}
-          </Notice>
+          <Notice tone="danger">{fetcher.data.error}</Notice>
         )}
 
         <WorkExperienceFields
@@ -1384,274 +971,115 @@ function WorkExperienceModal({
           onChange={(patch) => setValues((v) => ({ ...v, ...patch }))}
         />
 
-        <div className="flex justify-end gap-2">
-          <ModalCancel onCancel={onClose} disabled={busy} />
+        <ModalFooter onCancel={onClose} cancelDisabled={busy}>
           <Button type="submit" pending={busy}>
             Save
           </Button>
-        </div>
+        </ModalFooter>
       </fetcher.Form>
     </Modal>
   );
 }
 
-// ─── Groups card ─────────────────────────────────────────────────────────────
+// ─── Check-in pass and assignment levels ────────────────────────────────────
 
-function GroupsCard({
-  groups,
+export function WalletPassRow({
+  wallet,
+  isSelf,
+  canRevoke,
 }: {
-  groups: ProfilePageData["groups"];
+  wallet: { apple: boolean; google: boolean } | null;
+  isSelf: boolean;
+  canRevoke: boolean;
 }) {
-  return (
-    <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
-      <CardHeader
-        icon={<UsersRound className="size-icon" />}
-        tone="amber"
-        title="Groups"
-      />
-      <div className="px-5 pb-5 flex flex-col gap-2">
-        {groups.length === 0 ? (
-          <p className="text-sm text-os-muted italic">
-            Not in any custom groups.
-          </p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {groups.map((g) => (
-              <Link
-                key={g.id}
-                to="/members/groups"
-                className={buttonClasses("secondary")}
-              >
-                {g.name}
-                {g.kind === "lab" && (
-                  <span className="rounded-full border border-os-accent-ink/35 px-2.5 py-0.5 text-xs text-os-accent-ink font-semibold">
-                    Auto
-                  </span>
-                )}
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-    </article>
-  );
-}
-
-// ─── Wallet card ─────────────────────────────────────────────────────────────
-
-function WalletCard() {
   const revokeFetcher = useFetcher<{ error?: string } | null>();
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleError, setGoogleError] = useState<string | null>(null);
   const confirmSubmit = useConfirmSubmit();
   const revoking = revokeFetcher.state !== "idle";
 
-  return (
-    <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
-      <CardHeader
-        icon={<Wallet className="size-icon" />}
-        tone="cyan"
-        title="Membership pass"
-      />
-      <div className="px-5 pb-5 flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">
-          Reset this member's wallet pass to revoke a lost or shared one. They'll re-add it to get a working pass.
-        </p>
+  async function addToGoogle() {
+    setGoogleBusy(true);
+    setGoogleError(null);
+    try {
+      const res = await fetch("/api/wallet/google/save-url", {
+        credentials: "include",
+      });
+      const body = (await res.json().catch(() => null)) as
+        | { url?: string; error?: string }
+        | null;
+      if (res.ok && body?.url) {
+        window.open(body.url, "_blank", "noopener");
+      } else {
+        setGoogleError(body?.error ?? "Couldn't build the Google Wallet link.");
+      }
+    } catch {
+      setGoogleError("Network error. Try again.");
+    } finally {
+      setGoogleBusy(false);
+    }
+  }
 
-        <div className="pt-3 border-t border-border">
+  const LINK = cn("font-semibold underline underline-offset-2 hover:opacity-80 disabled:opacity-50", TAP_AREA);
+  // Reset sits in the card's ink, not red: on the blue card red read at 2.3:1
+  // and was the loudest thing there. The confirm dialog carries the warning.
+  const CARD_BUTTON = cn("h-auto bg-transparent p-0 text-os-id-ink underline underline-offset-2 hover:bg-transparent hover:text-os-id-ink hover:opacity-80", TAP_AREA);
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-[18px] text-os-id-ink">
+        <span className="flex items-center gap-2.5">
+          <Wallet className="size-icon shrink-0" aria-hidden />
+          Check-in pass
+        </span>
+        {isSelf && wallet?.apple && (
+          <a href="/api/wallet/apple/pass" className={LINK}>
+            Apple Wallet
+          </a>
+        )}
+        {isSelf && wallet?.google && (
+          <Button variant="ghost" size="sm" pending={googleBusy} onClick={() => void addToGoogle()} className={cn(CARD_BUTTON, "font-semibold")}>
+            Google Wallet
+          </Button>
+        )}
+        {canRevoke && (
           <revokeFetcher.Form
             method="post"
-            onSubmit={confirmSubmit({
-              title: "Revoke this member's wallet pass?",
-              description:
-                "Their current pass stops working immediately. They can add a new one from their own settings.",
-              confirmLabel: "Revoke",
-              tone: "destructive",
-            })}
+            onSubmit={confirmSubmit(
+              isSelf
+                ? {
+                    title: "Reset your wallet pass?",
+                    description:
+                      "Your current pass stops working until you re-add it. Anyone holding a copy of the old one can't check in with it.",
+                    confirmLabel: "Reset",
+                    tone: "destructive",
+                  }
+                : {
+                    title: "Revoke this member's wallet pass?",
+                    description:
+                      "Their current pass stops working immediately. They can add a new one from their own settings.",
+                    confirmLabel: "Revoke",
+                    tone: "destructive",
+                  },
+            )}
           >
             <input type="hidden" name="intent" value="revoke-wallet-pass" />
-            <Button type="submit" variant="ghost" size="sm" tone="danger" pending={revoking}>
-              Revoke wallet pass
+            <Button type="submit" variant="ghost" size="sm" pending={revoking} className={cn(CARD_BUTTON, "font-medium")}>
+              {isSelf ? "Reset" : "Revoke"}
             </Button>
           </revokeFetcher.Form>
-          {revokeFetcher.data?.error && (
-            <p className="text-xs text-destructive mt-2">
-              {revokeFetcher.data.error}
-            </p>
-          )}
-        </div>
-      </div>
-    </article>
-  );
-}
-
-// ─── Sections (Activity, Education, Eligibility rows) ───────────────────────
-
-/** A read-only section: its title on the page ground, its body on one card. */
-function Section({
-  title,
-  aside,
-  children,
-}: {
-  title: string;
-  aside?: ReactNode;
-  children: ReactNode;
-}) {
-  const { sectionShell, sectionTitle } = useOsChrome();
-  return (
-    <section className={sectionShell}>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className={sectionTitle}>{title}</h2>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** A sub-heading inside a section's card, above a list. */
-function SubHeading({ children }: { children: ReactNode }) {
-  return (
-    <h3 className="inline-flex items-center gap-1 text-sm font-semibold text-foreground">
-      {children}
-    </h3>
-  );
-}
-
-/** A row in one of those lists — a link or a fact, on the card's well. */
-const LIST_ROW =
-  "flex items-center justify-between gap-2 rounded-os-item bg-popover px-3 py-2 border border-border";
-
-function ActivitySection({
-  isSelf,
-  projectHistory,
-  pendingReviews,
-  showReviewsRow,
-  canEditLevel,
-  rolesView,
-}: {
-  isSelf: boolean;
-  projectHistory: ProfilePageData["projectHistory"];
-  pendingReviews: number;
-  showReviewsRow: boolean;
-  canEditLevel: boolean;
-  rolesView: ProfilePageData["rolesView"];
-}) {
-  const { panel, sectionShell, sectionTitle } = useOsChrome();
-  const location = useLocation();
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [highlight, setHighlight] = useState(false);
-  useEffect(() => {
-    if (location.hash !== "#project-assignments") return;
-    const el = cardRef.current;
-    if (!el) return;
-    const raf = requestAnimationFrame(() =>
-      el.scrollIntoView({ behavior: "smooth", block: "start" }),
-    );
-    setHighlight(true);
-    const t = setTimeout(() => setHighlight(false), 2000);
-    return () => {
-      cancelAnimationFrame(raf);
-      clearTimeout(t);
-    };
-  }, [location.hash]);
-
-  return (
-    <section id="project-assignments" ref={cardRef} className={sectionShell}>
-      <h2 className={sectionTitle}>
-        {isSelf ? "My activity" : "Activity"}
-      </h2>
-
-      <div
-        className={cn(
-          panel,
-          "p-5 flex flex-col gap-3 transition-shadow",
-          highlight &&
-            "ring-2 ring-os-accent-ink ring-offset-2 ring-offset-background",
-        )}
-      >
-        {rolesView ? (
-          <div className="flex flex-col gap-3 pb-3 border-b border-border" id="alumni-roles">
-            <SubHeading>Roles</SubHeading>
-            <RolesSection roles={rolesView} />
-            <ReportCorrection />
-          </div>
-        ) : null}
-        <SubHeading>
-          Projects
-          <InfoTip content="P1 = entry level, P2 = intermediate, P3 = senior. Levels are set by Core and reflect eligibility in each domain. Increasing a level requires the member's eligibility to be promoted first." />
-        </SubHeading>
-        {projectHistory.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No project assignments yet.
-          </p>
-        ) : (
-          projectHistory.map((g) => (
-            <div key={g.termCode} className="flex flex-col gap-1.5">
-              <p className="text-xs font-medium text-muted-foreground">
-                {g.termCode}
-                {g.isCurrent && " · This term"}
-              </p>
-              <ul className="flex flex-col gap-1.5">
-                {g.assignments.map((a) =>
-                  canEditLevel && g.isCurrent ? (
-                    <li key={a.id} className={LIST_ROW}>
-                      <Link
-                        to={`/projects/${a.project.id}`}
-                        className="flex items-center gap-1.5 min-w-0 text-sm font-medium text-foreground hover:underline"
-                      >
-                        <ProjectIcon iconEmoji={a.project.iconEmoji} />
-                        <span className="truncate">{a.project.name}</span>
-                      </Link>
-                      <span className="flex items-center gap-1.5 text-xs text-muted-foreground whitespace-nowrap">
-                        {a.domain.name}
-                        <ProfileLevelEditor assignment={a} />
-                      </span>
-                    </li>
-                  ) : (
-                    <li key={a.id}>
-                      <Link
-                        to={`/projects/${a.project.id}`}
-                        className={cn(
-                          LIST_ROW,
-                          "hover:bg-muted transition-colors",
-                        )}
-                      >
-                        <span className="flex items-center gap-1.5 min-w-0 text-sm font-medium text-foreground">
-                          <ProjectIcon iconEmoji={a.project.iconEmoji} />
-                          <span className="truncate">{a.project.name}</span>
-                        </span>
-                        <span className="text-xs text-muted-foreground whitespace-nowrap">
-                          {a.domain.name} · {a.level}
-                        </span>
-                      </Link>
-                    </li>
-                  ),
-                )}
-              </ul>
-            </div>
-          ))
-        )}
-
-        {showReviewsRow && (
-          <div className="flex items-center gap-2 pt-3 border-t border-border">
-            <MessageSquare className="size-icon text-muted-foreground" />
-            <span className="text-sm text-foreground">
-              {`${pendingReviews} review${pendingReviews === 1 ? "" : "s"} in progress`}
-            </span>
-            {isSelf && (
-              <Link
-                to="/hiring?view=reviews"
-                className="ml-auto text-xs font-medium text-os-accent-ink hover:underline"
-              >
-                Go to reviews →
-              </Link>
-            )}
-          </div>
         )}
       </div>
-    </section>
+      {(googleError || revokeFetcher.data?.error) && (
+        <p className="text-xs text-destructive">{googleError ?? revokeFetcher.data?.error}</p>
+      )}
+    </div>
   );
 }
 
+// Core-only inline level editor for one project assignment. Posts to the same
+// resource route the project hub used to call; the guards (eligibility ceiling,
+// mentee-blocked demotion) are enforced server-side and previewed here.
 const LEVEL_OPTIONS: ("P1" | "P2" | "P3")[] = ["P1", "P2", "P3"];
 
 function ProfileLevelEditor({
@@ -1709,7 +1137,11 @@ function ProfileLevelEditor({
             disabled: reason !== null,
           };
         })}
-        buttonClassName="text-xs bg-transparent text-muted-foreground rounded-md border border-transparent hover:border-os-container-hi focus:border-os-container-hi focus:outline-none px-0.5 inline-flex items-center justify-between gap-1 transition-colors" bare
+        bare
+        buttonClassName={cn(
+          "inline-flex items-center gap-1 rounded-md bg-os-well px-2 py-1 text-xs font-medium leading-4 text-foreground transition-colors hover:bg-os-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          TOUCH_TARGET,
+        )}
       />
       {error && (
         <span className="text-xs leading-tight text-destructive" role="alert">
@@ -1720,241 +1152,280 @@ function ProfileLevelEditor({
   );
 }
 
-// ─── Education (self + Core viewers only — loader sends null otherwise) ─────
+// ─── Domain ladder ──────────────────────────────────────────────────────────
 
-function EducationSection({
-  education,
-}: {
-  education: NonNullable<ProfilePageData["education"]>;
-}) {
-  const { panel } = useOsChrome();
-  if (
-    education.attended.length === 0 &&
-    education.taught.length === 0 &&
-    education.ceCredits.length === 0
-  ) {
-    return null;
-  }
-  return (
-    <Section title="Education">
-      <div className={cn(panel, "p-5 flex flex-col gap-4")}>
-        {education.taught.length > 0 && (
-          <div className="flex flex-col gap-1.5">
-            <SubHeading>Taught</SubHeading>
-            <ul className="flex flex-col gap-1.5">
-              {education.taught.map((t) => (
-                <li key={`${t.offeringId}-${t.termCode}`}>
-                  <Link
-                    to={`/education/${t.offeringId}`}
-                    className={cn(LIST_ROW, "hover:bg-muted transition-colors")}
-                  >
-                    <span className="text-sm font-medium text-foreground truncate">
-                      {t.title}
-                    </span>
-                    <span className="text-xs text-muted-foreground whitespace-nowrap">
-                      {t.type} · {t.termCode}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {education.ceCredits.length > 0 && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <SubHeading>CE credits</SubHeading>
-            {education.ceCredits.map((c) => (
-              <span
-                key={c.termCode}
-                className="inline-flex items-center rounded-full bg-muted px-3 py-[5px] text-sm font-semibold text-foreground"
-              >
-                {c.termCode}: {c.count}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {education.attended.length > 0 && (
-          <div className="flex flex-col gap-1.5">
-            <SubHeading>Attended</SubHeading>
-            <ul className="flex flex-col gap-1.5">
-              {education.attended.map((e) => (
-                <li key={e.offeringId} className={LIST_ROW}>
-                  <span className="text-sm font-medium text-foreground truncate">
-                    {e.title}
-                  </span>
-                  <span className="text-xs text-muted-foreground whitespace-nowrap">
-                    {e.status === "Approved" && e.attendance.total > 0
-                      ? attendanceCopy(e.attendance, "ratio")
-                      : e.status}
-                    {e.certificateIssuedAt ? " · Certificate" : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-    </Section>
-  );
-}
-
-// ─── Eligibility rows (used by DomainsCard) ──────────────────────────────────
-
-function EligibilityRow({
+export function EligibilityRow({
   eligibility,
   canManage,
   allowedLevels,
+  request,
+  memberName = "",
+  isSelf = false,
 }: {
   eligibility: ProfileMember["domainEligibilities"][number];
   canManage: boolean;
+  /** Your own profile: role changes are Core's, shown only on someone else. */
+  isSelf?: boolean;
   allowedLevels: readonly Level[];
+  request?: LevelUpRequest;
+  memberName?: string;
 }) {
+  const [viewing, setViewing] = useState(false);
   const setFetcher = useFetcher();
   const removeFetcher = useFetcher();
-  const confirmSubmit = useConfirmSubmit();
+  const { confirm } = useDialog();
+  const domain = eligibility.domain.displayName;
+  const levelIndex = allowedLevels.indexOf(eligibility.level as Level);
+  const up = levelIndex >= 0 && levelIndex < allowedLevels.length - 1 ? allowedLevels[levelIndex + 1] : undefined;
+  const down = levelIndex > 0 ? allowedLevels[levelIndex - 1] : undefined;
+  const setLevel = (level: Level) => {
+    const fd = new FormData();
+    fd.set("intent", "set-eligibility-level");
+    fd.set("domainId", eligibility.domain.id);
+    fd.set("level", level);
+    setFetcher.submit(fd, { method: "post" });
+  };
+  async function remove() {
+    const ok = await confirm({
+      title: `Remove ${domain}?`,
+      description: "They can't be staffed in this domain until it's added back.",
+      confirmLabel: "Remove",
+      tone: "destructive",
+    });
+    if (ok) removeFetcher.submit({ intent: "remove-eligibility", eligibilityId: eligibility.id }, { method: "post" });
+  }
+  const rank = LEVEL_LADDER.findIndex((l) => l.level === eligibility.level) + 1;
+  const next = request && rank < LEVEL_LADDER.length ? LEVEL_LADDER[rank] : undefined;
+  const prev = rank > 1 ? LEVEL_LADDER[rank - 2] : undefined;
+  const levelName = (level: Level) => LEVEL_LADDER.find((l) => l.level === level)?.name;
+  const busy = setFetcher.state !== "idle" || removeFetcher.state !== "idle";
   return (
-    <div className={LIST_ROW}>
-      <span className="text-sm font-medium text-foreground">
-        {eligibility.domain.displayName}
-      </span>
-      <div className="flex items-center gap-2">
-        {canManage ? (
-          <setFetcher.Form method="post" className="flex items-center gap-1">
-            <input type="hidden" name="intent" value="set-eligibility-level" />
-            <input
-              type="hidden"
-              name="domainId"
-              value={eligibility.domain.id}
-            />
-            <Select
-              name="level"
-              defaultValue={eligibility.level}
-              onChange={(value) => {
-                const fd = new FormData();
-                fd.set("intent", "set-eligibility-level");
-                fd.set("domainId", eligibility.domain.id);
-                fd.set("level", value);
-                setFetcher.submit(fd, { method: "post" });
-              }}
-              options={allowedLevels.map((l) => ({ value: l, label: l }))}
-              ariaLabel={`Level for ${eligibility.domain.displayName}`}
-            />
-          </setFetcher.Form>
-        ) : (
-          <span className="text-xs font-medium text-foreground">
-            {eligibility.level}
-          </span>
-        )}
-        {canManage && (
-          <removeFetcher.Form
-            method="post"
-            className="inline"
-            onSubmit={confirmSubmit({
-              title: `Remove ${eligibility.domain.displayName} eligibility?`,
-              description:
-                "This member will no longer be eligible to be staffed in this domain. You can add it back later.",
-              confirmLabel: "Remove",
-              tone: "destructive",
-            })}
+    <div className="flex flex-col gap-2.5 border-b border-border py-3 last:border-b-0">
+      {next && viewing && (
+        <LevelUpModal
+          memberName={memberName}
+          request={request!}
+          from={LEVEL_LADDER[rank - 1]}
+          to={next}
+          prev={prev}
+          busy={setFetcher.state !== "idle"}
+          canDecide={canManage && !isSelf}
+          onClose={() => setViewing(false)}
+          onSet={(level) => {
+            setLevel(level);
+            setViewing(false);
+          }}
+        />
+      )}
+      <div className="flex min-h-7 items-center gap-2">
+        <span className="min-w-0 flex-1 text-sm font-semibold text-foreground">
+          {domain}
+          {rank === 0 && <span className="font-normal text-muted-foreground"> · {eligibility.level}</span>}
+        </span>
+        {canManage && !isSelf && (
+          <Menu
+            align="right"
+            ariaLabel={`${domain} role`}
+            trigger={
+              <button type="button" aria-label={`Change ${domain} role`} disabled={busy} className={iconButtonClass("sm", ICON_TAP_AREA)}>
+                <MoreHorizontal className="size-icon" aria-hidden />
+              </button>
+            }
           >
-            <input type="hidden" name="intent" value="remove-eligibility" />
-            <input
-              type="hidden"
-              name="eligibilityId"
-              value={eligibility.id}
-            />
-            <IconButton label={`Remove ${eligibility.domain.displayName}`} icon={X} tone="destructive" type="submit" />
-          </removeFetcher.Form>
+            {up && <Menu.Item onSelect={() => setLevel(up)}>{`Promote to ${up} ${levelName(up) ?? ""}`.trim()}</Menu.Item>}
+            {down && <Menu.Item onSelect={() => setLevel(down)}>{`Demote to ${down} ${levelName(down) ?? ""}`.trim()}</Menu.Item>}
+            <Menu.Item destructive onSelect={() => void remove()}>
+              {`Remove from ${domain}`}
+            </Menu.Item>
+          </Menu>
+        )}
+      </div>
+      <div className="flex items-center gap-1" aria-hidden>
+        {LEVEL_LADDER.map((l, i) => (
+          <span
+            key={l.level}
+            className={cn(
+              "h-1.5 flex-1 rounded-full",
+              i < rank ? "bg-os-accent" : next?.level === l.level ? "bg-os-amber/60" : "bg-muted",
+            )}
+          />
+        ))}
+      </div>
+      <div className="flex justify-between gap-2 text-xs leading-4">
+        {LEVEL_LADDER.map((l) =>
+          next?.level === l.level ? (
+            <span key={l.level} className="flex flex-col items-end gap-0.5">
+              <span className="font-medium text-os-amber">{l.level} · requested</span>
+              <button type="button" onClick={() => setViewing(true)} className={TEXT_ACTION}>
+                View response
+              </button>
+            </span>
+          ) : (
+            <span
+              key={l.level}
+              className={l.level === eligibility.level ? "font-semibold text-foreground" : "text-muted-foreground"}
+            >
+              {l.level} {l.name}
+            </span>
+          ),
         )}
       </div>
     </div>
   );
 }
 
+function LevelUpModal({
+  memberName,
+  request,
+  from,
+  to,
+  prev,
+  busy,
+  canDecide,
+  onClose,
+  onSet,
+}: {
+  memberName: string;
+  canDecide: boolean;
+  request: LevelUpRequest;
+  from: (typeof LEVEL_LADDER)[number];
+  to: (typeof LEVEL_LADDER)[number];
+  prev?: (typeof LEVEL_LADDER)[number];
+  busy: boolean;
+  onClose: () => void;
+  onSet: (level: Level) => void;
+}) {
+  const submitted = formatDateShort(request.submittedAt, useUserTimeZone());
+  return (
+    <Modal open onClose={onClose} labelledBy="level-up-title" containerClassName={modalCardClass("medium")}>
+      <ModalHeader titleId="level-up-title" title="Level-up request" onClose={onClose} />
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center gap-3">
+          <Avatar name={memberName} size="md" photoUrl={null} />
+          <div className="flex flex-col">
+            <span className="text-base font-semibold text-foreground">{memberName}</span>
+            <span className="text-sm text-muted-foreground">{submitted}</span>
+          </div>
+        </div>
+        <div className="flex items-center gap-3 rounded-os-item bg-os-well px-3.5 py-3 text-sm">
+          <span className="text-muted-foreground">{from.level} {from.name}</span>
+          <ArrowRight className="size-icon text-foreground" aria-hidden />
+          <span className="font-semibold text-foreground">{to.level} {to.name}</span>
+        </div>
+        <dl className="flex flex-col">
+          {request.answers.map((a, i) => (
+            <div key={i} className="flex flex-col gap-1 border-b border-border py-3 last:border-b-0">
+              <dt className="text-sm font-medium text-muted-foreground">{a.label}</dt>
+              <dd className={cn("text-sm leading-[22px]", a.value ? "text-foreground" : "text-os-muted")}>
+                {a.value || "No answer"}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {canDecide && <div className="flex items-center gap-2">
+          <Link to="/core/level-up" className={cn("mr-auto text-sm", TEXT_ACTION)}>
+            Open in Core
+          </Link>
+          {prev && (
+            <Button variant="secondary" disabled={busy} onClick={() => onSet(prev.level)}>
+              Demote to {prev.level}
+            </Button>
+          )}
+          <Button disabled={busy} onClick={() => onSet(to.level)}>
+            Promote to {to.level}
+          </Button>
+        </div>}
+      </div>
+    </Modal>
+  );
+}
+
+const LEVEL_LADDER = [
+  { level: "P1", name: "Learner" },
+  { level: "P2", name: "Doer" },
+  { level: "P3", name: "Mentor" },
+] as const;
+
 function AddEligibility({
   domains,
   allowedLevels,
+  onDone,
 }: {
   domains: Array<{ id: string; displayName: string }>;
   allowedLevels: readonly Level[];
+  onDone: () => void;
 }) {
   const { fieldLabel, formClass } = useOsChrome();
   const fetcher = useFetcher();
-  const [open, setOpen] = useState(false);
   const [domainId, setDomainId] = useState("");
   const [level, setLevel] = useState<Level>("P1");
   const submitting = fetcher.state !== "idle";
   const wasSubmitting = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    formRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, []);
 
   useEffect(() => {
     if (submitting) {
       wasSubmitting.current = true;
     } else if (wasSubmitting.current) {
       wasSubmitting.current = false;
-      setOpen(false);
-      setDomainId("");
-      setLevel("P1");
+      onDone();
     }
-  }, [submitting]);
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className={buttonClasses("secondary", "sm", "self-start")}
-      >
-        <Plus className="size-icon-sm" />
-        Add domain
-      </button>
-    );
-  }
+  }, [submitting, onDone]);
 
   return (
-    <fetcher.Form method="post" className={cn("flex items-end gap-2", formClass)}>
+    <fetcher.Form
+      ref={formRef}
+      method="post"
+      className={cn("flex flex-col gap-3", formClass)}
+      onKeyDown={(e) => {
+        // An open Select's list is portaled out of the form; its Escape is its own.
+        if (e.key === "Escape" && formRef.current?.contains(e.target as Node)) onDone();
+      }}
+    >
       <input type="hidden" name="intent" value="add-eligibility" />
-      <label className={cn(fieldLabel, "flex-1")}>
-        <span>Domain</span>
-        <Select
-          name="domainId"
-          value={domainId as string}
-          onChange={(v) => setDomainId(v)}
-          placeholder="Select a domain…"
-          required
-          options={domains.map((d) => ({ value: d.id, label: d.displayName }))}
-        />
-      </label>
-      <label className={fieldLabel}>
-        <span>Level</span>
-        <Select
-          name="level"
-          value={level}
-          onChange={(v) => setLevel(v as Level)}
-          options={allowedLevels.map((l) => ({ value: l, label: l }))}
-        />
-      </label>
-      <Button type="submit" pending={submitting} disabledReason={!domainId && "Select a domain first."}>
-        Add
-      </Button>
-      <button
-        type="button"
-        onClick={() => {
-          setOpen(false);
-          setDomainId("");
-        }}
-        className="px-3.5 py-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
-      >
-        Cancel
-      </button>
+      <div className="flex items-end gap-2">
+        <label className={cn(fieldLabel, "min-w-0 flex-1")}>
+          <span>Domain</span>
+          <Select
+            name="domainId"
+            value={domainId}
+            onChange={(v) => setDomainId(v)}
+            placeholder="Select a domain…"
+            required
+            options={domains.map((d) => ({ value: d.id, label: d.displayName }))}
+          />
+        </label>
+        <label className={fieldLabel}>
+          <span>Level</span>
+          <Select
+            name="level"
+            value={level}
+            onChange={(v) => setLevel(v as Level)}
+            options={allowedLevels.map((l) => ({ value: l, label: l }))}
+          />
+        </label>
+      </div>
+      <div className="flex items-center justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={submitting || !domainId}>
+          Add
+        </Button>
+      </div>
     </fetcher.Form>
   );
 }
 
 // ─── Email list edit ─────────────────────────────────────────────────────────
 
-function EmailListEdit({
+// The school addresses are fixed; the member keeps one personal address and
+// marks which address is primary.
+export function EmailListEdit({
   daliEmail,
   dartmouthEmail,
   personalEmail,
@@ -1966,49 +1437,20 @@ function EmailListEdit({
   preferredEmail: string | null;
 }) {
   const locked = [daliEmail, dartmouthEmail].filter(Boolean) as string[];
-  const [entries, setEntries] = useState<string[]>(
-    personalEmail ? [personalEmail] : [],
-  );
-  // The primary pick tracks a row ("locked:<i>" / "entry:<i>"), not an address,
-  // so it follows the text while a personal email is being typed.
-  const [primary, setPrimary] = useState<string>(() => {
+  const [personal, setPersonal] = useState(personalEmail ?? "");
+  // The pick is a row, not an address, so it follows the personal email as it is typed.
+  const [primary, setPrimary] = useState<number | "personal" | null>(() => {
     const wanted = preferredEmail?.toLowerCase();
-    if (!wanted) return "";
-    const li = locked.findIndex((e) => e.toLowerCase() === wanted);
-    if (li >= 0) return `locked:${li}`;
-    const ei = (personalEmail ? [personalEmail] : []).findIndex(
-      (e) => e.toLowerCase() === wanted,
-    );
-    return ei >= 0 ? `entry:${ei}` : "";
+    if (!wanted) return null;
+    const i = locked.findIndex((e) => e.toLowerCase() === wanted);
+    if (i >= 0) return i;
+    return personalEmail?.toLowerCase() === wanted ? "personal" : null;
   });
-  const primaryValue = primary.startsWith("locked:")
-    ? (locked[Number(primary.slice(7))] ?? "")
-    : primary.startsWith("entry:")
-      ? (entries[Number(primary.slice(6))] ?? "")
-      : "";
-
-  function add() {
-    setEntries((prev) => [...prev, ""]);
-  }
-
-  function remove(i: number) {
-    setEntries((prev) => prev.filter((_, idx) => idx !== i));
-    setPrimary((p) => {
-      if (!p.startsWith("entry:")) return p;
-      const sel = Number(p.slice(6));
-      if (sel === i) return "";
-      return sel > i ? `entry:${sel - 1}` : p;
-    });
-  }
-
-  function update(i: number, val: string) {
-    setEntries((prev) => prev.map((e, idx) => (idx === i ? val : e)));
-  }
-
-  const primaryRadio = (key: string, email: string) => (
+  const primaryValue = primary === "personal" ? personal : primary === null ? "" : locked[primary];
+  const primaryRadio = (key: number | "personal", email: string) => (
     <Tooltip content="Primary email">
       <Radio
-        aria-label={`Make ${email || "this email"} primary`}
+        aria-label={`Make ${email || "personal email"} primary`}
         checked={primary === key}
         onChange={() => setPrimary(key)}
         className="shrink-0"
@@ -2017,107 +1459,101 @@ function EmailListEdit({
   );
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-3">
       <input type="hidden" name="preferredEmail" value={primaryValue} />
       {locked.map((email, i) => (
-        <div
-          key={email}
-          className="flex items-center gap-2 rounded-os-item bg-popover px-3 py-1.5 text-sm text-muted-foreground border border-border"
-        >
-          {primaryRadio(`locked:${i}`, email)}
-          <Lock className="size-icon-sm shrink-0" />
+        <div key={email} className="flex min-h-9 items-center gap-2 pl-2 text-sm leading-[18px] text-os-id-ink/70">
           <span className="truncate">{email}</span>
+          <span className="ml-auto flex shrink-0 items-center gap-2">
+            <Lock aria-label="Verified, can't be changed" role="img" className="size-icon-sm opacity-70" />
+            {primaryRadio(i, email)}
+          </span>
         </div>
       ))}
-      {entries.map((email, i) => (
-        <div key={i} className="flex items-center gap-1.5">
-          {primaryRadio(`entry:${i}`, email)}
-          <TextInput
-            name="personalEmail"
-            type="email"
-            value={email}
-            onChange={(e) => update(i, e.target.value)}
-          />
-          <IconButton label="Remove email" icon={X} tone="destructive" onClick={() => remove(i)} />
-        </div>
-      ))}
-      {entries.length === 0 && (
-        <button
-          type="button"
-          onClick={add}
-          className="self-start inline-flex items-center gap-1 text-xs font-medium text-os-muted hover:text-foreground transition-colors"
-        >
-          <Plus className="size-icon-sm" />
-          Add email
-        </button>
-      )}
-      <p className="text-xs text-os-muted">The marked address is the one DALI uses to reach you.</p>
+      {/* One personal email: edit it, or empty it to remove it. */}
+      <div className="flex items-center gap-2">
+        <TextInput
+          name="personalEmail"
+          type="email"
+          aria-label="Personal email"
+          placeholder="Personal email"
+          value={personal}
+          onChange={(e) => setPersonal(e.target.value)}
+          className="w-full min-w-0 flex-1"
+        />
+        {primaryRadio("personal", personal)}
+      </div>
     </div>
   );
 }
 
 // ─── Field plumbing ─────────────────────────────────────────────────────────
 
-function memberEmails(member: ProfileMember): string[] {
-  return [member.daliEmail, member.dartmouthEmail, member.personalEmail].filter(
-    (e): e is string => Boolean(e),
-  );
+function timeZoneOptions(): string[] {
+  const supportedValuesOf = (
+    Intl as unknown as { supportedValuesOf?: (key: string) => string[] }
+  ).supportedValuesOf;
+  try {
+    const zones = supportedValuesOf?.("timeZone");
+    if (zones && zones.length) return zones;
+  } catch {
+    // fall through to the single-zone fallback
+  }
+  return [APPLICATION_TZ];
 }
 
-// ─── Mentorship panel ────────────────────────────────────────────────────────
+// Cities browsers still list under an old name, and the names people search for.
+const ZONE_ALIASES: Record<string, string> = {
+  "Asia/Calcutta": "Kolkata",
+  "Asia/Kolkata": "Calcutta",
+  "Europe/Kiev": "Kyiv",
+  "Europe/Kyiv": "Kiev",
+  "Asia/Saigon": "Ho Chi Minh City",
+  "Asia/Rangoon": "Yangon",
+  "Asia/Katmandu": "Kathmandu",
+  "Asia/Shanghai": "Beijing",
+};
 
-function MentorshipPanel({
-  data,
-  memberId,
+/** A zone labelled the way the ID card shows it, findable by its id, its
+ *  abbreviation and the city's other name. */
+export function timeZoneOption(zone: string) {
+  return {
+    value: zone,
+    label: formatZoneLabel(zone),
+    keywords: [zone, zone.replace(/[_/]/g, " "), zoneAbbreviation(zone), ZONE_ALIASES[zone]].filter(Boolean).join(" "),
+  };
+}
+
+let zoneOptionCache: Array<ReturnType<typeof timeZoneOption>> | null = null;
+
+export function TimeZoneField({
+  name,
+  defaultValue,
 }: {
-  data: NonNullable<ProfilePageData["mentorshipPanel"]>;
-  memberId: string;
+  name: string;
+  defaultValue: string;
 }) {
-  const { panel } = useOsChrome();
+  const [value, setValue] = useState(defaultValue);
+  const options = useMemo(() => {
+    zoneOptionCache ??= timeZoneOptions()
+      .map(timeZoneOption)
+      .sort((a, b) => a.label.localeCompare(b.label));
+    const extra = defaultValue && !zoneOptionCache.some((o) => o.value === defaultValue) ? [timeZoneOption(defaultValue)] : [];
+    return [{ value: "", label: "Not set" }, ...extra, ...zoneOptionCache];
+  }, [defaultValue]);
   return (
-    <Section
-      title="Mentorship"
-      aside={
-        data.recentNoteCount > 0 ? (
-          <Link
-            to={`/mentorship/browse?menteeId=${memberId}`}
-            className="text-sm text-os-accent-ink hover:underline"
-          >
-            View notes ({data.recentNoteCount})
-          </Link>
-        ) : undefined
-      }
-    >
-      <div className={cn(panel, "p-5")}>
-        {data.pairs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No mentorship pairings on record.
-          </p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {data.pairs.map((p) => (
-              <li key={p.id} className="py-2.5 text-sm flex items-center gap-3">
-                <Avatar
-                  photoUrl={p.counterpart.photoUrl}
-                  name={`${p.counterpart.firstName} ${p.counterpart.lastName}`}
-                  size="sm"
-                  className="shrink-0"
-                />
-                <div className="flex flex-col min-w-0">
-                  <span className="font-medium text-foreground truncate">
-                    {p.role === "mentor"
-                      ? `Mentoring ${p.counterpart.firstName} ${p.counterpart.lastName}`
-                      : `Mentee of ${p.counterpart.firstName} ${p.counterpart.lastName}`}
-                  </span>
-                  <span className="text-xs text-muted-foreground truncate">
-                    {p.projectName} · {p.domainCode} · {p.termCode}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </Section>
+    <>
+      <input type="hidden" name={name} value={value} />
+      <Combobox
+        value={value}
+        options={options}
+        onChange={setValue}
+        displayValue={value ? formatZoneShort(value) : undefined}
+        ariaLabel="Time zone"
+        placeholder="Search for a time zone"
+        emptyLabel="No time zones found"
+        className="w-full"
+      />
+    </>
   );
 }

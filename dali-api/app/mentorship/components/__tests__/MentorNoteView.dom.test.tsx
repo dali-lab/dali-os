@@ -13,14 +13,14 @@ const Bar = () => <div id="bar" ref={usePageBarTargetSetters().statusRef} />;
 const save = vi.fn();
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
-async function mount(variant: "page" | "overlay", over: Partial<MentorNoteData> = {}, onClose?: () => void) {
+async function mount(variant: "page" | "overlay", over: Partial<MentorNoteData> = {}) {
   const data = {
     id: "n1", vibe: null, canEdit: true, pageId: "p1", collabToken: null, userName: "Ada", contentJson: null,
     mentor: { firstName: "Ada", lastName: "L", photoUrl: null }, mentee: { firstName: "Bo", lastName: "M", photoUrl: null },
     weekOfIso: "2026-04-06", weekNumber: 2, projectName: "Hood", termCode: "26S", domainDisplay: "Design", ...over,
   } as unknown as MentorNoteData;
   const { container } = renderDom(
-    <MemoryRouter><PageBarSlotProvider><Bar /><MentorNoteView data={data} variant={variant} onClose={onClose} /></PageBarSlotProvider></MemoryRouter>,
+    <MemoryRouter><PageBarSlotProvider><Bar /><MentorNoteView data={data} variant={variant} /></PageBarSlotProvider></MemoryRouter>,
   );
   await settle();
   return container;
@@ -39,17 +39,24 @@ it("says a rating is saved in the page bar, not beside the note", async () => {
   expect(c.querySelectorAll("[data-save-state]")).toHaveLength(1);
 });
 
-it("keeps it inside the dialog when the note opens over the grid", async () => {
+it("says it beside the ratings, not in the page bar, when the note opens over the grid", async () => {
   const c = await mount("overlay");
-  expect(c.querySelector("#bar [data-save-state]")).toBeNull();
-  expect(c.querySelectorAll("[data-modal-header] [data-save-state]")).toHaveLength(1);
+  click(getButton(c, "Concerning"));
+  await settle();
+  expect(c.querySelector("#bar")!.textContent).toBe("");
+  expect(c.textContent).toContain("Saved");
 });
 
-it("closes the dialog from its header", async () => {
-  const onClose = vi.fn();
-  const c = await mount("overlay", {}, onClose);
-  click(c.querySelector("[data-modal-header] [aria-label^='Close']")!);
-  expect(onClose).toHaveBeenCalledOnce();
+it("saves a failed rating again when it is picked again over the grid", async () => {
+  save.mockResolvedValueOnce({ ok: false, status: 500 });
+  const c = await mount("overlay");
+  click(getButton(c, "Concerning"));
+  await settle();
+  expect(c.textContent).toContain("Save failed, try again");
+  click(getButton(c, "Concerning"));
+  await settle();
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(c.textContent).toContain("Saved");
 });
 
 it("shows the rating to a reader who can't change it", async () => {

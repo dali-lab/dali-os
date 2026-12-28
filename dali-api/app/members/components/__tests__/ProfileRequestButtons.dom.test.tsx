@@ -4,7 +4,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
-import { ProfileRequestButtons } from "../ProfileRequestButtons";
+import { ID_CARD_PRESSABLE } from "../ProfileIdCard";
+import { ProfileRequestCta } from "../ProfileRequestButtons";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -16,17 +17,16 @@ afterEach(() => {
   container.remove();
 });
 
-type Props = Parameters<typeof ProfileRequestButtons>[0];
+type Props = Parameters<typeof ProfileRequestCta>[0];
 
 async function mount(overrides: Partial<Props>) {
   const props: Props = {
-    isSelf: false,
     openTo: { coffeeChats: false, resumeReviews: false },
     firstName: "Ada",
     requests: { coffeeChat: { state: "open" }, resumeReview: { state: "open" }, history: [] },
     ...overrides,
   };
-  const Stub = createRoutesStub([{ path: "/", Component: () => createElement(DialogProvider, null, createElement(ProfileRequestButtons, props)) }]);
+  const Stub = createRoutesStub([{ path: "/", Component: () => createElement(DialogProvider, null, createElement(ProfileRequestCta, props)) }]);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -35,32 +35,41 @@ async function mount(overrides: Partial<Props>) {
   });
 }
 
-const labels = () => Array.from(container.querySelectorAll("button")).map((b) => b.textContent?.trim());
+const buttons = () => Array.from(container.querySelectorAll("button"));
+const texts = () => buttons().map((b) => b.textContent?.trim());
 
-describe("ProfileRequestButtons", () => {
-  it("shows only the coffee chat button when only coffee chats are on", async () => {
+describe("ProfileRequestCta", () => {
+  it("shows one button per request the person is open to, with no tagline", async () => {
     await mount({ openTo: { coffeeChats: true, resumeReviews: false } });
-    expect(labels()).toEqual(["Coffee chat"]);
-  });
-
-  it("shows only the resume review button when only resume reviews are on", async () => {
+    expect(texts()).toEqual(["Coffee chat"]);
+    act(() => root.unmount());
+    container.remove();
     await mount({ openTo: { coffeeChats: false, resumeReviews: true } });
-    expect(labels()).toEqual(["Resume review"]);
+    expect(texts()).toEqual(["Resume review"]);
   });
 
-  it("shows both buttons when both are on", async () => {
+  it("leads with a solid coffee chat and makes resume review the quieter second ask", async () => {
     await mount({ openTo: { coffeeChats: true, resumeReviews: true } });
-    expect(labels()).toEqual(["Coffee chat", "Resume review"]);
+    expect(texts()).toEqual(["Coffee chat", "Resume review"]);
+    const [coffee, resume] = buttons();
+    expect(coffee.className).toContain("bg-os-id-cta");
+    expect(resume.className).not.toContain("bg-os-id-cta");
+    expect(resume.className).toContain("bg-os-id-chip/80");
+  });
+
+  it("keeps a lone resume review solid", async () => {
+    await mount({ openTo: { coffeeChats: false, resumeReviews: true } });
+    expect(buttons()[0].className).toContain("bg-os-id-cta");
+  });
+
+  it("presses in and shows a focus ring like the card's Edit button", async () => {
+    await mount({ openTo: { coffeeChats: true, resumeReviews: false } });
+    expect(buttons()[0].className).toContain(ID_CARD_PRESSABLE);
   });
 
   it("shows nothing when the person is open to neither", async () => {
     await mount({});
-    expect(container.querySelectorAll("button")).toHaveLength(0);
-  });
-
-  it("shows nothing on your own profile", async () => {
-    await mount({ isSelf: true, openTo: { coffeeChats: true, resumeReviews: true } });
-    expect(container.querySelectorAll("button")).toHaveLength(0);
+    expect(buttons()).toHaveLength(0);
   });
 
   it("keeps a waiting coffee chat disabled without affecting the resume review button", async () => {
@@ -68,7 +77,7 @@ describe("ProfileRequestButtons", () => {
       openTo: { coffeeChats: true, resumeReviews: true },
       requests: { coffeeChat: { state: "waiting" }, resumeReview: { state: "open" }, history: [] },
     });
-    const [coffee, resume] = Array.from(container.querySelectorAll("button"));
+    const [coffee, resume] = buttons();
     expect(coffee.textContent?.trim()).toBe("Coffee chat invite sent");
     expect(coffee.disabled).toBe(true);
     expect(resume.disabled).toBe(false);
@@ -125,7 +134,7 @@ describe("ProfileRequestButtons", () => {
     });
     expect(container.textContent).toContain("Coffee chat from Ada");
     expect(container.textContent).toContain("Received Dec 6, waiting");
-    expect(labels()).toEqual(["Accept", "Decline"]);
+    expect(buttons().map((b) => b.textContent?.trim())).toEqual(["Accept", "Decline"]);
   });
 
   it("does not offer answers on a request the viewer sent", async () => {
@@ -138,7 +147,7 @@ describe("ProfileRequestButtons", () => {
         ],
       },
     });
-    expect(labels()).not.toContain("Accept");
+    expect(buttons().map((b) => b.textContent?.trim())).not.toContain("Accept");
     expect(container.textContent).toContain("Sent Dec 6, waiting");
   });
 });

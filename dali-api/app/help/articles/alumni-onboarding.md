@@ -80,6 +80,6 @@ A link works once and expires after 60 days. Open it and choose **Email me a new
 
 ## Change it later
 
-Everything from the flow lives on your [profile](/profile). Your roles on past projects are under **Activity**, above the project list, with the same pickers and **Report a correction**. **Alumni details** holds your topics, fun fact, outside of work, lab greeting and what you are open to, and you can edit them any time.
+Everything from the flow lives on your [profile](/profile). Your roles on past projects are under **Activity**, above your History, with the same pickers and **Report a correction**. **Alumni details** holds your topics, fun fact, outside of work, lab greeting and what you are open to, and you can edit them any time.
 
 To change your sign-in and contact email, go to [Settings](/settings/security) and use **Sign-in and contact email**. Your old address still works on the sign-in page, and the code goes to your new one.

@@ -19,6 +19,7 @@ vi.mock("~/lib/user-pages.server", () => ({ recordRouteVisit: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn(async () => "token") }));
 vi.mock("../../lib/visibility", () => ({ canViewMentorship: vi.fn(), canViewMentorNote: vi.fn() }));
+vi.mock("../../lib/warnings.server", () => ({ canWarnMember: vi.fn(async () => false), warningsFlagOn: vi.fn(async () => false) }));
 vi.mock("../../lib/pair-notebook.server", () => ({ ensureMentorNotePage: vi.fn() }));
 vi.mock("../../lib/note-body.server", () => ({ readMentorNoteBlocks: vi.fn(async () => []) }));
 vi.mock("../../components/MentorNoteView", () => ({ MentorNoteView: () => null }));

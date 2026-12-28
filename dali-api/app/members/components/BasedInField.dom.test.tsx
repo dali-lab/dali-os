@@ -36,10 +36,9 @@ const freeFound: BasedInValue = {
 };
 
 describe("BasedInFeedback", () => {
-  it("names where free text landed on the map", () => {
+  it("says nothing when free text landed on the map: only a miss needs a note", () => {
     const { container } = renderDom(<BasedInFeedback value={freeFound} />);
-    expect(container.textContent).toBe("On the map as Hanover, New Hampshire, United States");
-    expect(container.querySelector("strong")?.textContent).toBe("Hanover, New Hampshire, United States");
+    expect(container.textContent).toBe("");
   });
 
   it("warns when free text has no coordinates", () => {
@@ -77,11 +76,11 @@ describe("BasedInField", () => {
   const hidden = (c: HTMLElement, name: string) =>
     c.querySelector<HTMLInputElement>(`input[name='${name}']`)!.value;
 
-  it("starts from the saved value with its feedback line", () => {
+  it("starts from the saved value, with no note when it is on the map", () => {
     const { container } = renderDom(<BasedInField value={freeFound} />);
     expect(hidden(container, "currentLocation")).toBe("hanover nh");
     expect(hidden(container, "currentLocationGeonameId")).toBe("");
-    expect(container.textContent).toContain("On the map as");
+    expect(container.textContent).not.toContain("On the map as");
   });
 
   it("posts the picked city's label and geoname id", async () => {
@@ -132,8 +131,10 @@ describe("BasedInField", () => {
       await vi.advanceTimersByTimeAsync(300);
     });
     const rows = Array.from(document.querySelectorAll<HTMLButtonElement>("button[role='option']"));
-    expect(rows).toHaveLength(1);
-    act(() => rows[0].click());
+    // A place is already set, so the list also opens on the "No location" row.
+    const use = rows.filter((r) => /My village/.test(r.textContent ?? ""));
+    expect(use).toHaveLength(1);
+    act(() => use[0].click());
     expect(hidden(container, "currentLocation")).toBe("My village");
     expect(hidden(container, "currentLocationGeonameId")).toBe("");
   });
@@ -142,7 +143,10 @@ describe("BasedInField", () => {
     const { container } = renderDom(
       <BasedInField value={{ ...empty, currentLocation: "Hanover, New Hampshire, United States", currentLocationGeonameId: 7 }} />,
     );
-    act(() => container.querySelector<HTMLButtonElement>("button[aria-label='Clear']")!.click());
+    const input = container.querySelector<HTMLInputElement>("input[role='combobox']")!;
+    act(() => input.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const none = Array.from(document.querySelectorAll<HTMLButtonElement>("button[role='option']")).find((r) => /No location/.test(r.textContent ?? ""))!;
+    act(() => none.click());
     expect(hidden(container, "currentLocation")).toBe("");
     expect(hidden(container, "currentLocationGeonameId")).toBe("");
   });
@@ -159,5 +163,52 @@ describe("BasedInField", () => {
       await vi.advanceTimersByTimeAsync(300);
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  describe("Escape", () => {
+    const esc = (el: Element) => {
+      const e = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      act(() => el.dispatchEvent(e));
+    };
+
+    it("does not open the list on focus alone", () => {
+      const { container } = renderDom(<BasedInField value={empty} />);
+      const input = container.querySelector<HTMLInputElement>("input[role='combobox']")!;
+      act(() => input.focus());
+      expect(document.querySelector("[role='listbox']")).toBeNull();
+    });
+
+    it("closes an open list, keeps focus and stops there", () => {
+      const reached = vi.fn();
+      document.addEventListener("keydown", reached);
+      const { container } = renderDom(<BasedInField value={empty} />);
+      const input = container.querySelector<HTMLInputElement>("input[role='combobox']")!;
+      act(() => input.focus());
+      act(() => input.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      expect(document.querySelector("[role='listbox']")).not.toBeNull();
+      esc(input);
+      expect(document.querySelector("[role='listbox']")).toBeNull();
+      expect(document.activeElement).toBe(input);
+      expect(reached).not.toHaveBeenCalled();
+      document.removeEventListener("keydown", reached);
+    });
+
+    it("lets Escape through to a surrounding dialog when the list is closed", () => {
+      const reached = vi.fn();
+      document.addEventListener("keydown", reached);
+      const { container } = renderDom(<BasedInField value={freeFound} />);
+      const input = container.querySelector<HTMLInputElement>("input[role='combobox']")!;
+      act(() => input.focus());
+      esc(input);
+      expect(reached).toHaveBeenCalledTimes(1);
+      document.removeEventListener("keydown", reached);
+    });
+
+    it("draws its affordances inside the field box", () => {
+      const { container } = renderDom(<BasedInField value={empty} />);
+      const box = container.querySelector("[data-combobox]")!;
+      expect(box.querySelector("input[role='combobox']")).not.toBeNull();
+      expect(box.querySelector("svg")).not.toBeNull();
+    });
   });
 });

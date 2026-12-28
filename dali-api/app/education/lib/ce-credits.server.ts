@@ -667,3 +667,13 @@ export async function remindNonCompliant(args: {
   });
   return { reminded: targets.length, needSession, needReflection };
 }
+
+/** Nudge one member about their CE credit (Core, from the member's profile). */
+export async function remindMemberCe(args: { userId: string; termId: string; termCode: string; actorId: string }): Promise<void> {
+  await notify({
+    eventType: "education.ce_reminder",
+    createdByUserId: args.actorId,
+    message: { vars: { itemTitle: args.termCode } },
+    recipients: [{ userId: args.userId, link: `/education/ce-credit?term=${args.termId}` }],
+  });
+}

@@ -13,20 +13,24 @@ Open either from the account menu at the bottom of the sidebar: click your name,
 
 ## Your profile
 
-[Profile](/profile) opens your own member page, the same page other members see at their own address. It has two tabs: **Profile** and **Activity**. Mentors and Core also see a **Mentorship** tab when they open someone else's profile.
+[Profile](/profile) opens your own member page, the same page other members see at their own address. Your profile card sits on the left: your photo, name, pronouns and handle, your majors, class year, city, local time and email, your domains, levels and groups, your links, and your check-in pass. Next to it are the **Profile** and **Activity** tabs, and a **Mentorship** tab if you mentor or have a mentor.
 
 On the **Profile** tab:
 
-- **About**: pronouns, handle, NetID, major, class year, hometown, where you are based, birthday and dietary restrictions.
-- **Contact**: email, phone, personal site, time zone, GitHub username and LinkedIn URL. Enter just your GitHub username (a pasted github.com link works too); every project member gets access to their project's repos through it. Your personal email should be one you'll keep after Dartmouth, and your phone number needs its area code.
-- **Work experience**: past jobs. Use **Add** to add one, and the edit and remove buttons on a job to change it.
-- **Roles, domains & levels**, and **Groups** (Core, admins and instructors see groups).
+- **Work experience**: past jobs. Use **+ Add** to add one, and the menu on a job to change or remove it.
+- **Alumni details** (alumni only): what to ask you about, a fun fact, life outside of work, your lab greeting and what you are open to. Click **Edit** on the card to change them.
+- **Roles**: each domain you are eligible in, shown as your level out of three. If you sent a level-up request this term, the next level shows as requested and **View response** opens your answers.
+- **Achievements**: the ones you have earned, plus the ones still to earn. **See more** shows them all.
 
-To change About or Contact, click **Edit** on the card, make your changes, and click **Save**. **Cancel** drops them. To change your photo, click the camera button on it and choose a file. Roles, domains and levels are set by Core, so you cannot edit them yourself. Once your NetID is set, only Core can change it. Alumni can correct their class year to another graduated year; a change that would make an alum a current member again needs Core, and alumni cannot add or change a NetID.
+Anything still blank says **None yet**.
 
-The **Activity** tab shows your project history, reviews waiting on you, education history, and compliance items. When you view someone else's profile, you only see what your role allows.
+To change your details, click **Edit** on your profile card, make your changes, and click **Save**. **Cancel** drops them. Enter just your GitHub username (a pasted github.com link works too); every project member gets access to their project's repos through it. Your personal email should be one you'll keep after Dartmouth, and your phone number needs its area code. To change your photo, click the camera button on it and choose a file.
 
-Admins can edit any member's About and Contact cards. Everyone else can edit only their own.
+Roles and levels are set by Core, so you cannot edit them yourself. Once your NetID is set, only Core can change it. Alumni can correct their class year to another graduated year; a change that would make an alum a current member again needs Core, and alumni cannot add or change a NetID.
+
+The **Activity** tab shows your standing this term (your staffing forms and CE credit) next to your History: projects you joined, workshops and miniseries you taught or took, agreements you signed, and when you joined DALI. When you view someone else's profile, you only see what your role allows.
+
+Admins can edit any member's details. Everyone else can edit only their own.
 
 ## Settings tabs
 

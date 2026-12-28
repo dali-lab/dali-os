@@ -1,0 +1,686 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link, useFetcher, useRevalidator } from "react-router";
+import { CalendarClock, CalendarDays, Lock, X } from "lucide-react";
+import { Avatar } from "~/components/ui/Avatar";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { Pill } from "~/components/ui/Pill";
+import { Tabs } from "~/components/ui/Tabs";
+import { TextInput } from "~/components/ui/TextInput";
+import { useOsChrome } from "~/components/os-chrome";
+import { CHECKBOX_SHAPE, Checkbox } from "~/components/ui/Checkbox";
+import { Popover, Select } from "~/components/ui/floating";
+import { DocEditor } from "~/components/doc/DocEditor";
+import { pageDocName } from "~/collab/roomName";
+import { cn } from "~/lib/cn";
+import { formatDateShort } from "~/lib/display";
+import { CARD_PRESSABLE, TEXT_ACTION, TOUCH_TARGET } from "./profile-styles";
+import { GridCellView } from "~/mentorship/components/MentorGrid";
+import { MentorNoteOverlay } from "~/mentorship/components/MentorNoteOverlay";
+import { formatOneOnOne, type OneOnOne } from "~/mentorship/lib/one-on-one";
+import { VIBE_META, type Vibe } from "~/mentorship/lib/vibe";
+import type { GridCell, GridMenteeRow } from "~/mentorship/lib/mentor-grid.server";
+import type { PairGoal } from "~/mentorship/lib/pair-details.server";
+import type {
+  CurrentPairing,
+  MentorshipNoteRow,
+  PastPairing,
+  ProfileMentorship,
+} from "~/members/lib/profile-mentorship.server";
+
+const CARD = "rounded-os-card bg-card";
+const WELL = "rounded-os-item bg-os-well";
+const CHECKIN_CELLS =
+  "grid w-fit grid-cols-5 gap-1.5 sm:flex sm:w-auto sm:min-w-0 sm:flex-1 sm:items-center sm:justify-between sm:gap-1";
+const EYEBROW = "text-xs font-semibold text-muted-foreground";
+const CARD_TITLE = "text-base font-semibold text-foreground";
+const NAME = "font-semibold text-foreground";
+
+export function ProfileMentorshipTab({
+  data,
+  memberFirstName,
+  collabToken,
+  userName,
+}: {
+  data: ProfileMentorship;
+  memberFirstName: string;
+  collabToken: string | null;
+  userName: string;
+}) {
+  const term = data.termCode ?? "This term";
+  if (data.mode === "self") {
+    return (
+      data.mentees.length > 0 ? (
+        <SelfMentor data={data} collabToken={collabToken} userName={userName} />
+      ) : data.mentor ? (
+        <SelfMentee pairing={data.mentor} collabToken={collabToken} userName={userName} />
+      ) : null
+    );
+  }
+  if (data.mode === "admin") {
+    return (
+      data.mentees.length > 0 ? (
+        <AdminMentor data={data} term={term} />
+      ) : data.mentor ? (
+        <AdminMentee data={data} pairing={data.mentor} term={term} memberFirstName={memberFirstName} />
+      ) : null
+    );
+  }
+  return (
+    <>
+      {(data.mentor || data.pastMentors.length > 0) && (
+        <PublicMentee pairing={data.mentor} past={data.pastMentors} memberFirstName={memberFirstName} />
+      )}
+      {(data.mentees.length > 0 || data.pastMentees.length > 0) && (
+        <PublicMentor mentees={data.mentees} past={data.pastMentees} term={term} />
+      )}
+    </>
+  );
+}
+
+// ─── Shared pieces ────────────────────────────────────────────────────────────
+
+/** The viewer's own zone, known only in the browser. */
+function useViewerZone() {
+  const [zone, setZone] = useState<string | null>(null);
+  useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
+  return zone;
+}
+
+function OneOnOnePill({ slot, compact = false }: { slot: OneOnOne; compact?: boolean }) {
+  const when = formatOneOnOne(slot, useViewerZone());
+  return (
+    <Pill tone="warning">
+      <CalendarDays className="size-icon-sm" aria-hidden />
+      {compact ? when : `Next 1:1 · ${when}`}
+    </Pill>
+  );
+}
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const TIMES = Array.from({ length: 31 }, (_, i) => 7 * 60 + i * 30);
+
+function timeLabel(minute: number) {
+  return formatOneOnOne({ weekday: 0, minute, timeZone: "UTC" }).slice(5);
+}
+
+function useDetails(pairId: string) {
+  const fetcher = useFetcher();
+  const send = (body: Record<string, unknown>) =>
+    fetcher.submit(body as never, {
+      method: "post",
+      action: `/api/mentorship/pairs/${pairId}/details`,
+      encType: "application/json",
+    });
+  return { send, busy: fetcher.state !== "idle" };
+}
+
+function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | null }) {
+  const { send } = useDetails(pairId);
+  const [day, setDay] = useState(String(slot?.weekday ?? 4));
+  const [minute, setMinute] = useState(String(slot?.minute ?? 16 * 60));
+  return (
+    <Popover
+      align="right"
+      ariaLabel="Set your 1:1 time"
+      trigger={
+        <Button variant="secondary" size="sm">
+          <CalendarClock className="size-icon" aria-hidden />
+          {slot ? "Reschedule" : "Set a one-on-one time"}
+        </Button>
+      }
+    >
+      {(close) => (
+        <div className="flex min-w-[240px] flex-col gap-3 p-1">
+          <span className="text-sm font-semibold text-foreground">Weekly 1:1</span>
+          <Select ariaLabel="Day" value={day} onChange={setDay} options={DAYS.map((d, i) => ({ value: String(i), label: d }))} />
+          <Select
+            ariaLabel="Time"
+            value={minute}
+            onChange={setMinute}
+            options={TIMES.map((m) => ({ value: String(m), label: timeLabel(m) }))}
+          />
+          <div className="flex justify-end gap-2">
+            {slot && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  send({ intent: "set-one-on-one", weekday: null });
+                  close();
+                }}
+              >
+                Clear
+              </Button>
+            )}
+            <Button
+              size="sm"
+              onClick={() => {
+                send({
+                  intent: "set-one-on-one",
+                  weekday: Number(day),
+                  minute: Number(minute),
+                  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                });
+                close();
+              }}
+            >
+              Save
+            </Button>
+          </div>
+        </div>
+      )}
+    </Popover>
+  );
+}
+
+function shortDate(iso: string) {
+  return formatDateShort(iso, "UTC");
+}
+
+/** Opens a pairing's notes in a card beside the row, with the week arrows. */
+function useNoteOverlay(rows: Array<GridMenteeRow | null>) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [anchor, setAnchor] = useState<DOMRect | Element | null>(null);
+  const openRow = useMemo(() => rows.find((r) => r?.cells.some((c) => c.noteId === openId)) ?? null, [rows, openId]);
+  const written = useMemo(() => openRow?.cells.filter((c) => c.noteId) ?? [], [openRow]);
+  const at = written.findIndex((c) => c.noteId === openId);
+  const step = (c: GridCell | undefined) => (c?.noteId ? { label: `Week ${c.week}`, onClick: () => setOpenId(c.noteId) } : null);
+  const menteeName = openRow?.mentee ? `${openRow.mentee.firstName} ${openRow.mentee.lastName}`.trim() : null;
+  const overlay = (
+    <MentorNoteOverlay
+      variant="card"
+      anchor={anchor}
+      noteId={openId}
+      initial={menteeName && at >= 0 ? { title: menteeName, week: `Week ${written[at].week}` } : null}
+      onClose={() => setOpenId(null)}
+      prev={at > 0 ? step(written[at - 1]) : null}
+      next={at >= 0 ? step(written[at + 1]) : null}
+    />
+  );
+  const open = (id: string, from?: DOMRect | Element) => {
+    setAnchor(from ?? null);
+    setOpenId(id);
+  };
+  return { open, overlay };
+}
+
+function MenteeToggle({
+  mentees,
+  activeId,
+  onChange,
+}: {
+  mentees: CurrentPairing[];
+  activeId: string;
+  onChange: (pairId: string) => void;
+}) {
+  const firstNames = mentees.map((m) => m.person.firstName);
+  const shortName = (p: CurrentPairing["person"]) => {
+    if (firstNames.filter((n) => n === p.firstName).length < 2) return p.firstName;
+    const last = p.name.slice(p.firstName.length).trim().split(/\s+/).pop() ?? "";
+    return last ? `${p.firstName} ${Array.from(last)[0]}.` : p.firstName;
+  };
+  return (
+    <Tabs
+      label="Mentees"
+      size="sm"
+      className="shrink-0"
+      items={mentees.map((m) => ({
+        label: shortName(m.person),
+        active: m.pairId === activeId,
+        onClick: () => onChange(m.pairId),
+      }))}
+    />
+  );
+}
+
+function Goals({
+  pairId,
+  goals,
+  canAdd,
+  title,
+}: {
+  pairId: string;
+  goals: PairGoal[];
+  canAdd: boolean;
+  title: ReactNode;
+}) {
+  const { send } = useDetails(pairId);
+  const [text, setText] = useState("");
+  return (
+    <div className="flex flex-col gap-3.5">
+      {title}
+      <ul className="flex flex-col">
+        {goals.map((g, i) => (
+          <li
+            key={g.id}
+            className={cn("group flex items-center gap-3 py-3", i < goals.length - 1 && "border-b border-border")}
+          >
+            <Checkbox
+              tone="os"
+              aria-label={g.text}
+              checked={!!g.doneAt}
+              onChange={() => send({ intent: "set-goal-done", goalId: g.id, done: !g.doneAt })}
+              className="shrink-0 [&>span]:mt-0"
+            />
+            <span className={cn("min-w-0 flex-1 wrap-anywhere text-sm leading-5", g.doneAt ? "text-muted-foreground line-through" : "text-foreground")}>
+              {g.text}
+            </span>
+            {g.doneAt && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{shortDate(g.doneAt)}</span>}
+            <button
+              type="button"
+              aria-label={`Remove ${g.text}`}
+              onClick={() => send({ intent: "delete-goal", goalId: g.id })}
+              className="text-os-muted opacity-0 transition-opacity hover:text-foreground focus:opacity-100 group-hover:opacity-100 touch:-m-[14px] touch:p-[14px] touch:opacity-100"
+            >
+              <X className="size-icon" aria-hidden />
+            </button>
+          </li>
+        ))}
+        {canAdd && (
+          <li>
+            <label className="-mx-2 flex cursor-text items-center gap-3 rounded-os-item px-2 py-3 transition-colors focus-within:bg-os-hover">
+            <span aria-hidden className={cn(CHECKBOX_SHAPE, "size-4 shrink-0 border border-border bg-background")} />
+            <TextInput
+              variant="bare"
+              aria-label="New goal"
+              value={text}
+              maxLength={200}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && text.trim()) {
+                  e.preventDefault();
+                  send({ intent: "add-goal", text });
+                  setText("");
+                }
+                if (e.key === "Escape") setText("");
+              }}
+              placeholder="Add a goal"
+              className="min-w-0 flex-1 text-sm leading-5"
+            />
+            </label>
+          </li>
+        )}
+        {!canAdd && goals.length === 0 && <li className="py-2 text-sm text-os-muted">No goals yet.</li>}
+      </ul>
+    </div>
+  );
+}
+
+function Notepad({
+  pairId,
+  pageId,
+  collabToken,
+  userName,
+  withName,
+}: {
+  pairId: string;
+  pageId: string | null;
+  collabToken: string | null;
+  userName: string;
+  /** Who the notes are with, to name the editor for screen readers. */
+  withName: string;
+}) {
+  const fetcher = useFetcher<{ pageId?: string }>();
+  const { revalidate } = useRevalidator();
+  const { submit } = fetcher;
+  useEffect(() => {
+    if (pageId) return;
+    submit({ intent: "ensure-notepad" } as never, {
+      method: "post",
+      action: `/api/mentorship/pairs/${pairId}/details`,
+      encType: "application/json",
+    });
+  }, [pageId, pairId, submit]);
+  const id = pageId ?? fetcher.data?.pageId ?? null;
+  useEffect(() => {
+    if (!pageId && fetcher.data?.pageId) revalidate();
+  }, [pageId, fetcher.data?.pageId, revalidate]);
+  if (!id || !collabToken) return <p className="text-sm text-os-muted">Opening your notepad…</p>;
+  return (
+    <div data-testid="notepad-frame" className="doc-canvas--small -mx-2 rounded-os-item px-2 py-1 transition-colors focus-within:bg-os-hover">
+      <DocEditor
+        key={id}
+        features="notes"
+        density="compact"
+        collab={{ documentName: pageDocName(id), token: collabToken, userName }}
+        placeholder="Type a note…"
+        ariaLabel={`Notes with ${withName}`}
+        className="dali-doc--flush min-h-24"
+      />
+    </div>
+  );
+}
+
+// ─── Self: as mentee (board 27) ──────────────────────────────────────────────
+
+function SelfMentee({
+  pairing,
+  collabToken,
+  userName,
+}: {
+  pairing: CurrentPairing;
+  collabToken: string | null;
+  userName: string;
+}) {
+  const mentor = pairing.person;
+  return (
+    <div className="flex flex-col gap-4">
+      <section className={cn(CARD, "flex flex-wrap items-center gap-x-5 gap-y-4 p-5")}>
+        <Avatar name={mentor.name} photoUrl={mentor.photoUrl} size="xl" className="shrink-0" />
+        <div className="flex min-w-32 flex-1 flex-col gap-1">
+          <span className={EYEBROW}>Your mentor</span>
+          <Link to={`/members/${mentor.id}`} className={cn(NAME, TOUCH_TARGET, "self-start wrap-anywhere text-lg leading-6 hover:underline")}>
+            {mentor.name}
+          </Link>
+          <span className="text-sm text-muted-foreground">
+            {mentor.role} · {pairing.checkIns} check-in{pairing.checkIns === 1 ? "" : "s"} this term
+          </span>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          {pairing.oneOnOne && <OneOnOnePill slot={pairing.oneOnOne} />}
+          <div className="flex gap-3.5">
+            <RescheduleButton pairId={pairing.pairId} slot={pairing.oneOnOne} />
+            {mentor.slackUrl && (
+              <a
+                href={mentor.slackUrl}
+                target="_blank"
+                rel="noreferrer"
+                className={buttonClasses("secondary", "sm")}
+              >
+                Message on Slack
+              </a>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <div className="flex flex-col gap-4 lg:flex-row">
+        <section className={cn(CARD, "min-w-0 flex-1 p-5")}>
+          <Goals
+            pairId={pairing.pairId}
+            goals={pairing.goals}
+            canAdd
+            title={<CardHead title="Your goals" label={`Shared with ${mentor.firstName}`} />}
+          />
+        </section>
+        <section className={cn(CARD, "flex flex-col gap-3 p-5 lg:w-[44%] lg:shrink-0")}>
+          <CardHead title={`Notes with ${mentor.firstName}`} label={`Shared with ${mentor.firstName}`} />
+          <Notepad pairId={pairing.pairId} pageId={pairing.sharedPageId} collabToken={collabToken} userName={userName} withName={mentor.firstName} />
+        </section>
+      </div>
+
+      <p className="flex items-center gap-2 px-2 text-sm text-muted-foreground">
+        <Lock className="size-icon-sm" aria-hidden />
+        Notes from your 1:1s are shared between {mentor.firstName} and Core only.
+      </p>
+    </div>
+  );
+}
+
+// ─── Self: as mentor (boards 27b, 27c) ───────────────────────────────────────
+
+/** One row per mentee: who they are, then their week cells. The mentor's own
+ *  view and Core's view of a mentor share it. */
+function MenteeRows({
+  data,
+  title,
+  onOpenNote,
+  highlightMissing,
+  showOneOnOne = false,
+}: {
+  data: ProfileMentorship;
+  title: string;
+  onOpenNote: (noteId: string, anchor?: DOMRect | Element) => void;
+  highlightMissing: boolean;
+  showOneOnOne?: boolean;
+}) {
+  return (
+    <section className={cn(CARD, "flex flex-col px-5 pb-2 pt-5")}>
+      <div className="flex items-baseline justify-between pb-2">
+        <h3 className={CARD_TITLE}>{title}</h3>
+        {data.currentWeek != null && data.weekCount > 0 && (
+          <span className="text-sm text-muted-foreground tabular-nums">
+            Week {data.currentWeek} of {data.weekCount}
+          </span>
+        )}
+      </div>
+      {data.mentees.map((m, i) => (
+        <div
+          key={m.pairId}
+          className={cn("flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:gap-4", i < data.mentees.length - 1 && "border-b border-border")}
+        >
+          <div className="flex min-w-0 items-center gap-3 sm:w-[180px] sm:shrink-0 2xl:w-[220px]">
+            <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="md" className="shrink-0" />
+            <div className="flex min-w-0 flex-col items-start">
+              <Link to={`/members/${m.person.id}`} title={m.person.name} className={cn(NAME, TOUCH_TARGET, "flex max-w-full text-sm hover:underline")}>
+                <span className="truncate">{m.person.name}</span>
+              </Link>
+              <span className="text-sm text-muted-foreground">{m.person.role}</span>
+              {showOneOnOne && m.oneOnOne && (
+                <span className="pt-1">
+                  <OneOnOnePill slot={m.oneOnOne} compact />
+                </span>
+              )}
+            </div>
+          </div>
+          <div className={CHECKIN_CELLS}>
+            {m.row?.cells.map((c) => (
+              <GridCellView
+                key={c.week}
+                cell={c}
+                row={m.row!}
+                termId={data.termId!}
+                highlightMissing={highlightMissing}
+                isCurrent={c.week === data.currentWeek}
+                onOpenNote={onOpenNote}
+                menteeName={m.person.firstName}
+              />
+            ))}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function SelfMentor({
+  data,
+  collabToken,
+  userName,
+}: {
+  data: ProfileMentorship;
+  collabToken: string | null;
+  userName: string;
+}) {
+  const [activeId, setActiveId] = useState(data.mentees[0].pairId);
+  const active = data.mentees.find((m) => m.pairId === activeId) ?? data.mentees[0];
+  const { open, overlay } = useNoteOverlay(data.mentees.map((m) => m.row));
+  return (
+    <div className="flex flex-col gap-4">
+      {overlay}
+      <MenteeRows data={data} title="Your mentees" onOpenNote={open} highlightMissing={false} showOneOnOne />
+      <div data-testid="mentee-cards" className="flex flex-col gap-2">
+        {data.mentees.length > 1 && <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />}
+        <div className="flex flex-col gap-4 lg:flex-row">
+          <section className={cn(CARD, "min-w-0 flex-1 p-5")}>
+            <Goals
+              pairId={active.pairId}
+              goals={active.goals}
+              canAdd
+              title={<CardHead title={`${active.person.firstName}'s goals`} label={`Shared with ${active.person.firstName}`} />}
+            />
+          </section>
+          <section className={cn(CARD, "flex flex-col gap-3 p-5 lg:w-[44%] lg:shrink-0")}>
+            <CardHead title={`Notes with ${active.person.firstName}`} label={`Shared with ${active.person.firstName}`} />
+            <Notepad pairId={active.pairId} pageId={active.sharedPageId} collabToken={collabToken} userName={userName} withName={active.person.firstName} />
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Admin (boards 21e, 21g) ─────────────────────────────────────────────────
+
+/** A titled notes card as tall as its notes. When the column runs short the
+ *  list scrolls under its title, down to a floor that keeps it readable. */
+/** A card title with who can read it, in quiet small print: goals and the shared
+ *  notepad are the pair's alone; the weekly notes are for mentors and Core. */
+function CardHead({ title, label }: { title: string; label: string }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <h3 className={CARD_TITLE}>{title}</h3>
+      <span className="text-xs text-os-muted">{label}</span>
+    </div>
+  );
+}
+
+function AdminMentee({
+  data,
+  pairing,
+  term,
+  memberFirstName,
+}: {
+  data: ProfileMentorship;
+  pairing: CurrentPairing;
+  term: string;
+  memberFirstName: string;
+}) {
+  const { open, overlay } = useNoteOverlay([pairing.row]);
+  const cells = pairing.row?.cells ?? [];
+  return (
+    <div className="flex flex-col gap-4 lg:min-h-[360px] lg:flex-1">
+      {overlay}
+      <div className="flex shrink-0 flex-col gap-4 xl:flex-row">
+        <section className={cn(CARD, "flex flex-1 flex-col gap-3 p-5")}>
+          <h3 className={CARD_TITLE}>Mentor</h3>
+          <div className="flex items-center gap-3.5">
+            <Avatar name={pairing.person.name} photoUrl={pairing.person.photoUrl} size="xl" className="shrink-0" />
+            <div className="flex min-w-0 flex-col">
+              <Link to={`/members/${pairing.person.id}`} className={cn(NAME, TOUCH_TARGET, "self-start wrap-anywhere text-base")}>
+                {pairing.person.name}
+              </Link>
+              <span className="text-sm text-muted-foreground">{pairing.person.role}</span>
+            </div>
+          </div>
+          {pairing.oneOnOne && <OneOnOnePill slot={pairing.oneOnOne} />}
+        </section>
+        <section className={cn(CARD, "flex flex-1 flex-col gap-3 p-5")}>
+          <h3 className={CARD_TITLE}>{term} check-ins</h3>
+          <div className={CHECKIN_CELLS}>
+            {pairing.row &&
+              cells.map((c) => (
+                <GridCellView
+                  key={c.week}
+                  cell={c}
+                  row={pairing.row!}
+                  termId={data.termId!}
+                  highlightMissing
+                  isCurrent={c.week === data.currentWeek}
+                  onOpenNote={open}
+                />
+              ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) {
+  const { open, overlay } = useNoteOverlay(data.mentees.map((m) => m.row));
+  return (
+    <div className="flex flex-col gap-4">
+      {overlay}
+      <MenteeRows data={data} title={`${term} mentees`} onOpenNote={open} highlightMissing showOneOnOne />
+    </div>
+  );
+}
+
+// ─── Public (boards 24, 24b) ─────────────────────────────────────────────────
+
+function PastList({ title, past }: { title: string; past: PastPairing[] }) {
+  if (past.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-1 px-2 py-1">
+      <span className={cn(EYEBROW, "pb-1.5")}>{title}</span>
+      {past.map((p, i) => (
+        <div
+          key={`${p.person.id}-${p.termCode}`}
+          className={cn("flex items-center gap-3 py-2.5", i < past.length - 1 && "border-b border-border")}
+        >
+          <Avatar name={p.person.name} photoUrl={p.person.photoUrl} size="sm" className="shrink-0" />
+          <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+            <Link to={`/members/${p.person.id}`} className="min-w-0 self-start wrap-anywhere text-sm font-medium text-foreground hover:underline sm:self-auto">
+              {p.person.name}
+            </Link>
+            <span title={`${p.person.role} · ${p.projectName}`} className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+              {p.person.role} · {p.projectName}
+            </span>
+          </div>
+          <span className="shrink-0 text-sm text-muted-foreground">{p.termCode}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function PublicMentee({
+  pairing,
+  past,
+  memberFirstName,
+}: {
+  pairing: CurrentPairing | null;
+  past: PastPairing[];
+  memberFirstName: string;
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      {pairing && (
+        <section className={cn(CARD, "flex items-center gap-5 p-5")}>
+          <Avatar name={pairing.person.name} photoUrl={pairing.person.photoUrl} size="xl" className="shrink-0" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className={EYEBROW}>Current mentor</span>
+            <Link to={`/members/${pairing.person.id}`} className={cn(NAME, "wrap-anywhere text-lg leading-6")}>
+              {pairing.person.name}
+            </Link>
+            <span className="text-sm text-muted-foreground">
+              {pairing.person.role} · Mentoring {memberFirstName} since {pairing.sinceTermCode}
+            </span>
+          </div>
+        </section>
+      )}
+      <PastList title="Past mentors" past={past} />
+    </div>
+  );
+}
+
+function PublicMentor({ mentees, past, term }: { mentees: CurrentPairing[]; past: PastPairing[]; term: string }) {
+  return (
+    <div className="flex flex-col gap-4">
+      {mentees.length > 0 && (
+        <section className={cn(CARD, "flex flex-col gap-4 p-5")}>
+          <h3 className={CARD_TITLE}>Current mentees · {term}</h3>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
+            {mentees.map((m) => (
+              <Link
+                key={m.pairId}
+                to={`/members/${m.person.id}`}
+                className={cn(WELL, "flex items-center gap-3.5 p-3.5 hover:bg-os-hover", CARD_PRESSABLE)}
+              >
+                <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="xl" className="shrink-0" />
+                <span className="flex min-w-0 flex-col">
+                  <span className={cn(NAME, "wrap-anywhere text-base")}>{m.person.name}</span>
+                  <span title={`${m.person.role} · on ${m.projectName}`} className="truncate text-sm text-muted-foreground">
+                    {m.person.role} · on {m.projectName}
+                  </span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+      <PastList title="Past mentees" past={past} />
+    </div>
+  );
+}

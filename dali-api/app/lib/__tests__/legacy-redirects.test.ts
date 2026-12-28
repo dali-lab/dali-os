@@ -28,6 +28,8 @@ const CASES: Case[] = [
   ["/admin/email-templates/t1?x=1", "/core/communications/email", 302],
   ["/core/communications/email/t1", "/core/communications/email", 302],
 
+  ["/mentorship/warnings?x=1", "/core/warnings?x=1", 302],
+
   ["/partners?embed=1", "/core/partners/directory?embed=1", 302],
   ["/partners/applications", "/core/partners", 302],
   ["/partners/applications/abc123?tab=activity", "/core/partners/applications/abc123?tab=activity", 302],

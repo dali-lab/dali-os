@@ -16,8 +16,8 @@ beforeEach(() => {
 describe("listMemberStaffingForms", () => {
   it("lists what Core's rows have open, with the close date and the member's own submission", async () => {
     vi.mocked(listOpenSlotForms).mockResolvedValue([
-      { slot: "project-bids", slotLabel: "Project Bids", formName: "Bids 27W", publicToken: "tok-b", closesAt: "2026-12-13T00:00:00.000Z", cycleId: "cyc-27w" },
-      { slot: "level-up", slotLabel: "Level Up", formName: "Level up", publicToken: "tok-l", closesAt: null, cycleId: "cyc-27w" },
+      { slot: "project-bids", slotLabel: "Project Bids", formName: "Bids 27W", formId: "f-bids", publicToken: "tok-b", closesAt: "2026-12-13T00:00:00.000Z", cycleId: "cyc-27w" },
+      { slot: "level-up", slotLabel: "Level Up", formName: "Level up", formId: "f-level", publicToken: "tok-l", closesAt: null, cycleId: "cyc-27w" },
     ]);
     mockPrisma.formSubmission.findFirst.mockImplementation(async ({ where }: any) =>
       where.slot === "project-bids" ? { createdAt: new Date("2026-12-03T10:00:00Z") } : null,

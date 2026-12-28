@@ -46,7 +46,7 @@ test.describe('members, core and admin on a phone @mobile', () => {
     });
   }
 
-  test.describe('member profile header', () => {
+  test.describe('member profile card', () => {
     const userId = `e2e-mobile-profile-${stamp}`;
     test.beforeAll(async () => {
       await sql(
@@ -59,7 +59,7 @@ test.describe('members, core and admin on a phone @mobile', () => {
       await sql(`DELETE FROM "User" WHERE id = $1`, [userId]);
     });
 
-    test('fits on a phone with both request buttons reachable, and stays one row on desktop', async ({ page, loginAs, browser }) => {
+    test('fits on a phone with both request buttons reachable, and sits beside the tabs on desktop', async ({ page, loginAs, browser }) => {
       await loginAs({ daliEmail: ADMIN });
       await page.goto(`/members/${userId}`, { waitUntil: 'domcontentloaded' });
       const heading = page.getByRole('heading', { level: 1, name: /Alexandria/ });
@@ -79,12 +79,11 @@ test.describe('members, core and admin on a phone @mobile', () => {
 
       const desktop = await desktopPage(browser);
       await desktop.goto(`/members/${userId}`, { waitUntil: 'domcontentloaded' });
-      const header = desktop.locator('header', { has: desktop.getByRole('heading', { level: 1, name: /Alexandria/ }) });
-      await header.waitFor({ timeout: 60_000 });
-      expect(await header.evaluate((el) => getComputedStyle(el).flexDirection)).toBe('row');
-      const photo = (await header.locator(':scope > *').first().boundingBox())!;
-      const name = (await desktop.getByRole('heading', { level: 1, name: /Alexandria/ }).boundingBox())!;
-      expect(name.x).toBeGreaterThan(photo.x + photo.width);
+      const card = desktop.getByRole('complementary', { name: /Alexandria.*profile card/ });
+      await card.waitFor({ timeout: 60_000 });
+      const cardBox = (await card.boundingBox())!;
+      const panel = (await desktop.locator('#profile-tabpanel').boundingBox())!;
+      expect(panel.x).toBeGreaterThanOrEqual(cardBox.x + cardBox.width);
       await desktop.context().close();
     });
   });

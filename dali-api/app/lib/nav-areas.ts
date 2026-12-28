@@ -34,6 +34,7 @@ import {
   Lightbulb,
   ListTodo,
   Flag,
+  TriangleAlert,
   Mail,
   MapPinned,
   Newspaper,
@@ -370,6 +371,11 @@ const ALUMNI_GAME_NAV_ITEM: SubTab = {
   icon: Gamepad2,
   owns: "/alumni",
 };
+const CORE_WARNINGS_NAV_ITEM: SubTab = {
+  label: "Warnings",
+  href: "/core/warnings",
+  icon: TriangleAlert,
+};
 
 const REGROUPED_AREAS: NavArea[] = [
   {
@@ -470,6 +476,7 @@ const REGROUPED_AREAS: NavArea[] = [
       CORE_AGREEMENTS_NAV_ITEM,
       CORE_EXPENSE_REVIEW_NAV_ITEM,
       CORE_ALUMNI_NAV_ITEM,
+      CORE_WARNINGS_NAV_ITEM,
       ...coreClusterSubtabs,
       CORE_SETTINGS_NAV_ITEM,
     ],
@@ -622,6 +629,7 @@ export function areaIconFor(key: string): LucideIcon | undefined {
 export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   const hidden = new Set<string>();
   if (!flags["pixel-lab-members"]) hidden.add(ALUMNI_GAME_NAV_ITEM.href);
+  if (!flags["mentorship-warnings"]) hidden.add(CORE_WARNINGS_NAV_ITEM.href);
   return REGROUPED_AREAS.map((a) => ({
     ...a,
     subtabs: a.subtabs.filter(
@@ -745,7 +753,7 @@ export const ROOMS_NAV_ITEM: SubTab = {
 // favorite saved under the old nav still resolves its area and icon.
 const ALL_AREAS: NavArea[] = [
   ...NAV_AREAS,
-  ...areasFor(),
+  ...areasFor({ "mentorship-warnings": true }),
 ];
 
 // These matchers are handed a live URL, not a bare pathname: the sidebar

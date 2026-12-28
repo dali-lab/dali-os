@@ -9,6 +9,9 @@ import { cn } from "~/lib/cn";
 // and check rendered as SIBLINGS AFTER it so Tailwind's `peer-checked:` can
 // reach them (a nested check can't be targeted by the peer modifier).
 
+/** The box's corners, for a stand-in drawn beside real checkboxes. */
+export const CHECKBOX_SHAPE = "rounded-[4px]";
+
 export type CheckboxTone = "brand" | "os" | "success" | "warning";
 
 const CHECKED_TONE: Record<CheckboxTone, string> = {
@@ -53,7 +56,8 @@ export function Checkbox({ label, description, className, disabled, tone = "bran
           aria-hidden="true"
           data-tone={statusTone ? tone : undefined}
           className={cn(
-            "dali-check absolute inset-0 rounded-[4px] border-[1.5px] border-os-field-edge bg-os-field transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-offset-1",
+            CHECKBOX_SHAPE,
+            "dali-check absolute inset-0 border-[1.5px] border-os-field-edge bg-os-field transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-offset-1",
             CHECKED_TONE[tone],
           )}
         />

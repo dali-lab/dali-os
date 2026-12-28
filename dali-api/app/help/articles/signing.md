@@ -34,7 +34,7 @@ Terms like the term name, your name and today's date are filled into the text fo
 
 You see a confirmation page with the signed copy. Click **Continue** to go back to where you were, or **Download PDF** to save the copy.
 
-A receipt email goes out with a link, **View signed copy**, that opens the same page. You can also find old signed documents on your own [profile](/profile): open the **Activity** tab and look under **Agreements signed**, then select one to open its signed copy.
+A receipt email goes out with a link, **View signed copy**, that opens the same page. You can also find old signed documents on your own [profile](/profile): open the **Activity** tab and find the agreement in your **History**, then select it to open its signed copy.
 
 ## Mentor agreements and countersigning
 

@@ -92,6 +92,7 @@ const STANDALONE_LABELS: Record<string, string> = {
   partners: "Partners",
   alumni: "Alumni",
   milestones: "Milestones",
+  warnings: "Warnings",
   expenses: "Expense review",
 };
 

@@ -353,6 +353,7 @@ export type OpenSlotForm = {
   slot: Slot;
   slotLabel: string;
   formName: string;
+  formId: string;
   publicToken: string;
   closesAt: string | null;
   cycleId: string;
@@ -372,6 +373,7 @@ export async function listOpenSlotForms(now = new Date()): Promise<OpenSlotForm[
       slot,
       slotLabel: SLOTS[slot],
       formName: collecting.formName,
+      formId: collecting.formId,
       publicToken: collecting.publicToken,
       closesAt: collecting.closesAt?.toISOString() ?? null,
       cycleId: collecting.cycleId,

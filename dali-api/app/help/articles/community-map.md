@@ -15,9 +15,9 @@ The map shows where DALI alumni and current students are, and the events they ar
 
 ## Set where you are based
 
-On your profile, edit the About card and find **Based in**. Start typing a city and pick it from the list. Cities where other DALI people live show first. Each row shows the city, then its region and country.
+On your profile, click **Edit** on your profile card and find the city field. Start typing a city and pick it from the list. Cities where other DALI people live show first. Each row shows the city, then its region and country.
 
-If your place is not on the list, choose the last row, **Use "your text"**. We then look the text up on the map. Under the field, **On the map as** shows the place we found. If you see **Not found on the map. Try a city and country.**, change the text to a city and country and save again. A city you picked from the list always lands in the right place, so no line shows.
+If your place is not on the list, choose the last row, **Use "your text"**. We then look the text up on the map. If you see **Not found on the map. Try a city and country.**, change the text to a city and country and save again. A city you picked from the list always lands in the right place, so no line shows.
 
 Click **Clear** to remove it. You then leave the map unless you are a student, who shows in Hanover, NH.
 

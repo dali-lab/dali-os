@@ -1,13 +1,18 @@
-import { Button } from "~/components/ui/Button";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState, type MouseEvent } from "react";
 import { useRevalidator } from "react-router";
+import { Button } from "~/components/ui/Button";
 
-import { FileText, Frown, Meh, Plus, Send, Smile, Trash2 } from "lucide-react";
-import { Avatar } from "~/components/ui/Avatar";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { FileText, Flag, Plus, Send, Trash2 } from "lucide-react";
+import { WarnedAvatar } from "./WarnedAvatar";
+import { SubmitWarningModal } from "./SubmitWarningModal";
+import { blocksToPlainText } from "../lib/note-preview";
+import { useAnyNoteOpen } from "../lib/open-note";
+import { Popover, Select, Tooltip } from "~/components/ui/floating";
+import { isFormComplete, pairFormStatuses, type FormAssignment, type PairFormStatus } from "../lib/form-assignments";
 import { useOsChrome } from "~/components/os-chrome";
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { cn } from "~/lib/cn";
-import { VIBE_META } from "../lib/vibe";
+import { VIBE_META, type Vibe } from "../lib/vibe";
 import type {
   GridCell,
   GridMenteeRow,
@@ -17,6 +22,7 @@ import type {
 import { domainTermForms, type DomainTermForms, type TermForms } from "../lib/term-forms";
 import { FormStateBadge, WeekFormsDialog, type WeekFormSide } from "./TermFormStatus";
 import { MentorNoteOverlay } from "./MentorNoteOverlay";
+import { VibePill } from "./VibePill";
 
 // Core-only inline editing (behind the mentorship-manage flag). When present,
 // each mentee row gains a reassign picker + a remove button. Left undefined for
@@ -36,12 +42,69 @@ const WEEK_COL = "2.5rem";
 const IDENTITY_COL = "17rem";
 // The check-in whose forms the Form pills open.
 const FORM_WEEK = 5;
-// The roomy hover card used by the week circles and the check-in bubble.
-const POPUP = "!max-w-[320px] !rounded-xl !border-border !bg-card !p-4 !text-sm !text-foreground";
 
-const VIBE_ICON = { Good: Smile, Ok: Meh, Bad: Frown } as const;
+const noteTextCache = new Map<string, string>();
+const noteTextInflight = new Map<string, Promise<string>>();
 
-// An unfilled week (no note, or a note with no rating): the upcoming-week ring, but solid.
+/** Starts loading a note's preview text, so its hover card opens with it. */
+export function prefetchNoteText(noteId: string): Promise<string> {
+  const cached = noteTextCache.get(noteId);
+  if (cached !== undefined) return Promise.resolve(cached);
+  const pending = noteTextInflight.get(noteId);
+  if (pending) return pending;
+  const p = fetch(`/api/mentorship/notes/${noteId}`)
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    .then((d: { contentJson: unknown }) => {
+      const t = blocksToPlainText(d.contentJson);
+      noteTextCache.set(noteId, t);
+      return t;
+    })
+    .finally(() => noteTextInflight.delete(noteId));
+  p.catch(() => {});
+  noteTextInflight.set(noteId, p);
+  return p;
+}
+
+function prefetchRow(row: GridMenteeRow) {
+  for (const c of row.cells) if (c.state === "submitted" && c.noteId && c.canOpen !== false) void prefetchNoteText(c.noteId);
+}
+
+export function NotePreview({ noteId, week, vibe }: { noteId: string; week: number; vibe?: Vibe | null }) {
+  const [text, setText] = useState<string | null>(noteTextCache.get(noteId) ?? null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (noteTextCache.has(noteId)) return;
+    let live = true;
+    prefetchNoteText(noteId)
+      .then((t) => live && setText(t))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [noteId]);
+  // The rating is already on the cell, so a note with a rating but no words
+  // still has something to show: the rating itself.
+  const empty = text === "" || (text !== null && text.trim() === "");
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-muted-foreground">Week {week}</span>
+        {vibe && <VibePill vibe={vibe} />}
+      </div>
+      {text && !empty ? (
+        <span className="whitespace-pre-wrap wrap-anywhere">{text}</span>
+      ) : failed ? (
+        <span className="text-os-muted">Couldn't load this note</span>
+      ) : text === null ? (
+        <SkeletonText lines={2} className="w-40" />
+      ) : vibe ? null : (
+        <span className="text-os-muted">Nothing written yet</span>
+      )}
+    </div>
+  );
+}
+
+// A missed week (no note, or a note with no rating): a solid grey outline.
 const UNFILLED = "border border-border text-os-muted";
 function fullName(u: GridPerson) {
   return `${u.firstName} ${u.lastName}`.trim();
@@ -66,6 +129,9 @@ type GridProps = {
   heading?: string;
   edit?: MentorGridEdit;
   termForms?: TermForms;
+  formAssignments?: FormAssignment[];
+  warnedIds?: ReadonlySet<string>;
+  canWarn?: boolean;
 };
 
 // One mentor on their own — the hub's "My mentees".
@@ -90,6 +156,9 @@ export function MentorGridTable({
   heading,
   edit,
   termForms,
+  formAssignments = [],
+  warnedIds,
+  canWarn,
 }: GridProps & {
   groups: GridMentorGroup[];
   nudgeFor?: (group: GridMentorGroup) => MentorGridNudge | undefined;
@@ -103,6 +172,7 @@ export function MentorGridTable({
   );
   // The note open in the overlay; the cards stay mounted behind it.
   const [openNoteId, setOpenNoteId] = useState<string | null>(null);
+  const [warnTarget, setWarnTarget] = useState<{ id: string; name: string } | null>(null);
   const { revalidate } = useRevalidator();
   // One template for every row of every card: identity, exactly ten equal
   // compact week columns, then (when forms are linked) a rightmost column for
@@ -134,6 +204,9 @@ export function MentorGridTable({
           edit={edit}
           formsFor={formsFor}
           showForms={showForms}
+          formAssignments={formAssignments}
+          warnedIds={warnedIds}
+          onWarn={canWarn ? setWarnTarget : undefined}
           onOpenNote={(id) => {
             // Dev-preview notes have nothing to load.
             if (!id.startsWith("mock-")) setOpenNoteId(id);
@@ -148,6 +221,9 @@ export function MentorGridTable({
         }}
         onRated={() => void revalidate()}
       />
+      {warnTarget && (
+        <SubmitWarningModal key={warnTarget.id} member={warnTarget} onClose={() => setWarnTarget(null)} />
+      )}
     </div>
   );
 }
@@ -164,6 +240,9 @@ function MentorGroup({
   edit,
   formsFor,
   showForms,
+  formAssignments,
+  warnedIds,
+  onWarn,
   onOpenNote,
 }: {
   group: GridMentorGroup;
@@ -177,7 +256,10 @@ function MentorGroup({
   edit?: MentorGridEdit;
   formsFor: (domainId: string) => DomainTermForms | null;
   showForms: boolean;
-  onOpenNote: (noteId: string) => void;
+  formAssignments: FormAssignment[];
+  warnedIds?: ReadonlySet<string>;
+  onWarn?: (member: { id: string; name: string }) => void;
+  onOpenNote: (noteId: string, anchor?: DOMRect | Element) => void;
 }) {
   const { panel } = useOsChrome();
   const [open, setOpen] = useState(true);
@@ -213,7 +295,7 @@ function MentorGroup({
 
   return (
     <section className={cn(panel, "flex flex-col px-5 py-3")}>
-      <div className="flex items-center gap-2">
+      <div className="mb-3 flex items-center gap-2 border-b border-border/40 pb-3">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
@@ -221,11 +303,11 @@ function MentorGroup({
           className="flex min-w-0 items-center gap-2 text-left"
         >
           {heading ? (
-            <span className="font-medium text-foreground">{heading}</span>
+            <span className="text-sm font-medium text-foreground">{heading}</span>
           ) : (
             <>
-              <Avatar photoUrl={group.mentor.photoUrl} name={mentorName} size="sm" userId={group.mentor.id} />
-              <span className="truncate font-medium text-foreground">{mentorName}</span>
+              <WarnedAvatar photoUrl={group.mentor.photoUrl} name={mentorName} size="compact" warned={warnedIds?.has(group.mentor.id) ?? false} />
+              <span className="truncate text-sm font-medium text-foreground">{mentorName}</span>
             </>
           )}
         </button>
@@ -248,7 +330,7 @@ function MentorGroup({
             {edit && (
               <div
                 role="row"
-                className="grid items-end gap-x-1 pt-1 text-[11px] font-medium text-muted-foreground"
+                className="grid items-end gap-x-1 pt-1 text-xs font-medium text-muted-foreground"
                 style={{ gridTemplateColumns: columns }}
               >
                 <span role="columnheader"><span className="sr-only">Mentee</span></span>
@@ -274,8 +356,8 @@ function MentorGroup({
                   style={{ gridTemplateColumns: columns }}
                 >
                   <div role="cell" className="flex min-w-0 items-center gap-3 pr-3">
-                    <Avatar photoUrl={row.mentee.photoUrl} name={fullName(row.mentee)} size="sm" className="shrink-0" />
-                    <div className="flex min-w-0 flex-col leading-tight">
+                    <WarnedAvatar photoUrl={row.mentee.photoUrl} name={fullName(row.mentee)} size="sm" className="shrink-0" warned={warnedIds?.has(row.menteeId) ?? false} />
+                    <div className="flex min-w-0 flex-1 flex-col leading-tight">
                       <span className="truncate font-medium text-foreground" title={fullName(row.mentee)}>
                         {fullName(row.mentee)}
                       </span>
@@ -283,10 +365,22 @@ function MentorGroup({
                         {row.projectName} · {row.domainCode}
                       </span>
                     </div>
+                    {onWarn && (
+                      <Tooltip content={`Submit a warning for ${fullName(row.mentee)}`}>
+                        <button
+                          type="button"
+                          onClick={() => onWarn({ id: row.menteeId, name: fullName(row.mentee) })}
+                          className="shrink-0 rounded-full p-1.5 text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
+                        >
+                          <Flag className="size-icon-sm" aria-hidden />
+                          <span className="sr-only">Submit a warning for {fullName(row.mentee)}</span>
+                        </button>
+                      </Tooltip>
+                    )}
                   </div>
                   {row.cells.map((cell) => (
                     <Fragment key={cell.week}>
-                      <div role="cell" className="flex justify-center">
+                      <div role="cell" className="relative flex justify-center">
                         <GridCellView
                           cell={cell}
                           row={row}
@@ -294,6 +388,12 @@ function MentorGroup({
                           highlightMissing={highlightMissing}
                           isCurrent={cell.week === currentWeek}
                           onOpenNote={onOpenNote}
+                        />
+                        <WeekFormMarker
+                          cell={cell}
+                          statuses={pairFormStatuses(formAssignments, cell.week, group.mentor.id, row.menteeId)}
+                          mentorName={mentorName}
+                          menteeName={fullName(row.mentee)}
                         />
                       </div>
                       {showForms && cell.week === FORM_WEEK && (
@@ -352,6 +452,64 @@ function MentorGroup({
   );
 }
 
+// A small form marker on a week that has assigned forms. Neutral while anyone
+// is still pending; green only once both the mentor and the mentee submitted.
+// The popover lists the week's note and every assigned form with its status.
+function WeekFormMarker({
+  cell,
+  statuses,
+  mentorName,
+  menteeName,
+}: {
+  cell: GridCell;
+  statuses: PairFormStatus[];
+  mentorName: string;
+  menteeName: string;
+}) {
+  if (statuses.length === 0) return null;
+  const allDone = statuses.every(isFormComplete);
+  const state = (done: boolean) => (done ? "Submitted" : "Pending");
+  return (
+    <Popover
+      align="right"
+      ariaLabel={`Week ${cell.week} forms`}
+      trigger={
+        <button
+          type="button"
+          aria-label={`Week ${cell.week}: ${statuses.length} assigned ${statuses.length === 1 ? "form" : "forms"}, ${allDone ? "all submitted" : "pending"}`}
+          className={cn(
+            "absolute -bottom-1 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-background",
+            allDone ? "border-os-green bg-os-green" : "border-border",
+          )}
+        >
+          <FileText aria-hidden className={cn("size-icon-sm p-px", allDone ? "text-background" : "text-muted-foreground")} />
+        </button>
+      }
+    >
+      <div className="flex min-w-[240px] flex-col gap-3 p-1 text-sm">
+        <span className="text-xs font-medium text-muted-foreground">Week {cell.week}</span>
+        <div className="flex items-center justify-between gap-4">
+          <span>Weekly note</span>
+          <span className="text-xs text-muted-foreground">{cell.state === "submitted" ? "Submitted" : "Not written"}</span>
+        </div>
+        {statuses.map((s) => (
+          <div key={s.id} className="flex flex-col gap-1 border-t border-border pt-2">
+            <span className="font-medium">{s.name}</span>
+            <span className="flex justify-between text-xs text-muted-foreground">
+              <span>{mentorName}</span>
+              <span>{state(s.mentorSubmitted)}</span>
+            </span>
+            <span className="flex justify-between text-xs text-muted-foreground">
+              <span>{menteeName}</span>
+              <span>{state(s.menteeSubmitted)}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </Popover>
+  );
+}
+
 // The Week 5 check-in as a bubble in the timeline: left half = the mentor's
 // form, right half = the mentee's. Both halves filled = both submitted, one
 // half = only that person has, empty = neither.
@@ -384,8 +542,8 @@ function FormBubble({
   );
   return (
     <Tooltip
-      variant="rich"
-      className={cn(POPUP, "!min-w-[260px]")}
+      variant="card"
+      className="min-w-[260px]"
       content={
         <div className="flex flex-col gap-3">
           <span className="font-semibold">Week {FORM_WEEK} check-in form</span>
@@ -412,78 +570,60 @@ function FormBubble({
 // missing note (a due week with no note — red for core/admin, neutral for a
 // plain mentor; clickable to create when the viewer is the mentor), or a
 // future week (muted, inert).
-function GridCellView({
+export function GridCellView({
   cell,
   row,
   termId,
   highlightMissing,
   isCurrent,
   onOpenNote,
+  menteeName = row.mentee?.firstName,
 }: {
   cell: GridCell;
   row: GridMenteeRow;
   termId: string;
   highlightMissing: boolean;
   isCurrent: boolean;
-  onOpenNote: (noteId: string) => void;
+  onOpenNote: (noteId: string, anchor?: DOMRect | Element) => void;
+  /** Names the cell for screen readers, so a column of mentees' weeks reads apart. */
+  menteeName?: string;
 }) {
   const [busy, setBusy] = useState(false);
+  // The hover preview steps aside from the moment a cell is pressed until the
+  // note card it opened is gone, so a preview never sits on top of a note.
+  const [pressed, setPressed] = useState(false);
+  const noteOpen = useAnyNoteOpen();
+  const who = menteeName ? `${menteeName}, week ${cell.week}` : `Week ${cell.week}`;
 
+  // On touch the hit area grows to 44px tall and into the gaps, not onto the next week.
   const base =
-    "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs transition";
-  // The week number rides faintly inside its circle; currentWeek reads bolder.
+    "relative inline-flex h-6 w-6 items-center justify-center rounded-full text-xs transition touch:before:absolute touch:before:-inset-x-[3px] touch:before:-inset-y-[10px] touch:before:content-['']";
+  // The week number rides faintly inside its circle; currentWeek reads heavier.
   const num = (
-    <span aria-hidden className={cn("leading-none", isCurrent && "font-bold")}>
+    <span aria-hidden className={cn("leading-none", isCurrent && "font-semibold")}>
       {cell.week}
     </span>
   );
 
+  // Submitted, but the viewer can't open it: the dot only.
+  if (cell.state === "submitted" && cell.canOpen === false) {
+    return (
+      <span className={`${base} ${cell.vibe ? `${VIBE_META[cell.vibe].dot} text-os-id-chip-ink/70` : UNFILLED}`}>
+        {num}
+        <span className="sr-only">{who}, note written</span>
+      </span>
+    );
+  }
+
   // Submitted: open the existing note, colored by its vibe.
   if (cell.state === "submitted") {
-    // A started note with no rating still reads as "not filled in". Under Core
-    // oversight, flag it (amber dashed) like a missing cell so the grid matches
-    // the "Not filled in" filter; otherwise it's a neutral gray dot.
+    // A started note with no rating still reads as "not filled in": the same
+    // grey outline as a missed week.
     const cls = cell.vibe
-      ? `${VIBE_META[cell.vibe].dot} font-semibold text-card`
+      ? `${VIBE_META[cell.vibe].dot} text-os-id-chip-ink/70`
       : UNFILLED;
-    const VibeIcon = cell.vibe ? VIBE_ICON[cell.vibe] : FileText;
-    const vibeLabel = cell.vibe ? VIBE_META[cell.vibe].label : "";
-    const vibeDesc = cell.vibe === "Good"
-      ? "Mentor marked this week as going well."
-      : cell.vibe === "Ok"
-      ? "Mentor flagged some areas to work on."
-      : cell.vibe === "Bad"
-      ? "Mentor flagged something concerning. Follow up."
-      : "This week's note has no rating yet.";
     return (
-      <Tooltip
-        variant="rich"
-        className={POPUP}
-        content={
-          <div className="flex items-start gap-3">
-            <span
-              className={cn(
-                "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
-                cell.vibe ? cn(VIBE_META[cell.vibe].dot, "text-card") : "border border-border text-os-muted",
-              )}
-            >
-              <VibeIcon className="h-5 w-5" aria-hidden />
-            </span>
-            <span className="flex flex-col gap-0.5">
-              <span className="text-xs text-muted-foreground">Week {cell.week}</span>
-              {cell.vibe ? (
-                <>
-                  <span className="font-semibold">{vibeLabel}</span>
-                  <span className="text-muted-foreground">{vibeDesc}</span>
-                </>
-              ) : (
-                // One quiet line instead of a title plus a restatement.
-                <span className="italic text-muted-foreground">Not filled in</span>
-              )}
-            </span>
-          </div>
-        }
-      >
+      <Tooltip variant="card" disabled={pressed || noteOpen} content={<NotePreview noteId={cell.noteId ?? ""} week={cell.week} vibe={cell.vibe} />}>
         {/* A real link (new tab / copy address still work); a plain click opens
             the overlay instead of navigating. */}
         <a
@@ -491,12 +631,17 @@ function GridCellView({
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
             e.preventDefault();
-            if (cell.noteId) onOpenNote(cell.noteId);
+            setPressed(true);
+            if (cell.noteId) onOpenNote(cell.noteId, e.currentTarget);
           }}
+          data-note-id={cell.noteId}
+          onPointerLeave={() => setPressed(false)}
+          onBlur={() => setPressed(false)}
+          onPointerEnter={() => prefetchRow(row)}
+          aria-label={`${who}${cell.vibe ? `, ${VIBE_META[cell.vibe].label}` : ""}, open note`}
           className={`${base} ${cls} hover:ring-2 hover:ring-offset-1 hover:ring-border`}
         >
           {num}
-          <span className="sr-only">Open note for week {cell.week}, {cell.vibe ? vibeLabel : "not filled in"}</span>
         </a>
       </Tooltip>
     );
@@ -505,12 +650,9 @@ function GridCellView({
   // No note yet. Missing weeks read red only under oversight; otherwise the gap
   // is a neutral, still-actionable slot.
   const missing = cell.state === "missing";
-  const style =
-    // The earlier look, with the two empty states swapped: a missed (due, no
-    // note) week is the filled grey "–" dot; an upcoming week is the dashed outline.
-    missing ? UNFILLED : "border border-dashed border-border text-os-muted";
-  const hover =
-    "hover:bg-muted/60";
+  // A missed week is the grey outline; an upcoming one is fainter. Only the
+  // mentor, who can start the note, sees an upcoming week as a dashed add slot.
+  const style = missing ? UNFILLED : "border border-border/60 text-os-muted";
 
   // A non-mentor viewer has nothing to open.
   if (!cell.canCreate) {
@@ -526,8 +668,9 @@ function GridCellView({
   }
 
   // The mentor: clicking opens the week's note, creating it if needed.
-  async function openNote() {
+  async function openNote(e: MouseEvent<HTMLButtonElement>) {
     if (busy) return;
+    const anchor = e.currentTarget;
     setBusy(true);
     try {
       const res = await fetch("/api/mentorship/notes", {
@@ -543,7 +686,7 @@ function GridCellView({
       });
       if (!res.ok) throw new Error(`create failed: ${res.status}`);
       const { id } = (await res.json()) as { id: string };
-      onOpenNote(id);
+      onOpenNote(id, anchor);
     } catch {
       // fall through to re-enable the button
     }
@@ -551,16 +694,16 @@ function GridCellView({
   }
 
   return (
-    <Tooltip content={`Open or create the note for week ${cell.week}`}>
+    <Tooltip content={`Week ${cell.week}: open or start this week's note`}>
       <button
         type="button"
         onClick={openNote}
         disabled={busy}
-        className={`group ${base} ${style} ${hover}`}
+        aria-label={menteeName ? `Write ${menteeName}'s week ${cell.week} note` : `Write the week ${cell.week} note`}
+        className={cn("group hover:bg-muted/60", base, missing ? UNFILLED : "border border-dashed border-border text-os-muted")}
       >
-        <span className="group-hover:hidden">{num}</span>
+        <span aria-hidden className="group-hover:hidden">{num}</span>
         <Plus className="hidden size-icon-sm text-foreground group-hover:block" aria-hidden />
-        <span className="sr-only">Open note for week {cell.week}</span>
       </button>
     </Tooltip>
   );

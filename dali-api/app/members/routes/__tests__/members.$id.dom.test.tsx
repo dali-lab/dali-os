@@ -24,11 +24,12 @@ const member = (id: string, over: Record<string, unknown> = {}) => ({
   funFact: null, outsideOfWork: null, labGreeting: null, askMeAbout: [], domainEligibilities: [], ...over,
 });
 const profile = (m: ReturnType<typeof member>, over: Record<string, unknown> = {}) => ({
-  member: m, roleLabels: [], isStaff: false, hasAlumniView: false, projectHistory: [], rolesView: null, pendingReviews: 0, showReviewsRow: false,
-  isSelf: true, resume: null, requests: { coffeeChat: { state: "open" }, resumeReview: { state: "open" }, history: [] }, openTo: {}, canEdit: true, canManageEligibility: false, allDomains: [], photoUrlResolved: null,
+  member: m, roleLabels: [], history: [], isStaff: false, hasAlumniView: false, rolesView: null, termCode: null, editableAssignments: [],
+  pendingReviews: 0, isSelf: true, resume: null, requests: { coffeeChat: { state: "open" }, resumeReview: { state: "open" }, history: [] },
+  openTo: {}, canEdit: true, canEditWork: true, levelUpRequest: null, canManageEligibility: false, allDomains: [], photoUrlResolved: null,
   collabToken: null, hasPixelBoard: false, pixelCharacter: null, currentUserId: "u1", presenceUserName: "", presencePhotoUrl: null,
-  presenceSubtitle: null, allowedLevels: [], mentorshipPanel: null, achievements: [], compliance: null, canRevokeWalletPass: false,
-  groups: [], canSeeGroups: false, education: null, ...over,
+  presenceSubtitle: null, allowedLevels: [], warningCase: null, mentorship: null, achievements: [], compliance: null, wallet: null,
+  canRevokeWalletPass: false, groups: [], canSeeGroups: false, education: null, ...over,
 });
 
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
@@ -57,24 +58,26 @@ async function mount(profiles: Record<string, unknown>[], { action, timeZone }: 
   await settle();
   return { container, router };
 }
-const edit = (c: HTMLElement, card: number) => click([...c.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Edit")[card]!);
+const edit = (c: HTMLElement) => click(c.querySelector('[aria-label="Edit your profile"]')!);
 
-describe("editing a profile card", () => {
+describe("editing the profile card", () => {
   it("closes when another member's profile opens, so nothing carries over", async () => {
     const { container, router } = await mount([
       profile(member("ada", { hometown: "London" })),
       profile(member("grace", { hometown: "New York" })),
     ]);
-    edit(container, 0);
+    edit(container);
     typeInto(field(container, "hometown")!, "Paris");
     await act(async () => void (await router.navigate("/members/grace")));
     expect(field(container, "hometown")).toBeNull();
-    expect(container.textContent).toContain("New York");
+    expect(container.textContent).toContain("grace Tester");
+    edit(container);
+    expect(field(container, "hometown")!.value).toBe("New York");
   });
 
   it("keeps what was typed and says why when the save is refused", async () => {
     const { container } = await mount([profile(member("ada", { hometown: "London" }))], { action: () => ({ error: "That handle is taken." }) });
-    edit(container, 0);
+    edit(container);
     typeInto(field(container, "hometown")!, "Paris");
     typeInto(field(container, "handle")!, "grace");
     click(getButton(container, "Save"));
@@ -83,7 +86,7 @@ describe("editing a profile card", () => {
     expect(field(container, "handle")!.value).toBe("grace");
     expect(container.querySelector("[data-notice=danger]")!.textContent).toContain("That handle is taken.");
     click(getButton(container, "Cancel"));
-    edit(container, 0);
+    edit(container);
     expect(container.querySelector("[data-notice=danger]")).toBeNull();
     expect(field(container, "hometown")!.value).toBe("London");
   });
@@ -96,7 +99,7 @@ describe("editing a profile card", () => {
         return redirect("/members/ada");
       },
     });
-    edit(container, 0);
+    edit(container);
     typeInto(field(container, "hometown")!, "Paris");
     click(getButton(container, "Save"));
     await settle();
@@ -105,14 +108,14 @@ describe("editing a profile card", () => {
   });
 });
 
-it("offers one personal email, which is all a profile holds", async () => {
-  const { container } = await mount([profile(member("ada"))]);
-  edit(container, 1);
-  click(getButton(container, "Add email"));
-  expect(container.querySelectorAll("input[name=personalEmail]:not([type=hidden])")).toHaveLength(1);
-  expect(container.textContent).not.toContain("Add email");
-  click(container.querySelector('[aria-label="Remove email"]')!);
-  expect(getButton(container, "Add email")).toBeTruthy();
+it("offers one personal email, which is all a profile holds, and emptying it clears the primary pick", async () => {
+  const { container } = await mount([profile(member("ada", { personalEmail: "ada@example.org", preferredEmail: "ada@example.org" }))]);
+  edit(container);
+  expect(container.querySelectorAll("input[name=personalEmail]")).toHaveLength(1);
+  const primary = container.querySelector<HTMLInputElement>("input[name=preferredEmail]")!;
+  expect(primary.value).toBe("ada@example.org");
+  typeInto(field(container, "personalEmail")!, "");
+  expect(primary.value).toBe("");
 });
 
 it("dates the resume by the reader's own day", async () => {

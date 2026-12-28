@@ -218,6 +218,7 @@ export function LayoutOS({
   // Every nav matcher below has to be handed the same map.
   const navFlags = {
     'pixel-lab-members': useFeatureFlag('pixel-lab-members'),
+    'mentorship-warnings': useFeatureFlag('mentorship-warnings'),
   }
   const { openAsk } = useOpenAsk()
   const emailUnread = useEmailUnread(path)
