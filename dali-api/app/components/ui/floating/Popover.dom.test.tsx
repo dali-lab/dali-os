@@ -49,4 +49,14 @@ describe("Popover", () => {
     pointerdown(day);
     expect(panel()).not.toBeNull();
   });
+
+  it.each([undefined, "w-max p-2"])("keeps a fixed-width body inside the panel when it scrolls (panel class %s)", (panelClassName) => {
+    const { container } = renderDom(
+      <Popover ariaLabel="Panel" panelClassName={panelClassName} trigger={<button type="button">Open</button>}>
+        <div className="w-60">Body</div>
+      </Popover>,
+    );
+    click(container.querySelector("button")!);
+    expect(document.querySelector("[aria-label='Panel']")!.classList).toContain("[:where(&>*)]:max-w-full");
+  });
 });

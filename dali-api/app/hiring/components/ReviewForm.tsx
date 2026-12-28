@@ -61,7 +61,7 @@ function ScoringGuide({ criteria }: { criteria: RubricCriterion[] }) {
         </Button>
       }
     >
-      <ul className="w-72 max-w-[calc(100vw-3rem)] divide-y divide-border px-2">
+      <ul className="w-72 divide-y divide-border px-2">
         {criteria.map((c) => (
           <li key={c.key} className="py-2.5">
             <div className="flex items-baseline justify-between gap-3">
