@@ -8,6 +8,7 @@
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { dateToTermCode } from "~/lib/terms.shared";
+import { joinedLab } from "~/members/lib/joined-lab";
 
 export type WalletPassFields = {
   /** "Rachael Huang" — always present (may be a single name if lastName is blank). */
@@ -16,7 +17,7 @@ export type WalletPassFields = {
   domainCode: string | null;
   /** Class year, short form e.g. "'27". Null if unknown. */
   classYearShort: string | null;
-  /** Onboarding term, e.g. "24S", derived from DALIMember.onboardedAt. Null if unknown. */
+  /** Term they joined the lab, e.g. "24S". Null if unknown. */
   memberSinceTerm: string | null;
   /** Whether the member is Core (or Admin) — drives the "Core" badge cell. */
   isCore: boolean;
@@ -35,7 +36,7 @@ export async function resolveWalletPassFields(userId: string): Promise<WalletPas
       firstName: true,
       lastName: true,
       classYear: true,
-      daliMember: { select: { onboardedAt: true } },
+      daliMember: { select: { createdAt: true, onboardedAt: true } },
       domainEligibilities: {
         where: { domain: { isSystem: false } },
         orderBy: { promotedAt: "asc" },
@@ -46,13 +47,13 @@ export async function resolveWalletPassFields(userId: string): Promise<WalletPas
   });
   if (!user) throw new Error(`User not found: ${userId}`);
 
+  const joined = joinedLab(user.daliMember);
+
   return {
     name: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim(),
     domainCode: user.domainEligibilities[0]?.domain.code ?? null,
     classYearShort: user.classYear ? `'${String(user.classYear).slice(-2)}` : null,
-    memberSinceTerm: user.daliMember?.onboardedAt
-      ? dateToTermCode(user.daliMember.onboardedAt)
-      : null,
+    memberSinceTerm: joined ? dateToTermCode(joined.at) : null,
     isCore: await isCore(userId),
   };
 }

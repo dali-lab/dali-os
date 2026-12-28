@@ -27,7 +27,7 @@ describe("resolveWalletPassFields", () => {
       firstName: "Rachael",
       lastName: "Huang",
       classYear: 2027,
-      daliMember: { onboardedAt: new Date("2024-03-10T00:00:00Z") },
+      daliMember: { createdAt: new Date("2024-03-25T00:00:00Z"), onboardedAt: new Date("2026-10-15T00:00:00Z") },
       domainEligibilities: [{ domain: { code: "Des" } }],
     });
     mockIsCore.mockResolvedValue(true);

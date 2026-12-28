@@ -11,8 +11,8 @@ export const GET_MEMBER_PROFILE_TOOL = {
     "returned for any member. Private fields (personalEmail, netId, phone, birthday, dietary, timezone, bioDocId) are " +
     "returned only when looking up your own profile. Education profile (attended courses, taught, CE credits) is returned " +
     "for self or Core/Admin callers. projectAssignments covers the current term; pass history for every project and Core " +
-    "role the member has held, by term. joinedAt is when the member's account was created, which for long-time members " +
-    "can be years after they joined the lab; the first history entry is their first term.",
+    "role the member has held, by term. joinedAt is when they joined the lab. For members from before DALI OS it is the " +
+    "first day of their first term on a project or Core.",
   inputSchema: {
     type: "object" as const,
     properties: {
