@@ -92,6 +92,20 @@ describe("NotebookPicker with a preloaded list", () => {
     expect(titles()).toEqual(["Notebook b"]);
   });
 
+  it("shows the current notebook as already here, and it can't be picked", async () => {
+    const onPick = vi.fn();
+    mount({ preloaded: { rows: [row("a", { who: "lab" }), row("b", { who: "lab" })], status: "ready" }, currentId: "a", showWho: true, onPick });
+    const [current, other] = Array.from(document.body.querySelectorAll<HTMLButtonElement>("li button"));
+    expect(current!.disabled).toBe(true);
+    expect(current!.textContent).toContain("Already here");
+    act(() => current!.click());
+    expect(onPick).not.toHaveBeenCalled();
+    expect(other!.disabled).toBe(false);
+    expect(other!.textContent).not.toContain("Already here");
+    act(() => other!.click());
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: "b" }));
+  });
+
   it("hands back the picked notebook with its project and the folder it sits in", async () => {
     const onPick = vi.fn();
     mount({ preloaded: { rows: [row("a", { parentPageId: "p1-m" })], status: "ready" }, onPick });

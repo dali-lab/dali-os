@@ -497,25 +497,24 @@ describe("suggestion chips", () => {
     unmount();
   });
 
-  it("reserves exactly the rendered chip width plus 12px on the right, and the chip height plus 8px when narrow", () => {
-    const original = Element.prototype.getBoundingClientRect;
-    Element.prototype.getBoundingClientRect = function (this: Element) {
-      if (this.hasAttribute("data-action-chips-for")) {
-        return { top: 0, left: 0, right: 300, bottom: 64, width: 300, height: 64, x: 0, y: 0, toJSON() {} } as DOMRect;
-      }
-      return original.call(this);
-    };
+  it("sits under the line, at its width, in room as tall as the chips plus 8px on each side", () => {
+    const rect = (r: { top: number; left: number; width: number; height: number }) =>
+      ({ ...r, right: r.left + r.width, bottom: r.top + r.height, x: r.left, y: r.top, toJSON() {} }) as DOMRect;
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      if (this.hasAttribute("data-action-chips-for")) return rect({ top: 0, left: 0, width: 300, height: 64 });
+      if (this.classList.contains("bn-block-content")) return rect({ top: 100, left: 40, width: 720, height: 104 });
+      return rect({ top: 0, left: 0, width: 0, height: 0 });
+    });
     const { unmount } = mount(recWith());
-    expect(chipRules()).toContain(
-      '@media (min-width: 700px) {\n.dali-doc .bn-block-outer[data-id="b1"] > .bn-block > .bn-block-content { padding-right: 312px; }',
-    );
-    expect(chipRules()).toContain('[data-id="b2"] > .bn-block > .bn-block-content { padding-right: 312px; }');
-    expect(chipRules()).toContain(
-      '@media (max-width: 699px) {\n.dali-doc .bn-block-outer[data-id="b1"] > .bn-block > .bn-block-content { padding-bottom: 72px; }',
-    );
+    for (const id of ["b1", "b2"]) {
+      expect(chipRules()).toContain(`[data-id="${id}"] > .bn-block > .bn-block-content { padding-bottom: 80px; }`);
+    }
+    expect(chipRules()).not.toContain("padding-right");
+    const { top, left, width } = (chipsFor(0) as HTMLElement).style;
+    expect({ top, left, width }).toEqual({ top: "132px", left: "40px", width: "720px" });
     unmount();
     expect(document.querySelector("style[data-enhance-rules]")).toBeNull();
-    Element.prototype.getBoundingClientRect = original;
+    spy.mockRestore();
   });
 
   it("never sets an attribute on the editor's nodes when its observers fire", async () => {
@@ -530,7 +529,7 @@ describe("suggestion chips", () => {
     unmount();
   });
 
-  it("renders inside the note's overlay host, right-aligned to the line, with no scroll listener", () => {
+  it("renders inside the note's overlay host, in the host's coordinates, with no scroll listener", () => {
     const original = Element.prototype.getBoundingClientRect;
     Element.prototype.getBoundingClientRect = function (this: Element) {
       if (this.classList.contains("dali-doc-overlay-host")) {
@@ -546,8 +545,9 @@ describe("suggestion chips", () => {
     const chips = chipsFor(0) as HTMLElement;
     expect(chips.parentElement).toBe(overlayHostEl());
     expect(chips.style.position).toBe("absolute");
-    expect(chips.style.top).toBe(`${300 - 100 + 1}px`);
-    expect(chips.style.right).toBe(`${700 - (620 - 20) + 8}px`);
+    expect(chips.style.top).toBe(`${330 - 100 - 8}px`);
+    expect(chips.style.left).toBe(`${40 - 20}px`);
+    expect(chips.style.width).toBe("580px");
     raf.mockClear();
     window.dispatchEvent(new Event("scroll"));
     expect(raf).not.toHaveBeenCalled();
@@ -597,17 +597,6 @@ describe("suggestion chips", () => {
     expect(chipsFor(0)).toBeNull();
     expect(chipsFor(1)).not.toBeNull();
     unmount();
-  });
-
-  it("repositions beneath the line on a narrow screen", () => {
-    const original = window.innerWidth;
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: 500 });
-    const { unmount } = mount(recWith());
-    const style = (chipsFor(0) as HTMLElement).style;
-    expect(style.left).not.toBe("");
-    expect(style.right).toBe("");
-    unmount();
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: original });
   });
 });
 

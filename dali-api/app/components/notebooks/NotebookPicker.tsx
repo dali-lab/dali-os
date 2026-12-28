@@ -33,6 +33,7 @@ export function NotebookPicker({
   space,
   heading = "Add to a notebook",
   excludeId,
+  currentId,
   preloaded,
   variant = "dialog",
   fileable = false,
@@ -50,6 +51,8 @@ export function NotebookPicker({
   heading?: string;
   /** A notebook that can't be picked (the one being merged away). */
   excludeId?: string;
+  /** The notebook the note is already in: listed, but can't be picked. */
+  currentId?: string;
   /** The list for an empty search, already loaded by the caller; a typed search still fetches. */
   preloaded?: NotebookListState;
   /** "panel" renders the picker as a plain pane for a host that grows
@@ -119,8 +122,8 @@ export function NotebookPicker({
           {query.trim() ? "No notebooks match." : "You have no notebooks yet."}
         </p>
       )}
-      <NotebookGroup label="Suggested" rows={suggested} onPick={onPick} showWho={showWho ?? fileable} />
-      <NotebookGroup label="Recent" rows={recent} onPick={onPick} showWho={showWho ?? fileable} />
+      <NotebookGroup label="Suggested" rows={suggested} currentId={currentId} onPick={onPick} showWho={showWho ?? fileable} />
+      <NotebookGroup label="Recent" rows={recent} currentId={currentId} onPick={onPick} showWho={showWho ?? fileable} />
     </div>
   );
 
@@ -182,11 +185,13 @@ export function PanelHeader({ title, onClose }: { title: string; onClose: () => 
 function NotebookGroup({
   label,
   rows,
+  currentId,
   onPick,
   showWho,
 }: {
   label: string;
   rows: NotebookRow[];
+  currentId?: string;
   onPick: (notebook: PickedNotebook) => void;
   showWho: boolean;
 }) {
@@ -199,6 +204,7 @@ function NotebookGroup({
           <li key={row.id}>
             <button
               type="button"
+              disabled={row.id === currentId}
               onClick={() =>
                 onPick({
                   id: row.id,
@@ -210,14 +216,19 @@ function NotebookGroup({
                   ...(row.who ? { who: row.who } : {}),
                 })
               }
-              className="flex w-full flex-col px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+              className="flex w-full flex-col px-3 py-2 text-left text-sm text-foreground transition-colors enabled:hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span className="truncate">{row.title}</span>
               <span className="truncate text-xs text-muted-foreground">
                 {row.path} · {notebookStats(row)}
               </span>
-              {showWho && notebookWhoLabel(row.who) && (
-                <span className="truncate text-xs text-muted-foreground">{notebookWhoLabel(row.who)}</span>
+              {row.id === currentId ? (
+                <span className="truncate text-xs text-muted-foreground">Already here</span>
+              ) : (
+                showWho &&
+                notebookWhoLabel(row.who) && (
+                  <span className="truncate text-xs text-muted-foreground">{notebookWhoLabel(row.who)}</span>
+                )
               )}
             </button>
           </li>

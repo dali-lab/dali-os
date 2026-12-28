@@ -606,7 +606,7 @@ function TabMenu({
         <NotebookPicker
           open
           heading="Move to notebook"
-          excludeId={notebook.id}
+          currentId={notebook.id}
           projectId={notebook.projectId}
           showWho
           onClose={() => setPicking(false)}

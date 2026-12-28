@@ -54,6 +54,15 @@ function spaceWhere(space: NotebookSpace | undefined) {
   return { workspaceType: space.workspaceType, workspaceId: space.workspaceId };
 }
 
+async function searchWhere(q: string | undefined, space: NotebookSpace | undefined) {
+  if (!q) return {};
+  const contains = { contains: q, mode: "insensitive" as const };
+  if (space) return { title: contains };
+  const projects = await prisma.project.findMany({ where: { name: contains }, select: { id: true } });
+  if (projects.length === 0) return { title: contains };
+  return { OR: [{ title: contains }, { workspaceType: "Project" as const, workspaceId: { in: projects.map((p) => p.id) } }] };
+}
+
 export async function listNotebooks(input: {
   actorId: string;
   space?: NotebookSpace;
@@ -70,7 +79,7 @@ export async function listNotebooks(input: {
       kind: "Notebook",
       archivedAt: null,
       ...spaceWhere(input.space),
-      ...(q ? { title: { contains: q, mode: "insensitive" } } : {}),
+      ...(await searchWhere(q, input.space)),
     },
     orderBy: { updatedAt: "desc" },
     take: MAX_SCANNED,
