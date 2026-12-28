@@ -2,12 +2,12 @@
 title: Running a hiring cycle
 summary: How Core sets up and runs a cycle, from opening applications through decisions, waitlists and onboarding new members.
 audience: [core, admin]
-paths: [/hiring/lead, /hiring/lead/cycle/:id, /hiring/lead/internal-cycle/:id, /hiring/waitlists, /hiring/onboarding, /hiring/library, /hiring/drive-folders, /hiring/rubrics/:id, /hiring/confidentiality-agreements/:id, /hiring/cycles/:cycleId/confidentiality]
-keywords: [cycle, application window, waitlist, onboarding, rubric, agreement, confidentiality, release decisions, drive folders, library, complete cycle]
+paths: [/hiring/lead, /hiring/lead/cycle/:id, /hiring/lead/internal-cycle/:id, /hiring/waitlists, /hiring/onboarding, /hiring/library, /hiring/settings, /hiring/rubrics/:id, /hiring/confidentiality-agreements/:id, /hiring/cycles/:cycleId/confidentiality]
+keywords: [cycle, application window, waitlist, onboarding, rubric, agreement, confidentiality, release decisions, hiring settings, profile form, drive folders, library, complete cycle]
 questions: ["How do I create a hiring cycle?","How do I release decisions to applicants?","How do I run a waitlist?"]
 ---
 
-Core runs hiring from the **Hiring** area. The **Cycles**, **Waitlists** and **Onboarding** tabs are Core-only. **Library** is for Core and admins, and **Drive folders** is Core-only. Domain leads and reviewers use other tabs; see [Leading a domain in hiring](/help/articles/domain-leads) and [Reviewing and interviewing applicants](/help/articles/hiring).
+Core runs hiring from the **Hiring** area. The **Cycles**, **Waitlists** and **Onboarding** tabs are Core-only. **Library** is for Core and admins, and **Hiring settings** is Core-only. Domain leads and reviewers use other tabs; see [Leading a domain in hiring](/help/articles/domain-leads) and [Reviewing and interviewing applicants](/help/articles/hiring).
 
 ## Create a cycle
 
@@ -71,10 +71,18 @@ Applicants who weren't accepted can ask for feedback on each role they applied t
 
 [Onboarding](/hiring/onboarding) lists accepted applicants and their setup progress: **DALI email**, **Slack**, **Figma** (tick the checkbox once invited) and **Profile form**. Filter by start term, cycle and domain, and set a start term from a row. Send a reminder for a step, choosing the channel: **DALI OS**, **Slack DM**, **Email · DALI** or **Email · Dartmouth**.
 
-**Profile form**, at the top of the page, picks the form new members fill in to finish onboarding. Their answers fill in their profile. Choose a form and select **Use form**, or **Change** to swap it. **Open for responses** turns it on or off. While no form is chosen or it's closed, new members aren't asked to fill one in.
+Choose the profile form itself in [Hiring settings](/hiring/settings).
 
 **New member Slack channel** makes a public Slack channel for the people starting in a term, named like `#new-membs-27w`. Pick the term and select **Create + invite**. It invites every new member who starts or is staffed that term, plus that term's Core and all Admins. Other returning members are left out. Anyone who isn't on Slack yet is skipped, so run it again once they join; people already in the channel aren't affected. This only works in production.
 
-## Library and Drive folders
+## Library
 
-[Library](/hiring/library) opens the Hiring folders in Drive: rubrics, application templates and hiring forms. Open a rubric to rename it from its name in the breadcrumb, or to edit its criteria (label, max score, description) and save a new version. A cycle uses the version you picked for it, so a new version does not change a cycle that is already using an older one. Agreements live here too; open one to see who has signed. [Drive folders](/hiring/drive-folders) sets where new hiring forms and application templates are saved.
+[Library](/hiring/library) opens the Hiring folders in Drive: rubrics, application templates and hiring forms. Open a rubric to rename it from its name in the breadcrumb, or to edit its criteria (label, max score, description) and save a new version. A cycle uses the version you picked for it, so a new version does not change a cycle that is already using an older one. Agreements live here too; open one to see who has signed.
+
+## Hiring settings
+
+[Hiring settings](/hiring/settings) holds the setup that stays the same from cycle to cycle.
+
+- **Profile form** picks the form new members fill in to finish onboarding. Their answers fill in their profile. Choose a form and select **Use form**, or **Change** to swap it. **Open for responses** turns it on or off. While no form is chosen or it's closed, new members aren't asked to fill one in.
+- **Folders** sets where new hiring forms and application templates are saved.
+- **Email templates** opens the words in every hiring email.

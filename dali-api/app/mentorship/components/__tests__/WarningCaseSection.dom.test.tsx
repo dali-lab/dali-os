@@ -35,7 +35,7 @@ const warning = {
 
 async function mount(w = warning, action?: (args: { request: Request }) => Promise<unknown>) {
   const Stub = createRoutesStub([
-    { path: "/core/warnings", action: action ?? (async () => ({ ok: true, message: "ok" })) },
+    { path: "/mentorship/warnings", action: action ?? (async () => ({ ok: true, message: "ok" })) },
     {
       path: "/",
       Component: () => createElement(ToastProvider, null, createElement(WarningCaseSection, { warnings: [w], people: [{ id: "u1", name: "Ada" }] })),

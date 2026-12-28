@@ -25,11 +25,12 @@ import {
 } from "../lib/warnings";
 import { requireWarningsAdmin } from "../lib/warnings.server";
 import { validateWarningCase, type WarningCaseInput } from "../lib/warnings";
-import { coreHandle } from "~/core/coreNav";
+import { MENTORSHIP_TAB_LABELS, MentorshipTabs } from "../components/MentorshipTabs";
+import { LISTS } from "~/lib/page-trails";
 
-export const handle = coreHandle("warnings");
+export const handle = { breadcrumbTrail: [LISTS.mentorship, { label: MENTORSHIP_TAB_LABELS.warnings }] };
 
-export const meta: Route.MetaFunction = () => [{ title: "Warnings · Core · DALI OS" }];
+export const meta: Route.MetaFunction = () => [{ title: "Warnings · Mentorship · DALI OS" }];
 
 type Person = { id: string; name: string; photoUrl: string | null };
 type Warning = {
@@ -197,6 +198,13 @@ export default function MentorshipWarnings() {
   return (
     <main className="flex flex-col gap-6">
       <PageTitle hidden>Warnings</PageTitle>
+      <MentorshipTabs
+        open="warnings"
+        canOpenWarnings
+        controls={[
+          { key: "add-warning", label: "Add warning", icon: Plus, primary: true, onClick: () => setPanelState({ mode: "create" }) },
+        ]}
+      />
       <FilterBar
         search={{ value: query, onChange: setQuery, placeholder: "Search members" }}
         columns={[
@@ -212,11 +220,6 @@ export default function MentorshipWarnings() {
             onChange: (next) => setStatus(next ?? ""),
           }),
         ]}
-        end={
-          <Button onClick={() => setPanelState({ mode: "create" })}>
-            <Plus className="size-icon" aria-hidden /> Add warning
-          </Button>
-        }
       />
 
       {shown.length === 0 ? (

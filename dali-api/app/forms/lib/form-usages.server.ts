@@ -283,7 +283,7 @@ export async function formUsages(formId: string): Promise<FormUsage[]> {
       kind: "onboarding-profile",
       key: "onboarding-profile",
       label: "New member onboarding profile",
-      href: "/hiring/onboarding",
+      href: "/hiring/settings",
       controlsOpen: true,
       oneResponse: false,
       ended: false,

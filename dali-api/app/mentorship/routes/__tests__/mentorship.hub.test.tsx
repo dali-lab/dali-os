@@ -25,6 +25,7 @@ let root: Root;
 
 function mount(data: {
   isCore: boolean;
+  warningsEnabled?: boolean;
   phase: "in-term" | "break" | "no-terms";
   termId: string | null;
   behindCount: number;
@@ -55,8 +56,11 @@ function mount(data: {
 }
 
 function notesLink(): HTMLAnchorElement | null {
-  return container.querySelector('a[href^="/mentorship/browse"]');
+  return container.querySelector('a[href^="/mentorship/browse?"]');
 }
+
+const tabs = () =>
+  [...container.querySelectorAll('nav[aria-label="Mentorship"] a, [role="tablist"][aria-label="Mentorship"] a')].map((a) => a.getAttribute("href"));
 
 afterEach(() => {
   act(() => root.unmount());
@@ -64,15 +68,12 @@ afterEach(() => {
 });
 
 describe("mentorship hub notes link", () => {
-  // The link into the lab-wide notes view used to ride on Core's missing-note
-  // warning, so a plain mentor had no entry point to it from the hub.
-  it("points a plain mentor at all notes, with no warning", async () => {
+  it("gives a plain mentor the Notes tab, with no warning and no Warnings tab", async () => {
     mount({ isCore: false, phase: "in-term", termId: "t1", behindCount: 0 });
     await act(async () => {});
 
-    expect(notesLink()?.getAttribute("href")).toBe(
-      "/mentorship/browse?term=t1",
-    );
+    expect(tabs()).toEqual(["/mentorship", "/mentorship/browse"]);
+    expect(notesLink()).toBeNull();
     expect(container.textContent).not.toContain("behind on notes");
   });
 
@@ -87,13 +88,23 @@ describe("mentorship hub notes link", () => {
     expect(container.textContent).toContain("behind on notes");
   });
 
-  // Core with everyone caught up gets the same plain link as any other mentor.
   it("drops the warning for Core when nobody is behind", async () => {
     mount({ isCore: true, phase: "in-term", termId: "t1", behindCount: 0 });
     await act(async () => {});
 
-    expect(notesLink()).not.toBeNull();
+    expect(notesLink()).toBeNull();
     expect(container.textContent).not.toContain("behind on notes");
+  });
+
+  it.each([
+    [true, true, true],
+    [true, false, false],
+    [false, true, false],
+  ])("shows the Warnings tab only to Core with warnings on (core %s, on %s)", async (isCore, warningsEnabled, shown) => {
+    mount({ isCore, warningsEnabled, phase: "in-term", termId: "t1", behindCount: 0 });
+    await act(async () => {});
+
+    expect(tabs().includes("/mentorship/warnings")).toBe(shown);
   });
 
   it("offers no link when there is no term to browse", async () => {

@@ -64,9 +64,7 @@ export default [
     // templates, challenge/application forms). Reuses the unified Drive hub; the
     // detail pages (rubrics, agreements) keep their original paths.
     route("hiring/library", "hiring/routes/library.tsx"),
-    // Config surface for the Hiring folder set (repoint / create / clear the
-    // Hiring singleton's slots) — Core-only, the Hiring peer of /core/drive-folders.
-    route("hiring/drive-folders", "hiring/routes/hiring.drive-folders.tsx"),
+    route("hiring/settings", "hiring/routes/hiring.settings.tsx"),
     route("hiring/rubrics/:id", "hiring/routes/rubrics.$id.tsx"),
     route("hiring/confidentiality-agreements/:id", "hiring/routes/confidentiality-agreements.$id.tsx"),
     route("hiring/cycles/:cycleId/confidentiality", "signing/routes/hiring.cycles.$cycleId.confidentiality.tsx"),
@@ -116,10 +114,7 @@ export default [
     route("core/term-forms", "core/routes/core.term-forms.tsx"),
     route("core/term-forms/:slot", "core/routes/core.term-forms.$slot.tsx"),
     route("core/settings", "core/routes/core.settings.tsx"),
-    route("core/warnings", "mentorship/routes/mentorship.warnings.tsx"),
     route("core/access", "core/routes/core.access.tsx"),
-    route("core/drive-folders", "core/routes/core.drive-folders.tsx"),
-    route("core/slack", "core/routes/core.slack.tsx"),
     route("core/communications", "core/routes/core.communications.tsx", [
       index("core/routes/core.communications._index.tsx"),
       route("announcements", "core/routes/core.communications.announcements.tsx"),
@@ -280,6 +275,7 @@ export default [
     // Hidden from mentees entirely; gated server-side by canViewMentorship.
     route("mentorship", "mentorship/routes/mentorship.tsx"),
     route("mentorship/browse", "mentorship/routes/mentorship.browse.tsx"),
+    route("mentorship/warnings", "mentorship/routes/mentorship.warnings.tsx"),
     route("mentorship/notes/:id", "mentorship/routes/mentorship.notes.$id.tsx"),
 
     // Forms. Browsing lives in the unified Drive (/drive); these are the

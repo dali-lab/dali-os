@@ -34,7 +34,7 @@ The section switcher shows only the sections your roles allow.
 
 - **Lab**: **Projects**, **People**, **Mentorship** (mentors and Core), **Attendance**, and **Paperwork** (expenses, partner referrals and other lab tasks).
 - **Community**: **Map**, **Opportunities**, **Gallery** and **Stories**.
-- **Education**: **Hub**, **Offerings**, **Journeys** (pinned under Drive instead in your first term), **Taskboard** and **Teaching** (Core and instructors), **CE credit** (if you owe one), and **CE compliance** (Core only).
+- **Education**: **Hub** (your courses and CE credit), **Offerings**, **Journeys** (pinned under Drive instead in your first term), **Taskboard** and **Teaching** (Core and instructors), and **CE compliance** (Core only).
 - **Core**: staffing, partners, term forms, agreements, expense review and the other lab processes. Only Core sees it.
 - **Hiring**: applications and reviews. Core, admins and domain leads always see it. Other members see it only while they review or interview on a cycle that is open right now.
 - **Admin**: accounts, messaging, jobs, usage and payroll. Only Core sees it, and some pages, such as payroll, are for Admins only.

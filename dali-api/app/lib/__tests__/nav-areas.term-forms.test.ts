@@ -42,9 +42,9 @@ describe("Core nav", () => {
     ]);
   });
 
-  it("leaves out the three old form pages, Roles & domains and Drive folders", () => {
+  it("leaves out the three old form pages, Roles & domains and Warnings", () => {
     const list = hrefs();
-    for (const gone of ["/core/intent-to-work", "/core/project-bids", "/core/level-up", "/core/access", "/core/drive-folders"]) {
+    for (const gone of ["/core/intent-to-work", "/core/project-bids", "/core/level-up", "/core/access", "/mentorship/warnings"]) {
       expect(list).not.toContain(gone);
     }
   });
@@ -66,11 +66,10 @@ describe("Core nav", () => {
     }
   });
 
-  it("lights Term forms for its form pages and Core settings for the pages it moved", () => {
+  it("lights Term forms for its form pages and Core settings for Roles & domains", () => {
     const area = core();
     expect(areaForPath("/core/term-forms/level-up?term=t1")?.key).toBe("core");
     expect(activeSubtabHref(area, "/core/term-forms/level-up")).toBe("/core/term-forms");
     expect(activeSubtabHref(area, "/core/access")).toBe("/core/settings");
-    expect(activeSubtabHref(area, "/core/drive-folders")).toBe("/core/settings");
   });
 });

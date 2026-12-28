@@ -4,7 +4,6 @@ import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { CalendarDays, Layers } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
-import { memberActor } from "~/lib/events/emit.server";
 import { NoAcceptedApplicantsState } from "~/hiring/components/HiringEmptyStates";
 import {
   Link,
@@ -42,14 +41,6 @@ import { Menu, Select } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Pill } from "~/components/ui/Pill";
-import { listSelectableForms } from "~/projects/lib/form-slots";
-import { setFormPublished } from "~/forms/lib/form-publish.server";
-import { FormBindingRow } from "~/forms/components/FormBindingRow";
-import {
-  clearOnboardingFormBinding,
-  getOnboardingFormBinding,
-  setOnboardingFormBinding,
-} from "~/members/lib/onboarding-form.server";
 
 export const meta: Route.MetaFunction = () => [
   { title: "Onboarding · Hiring · DALI OS" },
@@ -336,18 +327,16 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const url = new URL(request.url);
   const requested = url.searchParams.get("cycle");
-  const [data, profileForm, selectableForms, term] = await Promise.all([
+  const [data, term] = await Promise.all([
     loadOnboardingRows({
       cycleId: requested === "all" ? "all" : requested,
       domainKey: url.searchParams.get("domain"),
       termId: url.searchParams.get("term"),
     }),
-    getOnboardingFormBinding(),
-    listSelectableForms(),
     currentTerm(request),
   ]);
 
-  return { ...data, pillRoles, profileForm, selectableForms, currentTermId: term?.id ?? null };
+  return { ...data, pillRoles, currentTermId: term?.id ?? null };
 }
 
 // Toggle Figma invite, or blast a reminder to members incomplete on a step.
@@ -430,35 +419,6 @@ export async function action({ request }: Route.ActionArgs) {
     });
     if (!result.ok) return Response.json({ error: result.error }, { status: result.status });
     return Response.json({ ok: true, message: result.message });
-  }
-
-  if (intent === "bind-profile-form") {
-    const formId = String(form.get("formId") ?? "");
-    if (!formId) return Response.json({ error: "Choose a form to use." }, { status: 400 });
-    const result = await setOnboardingFormBinding(formId, auth.user.sub, request, undefined, {
-      allowMove: form.get("allowMove") === "1",
-    });
-    if (!result.ok) {
-      return Response.json({ error: result.error, needsMove: result.needsMove ?? false }, { status: result.needsMove ? 409 : 400 });
-    }
-    return Response.json({ ok: true });
-  }
-
-  if (intent === "clear-profile-form") {
-    await clearOnboardingFormBinding(auth.user.sub, request);
-    return Response.json({ ok: true });
-  }
-
-  if (intent === "set-form-published") {
-    const binding = await getOnboardingFormBinding();
-    if (!binding) return Response.json({ error: "Choose a form first." }, { status: 400 });
-    const result = await setFormPublished(binding.formId, form.get("published") === "1", {
-      clearWindow: true,
-      actor: memberActor(auth.user.sub),
-      request,
-    });
-    if ("error" in result) return Response.json({ error: result.error }, { status: 400 });
-    return Response.json({ ok: true });
   }
 
   return Response.json({ error: "Unknown intent" }, { status: 400 });
@@ -710,8 +670,6 @@ export default function HiringOnboarding() {
     startTermCandidates,
     hasUntermed,
     selectedTermId,
-    profileForm,
-    selectableForms,
     currentTermId,
   } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -741,22 +699,6 @@ export default function HiringOnboarding() {
   return (
     <div className="flex flex-col gap-6">
       <PageTitle hidden>Onboarding</PageTitle>
-
-      <div className={cn(panel, "p-4")}>
-        <FormBindingRow
-          title="Profile form"
-          description="New members fill this in to finish onboarding. Their answers fill in their profile."
-          binding={profileForm}
-          forms={selectableForms}
-          action="/hiring/onboarding"
-          bindIntent="bind-profile-form"
-          clearIntent="clear-profile-form"
-          publishSlot="onboarding-profile"
-          removeDescription="New members won't have a profile form to fill in until another is chosen. Submitted responses are kept."
-          openNote="New members can fill this form now."
-          unpublishedNote="New members won't be asked to fill it in."
-        />
-      </div>
 
       {terms.length > 0 && (
         <div className={cn(panel, "p-4")}>

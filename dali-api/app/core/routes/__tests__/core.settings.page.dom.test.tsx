@@ -8,8 +8,16 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/core/lib/core-channel.server", () => ({ getCoreChannelId: vi.fn(), saveCoreChannel: vi.fn() }));
 
+const receivers = vi.hoisted(() => vi.fn());
+vi.mock("~/components/drive/DriveReceivers", () => ({
+  DriveReceivers: (props: object) => {
+    receivers(props);
+    return null;
+  },
+}));
+
 import { ToastProvider } from "~/components/ui/toast";
-import CoreSlackPage from "../core.slack";
+import CoreSettingsPage from "../core.settings";
 
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
 
@@ -19,7 +27,7 @@ async function saveWith(result: { ok: boolean; error?: string }) {
   const Stub = createRoutesStub([
     {
       path: "/",
-      Component: CoreSlackPage as never,
+      Component: CoreSettingsPage as never,
       HydrateFallback: () => null,
       loader: () => ({ channelId }),
       action: async ({ request }) => {
@@ -46,7 +54,7 @@ async function saveWith(result: { ok: boolean; error?: string }) {
   return { saved, container, field };
 }
 
-describe("Core's Slack page", () => {
+describe("Core's Slack channel", () => {
   it("starts from the saved channel, and shows the save bar only while it differs", async () => {
     const { saved, container } = await saveWith({ ok: true });
     expect(saved).toEqual(["https://dali-lab.slack.com/archives/C04CORE26S"]);
@@ -76,5 +84,16 @@ describe("Core's Slack page", () => {
     await settle();
     expect(field().value).toBe("C0123ABCD");
     expect(container.querySelector("[data-save-bar]")).toBeNull();
+  });
+});
+
+describe("the rest of Core settings", () => {
+  it("offers Core's folders and links to the setup that has its own page", async () => {
+    const { container } = await saveWith({ ok: true });
+    expect(receivers).toHaveBeenLastCalledWith(expect.objectContaining({ processType: "Core", processId: "core" }));
+    expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
+      "/core/access",
+      "/core/communications/email",
+    ]);
   });
 });

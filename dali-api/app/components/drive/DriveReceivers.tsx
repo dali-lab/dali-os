@@ -10,6 +10,8 @@ import {
   sendReceiverRequest,
   type ReceiverSlotRow,
 } from "~/components/drive/receivers-api";
+import { useOsChrome } from "~/components/os-chrome";
+import { SectionHeading } from "~/components/SectionHeading";
 import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -19,7 +21,8 @@ import type { ReceiverFolderType, ReceiverProcessType } from "~/drive/lib/drive-
 export function DriveReceivers({
   processType,
   processId = "",
-  title = "Drive folders",
+  title = "Folders",
+  description,
   only,
   within,
   className,
@@ -28,6 +31,7 @@ export function DriveReceivers({
   processType: ReceiverProcessType;
   processId?: string;
   title?: string;
+  description?: string;
   /** Show just these slots (e.g. the certificate page only owns one of Core's). */
   only?: readonly ReceiverFolderType[];
   /** Hiring: the Hiring folder in Core that its receivers must live inside. */
@@ -36,6 +40,7 @@ export function DriveReceivers({
   /** Shows a page's one folder as a single card with this title. */
   rowTitle?: string;
 }) {
+  const os = useOsChrome();
   const toast = useToast();
   const dialog = useDialog();
   const [slots, setSlots] = useState<ReceiverSlotRow[] | null>(null);
@@ -154,11 +159,9 @@ export function DriveReceivers({
   }
 
   return (
-    <div className={className ?? "border-t border-border pt-5 mt-2"}>
-      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Where this process files new items. Leave a slot empty to file at the top level of its space.
-      </p>
+    <section className={cn(os.panel, os.panelPad, className)}>
+      <SectionHeading title={title} />
+      {description && <p className="text-sm text-muted-foreground">{description}</p>}
 
       {failed ? (
         <p className="mt-3 text-xs text-destructive">Couldn&rsquo;t load the folder settings.</p>
@@ -182,6 +185,6 @@ export function DriveReceivers({
       )}
 
       {picker}
-    </div>
+    </section>
   );
 }

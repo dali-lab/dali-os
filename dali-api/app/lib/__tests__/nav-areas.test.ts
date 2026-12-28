@@ -860,17 +860,22 @@ describe("Expense review", () => {
   });
 });
 
-describe("CE credit tab", () => {
-  const eduTabs = (roles: RoleFlags) =>
-    visibleSubtabs(areasFor({}).find((a) => a.key === "education")!, roles).map((t) => t.href);
+describe("pages reached from another page's tab or link", () => {
+  const area = (key: string) => visibleAreas(CORE, {}).find((a) => a.key === key)!;
 
-  it("shows for anyone who owes CE, Core included", () => {
-    expect(eduTabs({ ...NOBODY, owesCeCredit: true })).toContain("/education/ce-credit");
-    expect(eduTabs({ ...CORE, owesCeCredit: true })).toContain("/education/ce-credit");
+  it("lights Education's Hub on CE credit, which has no row of its own", () => {
+    expect(visibleSubtabs(area("education"), { ...CORE, owesCeCredit: true }).map((t) => t.href)).not.toContain("/education/ce-credit");
+    expect(activeSubtabHref(area("education"), "/education/ce-credit")).toBe("/education");
   });
 
-  it("stays hidden from people exempt from CE", () => {
-    expect(eduTabs(NOBODY)).not.toContain("/education/ce-credit");
-    expect(eduTabs({ ...CORE, isAdmin: true, owesCeCredit: false })).not.toContain("/education/ce-credit");
+  it("lights Mentorship on Warnings", () => {
+    expect(areaForPath("/mentorship/warnings", {}, CORE)?.key).toBe("projects");
+    expect(activeSubtabHref(area("projects"), "/mentorship/warnings")).toBe("/mentorship");
+  });
+
+  it("lists Hiring settings last in Hiring, for Core only", () => {
+    const hiring = areasFor({}).find((a) => a.key === "hiring")!;
+    expect(visibleSubtabs(hiring, CORE).at(-1)?.href).toBe("/hiring/settings");
+    expect(visibleSubtabs(hiring, NOBODY).map((t) => t.href)).not.toContain("/hiring/settings");
   });
 });
