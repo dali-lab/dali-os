@@ -335,15 +335,11 @@ describe("areaForPath", () => {
     }
   });
 
-  it("Groups is a Lab sub-tab for every current member, not the alumni view", () => {
-    const projectsArea = areasFor(REGROUP).find((a) => a.key === "projects")!;
-    expect(visibleSubtabs(projectsArea, NOBODY).map((t) => t.href)).toContain(
-      "/members/groups",
-    );
-    expect(visibleSubtabs(projectsArea, { ...NOBODY, hasAlumniView: true }).map((t) => t.href)).not.toContain(
-      "/members/groups",
-    );
+  it("keeps Groups inside People, so the sidebar has one row for both", () => {
+    const lab = areasFor(REGROUP).find((a) => a.key === "projects")!;
+    expect(lab.subtabs.map((t) => t.label)).not.toContain("Groups");
     expect(areaForPath("/members/groups", REGROUP)?.key).toBe("projects");
+    expect(activeSubtabHref(lab, "/members/groups")).toBe("/members");
   });
 
   it("keeps borrowed sub-tabs inside Projects", () => {

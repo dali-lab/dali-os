@@ -6,6 +6,7 @@ type Person = { firstName?: string | null; lastName?: string | null } | null | u
 export const LISTS = {
   mentorship: { label: "Mentorship", to: "/mentorship" },
   mentorshipNotes: { label: "Notes", to: "/mentorship/browse" },
+  people: { label: "People", to: "/members" },
   attendance: { label: "Attendance", to: "/attendance" },
   projects: { label: "Projects", to: "/projects" },
   resources: { label: "Resources", to: "/resources" },

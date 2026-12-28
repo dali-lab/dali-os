@@ -26,6 +26,8 @@ import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { deriveCoreTitles } from "~/lib/core-titles";
 import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
+import { PEOPLE_TAB_LABELS, PeopleTabs } from "~/members/components/PeopleTabs";
+import { LISTS } from "~/lib/page-trails";
 import { GroupsBulkBar } from "~/members/components/GroupsBulkBar";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { GroupActionsMenu } from "~/members/components/GroupActionsMenu";
@@ -49,7 +51,9 @@ import { modalCardClass } from "~/components/os-chrome";
 import { TextInput } from "~/components/ui/TextInput";
 import { IconButton, IconLink } from "~/components/ui/IconButton";
 
-export const meta: Route.MetaFunction = () => [{ title: "Groups · Members · DALI OS" }];
+export const meta: Route.MetaFunction = () => [{ title: "Groups · People · DALI OS" }];
+
+export const handle = { breadcrumbTrail: [LISTS.people, { label: PEOPLE_TAB_LABELS.groups }] };
 
 type GroupRow = {
   id: string;
@@ -307,8 +311,17 @@ export default function AdminConsoleGroups() {
   const visibleGroups = listedGroups.filter((g: GroupRow) => !q || g.name.toLowerCase().includes(q));
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-4">
       <PageTitle hidden>Groups</PageTitle>
+
+      <PeopleTabs
+        open="groups"
+        controls={
+          groups.length > 0
+            ? [{ key: "new-group", label: "New group", icon: Plus, primary: true, onClick: () => setCreating(true) }]
+            : []
+        }
+      />
 
       {groups.length > 0 && (
         <FilterBar
@@ -326,12 +339,6 @@ export default function AdminConsoleGroups() {
           }
           columns={[]}
           count={filterCountText(visibleGroups.length, listedGroups.length, ["group", "groups"])}
-          end={
-            <Button onClick={() => setCreating(true)}>
-              <Plus className="size-icon" aria-hidden />
-              New group
-            </Button>
-          }
         />
       )}
 

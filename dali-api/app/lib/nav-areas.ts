@@ -387,12 +387,6 @@ const REGROUPED_AREAS: NavArea[] = [
     subtabs: [
       { label: "Projects", href: "/projects", icon: FolderKanban },
       { label: "People", href: "/members", icon: UsersRound },
-      {
-        label: "Groups",
-        href: "/members/groups",
-        icon: Users,
-        gate: (r) => !r.hasAlumniView,
-      },
       { label: "Map", href: "/community", icon: MapPinned },
       {
         label: "Mentorship",
@@ -744,6 +738,13 @@ export const ROOMS_NAV_ITEM: SubTab = {
   label: "Rooms",
   href: ROOMS_PATH,
   icon: DoorOpen,
+};
+
+/** Groups, a tab of People with its own row in the command palette. */
+export const GROUPS_NAV_ITEM: SubTab = {
+  label: "Groups",
+  href: "/members/groups",
+  icon: UsersRound,
 };
 
 // Both area sets at once. isAreaSubtabPath and the icon map are read from places
