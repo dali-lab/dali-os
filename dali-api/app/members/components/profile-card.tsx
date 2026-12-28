@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 
-export const PROFILE_CARD = "overflow-hidden rounded-os-card bg-card";
+export const PROFILE_CARD = "overflow-hidden rounded-os-card border border-border bg-card";
 
 /** The one line a profile card shows when it has nothing in it. */
 export function NoneYet({ inline = false }: { inline?: boolean }) {

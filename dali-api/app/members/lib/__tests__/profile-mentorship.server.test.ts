@@ -67,13 +67,13 @@ beforeEach(() => {
 });
 
 const load = (mode: "self" | "admin" | "public") =>
-  loadProfileMentorship({ viewerId: "viewer", targetId: "mira", mode, currentTermId: "t26s" });
+  loadProfileMentorship({ viewerId: "viewer", targetId: "mira", mode, currentTerm: S26 });
 
 describe("loadProfileMentorship", () => {
   it("splits this term's mentor and mentees from past pairings, newest past first", async () => {
     const data = await load("public");
-    expect(data.mentor?.person).toMatchObject({ name: "Jonah X", role: "Engineering · P3" });
-    expect(data.mentor?.sinceTermCode).toBe("26W");
+    expect(data.mentors[0].person).toMatchObject({ name: "Jonah X", role: "Engineering · P3" });
+    expect(data.mentors[0].sinceTermCode).toBe("26W");
     expect(data.mentees.map((m) => m.person.firstName)).toEqual(["Riya", "Sam"]);
     expect(data.pastMentors.map((p) => `${p.person.firstName} ${p.termCode}`)).toEqual(["Ava 26W"]);
     expect(data.pastMentees).toEqual([]);
@@ -81,32 +81,54 @@ describe("loadProfileMentorship", () => {
 
   it("leaves a current mentor out of past mentors, since 'since' already covers the earlier terms", async () => {
     const data = await load("public");
-    expect(data.mentor?.person.firstName).toBe("Jonah");
+    expect(data.mentors[0].person.firstName).toBe("Jonah");
     expect(data.pastMentors.some((p) => p.person.firstName === "Jonah")).toBe(false);
+  });
+
+  it("returns every current mentor once, even one paired on two projects", async () => {
+    db.mentorshipPair.findMany.mockResolvedValue([
+      pair("p1", "jonah", "mira", S26),
+      pair("p5", "jonah", "mira", S26),
+      pair("p6", "ava", "mira", S26),
+    ]);
+    expect((await load("self")).mentors.map((m) => m.person.firstName)).toEqual(["Ava", "Jonah"]);
+  });
+
+  it("leaves next term's pairings out of the past when nobody is paired this term", async () => {
+    const W27 = { id: "t27w", code: "27W", startDate: new Date("2027-01-04"), endDate: new Date("2027-03-14") };
+    db.mentorshipPair.findMany.mockResolvedValue([
+      pair("p7", "jonah", "mira", W27),
+      pair("p8", "mira", "sam", W27),
+      pair("p4", "ava", "mira", W26),
+    ]);
+    const data = await load("self");
+    expect(data.mentors).toEqual([]);
+    expect(data.pastMentors.map((p) => p.termCode)).toEqual(["26W"]);
+    expect(data.pastMentees).toEqual([]);
   });
 
   it("keeps notes, check-in cells, goals and Slack links out of the public view", async () => {
     const data = await load("public");
     expect(buildGrid).not.toHaveBeenCalled();
     expect(loadPairDetails).not.toHaveBeenCalled();
-    expect(data.mentor).toMatchObject({ row: null, notes: [], goals: [], sharedPageId: null });
-    expect(data.mentor?.person.slackUrl).toBeNull();
+    expect(data.mentors[0]).toMatchObject({ row: null, notes: [], goals: [], sharedPageId: null });
+    expect(data.mentors[0].person.slackUrl).toBeNull();
   });
 
   it("gives Core the check-in cells and the mentor's notes with their text", async () => {
     const data = await load("admin");
     expect(buildGrid).toHaveBeenCalledWith(expect.objectContaining({ noteScope: {} }));
     expect(data.mentees.find((m) => m.pairId === "p2")?.row).toEqual({ pairId: "p2", cells: [] });
-    expect(data.mentor?.notes).toEqual([{ id: "n1", weekOfIso: "2026-11-16T00:00:00.000Z", vibe: "Good", text: "Shipped a PR" }]);
-    expect(data.mentor?.checkIns).toBe(6);
+    expect(data.mentors[0].notes).toEqual([{ id: "n1", weekOfIso: "2026-11-16T00:00:00.000Z", vibe: "Good", text: "Shipped a PR" }]);
+    expect(data.mentors[0].checkIns).toBe(6);
   });
 
   it("limits the member's own view to notes they wrote and adds a Slack link to their mentor", async () => {
     const data = await load("self");
     expect(buildGrid).toHaveBeenCalledWith(expect.objectContaining({ noteScope: { mentorId: "mira" } }));
     expect(db.mentorNote.findMany).not.toHaveBeenCalled();
-    expect(data.mentor?.notes).toEqual([]);
-    expect(data.mentor?.person.slackUrl).toBe("https://slack.com/app_redirect?team=T1&channel=U9");
+    expect(data.mentors[0].notes).toEqual([]);
+    expect(data.mentors[0].person.slackUrl).toBe("https://slack.com/app_redirect?team=T1&channel=U9");
   });
 
   describe("which check-in cells open", () => {

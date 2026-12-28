@@ -51,6 +51,13 @@ describe("GridCellView", () => {
     expect(container.querySelector("a")!.getAttribute("aria-label")).toBe("Week 4, Excellent, open note");
   });
 
+  it.each([true, false])("prints the week number in full-strength card ink on a vibe color (can open: %s)", (canOpen) => {
+    render(cell({ canOpen }));
+    const dot = container.querySelector(".bg-os-green")!;
+    expect(dot.className.split(/\s+/)).toContain("text-card");
+    expect(dot.className).not.toMatch(/\btext-\S+\/\d+/);
+  });
+
   it("gives every cell a 44px tall touch target that stays out of the next week", () => {
     render(cell({}));
     const cls = container.querySelector("a")!.className;

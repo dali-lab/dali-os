@@ -323,7 +323,7 @@ export function MemberProfileView({
             {isSelf && pendingReviews > 0 && (
               <Link
                 to="/hiring?view=reviews"
-                className={cn("flex items-center gap-2 rounded-os-card bg-card px-5 py-3 text-sm text-foreground hover:bg-os-card-hover", CARD_PRESSABLE)}
+                className={cn("flex items-center gap-2 rounded-os-card border border-border bg-card px-5 py-3 text-sm text-foreground hover:bg-os-card-hover", CARD_PRESSABLE)}
               >
                 <MessageSquare className="size-icon text-muted-foreground" aria-hidden />
                 {`${pendingReviews} review${pendingReviews === 1 ? "" : "s"} in progress`}
@@ -646,7 +646,6 @@ export function DomainsCard({
   const assignedDomainIds = new Set(eligibilities.map((e) => e.domain.id));
   const available = allDomains.filter((d) => !assignedDomainIds.has(d.id));
   const canAdd = canManage && !isSelf && available.length > 0;
-  const requestedOn = levelUpRequest ? eligibilities.find((e) => e.level !== "P3")?.id : undefined;
 
   if (roleLabels.length === 0 && eligibilities.length === 0 && !canAdd) return null;
 
@@ -677,7 +676,7 @@ export function DomainsCard({
             canManage={canManage}
             isSelf={isSelf}
             allowedLevels={allowedLevels}
-            request={e.id === requestedOn ? levelUpRequest ?? undefined : undefined}
+            request={levelUpRequest?.target?.domainId === e.domain.id ? levelUpRequest : undefined}
             memberName={memberName}
           />
         ))}
@@ -1195,7 +1194,7 @@ export function EligibilityRow({
     if (ok) removeFetcher.submit({ intent: "remove-eligibility", eligibilityId: eligibility.id }, { method: "post" });
   }
   const rank = LEVEL_LADDER.findIndex((l) => l.level === eligibility.level) + 1;
-  const next = request && rank < LEVEL_LADDER.length ? LEVEL_LADDER[rank] : undefined;
+  const next = LEVEL_LADDER.slice(rank).find((l) => l.level === request?.target?.level);
   const prev = rank > 1 ? LEVEL_LADDER[rank - 2] : undefined;
   const levelName = (level: Level) => LEVEL_LADDER.find((l) => l.level === level)?.name;
   const busy = setFetcher.state !== "idle" || removeFetcher.state !== "idle";

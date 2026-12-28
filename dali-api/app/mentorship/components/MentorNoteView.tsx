@@ -14,7 +14,7 @@ import { cn } from "~/lib/cn";
 import { Button } from "~/components/ui/Button";
 import { SubmitWarningModal } from "./SubmitWarningModal";
 import { VIBES, VIBE_META, type Vibe } from "../lib/vibe";
-import { VIBE_ICON, VIBE_PILL_BASE } from "./VibePill";
+import { VIBE_ICON, VibePill } from "./VibePill";
 
 export type MentorNoteData = {
   id: string;
@@ -45,11 +45,6 @@ function fmt(d: string) {
 const EDITOR_CLASS = "min-h-[24rem]";
 // In the overlay the card supplies the gutter, so the text sits flush with the title.
 const OVERLAY_EDITOR_CLASS = "dali-doc--flush min-h-24";
-
-function VibeIcon({ vibe }: { vibe: Vibe }) {
-  const Icon = VIBE_ICON[vibe];
-  return <Icon className={cn("size-4", VIBE_META[vibe].ink)} aria-hidden />;
-}
 
 /**
  * The mentor-note body: title, date/author, vibe check, divider, free-text
@@ -137,51 +132,37 @@ export function MentorNoteView({
     <SubmitWarningModal member={{ id: data.mentee.id, name: fullName(data.mentee) }} onClose={() => setWarnOpen(false)} />
   );
 
+  const retry = () => vibe && void saveVibe(vibe);
+
+  const picker = (
+    <div role="group" aria-label="Vibe" className="flex flex-wrap items-center gap-1.5">
+      {VIBES.map((v) => {
+        const Icon = VIBE_ICON[v];
+        return (
+          <ToggleChip
+            key={v}
+            on={vibe === v}
+            tone={VIBE_META[v].tone}
+            onToggle={() => void pickVibe(v)}
+            disabledReason={!data.canEdit && "Only the mentor or Core can set the rating."}
+          >
+            <Icon className="size-icon-sm" aria-hidden />
+            {VIBE_META[v].label}
+          </ToggleChip>
+        );
+      })}
+    </div>
+  );
+
   if (overlay) {
-    const statusText =
-      status === "saving" ? "Saving…" : status === "saved" ? "Saved" : status === "error" ? "Save failed, try again" : null;
     return (
       <div className="flex w-full min-w-0 flex-col gap-4">
         {warnModal}
         <div className="flex min-h-8 flex-wrap items-center gap-2">
-          {data.canEdit ? (
-            <div role="group" aria-label="Vibe" className="flex flex-wrap items-center gap-1.5">
-              {VIBES.map((v) => {
-                const Icon = VIBE_ICON[v];
-                const active = vibe === v;
-                return (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => pickVibe(v)}
-                    aria-pressed={active}
-                    className={cn(
-                      VIBE_PILL_BASE,
-                      active ? VIBE_META[v].pill : "border-border text-muted-foreground hover:bg-os-hover hover:text-foreground",
-                    )}
-                  >
-                    <Icon className={cn("size-4", active ? "" : VIBE_META[v].ink)} aria-hidden />
-                    {VIBE_META[v].label}
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-sm text-foreground">
-              {vibe ? (
-                <>
-                  <VibeIcon vibe={vibe} />
-                  {VIBE_META[vibe].label}
-                </>
-              ) : (
-                <span className="text-os-muted">No vibe yet</span>
-              )}
-            </span>
-          )}
-          {statusText && <span className="text-xs text-muted-foreground">{statusText}</span>}
+          {data.canEdit ? picker : vibe ? <VibePill vibe={vibe} /> : <span className="text-sm text-os-muted">No rating yet</span>}
+          {data.canEdit && <SaveStatus state={status} onRetry={retry} />}
         </div>
         {data.canWarn && vibe === "Bad" && (
-          // The same size and shape as the vibe pills above, on its own line under them.
           <Button variant="secondary" className="w-fit" onClick={() => setWarnOpen(true)}>
             <Flag className="size-icon" aria-hidden />
             Submit a warning
@@ -192,8 +173,6 @@ export function MentorNoteView({
     );
   }
   const rowPad = "px-3 sm:px-[54px]";
-
-  const retry = () => vibe && void saveVibe(vibe);
 
   const body = (
     <>
@@ -206,26 +185,9 @@ export function MentorNoteView({
           <InfoTip content="How this week went. Excellent means things are going well, Room for improvement means something to work on, Concerning means it needs follow-up. Mentors and Core can see this, the mentee can't." />
           :
         </span>
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {VIBES.map((v) => {
-            const Icon = VIBE_ICON[v];
-            const active = vibe === v;
-            return (
-              <ToggleChip
-                key={v}
-                on={active}
-                tone={VIBE_META[v].tone}
-                onToggle={() => void pickVibe(v)}
-                disabledReason={!data.canEdit && "Only the mentor or Core can set the rating."}
-              >
-                <Icon className="size-icon-sm" aria-hidden />
-                {VIBE_META[v].label}
-              </ToggleChip>
-            );
-          })}
-        </div>
+        {picker}
         {!data.canEdit && <span className={cn(bodyText, "ml-auto")}>Read only</span>}
-        {data.canEdit && !overlay && (
+        {data.canEdit && (
           <PageBarPortal slot="status">
             <SaveStatus state={status} onRetry={retry} />
           </PageBarPortal>
@@ -243,7 +205,7 @@ export function MentorNoteView({
       )}
 
       {/* Subtle rule between the structured vibe check and the free-text notes. */}
-      <hr className="mx-3 border-0 border-t border-border/60 sm:mx-[54px]" />
+      <hr className="mx-3 border-0 border-t border-border sm:mx-[54px]" />
 
       {editor}
     </>

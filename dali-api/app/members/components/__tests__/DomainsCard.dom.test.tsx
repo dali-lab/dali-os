@@ -64,6 +64,30 @@ describe("DomainsCard", () => {
     expect(container.textContent).toContain("Engineering");
   });
 
+  describe("with a level-up request", () => {
+    const eligibilities = [
+      { id: "e2", level: "P1", domain: { id: "d2", displayName: "Design" } },
+      { id: "e1", level: "P2", domain: { id: "d1", displayName: "Engineering" } },
+    ];
+    const request = (target: unknown) => ({ submittedAt: "2026-11-12T15:00:00.000Z", answers: [], target });
+    const rowOf = (domain: string) =>
+      [...container.querySelectorAll(".border-b")].find((r) => r.textContent?.startsWith(domain))!.textContent;
+
+    it("shows it on the domain they asked about, not the first one with room to grow", async () => {
+      await mount(false, { eligibilities, levelUpRequest: request({ domainId: "d1", level: "P3" }) });
+      expect(rowOf("Engineering")).toContain("P3 · requested");
+      expect(rowOf("Design")).not.toContain("requested");
+    });
+
+    it.each([
+      ["the form doesn't say which domain", null],
+      ["they asked about a domain they don't have", { domainId: "d9", level: "P1" }],
+    ])("marks no domain when %s", async (_why, target) => {
+      await mount(false, { eligibilities, levelUpRequest: request(target) });
+      expect(container.textContent).not.toContain("requested");
+    });
+  });
+
   it("renders nothing when there are no roles and nothing to add", async () => {
     await mount(false, { eligibilities: [], canManage: false });
     expect(container.textContent).toBe("");

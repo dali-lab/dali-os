@@ -5,7 +5,7 @@ import { Button } from "~/components/ui/Button";
 import { FileText, Flag, Plus, Send, Trash2 } from "lucide-react";
 import { WarnedAvatar } from "./WarnedAvatar";
 import { SubmitWarningModal } from "./SubmitWarningModal";
-import { blocksToPlainText } from "../lib/note-preview";
+import { cachedNoteText, loadNoteText } from "../lib/note-text";
 import { useAnyNoteOpen } from "../lib/open-note";
 import { Popover, Select, Tooltip } from "~/components/ui/floating";
 import { isFormComplete, pairFormStatuses, type FormAssignment, type PairFormStatus } from "../lib/form-assignments";
@@ -43,39 +43,17 @@ const IDENTITY_COL = "17rem";
 // The check-in whose forms the Form pills open.
 const FORM_WEEK = 5;
 
-const noteTextCache = new Map<string, string>();
-const noteTextInflight = new Map<string, Promise<string>>();
-
-/** Starts loading a note's preview text, so its hover card opens with it. */
-export function prefetchNoteText(noteId: string): Promise<string> {
-  const cached = noteTextCache.get(noteId);
-  if (cached !== undefined) return Promise.resolve(cached);
-  const pending = noteTextInflight.get(noteId);
-  if (pending) return pending;
-  const p = fetch(`/api/mentorship/notes/${noteId}`)
-    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-    .then((d: { contentJson: unknown }) => {
-      const t = blocksToPlainText(d.contentJson);
-      noteTextCache.set(noteId, t);
-      return t;
-    })
-    .finally(() => noteTextInflight.delete(noteId));
-  p.catch(() => {});
-  noteTextInflight.set(noteId, p);
-  return p;
-}
-
 function prefetchRow(row: GridMenteeRow) {
-  for (const c of row.cells) if (c.state === "submitted" && c.noteId && c.canOpen !== false) void prefetchNoteText(c.noteId);
+  for (const c of row.cells) if (c.state === "submitted" && c.noteId && c.canOpen !== false) void loadNoteText(c.noteId);
 }
 
 export function NotePreview({ noteId, week, vibe }: { noteId: string; week: number; vibe?: Vibe | null }) {
-  const [text, setText] = useState<string | null>(noteTextCache.get(noteId) ?? null);
+  const [text, setText] = useState<string | null>(() => cachedNoteText(noteId));
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (noteTextCache.has(noteId)) return;
+    if (cachedNoteText(noteId) !== null) return;
     let live = true;
-    prefetchNoteText(noteId)
+    loadNoteText(noteId)
       .then((t) => live && setText(t))
       .catch(() => live && setFailed(true));
     return () => {
@@ -608,7 +586,7 @@ export function GridCellView({
   // Submitted, but the viewer can't open it: the dot only.
   if (cell.state === "submitted" && cell.canOpen === false) {
     return (
-      <span className={`${base} ${cell.vibe ? `${VIBE_META[cell.vibe].dot} text-os-id-chip-ink/70` : UNFILLED}`}>
+      <span className={`${base} ${cell.vibe ? `${VIBE_META[cell.vibe].dot} text-card` : UNFILLED}`}>
         {num}
         <span className="sr-only">{who}, note written</span>
       </span>
@@ -620,7 +598,7 @@ export function GridCellView({
     // A started note with no rating still reads as "not filled in": the same
     // grey outline as a missed week.
     const cls = cell.vibe
-      ? `${VIBE_META[cell.vibe].dot} text-os-id-chip-ink/70`
+      ? `${VIBE_META[cell.vibe].dot} text-card`
       : UNFILLED;
     return (
       <Tooltip variant="card" disabled={pressed || noteOpen} content={<NotePreview noteId={cell.noteId ?? ""} week={cell.week} vibe={cell.vibe} />}>

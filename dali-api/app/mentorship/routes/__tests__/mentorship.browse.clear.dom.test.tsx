@@ -73,3 +73,19 @@ it.each([
   expect(host.querySelector("[data-no-results]")).toBeNull();
   expect(host.querySelector("[data-grid]")).not.toBeNull();
 });
+
+it.each([true, false])("offers Core Assign form only when it's enabled (%s)", async (assignFormEnabled) => {
+  const router = createMemoryRouter(
+    [{ path: "/", Component: MentorshipBrowse, loader: () => ({ ...DATA, initialFilters: [], isCore: true, assignFormEnabled }) }],
+    { initialEntries: ["/"] },
+  );
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => {
+    root.render(<ToastProvider><RouterProvider router={router} /></ToastProvider>);
+    await new Promise((r) => setTimeout(r, 30));
+  });
+  const labels = [...host.querySelectorAll("button")].map((b) => b.textContent?.trim());
+  expect(labels).toContain("Templates");
+  expect(labels.includes("Assign form")).toBe(assignFormEnabled);
+});

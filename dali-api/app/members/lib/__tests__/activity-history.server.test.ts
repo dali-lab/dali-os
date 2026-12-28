@@ -1,0 +1,83 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const db = vi.hoisted(() => ({ projectAssignment: { findMany: vi.fn() }, term: { findMany: vi.fn() } }));
+vi.mock("~/lib/db.server", () => ({ prisma: db }));
+
+import { loadActivityHistory } from "../activity-history.server";
+
+const S26 = { code: "26S", sortKey: 20262, startDate: new Date("2026-03-30"), endDate: new Date("2026-06-05") };
+const base = { targetId: "u1", onboardedAt: null, education: null, now: new Date("2026-05-01T00:00:00Z") };
+
+beforeEach(() => {
+  db.projectAssignment.findMany.mockResolvedValue([]);
+  db.term.findMany.mockResolvedValue([S26]);
+});
+
+const events = async (args: Partial<Parameters<typeof loadActivityHistory>[0]>) =>
+  (await loadActivityHistory({ ...base, ...args })).flatMap((g) => g.events.map((e) => ({ ...e, term: g.termCode })));
+
+describe("courses in a member's history", () => {
+  type Course = NonNullable<Parameters<typeof loadActivityHistory>[0]["education"]>["attended"][number];
+  const course = (over: Partial<Course> = {}): Course => ({
+    offeringId: "figma",
+    title: "Figma basics",
+    type: "Miniseries",
+    startsAt: new Date("2026-04-08T00:00:00Z"),
+    status: "Approved",
+    attendance: { present: 2, excused: 0, held: 3, total: 3 },
+    certificateIssuedAt: null,
+    ...over,
+  });
+  const line = async (over: Partial<Course>) => {
+    const [e] = await events({ education: { attended: [course(over)], taught: [], ceCredits: [] } });
+    return `${e.verb} ${e.title}: ${e.meta} (${e.term})`;
+  };
+
+  it("says they took a course that was approved and has started, with attendance and certificate", async () => {
+    expect(await line({ certificateIssuedAt: new Date() })).toBe("Took Figma basics: Miniseries · 2/3 sessions · Certificate (26S)");
+    expect(await line({ attendance: { present: 0, excused: 0, held: 0, total: 0 } })).toBe("Took Figma basics: Miniseries (26S)");
+  });
+
+  it.each(["Submitted", "Rejected", "Waitlisted", "Withdrawn"])("says they only applied when the application is %s", async (status) => {
+    expect(await line({ status, certificateIssuedAt: new Date() })).toBe(`Applied to Figma basics: Miniseries · ${status} (26S)`);
+  });
+
+  it("doesn't say they took an approved course before it starts", async () => {
+    expect(await line({ startsAt: new Date("2026-05-20T00:00:00Z") })).toBe("Applied to Figma basics: Miniseries · Approved (26S)");
+  });
+
+  it("keeps a course with no date, under Other", async () => {
+    expect(await line({ startsAt: null })).toBe("Applied to Figma basics: Miniseries · Approved (Other)");
+  });
+
+  it("lists credits earned and links courses taken and taught", async () => {
+    const list = await events({
+      education: {
+        attended: [course()],
+        taught: [{ offeringId: "ts", title: "TypeScript", type: "Workshop", termCode: "26S" }],
+        ceCredits: [{ termCode: "26S", count: 1 }, { termCode: "26W", count: 2 }],
+      },
+    });
+    const find = (key: string) => list.find((e) => e.key === key);
+    expect(find("took-figma")?.href).toBe("/education/figma");
+    expect(find("taught-ts")?.href).toBe("/education/ts");
+    expect(find("ce-26S")).toMatchObject({ verb: "Earned", title: "1 CE credit", term: "26S" });
+    expect(find("ce-26W")).toMatchObject({ title: "2 CE credits", term: "26W" });
+  });
+
+  it("shows no courses when the viewer may not see education", async () => {
+    expect(await events({ education: null })).toEqual([]);
+  });
+});
+
+describe("projects in a member's history", () => {
+  it("links the project, dated by the term's first day unless they joined later", async () => {
+    const row = (id: string, createdAt: string) => ({
+      id, level: "P2", createdAt: new Date(createdAt), project: { id: `p-${id}`, name: id }, domain: { name: "Engineering" }, term: S26,
+    });
+    db.projectAssignment.findMany.mockResolvedValue([row("early", "2026-03-01"), row("late", "2026-04-20T15:00:00Z")]);
+    const [late, early] = await events({});
+    expect(early).toMatchObject({ href: "/projects/p-early", date: "2026-03-30" });
+    expect(late).toMatchObject({ href: "/projects/p-late", date: "2026-04-20T15:00:00.000Z" });
+  });
+});

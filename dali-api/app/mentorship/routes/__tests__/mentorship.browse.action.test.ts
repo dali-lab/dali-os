@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn(), getUserRoles: vi.fn(async () => ({ isCore: true })) }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn() }));
 vi.mock("../../lib/term-forms.server", () => ({ loadTermForms: vi.fn(), setTermForm: vi.fn() }));
 vi.mock("../../lib/form-assignments.server", () => ({
@@ -14,6 +15,7 @@ vi.mock("~/projects/lib/form-slots", () => ({ listSelectableForms: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { setTermForm } from "../../lib/term-forms.server";
 import { assignFormToTerm } from "../../lib/form-assignments.server";
 import { action } from "../mentorship.browse";
@@ -33,6 +35,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "core1" } } as any);
   vi.mocked(isCore).mockResolvedValue(true);
+  vi.mocked(isFeatureEnabled).mockResolvedValue(true);
 });
 
 describe("mentorship browse action", () => {
@@ -89,6 +92,14 @@ describe("mentorship browse action", () => {
       vi.mocked(isCore).mockResolvedValue(false);
       const res = (await post(ASSIGN)) as Response;
       expect(res.status).toBe(403);
+      expect(assignFormToTerm).not.toHaveBeenCalled();
+    });
+
+    it("answers 404 and assigns nothing while the flag is off", async () => {
+      vi.mocked(isFeatureEnabled).mockResolvedValue(false);
+      const res = (await post(ASSIGN)) as Response;
+      expect(res.status).toBe(404);
+      expect(isFeatureEnabled).toHaveBeenCalledWith("mentorship-assign-form", "core1", { isCore: true }, expect.any(Request));
       expect(assignFormToTerm).not.toHaveBeenCalled();
     });
 
