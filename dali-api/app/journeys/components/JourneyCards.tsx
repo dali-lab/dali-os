@@ -39,8 +39,8 @@ export function JourneyFeatureCard({ journey, href, creator, quiet = false }: { 
   const preview = journey.modules.slice(0, PREVIEW_COUNT);
   const first = startModule(journey);
   return (
-    <article className="border border-border bg-card rounded-os-card p-5 lg:p-8">
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-12">
+    <article className="@container border border-border bg-card rounded-os-card p-5 lg:p-8">
+      <div className="grid grid-cols-1 gap-8 @2xl:grid-cols-[minmax(0,1fr)_280px] @2xl:gap-12">
         <div className="flex flex-col">
           <p className="text-sm font-medium text-os-accent-ink">Recommended for new members</p>
           <h2 className="mt-1 text-2xl font-semibold">{journeyTitle(journey)}</h2>
@@ -56,7 +56,7 @@ export function JourneyFeatureCard({ journey, href, creator, quiet = false }: { 
             </Link>
           </div>
         </div>
-        <div className="lg:border-l lg:border-border lg:pl-8">
+        <div className="@2xl:border-l @2xl:border-border @2xl:pl-8">
           <p className="text-xs font-medium text-os-muted">What you'll cover</p>
           <ol className="mt-3 space-y-3">
             {preview.map((m, i) => (

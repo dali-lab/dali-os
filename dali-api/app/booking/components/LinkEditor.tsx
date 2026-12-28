@@ -354,8 +354,8 @@ export function LinkEditor(props: LinkEditorProps) {
     : "Google Calendar is not connected, so open times only leave out your DALI meetings and your classes.";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-    <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)]">
+    <div className="@container flex min-h-0 flex-1 flex-col">
+    <div className="grid min-h-0 flex-1 grid-cols-1 @3xl:grid-cols-[minmax(0,36rem)_minmax(20rem,1fr)]">
       <form
         className="os-form flex min-h-0 flex-col gap-7 overflow-y-auto px-4 pb-0 pt-6"
         onSubmit={(e) => {
@@ -653,7 +653,7 @@ export function LinkEditor(props: LinkEditorProps) {
         )}
       </form>
 
-      <aside className={cn(chrome.card, "m-4 hidden min-h-0 overflow-y-auto p-5 lg:block")} aria-label="Preview">
+      <aside className={cn(chrome.card, "m-4 hidden min-h-0 overflow-y-auto p-5 @3xl:block")} aria-label="Preview">
         <GuestPreview
           draft={draft}
           link={link}

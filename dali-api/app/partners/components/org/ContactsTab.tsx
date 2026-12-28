@@ -236,7 +236,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                 <Mail className="size-icon flex-shrink-0 text-muted-foreground" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
-                    <span className="text-sm text-foreground">{inv.email}</span>
+                    <span className="min-w-0 truncate text-sm text-foreground" title={inv.email}>{inv.email}</span>
                     <StatusTag word="Invited" />
                   </span>
                   <div className="text-xs text-muted-foreground">
