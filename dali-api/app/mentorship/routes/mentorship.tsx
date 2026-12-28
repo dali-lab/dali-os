@@ -18,6 +18,8 @@ import {
   type MentorGridResult,
 } from "../lib/mentor-grid.server";
 import { mentorsBehindCount } from "../lib/overdue.server";
+import { MENTORSHIP_TAB_LABELS, MentorshipTabs } from "../components/MentorshipTabs";
+import { LISTS } from "~/lib/page-trails";
 import { MentorGrid } from "../components/MentorGrid";
 import type { TermForms } from "../lib/term-forms";
 import { loadTermForms } from "../lib/term-forms.server";
@@ -26,8 +28,7 @@ import { cn } from "~/lib/cn";
 
 export const meta: Route.MetaFunction = () => [{ title: "Mentorship · DALI OS" }];
 
-export const handle = {
-};
+export const handle = { breadcrumbTrail: [LISTS.mentorship, { label: MENTORSHIP_TAB_LABELS.mentees }] };
 
 type LoaderData = {
   isCore: boolean;
@@ -120,8 +121,6 @@ function formatDate(iso: string): string {
 export default function MentorshipHub() {
   const data = useLoaderData() as LoaderData;
   const group = data.grid.mentors[0] ?? null;
-  // Core-only oversight framing. Every mentor sees the notes link; only Core
-  // sees it dressed as a warning (and only while a term is running).
   const behind =
     data.isCore && data.phase === "in-term" && data.behindCount > 0;
 
@@ -136,8 +135,9 @@ export default function MentorshipHub() {
 
   return (
     <main className="flex flex-col gap-6">
+      <PageTitle hidden>Mentorship</PageTitle>
+      <MentorshipTabs open="mentees" canOpenWarnings={data.isCore && data.warningsEnabled} />
       <header className="flex flex-col gap-1">
-        <PageTitle hidden>Mentorship</PageTitle>
         <h2 className="text-lg font-medium text-foreground">{subtitle}</h2>
       </header>
 
@@ -160,11 +160,7 @@ export default function MentorshipHub() {
         />
       )}
 
-      {/* One row into the lab-wide notes view. Every mentor gets the link;
-          the line beside it carries whatever context applies — Core's
-          missing-note warning while a term runs, or the interim notice between
-          terms, when no note is due. */}
-      {(data.phase === "break" || data.termId) && (
+      {(data.phase === "break" || behind) && (
         <section
           className="flex items-center gap-2"
         >
@@ -190,7 +186,7 @@ export default function MentorshipHub() {
                   )}
                 </span>
               </>
-            ) : behind ? (
+            ) : (
               <>
                 <AlertCircle className="size-icon text-os-accent-ink shrink-0" />
                 <span>
@@ -198,18 +194,9 @@ export default function MentorshipHub() {
                   {data.behindCount === 1 ? " is" : "s are"} behind on notes.
                 </span>
               </>
-            ) : data.termId ? (
-              // The whole line is the link, arrow included.
-              <Link
-                to={`/mentorship/browse?term=${data.termId}`}
-                className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground active:text-foreground"
-              >
-                Weekly notes from every mentor in the lab
-                <ArrowRight className="size-icon" aria-hidden />
-              </Link>
-            ) : null}
+            )}
           </div>
-          {data.termId && (data.phase === "break" || behind) && (
+          {data.termId && (
             <Link
               to={`/mentorship/browse?term=${data.termId}${behind ? "&status=unfilled" : ""}`}
               className={cn(

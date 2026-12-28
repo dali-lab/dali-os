@@ -4,7 +4,7 @@ summary: Record, review and resolve participation concerns about members, such a
 audience: [core]
 flag: mentorship-warnings
 keywords: [warning, concern, missed meeting, missed lab, participation]
-paths: [/core/warnings, /mentorship/browse]
+paths: [/mentorship/warnings, /mentorship/browse]
 questions: ["How do I add a mentorship warning?","Who can see a warning?","How do I mark a warning resolved?"]
 ---
 
@@ -12,7 +12,7 @@ Mentorship warnings are where Core keeps track of participation concerns about m
 
 ## Open Warnings
 
-Open [Warnings](/core/warnings) under **Core**. Each warning is a card with the member, the date, the notes and whether it is open or resolved. Search by member name, or use **All**, **Open** and **Resolved** to narrow the list.
+Open [Warnings](/mentorship/warnings), the last tab on the Mentorship page. Each warning is a card with the member, the date, the notes and whether it is open or resolved. Search by member name, or use **All**, **Open** and **Resolved** to narrow the list.
 
 ## Add a warning
 

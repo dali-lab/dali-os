@@ -78,7 +78,7 @@ function WarningCaseCard({ warning, people }: { warning: MemberWarningCase; peop
   }, [fetcher.data, toast]);
 
   const post = (fields: Record<string, string>) =>
-    fetcher.submit({ id: warning.id, ...fields }, { method: "post", action: "/core/warnings" });
+    fetcher.submit({ id: warning.id, ...fields }, { method: "post", action: "/mentorship/warnings" });
 
   const save = (patch: Partial<CaseFields>) => {
     setDraft((d) => ({ ...d, ...patch }));

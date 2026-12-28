@@ -40,7 +40,7 @@ describe("onboarding profile usage", () => {
     });
     expect(managingUsage(usages)).toMatchObject({
       kind: "onboarding-profile",
-      href: "/hiring/onboarding",
+      href: "/hiring/settings",
     });
   });
 

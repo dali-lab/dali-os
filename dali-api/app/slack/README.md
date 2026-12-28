@@ -77,7 +77,7 @@ When someone posts a link to a document, meeting, project or task, Slack sends `
 |---|---|
 | Lab or project document, meeting notes included | Title, date, project, and a picture of the start of the text |
 | Notebook | Project and latest note, no picture. Its notes preview like any other document, with the notebook's name |
-| Core meeting notes | Title and date. The picture shows only in the private channel saved at Core settings, Slack (`/core/slack`) |
+| Core meeting notes | Title and date. The picture shows only in the private channel saved at Core settings (`/core/settings`) |
 | Lab or project meeting | Title, time, room, project, who's invited, first line of the description, and **Open notes** |
 | Core meeting | Title, time and room |
 | Project | First line of its description |
@@ -94,7 +94,7 @@ Slack fetches the picture without signing in, so its address is signed (`app/dri
 2. **Event Subscriptions** → subscribe to the bot event `link_shared`. Under **App unfurl domains**, add `os.dali.dartmouth.edu`.
 3. Reinstall the app to the workspace.
 4. Admin → Feature Flags → turn on **Slack link previews** for yourself.
-5. Add the app to Core's private channel, then save the channel at `/core/slack`.
+5. Add the app to Core's private channel, then save the channel at `/core/settings`.
 
 ### Check before launch
 

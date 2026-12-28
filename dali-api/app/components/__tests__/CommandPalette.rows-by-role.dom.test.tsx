@@ -79,3 +79,36 @@ describe("CommandPalette Groups", () => {
     expect(row("Groups")).toBeUndefined();
   });
 });
+
+describe("CommandPalette CE credit", () => {
+  it("opens CE credit for someone who owes it", () => {
+    const onOpen = vi.fn();
+    mount({ roles: { owesCeCredit: true }, onOpen });
+    act(() => row("CE credit")!.click());
+    expect(onOpen).toHaveBeenCalledWith("/education/ce-credit", "CE credit", false);
+  });
+
+  it("is absent for someone exempt", () => {
+    mount({ roles: { owesCeCredit: false } });
+    expect(row("CE credit")).toBeUndefined();
+  });
+});
+
+describe("CommandPalette Warnings", () => {
+  const flags = { "mentorship-warnings": true };
+
+  it("opens Warnings for Core", () => {
+    const onOpen = vi.fn();
+    mount({ roles: { isCore: true }, flags, onOpen });
+    act(() => row("Warnings")!.click());
+    expect(onOpen).toHaveBeenCalledWith("/mentorship/warnings", "Warnings", false);
+  });
+
+  it.each([
+    ["for a mentor", { isLabMentor: true }, flags],
+    ["while warnings are off", { isCore: true }, {}],
+  ])("is absent %s", (_, roles, given) => {
+    mount({ roles, flags: given });
+    expect(row("Warnings")).toBeUndefined();
+  });
+});

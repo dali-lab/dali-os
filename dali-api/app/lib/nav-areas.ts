@@ -16,7 +16,6 @@ import {
   Files,
   FileSignature,
   FileText,
-  FolderCog,
   FolderKanban,
   Gamepad2,
   Gavel,
@@ -124,13 +123,6 @@ const OFFERINGS_NAV_ITEM: SubTab = {
   claims: ["/education/certificate-templates", "/education/manage/new"],
 };
 
-const CE_CREDIT_NAV_ITEM: SubTab = {
-  label: "CE credit",
-  href: "/education/ce-credit",
-  icon: BadgeCheck,
-  gate: (r) => r.owesCeCredit === true,
-};
-
 const adminSubtabs: SubTab[] = [
   {
     label: ADMIN_OVERVIEW.label,
@@ -221,9 +213,8 @@ export const NAV_AREAS: NavArea[] = [
     icon: GraduationCap,
     hubPath: "/education",
     subtabs: [
-      { label: "Hub", href: "/education", icon: LayoutGrid },
+      { label: "Hub", href: "/education", icon: LayoutGrid, claims: ["/education/ce-credit"] },
       OFFERINGS_NAV_ITEM,
-      CE_CREDIT_NAV_ITEM,
       {
         label: "CE compliance",
         href: "/education/compliance",
@@ -266,7 +257,7 @@ export const NAV_AREAS: NavArea[] = [
         gate: (r) => r.isCore,
       },
       // The Hiring drive space (rubrics, templates, forms) is Core-only, so the
-      // Library (its embedded view) and its Drive-folders config are Core/Admin.
+      // Library (its embedded view) is Core/Admin.
       {
         label: "Library",
         href: "/hiring/library",
@@ -274,9 +265,9 @@ export const NAV_AREAS: NavArea[] = [
         gate: (r) => r.isCore || r.isAdmin,
       },
       {
-        label: "Drive folders",
-        href: "/hiring/drive-folders",
-        icon: FolderCog,
+        label: "Hiring settings",
+        href: "/hiring/settings",
+        icon: Settings,
         gate: (r) => r.isCore,
       },
     ],
@@ -339,7 +330,7 @@ const CORE_SETTINGS_NAV_ITEM: SubTab = {
   label: "Core settings",
   href: "/core/settings",
   icon: Settings,
-  claims: ["/core/access", "/core/drive-folders", "/core/slack"],
+  claims: ["/core/access"],
 };
 const CORE_ALUMNI_NAV_ITEM: SubTab = {
   label: "Alumni",
@@ -371,12 +362,6 @@ const ALUMNI_GAME_NAV_ITEM: SubTab = {
   icon: Gamepad2,
   owns: "/alumni",
 };
-const CORE_WARNINGS_NAV_ITEM: SubTab = {
-  label: "Warnings",
-  href: "/core/warnings",
-  icon: TriangleAlert,
-};
-
 const REGROUPED_AREAS: NavArea[] = [
   {
     key: "projects",
@@ -436,7 +421,7 @@ const REGROUPED_AREAS: NavArea[] = [
         icon: CORE_TASKBOARD_NAV_ITEM.icon,
         gate: (r) => r.isCore || r.isInstructor,
       },
-      { label: "Hub", href: "/education", icon: LayoutGrid },
+      { label: "Hub", href: "/education", icon: LayoutGrid, claims: ["/education/ce-credit"] },
       OFFERINGS_NAV_ITEM,
       ONBOARDING_NAV_ITEM,
       {
@@ -445,7 +430,6 @@ const REGROUPED_AREAS: NavArea[] = [
         icon: Presentation,
         gate: (r) => r.isCore || r.isInstructor,
       },
-      CE_CREDIT_NAV_ITEM,
       {
         label: "CE compliance",
         href: "/education/compliance",
@@ -470,7 +454,6 @@ const REGROUPED_AREAS: NavArea[] = [
       CORE_AGREEMENTS_NAV_ITEM,
       CORE_EXPENSE_REVIEW_NAV_ITEM,
       CORE_ALUMNI_NAV_ITEM,
-      CORE_WARNINGS_NAV_ITEM,
       ...coreClusterSubtabs,
       CORE_SETTINGS_NAV_ITEM,
     ],
@@ -512,7 +495,7 @@ const REGROUPED_AREAS: NavArea[] = [
         gate: (r) => r.isCore,
       },
       // The Hiring drive space (rubrics, templates, forms) is Core-only, so the
-      // Library (its embedded view) and its Drive-folders config are Core/Admin.
+      // Library (its embedded view) is Core/Admin.
       {
         label: "Library",
         href: "/hiring/library",
@@ -520,9 +503,9 @@ const REGROUPED_AREAS: NavArea[] = [
         gate: (r) => r.isCore || r.isAdmin,
       },
       {
-        label: "Drive folders",
-        href: "/hiring/drive-folders",
-        icon: FolderCog,
+        label: "Hiring settings",
+        href: "/hiring/settings",
+        icon: Settings,
         gate: (r) => r.isCore,
       },
     ],
@@ -623,7 +606,6 @@ export function areaIconFor(key: string): LucideIcon | undefined {
 export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   const hidden = new Set<string>();
   if (!flags["pixel-lab-members"]) hidden.add(ALUMNI_GAME_NAV_ITEM.href);
-  if (!flags["mentorship-warnings"]) hidden.add(CORE_WARNINGS_NAV_ITEM.href);
   return REGROUPED_AREAS.map((a) => ({
     ...a,
     subtabs: a.subtabs.filter(
@@ -747,6 +729,20 @@ export const GROUPS_NAV_ITEM: SubTab = {
   icon: UsersRound,
 };
 
+/** Warnings, a tab of Mentorship with its own row in the command palette. */
+export const MENTORSHIP_WARNINGS_NAV_ITEM: SubTab = {
+  label: "Warnings",
+  href: "/mentorship/warnings",
+  icon: TriangleAlert,
+};
+
+/** CE credit, opened from the Education hub, with its own row in the command palette. */
+export const CE_CREDIT_NAV_ITEM: SubTab = {
+  label: "CE credit",
+  href: "/education/ce-credit",
+  icon: BadgeCheck,
+};
+
 // Both area sets at once. isAreaSubtabPath and the icon map are read from places
 // with no flag context — the topbar favorites star, the
 // favorites/recents glyphs (FavoriteIcon), and parseRouteHref server-side. Both
@@ -754,7 +750,7 @@ export const GROUPS_NAV_ITEM: SubTab = {
 // favorite saved under the old nav still resolves its area and icon.
 const ALL_AREAS: NavArea[] = [
   ...NAV_AREAS,
-  ...areasFor({ "mentorship-warnings": true }),
+  ...areasFor(),
 ];
 
 // These matchers are handed a live URL, not a bare pathname: the sidebar

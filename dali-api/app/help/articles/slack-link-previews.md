@@ -1,7 +1,7 @@
 ---
 title: DALI OS links in Slack
 summary: What a DALI OS link shows when you post it in Slack, who sees it, and why some links show nothing.
-paths: [/core/slack]
+paths: [/core/settings]
 keywords: [slack, link, preview, card, unfurl, picture, share]
 questions: ["What do people see when I post a DALI OS link in Slack?", "Why doesn't my link show a preview in Slack?", "Who can read the picture of my meeting notes in Slack?"]
 ---
@@ -32,4 +32,4 @@ A message with several links shows five previews at most.
 
 ## Choose Core's channel
 
-Core members set this in [Core settings, Slack](/core/slack). Add the DALI OS app to the channel in Slack, copy the channel's link, paste it and click **Save changes**. It has to be a private channel, because everyone in it can read the notes in the picture.
+Core members set this under **Slack** in [Core settings](/core/settings). Add the DALI OS app to the channel in Slack, copy the channel's link, paste it and click **Save changes**. It has to be a private channel, because everyone in it can read the notes in the picture.

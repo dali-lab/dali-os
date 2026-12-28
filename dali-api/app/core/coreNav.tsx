@@ -1,5 +1,4 @@
-import { ClipboardCheck, FileText, FolderCog, GalleryHorizontal, Hash, Mail, Mails, Megaphone, Shield } from "lucide-react";
-import { ClusterHub } from "~/components/ClusterHub";
+import { ClipboardCheck, FileText, GalleryHorizontal, Mails, Megaphone } from "lucide-react";
 import {
   clusterTrail,
   findCluster,
@@ -62,21 +61,6 @@ export const CORE_CLUSTERS: NavCluster[] = [
   },
 ];
 
-/** The Core settings hub: doors to the setup pages. */
-export const CORE_SETTINGS_CLUSTER: NavCluster = {
-  key: "settings",
-  label: "Core settings",
-  description: "Who holds which role, where Core files things, and the words in every email.",
-  icon: Shield,
-  hubPath: null,
-  sections: [
-    { key: "access", label: "Roles & domains", to: "/core/access", icon: Shield, description: "Who holds which role in each domain." },
-    { key: "drive-folders", label: "Drive folders", to: "/core/drive-folders", icon: FolderCog, description: "Where Core files meeting notes, agreements and templates." },
-    { key: "email", label: "Email templates", to: "/core/communications/email", icon: Mail, description: "The words in every email the app sends." },
-    { key: "slack", label: "Slack", to: "/core/slack", icon: Hash, description: "Where links to Core meeting notes show their text." },
-  ],
-};
-
 // Core's flat sub-tabs — every page that is reached straight from the sidebar
 // rather than through a cluster hub, so its trail is just "Core > <page>".
 // Roles & domains sits here rather than in an Access cluster: a cluster only
@@ -87,12 +71,9 @@ const STANDALONE_LABELS: Record<string, string> = {
   agreements: "Agreements",
   "term-forms": "Term forms",
   settings: "Core settings",
-  "drive-folders": "Drive folders",
-  slack: "Slack",
   partners: "Partners",
   alumni: "Alumni",
   milestones: "Milestones",
-  warnings: "Warnings",
   expenses: "Expense review",
 };
 
@@ -138,8 +119,4 @@ export function coreHandle(
       return label ? [...trail, { label }] : trail;
     },
   };
-}
-
-export function CoreClusterHub({ clusterKey }: { clusterKey: CoreClusterKey }) {
-  return <ClusterHub cluster={coreClusterByKey(clusterKey)} />;
 }

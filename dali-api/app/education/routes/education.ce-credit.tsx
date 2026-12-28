@@ -26,6 +26,8 @@ import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { cn } from "~/lib/cn";
 import { formatDateShort } from "~/lib/display";
 
+export const handle = { breadcrumbTrail: [{ label: "CE credit" }] };
+
 export const meta: Route.MetaFunction = () => [{ title: "CE credit · DALI OS" }];
 
 export async function loader({ request }: Route.LoaderArgs) {

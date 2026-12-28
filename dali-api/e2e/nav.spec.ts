@@ -14,10 +14,11 @@ test.describe('navigation for hiring lead', () => {
   test('sidebar shows Hiring and every tool the lead may reach', async ({ page }) => {
     await page.goto('/hiring');
     const nav = sidebar(page);
-    await expect(nav.getByRole('button', { name: 'Hiring' })).toBeVisible();
+    await expect(nav.getByRole('button', { name: 'Section: Hiring' })).toBeVisible();
     await expect(nav.getByRole('button', { name: 'My work' })).toBeVisible();
     await expect(nav.getByRole('button', { name: 'Domain' })).toBeVisible();
     await expect(nav.getByRole('button', { name: 'Cycles' })).toBeVisible();
+    await expect(nav.getByRole('button', { name: 'Hiring settings' })).toBeVisible();
   });
 
   test('can navigate to cycles page', async ({ page }) => {

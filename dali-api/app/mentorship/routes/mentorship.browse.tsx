@@ -33,6 +33,7 @@ import {
 } from "../lib/visibility";
 import { isCore, currentTerm, getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
+import { MentorshipTabs } from "../components/MentorshipTabs";
 import { TemplatesModal } from "../components/TemplatesModal";
 import { NudgeModal } from "../components/NudgeModal";
 import { MentorGridTable } from "../components/MentorGrid";
@@ -499,7 +500,7 @@ export default function MentorshipBrowse() {
   return (
     <main className="flex flex-col gap-6">
       <PageTitle hidden>Mentorship notes</PageTitle>
-
+      <MentorshipTabs open="notes" canOpenWarnings={data.warningsEnabled} />
 
       {data.isCore && (
         <TemplatesModal

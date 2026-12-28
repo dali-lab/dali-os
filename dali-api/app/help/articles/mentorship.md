@@ -48,7 +48,7 @@ New notes start from the default note template, if Core has set one.
 
 ## Browse notes lab-wide
 
-On the Mentorship page, click **Weekly notes from every mentor in the lab**, or the arrow beside the notice that replaces it between terms or when Core is shown missing notes. You can also go straight to [Mentorship notes](/mentorship/browse). Every mentor and Core can read every note here.
+On the Mentorship page, open the [Notes](/mentorship/browse) tab. Every mentor and Core can read every note here.
 
 - Pick a term with the term picker, first in the row above the list. It starts on the current term.
 - Search by mentor or mentee name.

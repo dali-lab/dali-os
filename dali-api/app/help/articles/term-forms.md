@@ -71,4 +71,4 @@ Each request shows a **Level Up** button to promote the member, and a **Dismiss*
 
 ## Core settings
 
-[Core settings](/core/settings) holds Roles & domains, Drive folders and Email templates.
+[Core settings](/core/settings) sets Core's Slack channel and the folders where new meeting notes, agreements and templates are saved. It also links to Roles & domains and Email templates.
