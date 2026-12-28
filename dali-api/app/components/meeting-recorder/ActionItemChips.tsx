@@ -16,22 +16,19 @@ import { useActionItemDraft } from "./action-item-draft";
 import { findSuggestionLines } from "./enhance-plan";
 import { contentOf, findBlock, frameThrottle, overlayHost, toHost, type HostBox } from "./block-dom";
 import { useBlockStyleRules } from "./block-style-rules";
-import { chipSpaceCss, NARROW_BREAKPOINT } from "./enhance-rules";
+import { CHIP_GAP_PX, chipSpaceCss } from "./enhance-rules";
 import { DUR } from "./motion";
 import { PopIn } from "./PopIn";
 import { formatIsoDate, type UseMeetingRecording } from "./use-meeting-recording";
 
-export { NARROW_BREAKPOINT };
-
-type Placement = { index: number; id: string; box: HostBox; fromRight: number };
-type Size = { width: number; height: number };
+type Placement = { index: number; id: string; box: HostBox };
 
 function samePlacements(a: Placement[], b: Placement[]): boolean {
   return (
     a.length === b.length &&
     a.every((p, i) => {
       const q = b[i]!;
-      return p.index === q.index && p.id === q.id && p.fromRight === q.fromRight && p.box.top === q.box.top && p.box.bottom === q.box.bottom && p.box.left === q.box.left && p.box.right === q.box.right;
+      return p.index === q.index && p.id === q.id && p.box.top === q.box.top && p.box.bottom === q.box.bottom && p.box.left === q.box.left && p.box.right === q.box.right;
     })
   );
 }
@@ -50,7 +47,7 @@ function OwnerChip({ index }: { index: number }) {
       onChange={(ownerUserId, ownerName) => draft.setRow(index, { ownerUserId, ownerName })}
       ariaLabel={`Owner for ${item.text}`}
       placeholder={unmatched ? `“${item.ownerName}” · pick owner` : "Add owner"}
-      className={cn("w-48", unmatched ? UNMATCHED_CLASS : CHIP_CLASS)}
+      className={cn("w-48", draft.needsProject && "@max-[370px]:w-full", unmatched ? UNMATCHED_CLASS : CHIP_CLASS)}
     />
   );
 }
@@ -63,6 +60,7 @@ function DueChip({ index }: { index: number }) {
       value={draft.rowFor(index).dueAt}
       onChange={(dueAt) => draft.setRow(index, { dueAt })}
       ariaLabel={`Due date for ${draft.items[index]!.text}`}
+      className="w-auto"
       buttonClassName={cn(required ? UNMATCHED_CLASS : CHIP_CLASS, "justify-between")}
     />
   );
@@ -79,7 +77,7 @@ function ProjectChip({ index }: { index: number }) {
       onChange={(next) => draft.setRow(index, { projectId: next })}
       ariaLabel={`Project for ${draft.items[index]!.text}`}
       placeholder="Pick project"
-      className={cn("w-40", projectId ? CHIP_CLASS : UNMATCHED_CLASS)} bare
+      className={cn("w-40 @max-[370px]:w-full", projectId ? CHIP_CLASS : UNMATCHED_CLASS)} bare
     />
   );
 }
@@ -115,10 +113,12 @@ function ItemChips({ index, order }: { index: number; order: number }) {
   if (!draft.editable) return <ReadOnlyChips index={index} />;
 
   const delay = (n: number) => order * DUR.chipStagger + n * DUR.chipGap;
+  // With a project chip, a phone-width row fits only if dismiss moves up beside the status.
+  const secondRow = draft.needsProject && "@max-[370px]:order-1";
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5">
       {draft.needsProject && (
-        <PopIn delay={delay(0)}>
+        <PopIn delay={delay(0)} className="@max-[370px]:min-w-0 @max-[370px]:flex-[1_1_120px]">
           <ProjectChip index={index} />
         </PopIn>
       )}
@@ -129,13 +129,13 @@ function ItemChips({ index, order }: { index: number; order: number }) {
           ariaLabel={`Status for ${item.text}`}
         />
       </PopIn>
-      <PopIn delay={delay(1)}>
+      <PopIn delay={delay(1)} className={cn(secondRow, draft.needsProject && "@max-[370px]:min-w-0 @max-[370px]:flex-[1_1_110px]")}>
         <OwnerChip index={index} />
       </PopIn>
-      <PopIn delay={delay(2)}>
+      <PopIn delay={delay(2)} className={cn(secondRow)}>
         <DueChip index={index} />
       </PopIn>
-      <PopIn delay={delay(3)}>
+      <PopIn delay={delay(3)} className={cn(secondRow)}>
         <button
           type="button"
           onClick={() => void draft.createOne(index)}
@@ -165,17 +165,14 @@ function ChipGroup({
 }: {
   index: number;
   style: CSSProperties;
-  onSize: (index: number, size: Size) => void;
+  onSize: (index: number, height: number) => void;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const report = () => {
-      const r = el.getBoundingClientRect();
-      onSize(index, { width: r.width, height: r.height });
-    };
+    const report = () => onSize(index, el.getBoundingClientRect().height);
     report();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(report);
@@ -183,24 +180,23 @@ function ChipGroup({
     return () => observer.disconnect();
   }, [index]);
   return (
-    <div ref={ref} data-action-chips-for={index} style={style} className="z-20 flex flex-wrap items-center gap-1.5">
-      {children}
+    <div ref={ref} data-action-chips-for={index} style={style} className="@container z-20">
+      <div className="pointer-events-auto flex w-fit max-w-full flex-wrap items-center gap-1.5">{children}</div>
     </div>
   );
 }
 
 /**
- * Status, owner and due chips, Add and dismiss at the right edge of each
+ * Status, owner and due chips, Add and dismiss under each
  * suggestion line that matches one of the plan's action items. A React overlay driven by the plan: nothing
  * here writes into the editor's DOM or the document. The room the chips need
- * is reserved by a generated style rule sized to the rendered chip group.
+ * is reserved by a generated style rule as tall as the rendered chip group.
  */
 export function ActionItemChips({ rec, getRoot }: { rec: UseMeetingRecording; getRoot: () => HTMLElement | null }) {
   const draft = useActionItemDraft();
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const [placements, setPlacements] = useState<Placement[]>([]);
-  const [narrow, setNarrow] = useState(false);
-  const [sizes, setSizes] = useState<Record<number, Size>>({});
+  const [heights, setHeights] = useState<Record<number, number>>({});
   const recRef = useRef(rec);
   recRef.current = rec;
 
@@ -212,16 +208,10 @@ export function ActionItemChips({ rec, getRoot }: { rec: UseMeetingRecording; ge
     if (next !== root) setRoot(next);
   });
 
-  const reportSize = (index: number, size: Size) =>
-    setSizes((prev) => {
-      const old = prev[index];
-      return old && old.width === size.width && old.height === size.height ? prev : { ...prev, [index]: size };
-    });
+  const reportHeight = (index: number, height: number) =>
+    setHeights((prev) => (prev[index] === height ? prev : { ...prev, [index]: height }));
 
-  useBlockStyleRules(
-    "chips",
-    chipSpaceCss(placements.map((p) => ({ id: p.id, width: sizes[p.index]?.width ?? 0, height: sizes[p.index]?.height ?? 0 }))),
-  );
+  useBlockStyleRules("chips", chipSpaceCss(placements.map((p) => ({ id: p.id, height: heights[p.index] ?? 0 }))));
 
   useEffect(() => {
     if (!root || !draft) {
@@ -244,10 +234,9 @@ export function ActionItemChips({ rec, getRoot }: { rec: UseMeetingRecording; ge
         const content = contentOf(el);
         resize?.observe(content);
         const box = toHost(content.getBoundingClientRect(), hostRect);
-        next.push({ index, id: block.id, box, fromRight: hostRect.width - box.right + 8 });
+        next.push({ index, id: block.id, box });
       }
       setPlacements((prev) => (samePlacements(prev, next) ? prev : next));
-      setNarrow(window.innerWidth < NARROW_BREAKPOINT);
     }
 
     const frame = frameThrottle(measure);
@@ -270,16 +259,18 @@ export function ActionItemChips({ rec, getRoot }: { rec: UseMeetingRecording; ge
 
   return createPortal(
     <>
-      {placements.map(({ index, box, fromRight }, order) => (
+      {placements.map(({ index, box }, order) => (
         <ChipGroup
           key={index}
           index={index}
-          onSize={reportSize}
-          style={
-            narrow
-              ? { position: "absolute", top: box.bottom - 32, left: box.left + 28 }
-              : { position: "absolute", top: box.top + 1, right: fromRight }
-          }
+          onSize={reportHeight}
+          style={{
+            position: "absolute",
+            top: box.bottom - (heights[index] ?? 0) - CHIP_GAP_PX,
+            left: box.left,
+            width: box.right - box.left,
+            pointerEvents: "none",
+          }}
         >
           <ItemChips index={index} order={order} />
         </ChipGroup>
