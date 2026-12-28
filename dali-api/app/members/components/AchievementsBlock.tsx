@@ -127,7 +127,7 @@ export function AchievementsBlock({
   const { sectionTitle } = useOsChrome();
   if (shown.length === 0) return null;
   return (
-    <section className="flex flex-col gap-3 rounded-os-card bg-card p-5">
+    <section className="flex flex-col gap-3 rounded-os-card border border-border bg-card p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className={sectionTitle}>Achievements</h2>
         {(overflows || expanded) && (

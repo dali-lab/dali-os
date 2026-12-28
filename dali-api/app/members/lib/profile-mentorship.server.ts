@@ -50,8 +50,8 @@ export type ProfileMentorship = {
   termCode: string | null;
   currentWeek: number | null;
   weekCount: number;
-  /** The member's mentor this term, when they're a mentee. */
-  mentor: CurrentPairing | null;
+  /** The member's mentors this term, one entry per person. */
+  mentors: CurrentPairing[];
   /** The member's mentees this term, when they mentor. */
   mentees: CurrentPairing[];
   pastMentors: PastPairing[];
@@ -61,19 +61,19 @@ export type ProfileMentorship = {
 const NOTE_LIMIT = 10;
 
 export function hasMentorship(m: ProfileMentorship): boolean {
-  return !!m.mentor || m.mentees.length > 0 || m.pastMentors.length > 0 || m.pastMentees.length > 0;
+  return m.mentors.length > 0 || m.mentees.length > 0 || m.pastMentors.length > 0 || m.pastMentees.length > 0;
 }
 
 export async function loadProfileMentorship({
   viewerId,
   targetId,
   mode,
-  currentTermId,
+  currentTerm,
 }: {
   viewerId: string;
   targetId: string;
   mode: MentorshipMode;
-  currentTermId: string | null;
+  currentTerm: { id: string; startDate: Date } | null;
 }): Promise<ProfileMentorship> {
   const pairs = await prisma.mentorshipPair.findMany({
     where: { OR: [{ mentorUserId: targetId }, { menteeUserId: targetId }] },
@@ -122,11 +122,12 @@ export async function loadProfileMentorship({
     };
   };
 
-  const current = pairs.filter((p) => p.termId === currentTermId);
+  const current = pairs.filter((p) => p.termId === currentTerm?.id);
   const term = current[0]?.term ?? null;
   const ongoing = new Set(current.map((p) => `${p.mentorUserId}:${p.menteeUserId}`));
+  const pastBefore = currentTerm?.startDate ?? new Date();
   const past = pairs
-    .filter((p) => p.termId !== currentTermId && (!term || p.term.startDate < term.startDate))
+    .filter((p) => p.termId !== currentTerm?.id && p.term.startDate < pastBefore)
     .filter((p) => !ongoing.has(`${p.mentorUserId}:${p.menteeUserId}`))
     .sort((a, b) => b.term.startDate.getTime() - a.term.startDate.getTime());
 
@@ -222,7 +223,9 @@ export async function loadProfileMentorship({
     termCode: term?.code ?? null,
     currentWeek: grid?.currentWeek ?? null,
     weekCount: grid?.weeks.length ?? 0,
-    mentor: current.filter((p) => p.menteeUserId === targetId).map(toCurrent)[0] ?? null,
+    mentors: [...new Map(current.filter((p) => p.menteeUserId === targetId).map((p) => [p.mentorUserId, p])).values()]
+      .map(toCurrent)
+      .sort(byName),
     mentees: current.filter((p) => p.mentorUserId === targetId).map(toCurrent).sort(byName),
     pastMentors: past.filter((p) => p.menteeUserId === targetId).map(toPast),
     pastMentees: past.filter((p) => p.mentorUserId === targetId).map(toPast),

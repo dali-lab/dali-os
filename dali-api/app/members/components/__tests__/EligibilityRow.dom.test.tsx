@@ -118,6 +118,7 @@ describe("EligibilityRow with a level-up request", () => {
   const request = {
     submittedAt: "2026-11-12T15:00:00.000Z",
     answers: [{ label: "Why are you ready to mentor?", value: "Paired with three Learners" }, { label: "Anything else?", value: "" }],
+    target: { domainId: "d1", level: "P3" },
   };
 
   it("marks the next level as requested with a link to the response", async () => {
@@ -146,6 +147,21 @@ describe("EligibilityRow with a level-up request", () => {
     expect(document.body.textContent).toContain("Paired with three Learners");
     expect(labels).not.toContain("Promote to P3");
     expect(labels).not.toContain("Demote to P1");
+  });
+
+  it("marks and promotes to the level asked for, not just the next one up", async () => {
+    const seen = await mount("P1", true, { request, memberName: "Mira Chen" });
+    expect(container.textContent).toContain("P3 · requested");
+    expect(container.textContent).toContain("P2 Doer");
+    await act(async () => button("View response")!.click());
+    const promote = [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Promote to P3")!;
+    await act(async () => promote.click());
+    expect(seen).toEqual([{ intent: "set-eligibility-level", level: "P3" }]);
+  });
+
+  it("drops the requested state once they reach the level they asked for", async () => {
+    await mount("P2", true, { request: { ...request, target: { domainId: "d1", level: "P2" } } });
+    expect(container.textContent).not.toContain("requested");
   });
 
   it("shows no requested state without a request", async () => {

@@ -12,32 +12,22 @@ export const VIBE_META: Record<
     label: string;
     // Solid swatch for a filled grid cell.
     dot: string;
-    // Text + subtle background for the editor's selected pill.
-    pill: string;
-    // Ink for a bare vibe face, the app's status tokens.
-    ink: string;
     tone: Tone;
   }
 > = {
   Good: {
     label: "Excellent",
     dot: "bg-os-green",
-    pill: "bg-os-green/15 text-os-green border-os-green/40",
-    ink: "text-os-green",
     tone: "good",
   },
   Ok: {
     label: "Room for improvement",
     dot: "bg-os-amber",
-    pill: "bg-os-amber/15 text-os-amber border-os-amber/40",
-    ink: "text-os-amber",
     tone: "warning",
   },
   Bad: {
     label: "Concerning",
     dot: "bg-destructive",
-    pill: "bg-destructive/15 text-destructive border-destructive/40",
-    ink: "text-destructive",
     tone: "danger",
   },
 };

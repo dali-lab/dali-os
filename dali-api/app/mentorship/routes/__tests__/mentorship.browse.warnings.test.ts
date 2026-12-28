@@ -9,7 +9,8 @@ const db = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn(), getUserRoles: vi.fn() }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn() }));
 vi.mock("../../lib/visibility", () => ({
   canViewMentorship: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock("../../lib/warnings.server", () => ({ warningsEnabledFor: vi.fn(), openW
 
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore, currentTerm } from "~/lib/roles";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { canViewMentorship, mentorshipPairWhere, mentorNoteWhere } from "../../lib/visibility";
 import { listSelectableForms } from "~/projects/lib/form-slots";
 import { openWarningMemberIds, warningsEnabledFor } from "../../lib/warnings.server";
@@ -60,5 +62,17 @@ describe("browse warned members", () => {
     expect(data.warningsEnabled).toBe(false);
     expect(data.warnedIds).toEqual([]);
     expect(openWarningMemberIds).not.toHaveBeenCalled();
+  });
+});
+
+describe("browse assign form", () => {
+  it.each([
+    ["Core with the flag on", true, true, true],
+    ["Core with the flag off", true, false, false],
+    ["a lab mentor with the flag on", false, true, false],
+  ])("for %s", async (_who, core, flag, expected) => {
+    vi.mocked(isCore).mockResolvedValue(core);
+    vi.mocked(isFeatureEnabled).mockResolvedValue(flag);
+    expect((await run()).assignFormEnabled).toBe(expected);
   });
 });

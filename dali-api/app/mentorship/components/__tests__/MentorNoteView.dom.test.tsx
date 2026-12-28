@@ -52,11 +52,29 @@ it("saves a failed rating again when it is picked again over the grid", async ()
   const c = await mount("overlay");
   click(getButton(c, "Concerning"));
   await settle();
-  expect(c.textContent).toContain("Save failed, try again");
+  expect(c.querySelector("[data-save-state]")!.getAttribute("data-save-state")).toBe("error");
   click(getButton(c, "Concerning"));
   await settle();
   expect(save).toHaveBeenCalledTimes(2);
   expect(c.textContent).toContain("Saved");
+});
+
+it("offers to try a failed rating again over the grid", async () => {
+  save.mockResolvedValueOnce({ ok: false, status: 500 });
+  const c = await mount("overlay");
+  click(getButton(c, "Concerning"));
+  await settle();
+  click(getButton(c, "Try again"));
+  await settle();
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(c.textContent).toContain("Saved");
+});
+
+it("shows a reader only the rating over the grid, with nothing to press", async () => {
+  const c = await mount("overlay", { canEdit: false, vibe: "Good" });
+  expect(c.textContent).toContain("Excellent");
+  expect(c.textContent).not.toContain("Concerning");
+  expect(c.querySelector("button")).toBeNull();
 });
 
 it("shows the rating to a reader who can't change it", async () => {

@@ -5,8 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 
 vi.mock("~/components/doc/DocEditor", () => ({
-  DocEditor: (p: { className?: string; ariaLabel?: string }) =>
-    createElement("div", { "data-testid": "notepad", className: p.className, "data-aria-label": p.ariaLabel }),
+  DocEditor: (p: { className?: string; ariaLabel?: string; collab?: { documentName: string } }) =>
+    createElement("div", { "data-testid": "notepad", "data-document": p.collab?.documentName, className: p.className, "data-aria-label": p.ariaLabel }),
 }));
 
 import { ProfileMentorshipTab } from "../ProfileMentorship";
@@ -41,7 +41,7 @@ const base = (mode: ProfileMentorship["mode"], over: Partial<ProfileMentorship> 
   termCode: "26S",
   currentWeek: 2,
   weekCount: 3,
-  mentor: null,
+  mentors: [],
   mentees: [],
   pastMentors: [],
   pastMentees: [],
@@ -97,7 +97,7 @@ describe("ProfileMentorshipTab", () => {
   });
 
   it("shows a mentee their mentor, 1:1, goals and shared notepad (board 27)", async () => {
-    await mount(base("self", { mentor: pairing("p1", "Jonah") }));
+    await mount(base("self", { mentors: [pairing("p1", "Jonah")] }));
     expect(text()).toContain("Your mentor");
     expect(text()).toContain("Engineering · P1 · 6 check-ins this term");
     expect(text()).toContain("Next 1:1 · Thu, 4:00 PM");
@@ -109,7 +109,7 @@ describe("ProfileMentorshipTab", () => {
     const setTime = [...container.querySelectorAll("button")].find((b) => /Set a one-on-one time|Reschedule/.test(b.textContent ?? ""))!;
     // A real button, not a text link.
     expect(setTime.className).toContain("dali-btn--secondary");
-    expect(text()).toContain("Notes from your 1:1s are shared between Jonah and Core only.");
+    expect(text()).toContain("Only lab mentors and Core can read Jonah's weekly check-in notes.");
   });
 
   it("shows a mentor each mentee's week, then one mentee at a time (board 27b)", async () => {
@@ -132,7 +132,7 @@ describe("ProfileMentorshipTab", () => {
   });
 
   it("gives Core the mentor card and check-ins, with no separate notes list (board 21e)", async () => {
-    await mount(base("admin", { mentor: pairing("p1", "Jonah", [cell(1, "submitted", "Good"), cell(2, "missing"), cell(3, "future")]) }));
+    await mount(base("admin", { mentors: [pairing("p1", "Jonah", [cell(1, "submitted", "Good"), cell(2, "missing"), cell(3, "future")])] }));
     expect(text()).toContain("Mentor");
     expect(text()).toContain("26S check-ins");
     expect(text()).not.toContain("Mentorship notes");
@@ -143,7 +143,7 @@ describe("ProfileMentorshipTab", () => {
   it("shows a lab mentor the current and past pairings only (boards 24, 24b)", async () => {
     await mount(
       base("public", {
-        mentor: pairing("p1", "Jonah"),
+        mentors: [pairing("p1", "Jonah")],
         pastMentors: [{ person: person("ava", "Ava"), projectName: "Tuck", termCode: "26W" }],
         mentees: [pairing("p2", "Sam")],
       }),
@@ -160,9 +160,9 @@ describe("ProfileMentorshipTab", () => {
   it("titles every card the way the profile's other tabs do, in sentence case", async () => {
     const titles = () => [...container.querySelectorAll("h3")].map((h) => [h.textContent, h.className]);
     const views: Array<[ProfileMentorship, string[]]> = [
-      [base("self", { mentor: pairing("p1", "Jonah") }), ["Your goals", "Notes with Jonah"]],
+      [base("self", { mentors: [pairing("p1", "Jonah")] }), ["Your goals", "Notes with Jonah"]],
       [base("self", { mentees: [pairing("p2", "Sam")] }), ["Your mentees", "Sam's goals", "Notes with Sam"]],
-      [base("admin", { mentor: pairing("p1", "Jonah") }), ["Mentor", "26S check-ins"]],
+      [base("admin", { mentors: [pairing("p1", "Jonah")] }), ["Mentor", "26S check-ins"]],
       [base("admin", { mentees: [pairing("p2", "Sam")] }), ["26S mentees"]],
       [base("public", { mentees: [pairing("p2", "Sam")] }), ["Current mentees · 26S"]],
     ];
@@ -199,7 +199,7 @@ describe("ProfileMentorshipTab on a phone", () => {
   });
 
   it("keeps the remove-goal button visible and finger-sized on touch screens", async () => {
-    await mount(base("self", { mentor: pairing("p1", "Jonah") }));
+    await mount(base("self", { mentors: [pairing("p1", "Jonah")] }));
     const remove = container.querySelector('button[aria-label="Remove Lead a workshop"]')!;
     expect(remove.className).toContain("touch:opacity-100");
     expect(remove.className).toContain("touch:p-[14px]");
@@ -207,7 +207,7 @@ describe("ProfileMentorshipTab on a phone", () => {
   });
 
   it("lets a mentee's mentor card wrap its 1:1 actions below instead of crushing the name", async () => {
-    await mount(base("self", { mentor: pairing("p1", "Jonah") }));
+    await mount(base("self", { mentors: [pairing("p1", "Jonah")] }));
     const card = container.querySelector('a[href="/members/u-p1"]')!.closest("section")!;
     expect(card.className).toContain("flex-wrap");
     expect(container.querySelector('a[href="/members/u-p1"]')!.parentElement!.className).toContain("min-w-32");
@@ -221,7 +221,7 @@ describe("ProfileMentorshipTab on a phone", () => {
   });
 
   it("wraps Core's view of a mentee's check-ins the same way", async () => {
-    await mount(base("admin", { mentor: pairing("p1", "Jonah", weeks) }));
+    await mount(base("admin", { mentors: [pairing("p1", "Jonah", weeks)] }));
     expect(cellRows()[0]).not.toBeNull();
   });
 });
@@ -235,7 +235,7 @@ describe("ProfileMentorshipTab with a long name", () => {
 
   it("wraps the mentor's name in every view instead of running past the card", async () => {
     for (const mode of ["self", "admin", "public"] as const) {
-      await mount(base(mode, { mentor: long("p1"), pastMentors: [{ person: long("p9").person, projectName: "Tuck", termCode: "26W" }] }));
+      await mount(base(mode, { mentors: [long("p1")], pastMentors: [{ person: long("p9").person, projectName: "Tuck", termCode: "26W" }] }));
       expect(nameLinks().length).toBeGreaterThan(0);
       for (const a of nameLinks()) expect(a.className).toContain("wrap-anywhere");
       act(() => root.unmount());
@@ -248,7 +248,7 @@ describe("ProfileMentorshipTab with a long name", () => {
   });
 
   it("keeps the mentor's avatar round next to a name that wraps", async () => {
-    await mount(base("admin", { mentor: long("p1") }));
+    await mount(base("admin", { mentors: [long("p1")] }));
     const avatar = container.querySelector('[aria-label="Aleksandra Wolfeschlegelsteinhausenbergerdorff"]')!;
     expect(avatar.className).toContain("shrink-0");
   });
@@ -257,7 +257,7 @@ describe("ProfileMentorshipTab with a long name", () => {
 describe("goals with long text", () => {
   it("wraps a goal with a URL instead of running it under its done date", async () => {
     const url = "Read https://www.nngroup.com/articles/ten-usability-heuristics/";
-    await mount(base("self", { mentor: { ...pairing("p1", "Noor"), goals: [{ id: "g", text: url, doneAt: "2026-12-15T00:00:00.000Z" }] } as never }));
+    await mount(base("self", { mentors: [{ ...pairing("p1", "Noor"), goals: [{ id: "g", text: url, doneAt: "2026-12-15T00:00:00.000Z" }] }] }));
     const goal = [...container.querySelectorAll("span")].find((s) => s.textContent === url)!;
     expect(goal.className).toContain("wrap-anywhere");
     expect(goal.nextElementSibling!.className).toContain("shrink-0");
@@ -266,7 +266,7 @@ describe("goals with long text", () => {
 
 describe("goal list shapes", () => {
   it("draws the add-a-goal marker in the same shape as the goal checkboxes", async () => {
-    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    await mount(base("self", { mentors: [pairing("p1", "Noor")] }));
     const marker = container.querySelector('input[aria-label="New goal"]')!.previousElementSibling!;
     const box = container.querySelector(".dali-check")!;
     const radius = (c: string) => c.split(/\s+/).filter((k) => k.startsWith("rounded"));
@@ -276,13 +276,13 @@ describe("goal list shapes", () => {
 
 describe("add a goal", () => {
   it("shows keyboard focus on the add-a-goal row, not just a caret", async () => {
-    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    await mount(base("self", { mentors: [pairing("p1", "Noor")] }));
     const row = container.querySelector('input[aria-label="New goal"]')!.closest("label")!;
     expect(row.className).toContain("focus-within:bg-os-hover");
   });
 
   it("makes the whole add-a-goal row a label, so a tap anywhere in it focuses the input", async () => {
-    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    await mount(base("self", { mentors: [pairing("p1", "Noor")] }));
     const input = container.querySelector('input[aria-label="New goal"]')!;
     const label = input.closest("label")!;
     expect(label.parentElement!.tagName).toBe("LI");
@@ -319,6 +319,36 @@ describe("opening a week's note", () => {
   });
 });
 
+describe("rating a note from the profile", () => {
+  it("refreshes the week dots behind the card", async () => {
+    const row = { pairId: "p2", menteeId: "u-p2", mentee: { firstName: "Casey", lastName: "Doe" }, cells: [cell(1, "submitted")] };
+    const data = base("self", { mentees: [{ ...pairing("p2", "Casey"), row } as never] });
+    const note = {
+      id: "n1", pageId: "pg", weekOfIso: "2026-10-01T00:00:00Z", weekNumber: 1, contentJson: null, vibe: null, canEdit: true, collabToken: null,
+      userName: "Mira", mentor: { id: "m", firstName: "Mira", lastName: "C" }, mentee: { id: "u-p2", firstName: "Casey", lastName: "Doe" },
+      projectName: "P", termCode: "26S", domainDisplay: "Eng",
+    };
+    const loader = vi.fn(async () => null);
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({}) })));
+    const Stub = createRoutesStub([
+      { path: "/mentorship/notes/:id", loader: () => note },
+      { path: "/", loader, Component: () => createElement(ProfileMentorshipTab, { data, memberFirstName: "Mira", collabToken: "tok", userName: "Mira" }) },
+    ]);
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(createElement(Stub, { initialEntries: ["/"] })));
+    await vi.waitFor(() => expect(container.querySelector('a[href="/mentorship/notes/n1"]')).not.toBeNull());
+    await act(async () => container.querySelector<HTMLAnchorElement>('a[href="/mentorship/notes/n1"]')!.click());
+    const good = () => [...document.body.querySelectorAll<HTMLButtonElement>('[aria-label="Vibe"] button')].find((b) => b.textContent === "Excellent")!;
+    await vi.waitFor(() => expect(good()).toBeDefined());
+    const before = loader.mock.calls.length;
+    await act(async () => good().click());
+    await vi.waitFor(() => expect(loader.mock.calls.length).toBeGreaterThan(before));
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("touch targets", () => {
   it("grows the mentee name links to 44px on touch screens", async () => {
     await mount(base("self", { mentees: [pairing("p2", "Casey")] }));
@@ -331,7 +361,7 @@ describe("touch targets", () => {
 
 describe("your mentor card", () => {
   it("links the mentor's name only across the name, underlined on hover like the other names", async () => {
-    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    await mount(base("self", { mentors: [pairing("p1", "Noor")] }));
     const link = container.querySelector('a[href="/members/u-p1"]')!;
     expect(link.className).toContain("self-start");
     expect(link.className).toContain("hover:underline");
@@ -361,43 +391,116 @@ describe("mentor's own view", () => {
 
 describe("shared notepad", () => {
   it("starts three lines tall and grows with the notes", async () => {
-    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    await mount(base("self", { mentors: [pairing("p1", "Noor")] }));
     const pad = container.querySelector('[data-testid="notepad"]')!;
     expect(pad.className).toContain("min-h-24");
     expect(pad.className).not.toContain("min-h-[160px]");
   });
 
   it("shows keyboard focus on the notepad the way the add-a-goal row does", async () => {
-    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    await mount(base("self", { mentors: [pairing("p1", "Noor")] }));
     const frame = container.querySelector('[data-testid="notepad-frame"]')!;
     expect(frame.contains(container.querySelector('[data-testid="notepad"]'))).toBe(true);
     expect(frame.className).toContain("focus-within:bg-os-hover");
   });
 
   it("sets the notes at the goals' text size, reaching into the editor", async () => {
-    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    await mount(base("self", { mentors: [pairing("p1", "Noor")] }));
     expect(container.querySelector('[data-testid="notepad-frame"]')!.className).toContain("doc-canvas--small");
   });
 
   it("names the notepad for screen readers by who the notes are with", async () => {
-    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    await mount(base("self", { mentors: [pairing("p1", "Noor")] }));
     expect(container.querySelector('[data-testid="notepad"]')!.getAttribute("data-aria-label")).toBe("Notes with Noor");
   });
 });
 
 describe("1:1 pill", () => {
+  it("is a plain label, not a warning", async () => {
+    await mount(base("self", { mentors: [pairing("p1", "Noor")] }));
+    const pill = [...container.querySelectorAll("span")].find((s) => s.textContent?.startsWith("Next 1:1"))!;
+    expect(pill.className).toContain("bg-os-tag");
+    expect(pill.className).not.toContain("os-tone");
+  });
+
   it("names the zone a 1:1 was set in when it isn't the viewer's", async () => {
     const far = { ...pairing("p1", "Noor"), oneOnOne: { weekday: 3, minute: 1410, timeZone: "Pacific/Kiritimati" } };
-    await mount(base("self", { mentor: far }));
+    await mount(base("self", { mentors: [far] }));
     expect(text()).toMatch(/Next 1:1 · Wed, 11:30 PM GMT\+14/);
   });
 });
 
 describe("ProfileMentorshipTab with mentees", () => {
-  it("shows only the mentor view, never the mentee view alongside it", async () => {
-    await mount(base("self", { mentor: pairing("p1", "Noor"), mentees: [pairing("p2", "Sam")] }));
+  it("shows a mentor who also has a mentor both sides, in their own view and Core's", async () => {
+    const both = { mentors: [pairing("p1", "Noor")], mentees: [pairing("p2", "Sam")] };
+    await mount(base("self", both));
+    expect(text()).toContain("Your mentor");
     expect(text()).toContain("Your mentees");
-    expect(text()).not.toContain("Your mentor");
+    act(() => root.unmount());
+    container.remove();
+    await mount(base("admin", both));
+    expect([...container.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["Mentor", "26S check-ins", "26S mentees"]);
+  });
+
+  it.each(["self", "admin", "public"] as const)("shows every current mentor in the %s view", async (mode) => {
+    await mount(base(mode, { mentors: [pairing("p1", "Noor"), pairing("p4", "Ava")] }));
+    expect(container.querySelector('a[href="/members/u-p1"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/members/u-p4"]')).not.toBeNull();
+  });
+});
+
+describe("switching mentees", () => {
+  const withoutPads = () => base("self", { mentees: ["Sam", "Riya"].map((n, i) => ({ ...pairing(`p${i + 2}`, n), sharedPageId: null })) });
+  const pad = () => container.querySelector('[data-testid="notepad"]');
+  const switchTo = (name: string) =>
+    act(async () => [...container.querySelectorAll<HTMLElement>('[aria-label="Mentees"] button')].find((b) => b.textContent === name)!.click());
+
+  it("never opens the previous mentee's notepad while the next one is being made", async () => {
+    let finishRiya!: () => void;
+    const riya = new Promise<void>((r) => (finishRiya = r));
+    const data = withoutPads();
+    const Stub = createRoutesStub([
+      {
+        path: "/api/mentorship/pairs/:id/details",
+        action: async ({ params }) => {
+          if (params.id === "p3") await riya;
+          return { pageId: `page-${params.id}` };
+        },
+      },
+      { path: "/", Component: () => createElement(ProfileMentorshipTab, { data, memberFirstName: "Mira", collabToken: "tok", userName: "Mira" }) },
+    ]);
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(createElement(Stub, { initialEntries: ["/"] })));
+    await vi.waitFor(() => expect(pad()?.getAttribute("data-document")).toBe("doc:page-p2:body"));
+    await switchTo("Riya");
+    expect(text()).toContain("Notes with Riya");
+    expect(pad()).toBeNull();
+    await act(async () => finishRiya());
+    await vi.waitFor(() => expect(pad()?.getAttribute("data-document")).toBe("doc:page-p3:body"));
+  });
+
+  it("drops a half-typed goal instead of carrying it to the next mentee", async () => {
+    await mount(base("self", { mentees: [pairing("p2", "Sam"), pairing("p3", "Riya")] }));
+    const input = () => container.querySelector<HTMLInputElement>('input[aria-label="New goal"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), "For Sam");
+      input().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(input().value).toBe("For Sam");
+    await switchTo("Riya");
+    expect(input().value).toBe("");
+  });
+});
+
+describe("who can read what", () => {
+  it("says Core can open the notepad, and that weekly check-ins go to lab mentors and Core", async () => {
+    await mount(base("self", { mentors: [pairing("p1", "Noor")], mentees: [pairing("p2", "Sam")] }));
+    expect(text()).toContain("Shared with Noor and Core");
+    expect(text()).toContain("Shared with Sam and Core");
+    expect(text()).toContain("Only lab mentors and Core can read Noor's weekly check-in notes.");
+    expect(text()).not.toContain("Core only");
   });
 });
 
@@ -414,6 +517,20 @@ describe("Core viewing a mentor", () => {
 });
 
 describe("past pairings", () => {
+  it.each(["self", "admin", "public"] as const)("lists them in the %s view when nobody is paired this term", async (mode) => {
+    await mount(
+      base(mode, {
+        termCode: null,
+        pastMentors: [{ person: person("ava", "Ava"), projectName: "Tuck", termCode: "26W" }],
+        pastMentees: [{ person: person("sam", "Sam"), projectName: "Tuck", termCode: "25F" }],
+      }),
+    );
+    expect(text()).toContain("Past mentors");
+    expect(text()).toContain("Ava Doe");
+    expect(text()).toContain("Past mentees");
+    expect(text()).toContain("Sam Doe");
+  });
+
   it("stacks role and project under the name on phones and shows the full text on hover", async () => {
     await mount(base("public", { pastMentors: [{ person: person("ava", "Ava"), projectName: "Tuck", termCode: "26W" }] }));
     const role = [...container.querySelectorAll("span")].find((s) => s.textContent?.includes("· Tuck"))!;

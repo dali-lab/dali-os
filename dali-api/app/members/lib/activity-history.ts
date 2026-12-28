@@ -19,6 +19,9 @@ export type HistoryTerm = { code: string; sortKey: number; startDate: string; en
 
 export type HistoryGroup = { termCode: string; events: HistoryEvent[] };
 
+/** Heading for events with no date yet, or from before the first term. */
+export const NO_TERM = "Other";
+
 type Placed = HistoryEvent & { termCode?: string };
 
 /** The term a date falls in, or the last one that started before it. */
@@ -37,8 +40,7 @@ export function groupHistory(events: Placed[], terms: HistoryTerm[]): HistoryGro
   const sortKey = new Map(terms.map((t) => [t.code, t.sortKey]));
   const groups = new Map<string, HistoryEvent[]>();
   for (const e of events) {
-    const code = e.termCode ?? (e.date ? termForDate(e.date, terms)?.code : undefined);
-    if (!code) continue;
+    const code = e.termCode ?? (e.date ? termForDate(e.date, terms)?.code : undefined) ?? NO_TERM;
     const { termCode: _ignored, ...event } = e;
     groups.set(code, [...(groups.get(code) ?? []), event]);
   }

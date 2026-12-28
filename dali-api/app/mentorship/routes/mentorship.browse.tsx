@@ -31,7 +31,8 @@ import {
   mentorNoteWhere,
   mentorshipPairWhere,
 } from "../lib/visibility";
-import { isCore, currentTerm } from "~/lib/roles";
+import { isCore, currentTerm, getUserRoles } from "~/lib/roles";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { TemplatesModal } from "../components/TemplatesModal";
 import { NudgeModal } from "../components/NudgeModal";
 import { MentorGridTable } from "../components/MentorGrid";
@@ -105,6 +106,7 @@ type LoaderData = {
   // Core only: each domain's week 5 forms for the selected term, and the forms
   // that can be linked. Mentees' answers may be about their mentor.
   termForms: TermForms | null;
+  assignFormEnabled: boolean;
   formAssignments: FormAssignment[];
   pairCount: number;
   formOptions: { id: string; name: string; published: boolean }[];
@@ -273,16 +275,17 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const viewerIsCore = await isCore(auth.user.sub);
   const people = grid.mentors.flatMap((m) => [m.mentor.id, ...m.rows.map((r) => r.menteeId)]);
+  const assignFormEnabled = viewerIsCore && (await assignFormEnabledFor(auth.user.sub, request));
   const [realTermForms, formOptions, formAssignments, pairCount] = viewerIsCore
     ? await Promise.all([
         selectedTerm
           ? loadTermForms(selectedTerm, [...new Set(people.filter((id) => !id.startsWith("mock-")))])
           : {},
         listSelectableForms(),
-        selectedTerm
+        selectedTerm && assignFormEnabled
           ? loadFormAssignments(selectedTerm, [...new Set(people.filter((id) => !id.startsWith("mock-")))])
           : [],
-        selectedTerm ? countTermPairs(selectedTerm.id) : 0,
+        selectedTerm && assignFormEnabled ? countTermPairs(selectedTerm.id) : 0,
       ])
     : [null, [], [], 0];
   const termForms = mock ? { ...(realTermForms ?? {}), ...mock.termForms } : realTermForms;
@@ -299,6 +302,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     grid,
     nudgeRecipients,
     termForms,
+    assignFormEnabled,
     formAssignments,
     pairCount,
     formOptions,
@@ -310,6 +314,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   return data;
 }
 
+async function assignFormEnabledFor(userId: string, request: Request): Promise<boolean> {
+  return isFeatureEnabled("mentorship-assign-form", userId, await getUserRoles(userId, request), request);
+}
+
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
@@ -318,6 +326,9 @@ export async function action({ request }: Route.ActionArgs) {
   }
   const form = await request.formData();
   if (form.get("intent") === "assign-form") {
+    if (!(await assignFormEnabledFor(auth.user.sub, request))) {
+      return Response.json({ error: "Not found" }, { status: 404 });
+    }
     const week = Number(form.get("week"));
     const result = await assignFormToTerm({
       termId: String(form.get("termId") ?? ""),
@@ -524,7 +535,7 @@ export default function MentorshipBrowse() {
         search={{ value: query, onChange: setQuery, placeholder: "Search mentors and mentees" }}
         end={
           <>
-          {data.isCore && (
+          {data.assignFormEnabled && (
             <Button
               variant="secondary"
               onClick={() => setAssignFormOpen(true)}
@@ -577,7 +588,7 @@ export default function MentorshipBrowse() {
         noun={["pair", "pairs"]}
       />
 
-      {assignFormOpen && data.isCore && data.filters.termId && (
+      {assignFormOpen && data.assignFormEnabled && data.filters.termId && (
         <AssignFormModal
           open
           onClose={() => setAssignFormOpen(false)}

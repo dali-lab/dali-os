@@ -56,6 +56,12 @@ export const FEATURE_FLAGS = [
       "Core sees a Warnings page under Core to record and resolve participation concerns about members, and open warnings show on the notes page. Ships off.",
   },
   {
+    key: "mentorship-assign-form",
+    label: "Mentorship: assign a form",
+    description:
+      "Core sees Assign form on the notes page, which gives every mentor and mentee pair a form for one week. Pairs aren't told about the form yet, so leave this off until they are. Ships off.",
+  },
+  {
     key: "email-personal",
     label: "Email: personal DALI inbox",
     description:

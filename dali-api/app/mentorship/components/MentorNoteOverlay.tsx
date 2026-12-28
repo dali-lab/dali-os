@@ -12,6 +12,7 @@ import { cn } from "~/lib/cn";
 import { formatDateShort } from "~/lib/display";
 import { MentorNoteView, type MentorNoteData } from "./MentorNoteView";
 import { VIBES, VIBE_META } from "../lib/vibe";
+import { forgetNoteText } from "../lib/note-text";
 import { markNoteOpen } from "../lib/open-note";
 
 const TITLE_ID = "mentor-note-overlay-title";
@@ -65,6 +66,7 @@ export function MentorNoteOverlay({
   // While a note is open, the week cells show no hover previews.
   const isOpen = noteId != null;
   useEffect(() => (isOpen ? markNoteOpen() : undefined), [isOpen]);
+  useEffect(() => (noteId ? () => forgetNoteText(noteId) : undefined), [noteId]);
 
   const loaded = fetcher.data && fetcher.data.id === noteId ? fetcher.data : null;
   const error = loaded && "error" in loaded ? loaded.error : null;
@@ -120,8 +122,8 @@ export function MentorNoteOverlay({
         <div data-testid="note-loading" className="flex flex-col gap-4">
           <div className="relative flex min-h-8 flex-wrap items-center gap-1.5">
             {VIBES.map((v) => (
-              <span key={v} aria-hidden data-testid="vibe-placeholder" className="invisible inline-flex h-8 items-center gap-1.5 rounded-os-item border px-2.5 text-sm">
-                <span className="size-4" />
+              <span key={v} aria-hidden data-testid="vibe-placeholder" className="invisible inline-flex h-control items-center gap-1.5 rounded-lg border px-3 text-sm">
+                <span className="size-icon-sm" />
                 {VIBE_META[v].label}
               </span>
             ))}

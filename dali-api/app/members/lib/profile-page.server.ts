@@ -610,7 +610,7 @@ export async function loadProfilePage({
     canSeeEducation ? getEducationProfile(targetId) : null,
     isSelf ? EMPTY_REQUESTS : loadRequestsBetween(viewerId, targetId),
     mentorshipMode
-      ? loadProfileMentorship({ viewerId, targetId, mode: mentorshipMode, currentTermId: term?.id ?? null }).then((m) =>
+      ? loadProfileMentorship({ viewerId, targetId, mode: mentorshipMode, currentTerm: term }).then((m) =>
           hasMentorship(m) ? m : null,
         )
       : null,

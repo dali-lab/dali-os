@@ -65,7 +65,7 @@ vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/members/lib/activity-history.server", () => ({ loadActivityHistory: vi.fn(async () => []) }));
 vi.mock("~/members/lib/level-up-request.server", () => ({ loadLevelUpRequest: vi.fn(async () => null) }));
 vi.mock("~/members/lib/profile-mentorship.server", () => ({
-  loadProfileMentorship: vi.fn(async ({ mode }: { mode: string }) => ({ mode, mentor: null, mentees: [], pastMentors: [], pastMentees: [] })),
+  loadProfileMentorship: vi.fn(async ({ mode }: { mode: string }) => ({ mode, mentors: [], mentees: [], pastMentors: [], pastMentees: [] })),
   hasMentorship: vi.fn(() => true),
 }));
 vi.mock("~/education/lib/engagement.server", () => ({
@@ -257,7 +257,7 @@ describe("loadProfilePage", () => {
 
   it("loads the member's level-up request for Core and for the member themself", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    const req = { submittedAt: "2026-11-12T00:00:00.000Z", answers: [{ label: "Why?", value: "Ready" }] };
+    const req = { submittedAt: "2026-11-12T00:00:00.000Z", answers: [{ label: "Why?", value: "Ready" }], target: null };
     vi.mocked(loadLevelUpRequest).mockResolvedValue(req);
     expect((await run()).levelUpRequest).toEqual(req);
     expect(loadLevelUpRequest).toHaveBeenCalledWith("u2", expect.any(String));
