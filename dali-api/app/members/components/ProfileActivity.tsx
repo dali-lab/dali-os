@@ -89,7 +89,7 @@ function ResponseButton({ form }: { form: StaffingForm }) {
         <div className="flex flex-col gap-4">
           <dl className="flex flex-col">
             {response.answers.map((a, i) => (
-              <div key={i} className="flex flex-col gap-1 border-b border-border/60 py-3 last:border-b-0">
+              <div key={i} className="flex flex-col gap-1 border-b border-border py-3 last:border-b-0">
                 <dt className="text-sm font-medium text-muted-foreground">{a.label}</dt>
                 <dd className={cn("whitespace-pre-line text-base leading-[22px]", a.value ? "text-foreground" : "text-os-muted")}>
                   {a.value || "No answer"}
@@ -139,7 +139,7 @@ export function StandingCard({
   const items = standingItems(compliance, isSelf, useUserTimeZone());
   if (items.length === 0) return null;
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-3 rounded-os-card bg-card p-5">
+    <section className="flex min-w-0 flex-1 flex-col gap-3 rounded-os-card border border-border bg-card p-5">
       <h3 className={sectionTitle}>{termCode ?? "This term"} standing</h3>
       <ul className="flex flex-col">
         {items.map((item) => (
@@ -221,7 +221,7 @@ export function HistoryTimeline({
   return (
     <section
       className={cn(
-        "flex min-w-0 flex-col gap-5 rounded-os-card bg-card p-5",
+        "flex min-w-0 flex-col gap-5 rounded-os-card border border-border bg-card p-5",
         !plain && "no-scrollbar os-scroll-fade overscroll-none xl:min-h-0 xl:flex-[1.35] xl:overflow-y-auto",
       )}
     >

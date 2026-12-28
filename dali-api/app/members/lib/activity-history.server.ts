@@ -1,10 +1,20 @@
 import { prisma } from "~/lib/db.server";
 import type { OfferingType } from "~/education/lib/offering-type";
+import { attendanceCopy, type AttendanceSummary } from "~/education/lib/session-time";
 import { groupHistory, type HistoryGroup } from "./activity-history";
 
 type Education = {
-  attended: Array<{ offeringId: string; title: string; type: OfferingType; startsAt: Date | null; status: string }>;
+  attended: Array<{
+    offeringId: string;
+    title: string;
+    type: OfferingType;
+    startsAt: Date | null;
+    status: string;
+    attendance: AttendanceSummary;
+    certificateIssuedAt: Date | null;
+  }>;
   taught: Array<{ offeringId: string; title: string; type: OfferingType; termCode: string }>;
+  ceCredits: Array<{ termCode: string; count: number }>;
 } | null;
 
 /** The Activity tab's History: projects joined, offerings taught and taken
@@ -30,7 +40,7 @@ export async function loadActivityHistory({
         id: true,
         level: true,
         createdAt: true,
-        project: { select: { name: true } },
+        project: { select: { id: true, name: true } },
         domain: { select: { name: true } },
         term: { select: { code: true, startDate: true } },
       },
@@ -50,6 +60,7 @@ export async function loadActivityHistory({
       level: a.level as string,
       strong: true,
       assignmentId: a.id,
+      href: `/projects/${a.project.id}`,
     })),
     ...agreements.map((a) => ({
       key: `signed-${a.signatureId}`,
@@ -68,17 +79,35 @@ export async function loadActivityHistory({
       title: o.title,
       meta: o.type,
       strong: false,
+      href: `/education/${o.offeringId}`,
     })),
-    ...(education?.attended ?? [])
-      .filter((o) => o.status === "Approved" && o.startsAt && o.startsAt <= now)
-      .map((o) => ({
+    ...(education?.attended ?? []).map((o) => {
+      const took = o.status === "Approved" && o.startsAt !== null && o.startsAt <= now;
+      return {
         key: `took-${o.offeringId}`,
-        date: o.startsAt!.toISOString(),
-        verb: "Took",
+        date: o.startsAt?.toISOString() ?? null,
+        verb: took ? "Took" : "Applied to",
         title: o.title,
-        meta: o.type,
+        meta: [
+          o.type,
+          took ? o.attendance.total > 0 && attendanceCopy(o.attendance, "ratio") : o.status,
+          took && o.certificateIssuedAt && "Certificate",
+        ]
+          .filter(Boolean)
+          .join(" · "),
         strong: false,
-      })),
+        href: `/education/${o.offeringId}`,
+      };
+    }),
+    ...(education?.ceCredits ?? []).map((c) => ({
+      key: `ce-${c.termCode}`,
+      termCode: c.termCode,
+      date: null,
+      verb: "Earned",
+      title: `${c.count} CE credit${c.count === 1 ? "" : "s"}`,
+      meta: "Continuing education",
+      strong: false,
+    })),
     ...(onboardedAt
       ? [{ key: "joined-dali", date: onboardedAt.toISOString(), verb: "Joined", title: "DALI", meta: "Lab member", strong: true }]
       : []),

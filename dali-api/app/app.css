@@ -209,11 +209,9 @@
   --color-os-id-card:      #2f3a63;  /* card plate */
   --color-os-id-ink:       #ffffff;  /* text on the plate */
   --color-os-id-sub:       #c3cdee;  /* secondary text on the plate */
-  --color-os-id-link:      #a9b7e6;  /* empty link rings */
   --color-os-id-chip:      #ffffff;  /* white chips and avatar ring */
   --color-os-id-chip-ink:  #1b2437;
   --color-os-id-cta:       #141a2c;  /* the dark call-to-action pill */
-  --color-os-id-cta-sub:   #b9c8f2;
   /* The timeline's sprint band. One colour, not two alternating: the pair it
      used to alternate between were the epic plate and the story plate, so a
      sprint read as an epic on odd weeks and as a story on even ones. It is a
@@ -1459,11 +1457,9 @@ html.light .os-shell,
   --color-os-id-card:      #b9c8f2;
   --color-os-id-ink:       #1b2437;
   --color-os-id-sub:       #3d4a6b;
-  --color-os-id-link:      #5e71a8;
   --color-os-id-chip:      #ffffff;
   --color-os-id-chip-ink:  #1b2437;
   --color-os-id-cta:       #1b2437;
-  --color-os-id-cta-sub:   #b9c8f2;
 
   /* The pointer wash inverts with the ground: ink, not light. */
   --color-os-hover:        rgba(19, 41, 58, 0.06);

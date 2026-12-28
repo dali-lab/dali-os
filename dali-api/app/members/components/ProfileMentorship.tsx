@@ -24,7 +24,7 @@ import type {
   ProfileMentorship,
 } from "~/members/lib/profile-mentorship.server";
 
-const CARD = "rounded-os-card bg-card";
+const CARD = "rounded-os-card border border-border bg-card";
 const WELL = "rounded-os-item bg-os-well";
 const CHECKIN_CELLS =
   "grid w-fit grid-cols-5 gap-1.5 sm:flex sm:w-auto sm:min-w-0 sm:flex-1 sm:items-center sm:justify-between sm:gap-1";
@@ -89,7 +89,7 @@ function useViewerZone() {
 function OneOnOnePill({ slot, compact = false }: { slot: OneOnOne; compact?: boolean }) {
   const when = formatOneOnOne(slot, useViewerZone());
   return (
-    <Pill tone="warning">
+    <Pill>
       <CalendarDays className="size-icon-sm" aria-hidden />
       {compact ? when : `Next 1:1 · ${when}`}
     </Pill>
@@ -179,6 +179,7 @@ function shortDate(iso: string) {
 
 /** Opens a pairing's notes in a card beside the row, with the week arrows. */
 function useNoteOverlay(rows: Array<GridMenteeRow | null>) {
+  const { revalidate } = useRevalidator();
   const [openId, setOpenId] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<DOMRect | Element | null>(null);
   const openRow = useMemo(() => rows.find((r) => r?.cells.some((c) => c.noteId === openId)) ?? null, [rows, openId]);
@@ -193,6 +194,7 @@ function useNoteOverlay(rows: Array<GridMenteeRow | null>) {
       noteId={openId}
       initial={menteeName && at >= 0 ? { title: menteeName, week: `Week ${written[at].week}` } : null}
       onClose={() => setOpenId(null)}
+      onRated={() => void revalidate()}
       prev={at > 0 ? step(written[at - 1]) : null}
       next={at >= 0 ? step(written[at + 1]) : null}
     />

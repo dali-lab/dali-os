@@ -420,10 +420,14 @@ so the page still belongs here.
 
 ### Pixel character: `PixelCharacter` and `PixelLinks`
 
-- **For**: a member's own character from the pixel lab, at the top right of their profile. The links
-  beside it are the game's cream buttons, and only the member sees them.
+- **For**: a member's own pixel lab character on their profile, with cream links only they see.
 - **Not for**: a photo or a list of people, which use `Avatar`, or any other button on a page.
 - It keeps the game's art, font and colors, and holds still under reduced motion.
+
+### Member card: `ProfileIdCard`
+
+- **For**: who a member is, beside their profile's tabs. Edit turns its lines into fields in place.
+- **Not for**: lists of people, which use `Avatar`. Nothing else uses its `os-id-*` colors.
 
 ### Learner pages: `JourneyGround`
 

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub, data } from "react-router";
 import { MentorNoteOverlay } from "~/mentorship/components/MentorNoteOverlay";
+import { cachedNoteText, loadNoteText } from "~/mentorship/lib/note-text";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -78,6 +79,16 @@ describe("MentorNoteOverlay", () => {
     expect(card.querySelector('[aria-label="Week 7"]')).not.toBeNull();
     expect(card.querySelector(".max-h-\\[60vh\\]")!.className).not.toMatch(/min-h/);
     expect([...card.querySelectorAll("button")].filter((b) => b.textContent === "Done")).toHaveLength(1);
+  });
+
+  it("drops the hover preview's saved text once the note closes, so the next hover shows the edits", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ contentJson: [] }) })));
+    await loadNoteText("n1");
+    await mount({}, () => note);
+    expect(cachedNoteText("n1")).toBe("");
+    act(() => root.render(null));
+    expect(cachedNoteText("n1")).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it("says so inline when the viewer can't open the note, instead of the page's error screen", async () => {

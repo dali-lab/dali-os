@@ -319,6 +319,36 @@ describe("opening a week's note", () => {
   });
 });
 
+describe("rating a note from the profile", () => {
+  it("refreshes the week dots behind the card", async () => {
+    const row = { pairId: "p2", menteeId: "u-p2", mentee: { firstName: "Casey", lastName: "Doe" }, cells: [cell(1, "submitted")] };
+    const data = base("self", { mentees: [{ ...pairing("p2", "Casey"), row } as never] });
+    const note = {
+      id: "n1", pageId: "pg", weekOfIso: "2026-10-01T00:00:00Z", weekNumber: 1, contentJson: null, vibe: null, canEdit: true, collabToken: null,
+      userName: "Mira", mentor: { id: "m", firstName: "Mira", lastName: "C" }, mentee: { id: "u-p2", firstName: "Casey", lastName: "Doe" },
+      projectName: "P", termCode: "26S", domainDisplay: "Eng",
+    };
+    const loader = vi.fn(async () => null);
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({}) })));
+    const Stub = createRoutesStub([
+      { path: "/mentorship/notes/:id", loader: () => note },
+      { path: "/", loader, Component: () => createElement(ProfileMentorshipTab, { data, memberFirstName: "Mira", collabToken: "tok", userName: "Mira" }) },
+    ]);
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(createElement(Stub, { initialEntries: ["/"] })));
+    await vi.waitFor(() => expect(container.querySelector('a[href="/mentorship/notes/n1"]')).not.toBeNull());
+    await act(async () => container.querySelector<HTMLAnchorElement>('a[href="/mentorship/notes/n1"]')!.click());
+    const good = () => [...document.body.querySelectorAll<HTMLButtonElement>('[aria-label="Vibe"] button')].find((b) => b.textContent === "Excellent")!;
+    await vi.waitFor(() => expect(good()).toBeDefined());
+    const before = loader.mock.calls.length;
+    await act(async () => good().click());
+    await vi.waitFor(() => expect(loader.mock.calls.length).toBeGreaterThan(before));
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("touch targets", () => {
   it("grows the mentee name links to 44px on touch screens", async () => {
     await mount(base("self", { mentees: [pairing("p2", "Casey")] }));
@@ -386,6 +416,13 @@ describe("shared notepad", () => {
 });
 
 describe("1:1 pill", () => {
+  it("is a plain label, not a warning", async () => {
+    await mount(base("self", { mentors: [pairing("p1", "Noor")] }));
+    const pill = [...container.querySelectorAll("span")].find((s) => s.textContent?.startsWith("Next 1:1"))!;
+    expect(pill.className).toContain("bg-os-tag");
+    expect(pill.className).not.toContain("os-tone");
+  });
+
   it("names the zone a 1:1 was set in when it isn't the viewer's", async () => {
     const far = { ...pairing("p1", "Noor"), oneOnOne: { weekday: 3, minute: 1410, timeZone: "Pacific/Kiritimati" } };
     await mount(base("self", { mentors: [far] }));

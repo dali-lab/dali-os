@@ -323,7 +323,7 @@ export function MemberProfileView({
             {isSelf && pendingReviews > 0 && (
               <Link
                 to="/hiring?view=reviews"
-                className={cn("flex items-center gap-2 rounded-os-card bg-card px-5 py-3 text-sm text-foreground hover:bg-os-card-hover", CARD_PRESSABLE)}
+                className={cn("flex items-center gap-2 rounded-os-card border border-border bg-card px-5 py-3 text-sm text-foreground hover:bg-os-card-hover", CARD_PRESSABLE)}
               >
                 <MessageSquare className="size-icon text-muted-foreground" aria-hidden />
                 {`${pendingReviews} review${pendingReviews === 1 ? "" : "s"} in progress`}

@@ -36,9 +36,9 @@ describe("groupHistory", () => {
     ]);
   });
 
-  it("trusts an event's own term over its date and drops events with neither", () => {
-    const groups = groupHistory([ev("x", "2026-04-08T00:00:00Z", "26W"), ev("y", null)], TERMS);
-    expect(groups).toEqual([{ termCode: "26W", events: [expect.objectContaining({ key: "x" })] }]);
+  it("trusts an event's own term over its date, and puts events with neither last, under Other", () => {
+    const groups = groupHistory([ev("y", null), ev("x", "2026-04-08T00:00:00Z", "26W")], TERMS);
+    expect(groups.map((g) => [g.termCode, g.events.map((e) => e.key)])).toEqual([["26W", ["x"]], ["Other", ["y"]]]);
     expect(groups[0].events[0]).not.toHaveProperty("termCode");
   });
 });

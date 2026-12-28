@@ -19,7 +19,7 @@ On the **Profile** tab:
 
 - **Work experience**: past jobs. Use **+ Add** to add one, and the menu on a job to change or remove it.
 - **Alumni details** (alumni only): what to ask you about, a fun fact, life outside of work, your lab greeting and what you are open to. Click **Edit** on the card to change them.
-- **Roles**: each domain you are eligible in, shown as your level out of three. If you sent a level-up request this term, the level you asked for shows as requested on that domain, and **View response** opens your answers.
+- **Roles**: each domain you are eligible in, shown as your level out of three. While Core is still deciding your level-up request, the level you asked for shows as requested on that domain, and **View response** opens your answers.
 - **Achievements**: the ones you have earned, plus the ones still to earn. **See more** shows them all.
 
 Anything still blank says **None yet**.
@@ -28,7 +28,7 @@ To change your details, click **Edit** on your profile card, make your changes, 
 
 Roles and levels are set by Core, so you cannot edit them yourself. Once your NetID is set, only Core can change it. Alumni can correct their class year to another graduated year; a change that would make an alum a current member again needs Core, and alumni cannot add or change a NetID.
 
-The **Activity** tab shows your standing this term (your staffing forms and CE credit) next to your History: projects you joined, workshops and miniseries you taught or took, agreements you signed, and when you joined DALI. When you view someone else's profile, you only see what your role allows.
+The **Activity** tab shows your standing this term (your staffing forms and CE credit) next to your History: projects you joined, workshops and miniseries you taught, took or applied to, CE credits you earned, agreements you signed, and when you joined DALI. When you view someone else's profile, you only see what your role allows.
 
 Admins can edit any member's details. Everyone else can edit only their own.
 
