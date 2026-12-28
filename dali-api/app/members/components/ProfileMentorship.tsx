@@ -6,23 +6,20 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { Tabs } from "~/components/ui/Tabs";
 import { TextInput } from "~/components/ui/TextInput";
-import { useOsChrome } from "~/components/os-chrome";
 import { CHECKBOX_SHAPE, Checkbox } from "~/components/ui/Checkbox";
 import { Popover, Select } from "~/components/ui/floating";
 import { DocEditor } from "~/components/doc/DocEditor";
 import { pageDocName } from "~/collab/roomName";
 import { cn } from "~/lib/cn";
 import { formatDateShort } from "~/lib/display";
-import { CARD_PRESSABLE, TEXT_ACTION, TOUCH_TARGET } from "./profile-styles";
+import { CARD_PRESSABLE, TOUCH_TARGET } from "./profile-styles";
 import { GridCellView } from "~/mentorship/components/MentorGrid";
 import { MentorNoteOverlay } from "~/mentorship/components/MentorNoteOverlay";
 import { formatOneOnOne, type OneOnOne } from "~/mentorship/lib/one-on-one";
-import { VIBE_META, type Vibe } from "~/mentorship/lib/vibe";
 import type { GridCell, GridMenteeRow } from "~/mentorship/lib/mentor-grid.server";
 import type { PairGoal } from "~/mentorship/lib/pair-details.server";
 import type {
   CurrentPairing,
-  MentorshipNoteRow,
   PastPairing,
   ProfileMentorship,
 } from "~/members/lib/profile-mentorship.server";
@@ -47,33 +44,36 @@ export function ProfileMentorshipTab({
   userName: string;
 }) {
   const term = data.termCode ?? "This term";
-  if (data.mode === "self") {
+  if (data.mode === "public") {
     return (
-      data.mentees.length > 0 ? (
-        <SelfMentor data={data} collabToken={collabToken} userName={userName} />
-      ) : data.mentor ? (
-        <SelfMentee pairing={data.mentor} collabToken={collabToken} userName={userName} />
-      ) : null
-    );
-  }
-  if (data.mode === "admin") {
-    return (
-      data.mentees.length > 0 ? (
-        <AdminMentor data={data} term={term} />
-      ) : data.mentor ? (
-        <AdminMentee data={data} pairing={data.mentor} term={term} memberFirstName={memberFirstName} />
-      ) : null
+      <>
+        {(data.mentors.length > 0 || data.pastMentors.length > 0) && (
+          <PublicMentee pairings={data.mentors} past={data.pastMentors} memberFirstName={memberFirstName} />
+        )}
+        {(data.mentees.length > 0 || data.pastMentees.length > 0) && (
+          <PublicMentor mentees={data.mentees} past={data.pastMentees} term={term} />
+        )}
+      </>
     );
   }
   return (
-    <>
-      {(data.mentor || data.pastMentors.length > 0) && (
-        <PublicMentee pairing={data.mentor} past={data.pastMentors} memberFirstName={memberFirstName} />
+    <div className="flex flex-col gap-4">
+      {data.mentors.map((m) =>
+        data.mode === "self" ? (
+          <SelfMentee key={m.pairId} pairing={m} collabToken={collabToken} userName={userName} />
+        ) : (
+          <AdminMentee key={m.pairId} data={data} pairing={m} term={term} />
+        ),
       )}
-      {(data.mentees.length > 0 || data.pastMentees.length > 0) && (
-        <PublicMentor mentees={data.mentees} past={data.pastMentees} term={term} />
-      )}
-    </>
+      {data.mentees.length > 0 &&
+        (data.mode === "self" ? (
+          <SelfMentor data={data} collabToken={collabToken} userName={userName} />
+        ) : (
+          <AdminMentor data={data} term={term} />
+        ))}
+      <PastList title="Past mentors" past={data.pastMentors} />
+      <PastList title="Past mentees" past={data.pastMentees} />
+    </div>
   );
 }
 
@@ -404,14 +404,14 @@ function SelfMentee({
           />
         </section>
         <section className={cn(CARD, "flex flex-col gap-3 p-5 lg:w-[44%] lg:shrink-0")}>
-          <CardHead title={`Notes with ${mentor.firstName}`} label={`Shared with ${mentor.firstName}`} />
-          <Notepad pairId={pairing.pairId} pageId={pairing.sharedPageId} collabToken={collabToken} userName={userName} withName={mentor.firstName} />
+          <CardHead title={`Notes with ${mentor.firstName}`} label={`Shared with ${mentor.firstName} and Core`} />
+          <Notepad key={pairing.pairId} pairId={pairing.pairId} pageId={pairing.sharedPageId} collabToken={collabToken} userName={userName} withName={mentor.firstName} />
         </section>
       </div>
 
       <p className="flex items-center gap-2 px-2 text-sm text-muted-foreground">
         <Lock className="size-icon-sm" aria-hidden />
-        Notes from your 1:1s are shared between {mentor.firstName} and Core only.
+        Only lab mentors and Core can read {mentor.firstName}'s weekly check-in notes.
       </p>
     </div>
   );
@@ -504,6 +504,7 @@ function SelfMentor({
         <div className="flex flex-col gap-4 lg:flex-row">
           <section className={cn(CARD, "min-w-0 flex-1 p-5")}>
             <Goals
+              key={active.pairId}
               pairId={active.pairId}
               goals={active.goals}
               canAdd
@@ -511,8 +512,8 @@ function SelfMentor({
             />
           </section>
           <section className={cn(CARD, "flex flex-col gap-3 p-5 lg:w-[44%] lg:shrink-0")}>
-            <CardHead title={`Notes with ${active.person.firstName}`} label={`Shared with ${active.person.firstName}`} />
-            <Notepad pairId={active.pairId} pageId={active.sharedPageId} collabToken={collabToken} userName={userName} withName={active.person.firstName} />
+            <CardHead title={`Notes with ${active.person.firstName}`} label={`Shared with ${active.person.firstName} and Core`} />
+            <Notepad key={active.pairId} pairId={active.pairId} pageId={active.sharedPageId} collabToken={collabToken} userName={userName} withName={active.person.firstName} />
           </section>
         </div>
       </div>
@@ -522,10 +523,7 @@ function SelfMentor({
 
 // ─── Admin (boards 21e, 21g) ─────────────────────────────────────────────────
 
-/** A titled notes card as tall as its notes. When the column runs short the
- *  list scrolls under its title, down to a floor that keeps it readable. */
-/** A card title with who can read it, in quiet small print: goals and the shared
- *  notepad are the pair's alone; the weekly notes are for mentors and Core. */
+/** A card title with who can read it, in quiet small print. */
 function CardHead({ title, label }: { title: string; label: string }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -539,17 +537,15 @@ function AdminMentee({
   data,
   pairing,
   term,
-  memberFirstName,
 }: {
   data: ProfileMentorship;
   pairing: CurrentPairing;
   term: string;
-  memberFirstName: string;
 }) {
   const { open, overlay } = useNoteOverlay([pairing.row]);
   const cells = pairing.row?.cells ?? [];
   return (
-    <div className="flex flex-col gap-4 lg:min-h-[360px] lg:flex-1">
+    <div className="flex flex-col gap-4">
       {overlay}
       <div className="flex shrink-0 flex-col gap-4 xl:flex-row">
         <section className={cn(CARD, "flex flex-1 flex-col gap-3 p-5")}>
@@ -626,18 +622,18 @@ function PastList({ title, past }: { title: string; past: PastPairing[] }) {
 }
 
 function PublicMentee({
-  pairing,
+  pairings,
   past,
   memberFirstName,
 }: {
-  pairing: CurrentPairing | null;
+  pairings: CurrentPairing[];
   past: PastPairing[];
   memberFirstName: string;
 }) {
   return (
     <div className="flex flex-col gap-4">
-      {pairing && (
-        <section className={cn(CARD, "flex items-center gap-5 p-5")}>
+      {pairings.map((pairing) => (
+        <section key={pairing.pairId} className={cn(CARD, "flex items-center gap-5 p-5")}>
           <Avatar name={pairing.person.name} photoUrl={pairing.person.photoUrl} size="xl" className="shrink-0" />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <span className={EYEBROW}>Current mentor</span>
@@ -649,7 +645,7 @@ function PublicMentee({
             </span>
           </div>
         </section>
-      )}
+      ))}
       <PastList title="Past mentors" past={past} />
     </div>
   );

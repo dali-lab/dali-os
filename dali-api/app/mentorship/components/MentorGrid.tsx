@@ -608,7 +608,7 @@ export function GridCellView({
   // Submitted, but the viewer can't open it: the dot only.
   if (cell.state === "submitted" && cell.canOpen === false) {
     return (
-      <span className={`${base} ${cell.vibe ? `${VIBE_META[cell.vibe].dot} text-os-id-chip-ink/70` : UNFILLED}`}>
+      <span className={`${base} ${cell.vibe ? `${VIBE_META[cell.vibe].dot} text-card` : UNFILLED}`}>
         {num}
         <span className="sr-only">{who}, note written</span>
       </span>
@@ -620,7 +620,7 @@ export function GridCellView({
     // A started note with no rating still reads as "not filled in": the same
     // grey outline as a missed week.
     const cls = cell.vibe
-      ? `${VIBE_META[cell.vibe].dot} text-os-id-chip-ink/70`
+      ? `${VIBE_META[cell.vibe].dot} text-card`
       : UNFILLED;
     return (
       <Tooltip variant="card" disabled={pressed || noteOpen} content={<NotePreview noteId={cell.noteId ?? ""} week={cell.week} vibe={cell.vibe} />}>

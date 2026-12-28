@@ -3,7 +3,7 @@ import type { OfferingType } from "~/education/lib/offering-type";
 import { groupHistory, type HistoryGroup } from "./activity-history";
 
 type Education = {
-  attended: Array<{ offeringId: string; title: string; type: OfferingType; startsAt: Date | null }>;
+  attended: Array<{ offeringId: string; title: string; type: OfferingType; startsAt: Date | null; status: string }>;
   taught: Array<{ offeringId: string; title: string; type: OfferingType; termCode: string }>;
 } | null;
 
@@ -14,12 +14,14 @@ export async function loadActivityHistory({
   onboardedAt,
   education,
   agreements = [],
+  now = new Date(),
 }: {
   targetId: string;
   onboardedAt: Date | null;
   education: Education;
   /** Signed agreements, when the viewer may see compliance. */
   agreements?: Array<{ signatureId: string; documentName: string; context: string; signedAt: string; href?: string }>;
+  now?: Date;
 }): Promise<HistoryGroup[]> {
   const [assignments, terms] = await Promise.all([
     prisma.projectAssignment.findMany({
@@ -68,7 +70,7 @@ export async function loadActivityHistory({
       strong: false,
     })),
     ...(education?.attended ?? [])
-      .filter((o) => o.startsAt)
+      .filter((o) => o.status === "Approved" && o.startsAt && o.startsAt <= now)
       .map((o) => ({
         key: `took-${o.offeringId}`,
         date: o.startsAt!.toISOString(),

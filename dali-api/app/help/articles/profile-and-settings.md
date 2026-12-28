@@ -19,7 +19,7 @@ On the **Profile** tab:
 
 - **Work experience**: past jobs. Use **+ Add** to add one, and the menu on a job to change or remove it.
 - **Alumni details** (alumni only): what to ask you about, a fun fact, life outside of work, your lab greeting and what you are open to. Click **Edit** on the card to change them.
-- **Roles**: each domain you are eligible in, shown as your level out of three. If you sent a level-up request this term, the next level shows as requested and **View response** opens your answers.
+- **Roles**: each domain you are eligible in, shown as your level out of three. If you sent a level-up request this term, the level you asked for shows as requested on that domain, and **View response** opens your answers.
 - **Achievements**: the ones you have earned, plus the ones still to earn. **See more** shows them all.
 
 Anything still blank says **None yet**.

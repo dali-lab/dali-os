@@ -11,10 +11,10 @@ Mentorship is where mentors keep a short weekly note on each mentee. Mentors and
 
 ## On your profile
 
-Your profile has a **Mentorship** tab once you have a mentor or a mentee.
+Your profile has a **Mentorship** tab once you have a mentor or a mentee. If you have both, it shows both. Past mentors and mentees are listed at the bottom, so the tab stays between terms.
 
-- As a mentee, you see your mentor, how many check-ins they've written this term, and your weekly 1:1. Use **Reschedule** to change the day and time, or **Message on Slack** to reach them. Below that are your goals for the term (type in **Add a goal**, and check one off when it's done) and a notepad you share with your mentor. Only the two of you see the goals and the notepad.
-- As a mentor, you see each mentee's weeks for the term, with a badge when a weekly note is due. Hover a week to read its note, or click it to open the note, with arrows to the weeks before and after. Pick a mentee to see their goals and the notepad you share.
+- As a mentee, you see your mentor, how many check-ins they've written this term, and your weekly 1:1. Use **Reschedule** to change the day and time, or **Message on Slack** to reach them. Below that are your goals for the term (type in **Add a goal**, and check one off when it's done) and a notepad you share with your mentor. Only the two of you see the goals. Core can also open the notepad.
+- As a mentor, you see each mentee's weeks for the term, with a badge when a weekly note is due. Hover a week to read its note, or click it to open the note, with arrows to the weeks before and after. Pick a mentee to see their goals and the notepad you share. Core can open the notepad too.
 
 Core sees the same check-ins and notes on any member's profile. Other mentors see who mentors whom, now and in past terms.
 

@@ -646,7 +646,6 @@ export function DomainsCard({
   const assignedDomainIds = new Set(eligibilities.map((e) => e.domain.id));
   const available = allDomains.filter((d) => !assignedDomainIds.has(d.id));
   const canAdd = canManage && !isSelf && available.length > 0;
-  const requestedOn = levelUpRequest ? eligibilities.find((e) => e.level !== "P3")?.id : undefined;
 
   if (roleLabels.length === 0 && eligibilities.length === 0 && !canAdd) return null;
 
@@ -677,7 +676,7 @@ export function DomainsCard({
             canManage={canManage}
             isSelf={isSelf}
             allowedLevels={allowedLevels}
-            request={e.id === requestedOn ? levelUpRequest ?? undefined : undefined}
+            request={levelUpRequest?.target?.domainId === e.domain.id ? levelUpRequest : undefined}
             memberName={memberName}
           />
         ))}
@@ -1195,7 +1194,7 @@ export function EligibilityRow({
     if (ok) removeFetcher.submit({ intent: "remove-eligibility", eligibilityId: eligibility.id }, { method: "post" });
   }
   const rank = LEVEL_LADDER.findIndex((l) => l.level === eligibility.level) + 1;
-  const next = request && rank < LEVEL_LADDER.length ? LEVEL_LADDER[rank] : undefined;
+  const next = LEVEL_LADDER.slice(rank).find((l) => l.level === request?.target?.level);
   const prev = rank > 1 ? LEVEL_LADDER[rank - 2] : undefined;
   const levelName = (level: Level) => LEVEL_LADDER.find((l) => l.level === level)?.name;
   const busy = setFetcher.state !== "idle" || removeFetcher.state !== "idle";
