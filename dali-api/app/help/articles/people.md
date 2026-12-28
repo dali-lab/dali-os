@@ -34,7 +34,7 @@ Tick the box at the start of a row to select someone. Hold Shift and tick anothe
 
 Click a row, or go to your own profile at [My profile](/profile), which takes you to your member page. A profile has up to three tabs, **Profile**, **Activity** and **Mentorship**.
 
-The card on the left shows the photo, name, @handle, class year, city, local time, email and links, plus labels such as **Staff**, **Alumni**, a graduate program, and each domain with its level. Core, Admin and Instructors also see the person's groups there. See [Member groups](/help/articles/groups). If the person made a pixel self and the [pixel lab](/help/articles/alumni-game) is open to you, their character is on the card too. A small dot and line show when the person was last active ("Active now" if seen in the last minute). People can hide it with the **Appear away** switch in their settings. Core and Admin can reset a lost or shared check-in pass from the card.
+The card on the left shows the photo, name, @handle, class year, city, local time, email and links, plus labels such as **Staff**, **Alumni**, a graduate program, and each domain with its level. Core, Admin and Instructors also see the person's groups there. See [Member groups](/help/articles/groups). If the person made a pixel self and the [pixel lab](/help/articles/alumni-game) is open to you, their character is on the card too. A small dot and line show when the person was last active ("Active now" if seen in the last minute). People can hide it with the **Appear away** switch in their settings. Core and Admin can stop a lost or shared check-in pass with **Revoke check-in pass** in the page's ⋯ menu.
 
 ### Profile tab
 

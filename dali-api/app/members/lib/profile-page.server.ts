@@ -66,8 +66,6 @@ import {
 import { getOnboardingFormBinding } from "~/members/lib/onboarding-form.server";
 import { rotateWalletSecret } from "~/wallet/lib/wallet-token.server";
 import { pushWalletPassUpdate } from "~/wallet/lib/wallet-apns.server";
-import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";
-import { walletGoogleConfigured } from "~/wallet/lib/wallet-google.server";
 import { loadRequestsBetween, sendCoffeeChatInvite } from "~/members/lib/coffee-chat.server";
 import type { RequestsBetween } from "~/members/lib/coffee-chat";
 import {
@@ -259,11 +257,7 @@ export type ProfilePageData = {
     ceCredits: Array<{ termCode: string; count: number }>;
 
   } | null;
-  /** Add-to-Wallet links, only on your own profile. A platform is false when the
-   *  server has no signing certs for it, which hides its link. */
-  wallet: { apple: boolean; google: boolean } | null;
-  /** Whether the viewer may reset/revoke this member's wallet pass — the member
-   *  themself (lost phone) or Core (offboarding / abuse). */
+  /** Core, on someone else's profile. Members reset their own in Settings. */
   canRevokeWalletPass: boolean;
   /** Custom and lab-wide groups this member belongs to. Project/domain/term/
    *  offering groups are excluded — those are already shown elsewhere on the
@@ -626,7 +620,7 @@ export async function loadProfilePage({
     kind: groupKind(g),
   }));
 
-  const canRevokeWalletPass = isSelf || canManageEligibility;
+  const canRevokeWalletPass = !isSelf && canManageEligibility;
 
   const roleLabels = [
     ...coreTitles.map((c) => coreRoleLabel(c.leadTitle)),
@@ -723,7 +717,6 @@ export async function loadProfilePage({
     presenceSubtitle: presenceUser?.subtitle ?? null,
     allowedLevels: ALLOWED_LEVELS,
     education,
-    wallet: isSelf ? { apple: walletAppleConfigured(), google: walletGoogleConfigured() } : null,
     canRevokeWalletPass,
     groups,
     canSeeGroups,

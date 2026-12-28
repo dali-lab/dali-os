@@ -374,7 +374,7 @@ describe("loadProfilePage private data", () => {
     expect((await run()).resume).toBeNull();
   });
 
-  it("lets the member or Core revoke the pass, and no one else", async () => {
+  it("lets Core revoke someone else's pass, and no one their own from here", async () => {
     const peer = await run();
     expect(peer.canRevokeWalletPass).toBe(false);
 
@@ -383,16 +383,15 @@ describe("loadProfilePage private data", () => {
 
     prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
     prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
-    vi.mocked(isCore).mockResolvedValue(false);
-    expect((await run("u1")).canRevokeWalletPass).toBe(true);
+    expect((await run("u1")).canRevokeWalletPass).toBe(false);
   });
 
-  it("does not load notes, the shared inbox, favorites or someone else's wallet links", async () => {
+  it("does not load notes, the shared inbox, favorites or wallet links", async () => {
     const data = await run();
     expect(data).not.toHaveProperty("notes");
     expect(data).not.toHaveProperty("sharedWithMe");
     expect(data).not.toHaveProperty("favoriteIds");
-    expect(data.wallet).toBeNull();
+    expect(data).not.toHaveProperty("wallet");
   });
 
   it("loads this term's assignments with their level guards for Core only", async () => {

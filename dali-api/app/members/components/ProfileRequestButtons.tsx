@@ -66,8 +66,8 @@ function CardRequest({
         onClick={() => void send()}
         disabled={done || state.state === "cooldown"}
         className={cn(
-          "flex w-full items-center justify-center gap-2 rounded-os-item px-4 py-2.5 text-sm font-semibold disabled:opacity-70",
-          primary ? "bg-os-id-cta text-os-id-chip hover:opacity-90" : "bg-os-id-chip/80 text-os-id-chip-ink hover:bg-os-id-chip",
+          "flex w-full items-center justify-center gap-2 rounded-os-item px-4 py-2.5 text-sm font-semibold disabled:pointer-events-none disabled:opacity-70",
+          primary ? "bg-os-id-cta text-os-id-chip hover:bg-os-id-cta-hover" : "bg-os-id-chip/80 text-os-id-chip-ink hover:bg-os-id-chip-hover",
           ID_CARD_PRESSABLE,
         )}
       >

@@ -555,7 +555,7 @@ function AdminMentee({
           <div className="flex items-center gap-3.5">
             <Avatar name={pairing.person.name} photoUrl={pairing.person.photoUrl} size="xl" className="shrink-0" />
             <div className="flex min-w-0 flex-col">
-              <Link to={`/members/${pairing.person.id}`} className={cn(NAME, TOUCH_TARGET, "self-start wrap-anywhere text-base")}>
+              <Link to={`/members/${pairing.person.id}`} className={cn(NAME, TOUCH_TARGET, "self-start wrap-anywhere text-base hover:underline")}>
                 {pairing.person.name}
               </Link>
               <span className="text-sm text-muted-foreground">{pairing.person.role}</span>
@@ -639,7 +639,7 @@ function PublicMentee({
           <Avatar name={pairing.person.name} photoUrl={pairing.person.photoUrl} size="xl" className="shrink-0" />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <span className={EYEBROW}>Current mentor</span>
-            <Link to={`/members/${pairing.person.id}`} className={cn(NAME, "wrap-anywhere text-lg leading-6")}>
+            <Link to={`/members/${pairing.person.id}`} className={cn(NAME, "self-start wrap-anywhere text-lg leading-6 hover:underline")}>
               {pairing.person.name}
             </Link>
             <span className="text-sm text-muted-foreground">
@@ -664,7 +664,7 @@ function PublicMentor({ mentees, past, term }: { mentees: CurrentPairing[]; past
               <Link
                 key={m.pairId}
                 to={`/members/${m.person.id}`}
-                className={cn(WELL, "flex items-center gap-3.5 p-3.5 hover:bg-os-hover", CARD_PRESSABLE)}
+                className={cn(WELL, "flex items-center gap-3.5 p-3.5 hover:bg-muted", CARD_PRESSABLE)}
               >
                 <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="xl" className="shrink-0" />
                 <span className="flex min-w-0 flex-col">

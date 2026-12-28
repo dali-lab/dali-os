@@ -81,6 +81,18 @@ async function mount(data: ProfileMentorship) {
 const text = () => container.textContent ?? "";
 
 describe("ProfileMentorshipTab", () => {
+  it.each(["self", "admin", "public"] as const)("underlines the mentor's name on hover in the %s view", async (mode) => {
+    await mount(base(mode, { mentors: [pairing("p1", "Jonah")] }));
+    expect(container.querySelector('a[href="/members/u-p1"]')?.className).toContain("hover:underline");
+  });
+
+  it("darkens a mentee tile on hover instead of clearing its fill", async () => {
+    await mount(base("public", { mentees: [pairing("p2", "Sam")] }));
+    const tile = container.querySelector('a[href="/members/u-p2"]')!;
+    expect(tile.className).toContain("hover:bg-muted");
+    expect(tile.className).not.toContain("hover:bg-os-hover");
+  });
+
   it("adds a goal by typing in the checklist and pressing Enter", async () => {
     await mount(base("self", { mentees: [pairing("p2", "Sam")] }));
     const input = container.querySelector<HTMLInputElement>('input[aria-label="New goal"]')!;

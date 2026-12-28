@@ -28,7 +28,7 @@ const profile = (m: ReturnType<typeof member>, over: Record<string, unknown> = {
   pendingReviews: 0, isSelf: true, resume: null, requests: { coffeeChat: { state: "open" }, resumeReview: { state: "open" }, history: [] },
   openTo: {}, canEdit: true, canEditWork: true, levelUpRequest: null, canManageEligibility: false, allDomains: [], photoUrlResolved: null,
   collabToken: null, hasPixelBoard: false, pixelCharacter: null, currentUserId: "u1", presenceUserName: "", presencePhotoUrl: null,
-  presenceSubtitle: null, allowedLevels: [], warningCase: null, mentorship: null, achievements: [], compliance: null, wallet: null,
+  presenceSubtitle: null, allowedLevels: [], warningCase: null, mentorship: null, achievements: [], compliance: null,
   canRevokeWalletPass: false, groups: [], canSeeGroups: false, education: null, ...over,
 });
 

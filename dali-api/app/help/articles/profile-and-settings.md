@@ -13,7 +13,7 @@ Open either from the account menu at the bottom of the sidebar: click your name,
 
 ## Your profile
 
-[Profile](/profile) opens your own member page, the same page other members see at their own address. Your profile card sits on the left: your photo, name, pronouns and handle, your majors, class year, city, local time and email, your domains, levels and groups, your links, and your check-in pass. Next to it are the **Profile** and **Activity** tabs, and a **Mentorship** tab if you mentor or have a mentor.
+[Profile](/profile) opens your own member page, the same page other members see at their own address. Your profile card sits on the left: your photo, name, pronouns and handle, your majors, class year, city, local time and email, your domains, levels and groups, and your links. Next to it are the **Profile** and **Activity** tabs, and a **Mentorship** tab if you mentor or have a mentor.
 
 On the **Profile** tab:
 

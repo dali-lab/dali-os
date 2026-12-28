@@ -427,7 +427,7 @@ so the page still belongs here.
 ### Member card: `ProfileIdCard`
 
 - **For**: who a member is, beside their profile's tabs. Edit turns its lines into fields in place.
-- **Not for**: lists of people, which use `Avatar`. Nothing else uses its `os-id-*` colors.
+- **Not for**: lists of people, which use `Avatar`. Only it uses `os-id-*`. Its hovers are `os-id-*-hover`.
 
 ### Learner pages: `JourneyGround`
 
