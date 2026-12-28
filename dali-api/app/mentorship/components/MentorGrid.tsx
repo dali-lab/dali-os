@@ -617,7 +617,7 @@ export function GridCellView({
           onBlur={() => setPressed(false)}
           onPointerEnter={() => prefetchRow(row)}
           aria-label={`${who}${cell.vibe ? `, ${VIBE_META[cell.vibe].label}` : ""}, open note`}
-          className={`${base} ${cls} hover:ring-2 hover:ring-offset-1 hover:ring-border`}
+          className={`${base} ${cls} hover:ring-2 hover:ring-offset-1 hover:ring-offset-card hover:ring-border`}
         >
           {num}
         </a>

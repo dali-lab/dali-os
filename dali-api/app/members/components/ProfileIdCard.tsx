@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { ChevronDown, Pencil } from "lucide-react";
 import { ProfilePhotoAvatar } from "~/components/ProfilePhotoAvatar";
 import { PageTitle } from "~/components/PageTitle";
+import { Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { formatTimeOnly } from "~/lib/display";
 import { formatZoneShort } from "~/lib/timezone";
@@ -11,7 +12,7 @@ import { structuredPlace } from "./BasedInField";
 import { MAIN_ROWS, ROW, ROW_ICON, ROW_LABEL, RowIcon, type RowField } from "./profile-rows";
 
 export const ID_CARD_PRESSABLE =
-  "outline-none transition-[opacity,scale,background-color] duration-press ease-os motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-os-id-ink focus-visible:ring-offset-2 focus-visible:ring-offset-os-id-card";
+  "outline-none transition-[color,opacity,scale,background-color] duration-press ease-os motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-os-id-ink focus-visible:ring-offset-2 focus-visible:ring-offset-os-id-card";
 
 const CHIP = "inline-flex items-center rounded-md bg-os-id-chip/80 px-2.5 py-1 text-sm font-medium leading-4 text-os-id-chip-ink";
 
@@ -45,29 +46,41 @@ export function idCardChips({
   });
 }
 
+function siteHost(url: string | null): string | null {
+  try {
+    return url ? new URL(url).hostname.replace(/^www\./, "") : null;
+  } catch {
+    return null;
+  }
+}
+
 export function idCardLinks(member: ProfileMember) {
   const links = [
     {
       key: "github",
       label: "GitHub",
+      tip: `GitHub: ${member.githubUsername}`,
       href: member.githubUsername ? `https://github.com/${member.githubUsername}` : null,
       icon: <ROW_ICON.githubUsername className="size-icon" aria-hidden />,
     },
     {
       key: "linkedin",
       label: "LinkedIn",
+      tip: "LinkedIn",
       href: member.linkedinUrl,
       icon: <ROW_ICON.linkedinUrl className="size-icon" aria-hidden />,
     },
     {
       key: "site",
       label: "Personal site",
+      tip: siteHost(member.personalSite) ?? "Personal site",
       href: member.personalSite,
       icon: <ROW_ICON.personalSite className="size-icon" aria-hidden />,
     },
     {
       key: "phone",
       label: "Phone",
+      tip: `Call ${member.phoneNumber}`,
       href: member.phoneNumber ? `tel:${member.phoneNumber}` : null,
       icon: <ROW_ICON.phoneNumber className="size-icon" aria-hidden />,
     },
@@ -108,7 +121,19 @@ const VIEW_ROWS: {
         </>
       ),
   },
-  { field: "email", label: ROW_LABEL.email, node: (_m, _t, email) => email },
+  {
+    field: "email",
+    label: ROW_LABEL.email,
+    node: (_m, _t, email) =>
+      email && (
+        <a
+          href={`mailto:${email}`}
+          className="rounded-md underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-os-id-ink"
+        >
+          {email}
+        </a>
+      ),
+  },
 ];
 
 /** The same order the editor uses: both walk MAIN_ROWS. */
@@ -130,7 +155,7 @@ function EmptyLine({ field, label, onClick }: { field: RowField; label: string; 
       <button
         type="button"
         onClick={onClick}
-        className={cn(ROW, "w-full rounded-os-item text-left text-sm leading-[18px] text-os-id-sub hover:text-os-id-ink", ID_CARD_PRESSABLE)}
+        className={cn(ROW, "-mx-2 w-[calc(100%+1rem)] rounded-os-item px-2 text-left text-sm leading-[18px] text-os-id-sub hover:bg-os-id-ink/10 hover:text-os-id-ink", ID_CARD_PRESSABLE)}
       >
         <RowIcon field={field} />
         <span className="min-w-0">Add {label.toLowerCase()}</span>
@@ -173,7 +198,6 @@ export function ProfileIdCard({
   editorActions,
   more,
   cta,
-  pass,
   pixelSelf,
 }: {
   member: ProfileMember;
@@ -197,7 +221,6 @@ export function ProfileIdCard({
   /** Filled-in extras (NetID, hometown, ...) kept behind a Show more toggle. */
   more?: { field: string; label: string; value: string | null | undefined }[];
   cta?: ReactNode;
-  pass?: ReactNode;
   /** Their pixel character, and on your own card the way into the lab. */
   pixelSelf?: ReactNode;
 }) {
@@ -324,9 +347,11 @@ export function ProfileIdCard({
             {chips.map((c) => (
               <li key={c.key}>
                 {c.href ? (
-                  <Link to={c.href} className={cn(CHIP, ID_CARD_PRESSABLE, "hover:opacity-90")}>
-                    {c.label}
-                  </Link>
+                  <Tooltip content="See groups">
+                    <Link to={c.href} className={cn(CHIP, ID_CARD_PRESSABLE, "hover:bg-os-id-chip-hover")}>
+                      {c.label}
+                    </Link>
+                  </Tooltip>
                 ) : (
                   <span className={CHIP}>{c.label}</span>
                 )}
@@ -335,7 +360,6 @@ export function ProfileIdCard({
           </ul>
         )}
         {pixelSelf}
-        {pass}
       </div>
       </div>
       </div>
@@ -346,15 +370,17 @@ export function ProfileIdCard({
             <ul className="flex gap-2" aria-label="Links">
               {links.map((l) => (
                 <li key={l.key}>
-                  <a
-                    href={l.href}
-                    target={l.key === "phone" ? undefined : "_blank"}
-                    rel="noreferrer"
-                    aria-label={l.label}
-                    className={cn("flex size-9 shrink-0 items-center justify-center rounded-os-item bg-os-id-chip/80 text-os-id-chip-ink hover:bg-os-id-chip", ID_CARD_PRESSABLE)}
-                  >
-                    {l.icon}
-                  </a>
+                  <Tooltip content={l.tip}>
+                    <a
+                      href={l.href}
+                      target={l.key === "phone" ? undefined : "_blank"}
+                      rel="noreferrer"
+                      aria-label={l.label}
+                      className={cn("flex size-9 shrink-0 items-center justify-center rounded-os-item bg-os-id-chip/80 text-os-id-chip-ink hover:bg-os-id-chip-hover", ID_CARD_PRESSABLE)}
+                    >
+                      {l.icon}
+                    </a>
+                  </Tooltip>
                 </li>
               ))}
             </ul>
@@ -367,7 +393,7 @@ export function ProfileIdCard({
                 type="button"
                 onClick={onEditProfile}
                 aria-label={isSelf ? "Edit your profile" : `Edit ${member.firstName}'s profile`}
-                className={cn("flex w-full items-center justify-center gap-2 @xl:max-lg:flex-1 rounded-os-item bg-os-id-chip/80 px-4 py-2.5 text-sm font-semibold text-os-id-chip-ink hover:bg-os-id-chip", ID_CARD_PRESSABLE)}
+                className={cn("flex w-full items-center justify-center gap-2 @xl:max-lg:flex-1 rounded-os-item bg-os-id-chip/80 px-4 py-2.5 text-sm font-semibold text-os-id-chip-ink hover:bg-os-id-chip-hover", ID_CARD_PRESSABLE)}
               >
                 <Pencil className="size-icon" aria-hidden />
                 Edit

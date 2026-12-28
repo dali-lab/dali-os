@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
-import { ProfileIdCard, idCardChips } from "../ProfileIdCard";
+import { ProfileIdCard, idCardChips, idCardLinks } from "../ProfileIdCard";
 import type { ProfileMember } from "~/members/lib/profile-page.server";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -123,8 +123,48 @@ describe("ProfileIdCard", () => {
       expect(el.className).toContain("motion-safe:active:scale-[0.98]");
       expect(el.className).toContain("focus-visible:ring-os-id-ink");
       expect(el.className).not.toMatch(/(^|\s)active:scale/);
-      expect(el.className).toContain("transition-[opacity,scale,background-color]");
+      expect(el.className).toContain("transition-[color,opacity,scale,background-color]");
     }
+  });
+
+  it("names each icon link in a tip that says where it goes", async () => {
+    await mount({
+      member: { ...baseMember, linkedinUrl: "https://linkedin.com/in/mira", personalSite: "https://www.mira.design/work", phoneNumber: "603-555-0100" } as ProfileMember,
+    });
+    const tips: Record<string, string> = { GitHub: "GitHub: mira", LinkedIn: "LinkedIn", "Personal site": "mira.design", Phone: "Call 603-555-0100" };
+    for (const [label, tip] of Object.entries(tips)) {
+      const link = container.querySelector<HTMLElement>(`a[aria-label="${label}"]`)!;
+      await act(async () => link.focus());
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(tip);
+      await act(async () => link.blur());
+      await act(async () => void (await new Promise((r) => setTimeout(r, 150))));
+    }
+  });
+
+  it("falls back to a plain name when the personal site isn't a full address", () => {
+    const [site] = idCardLinks({ ...baseMember, githubUsername: null, personalSite: "mira.design" } as ProfileMember);
+    expect(site.tip).toBe("Personal site");
+  });
+
+  it("makes the email a mail link", async () => {
+    await mount({});
+    expect(container.querySelector('a[href="mailto:mira@dali.dartmouth.edu"]')?.className).toContain("hover:underline");
+  });
+
+  it("gives a hover to the group chip, which is a link, and none to the domain chip", async () => {
+    await mount({ groups: [{ id: "g1", name: "Mentors" }] as Parameters<typeof ProfileIdCard>[0]["groups"] });
+    const [domain, group] = container.querySelectorAll("ul[aria-label='Roles and groups'] li > *");
+    expect(domain.tagName).toBe("SPAN");
+    expect(domain.className).not.toContain("hover:");
+    expect(group.className).toContain("hover:bg-os-id-chip-hover");
+    await act(async () => (group as HTMLElement).focus());
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("See groups");
+  });
+
+  it("lights the whole line of an empty detail", async () => {
+    await mount({ canEdit: true, onEditProfile: () => {} });
+    const add = [...container.querySelectorAll("button")].find((b) => b.textContent === "Add based in")!;
+    expect(add.className).toContain("hover:bg-os-id-ink/10");
   });
 
   it("shows last active under the name, beside the handle", async () => {

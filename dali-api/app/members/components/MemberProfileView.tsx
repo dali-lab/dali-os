@@ -24,6 +24,7 @@ import { Avatar } from "~/components/ui/Avatar";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { PresenceBar } from "~/components/collab/PresenceBar";
 import { PageTabRow } from "~/components/os-page";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { useTabHref } from "~/hooks/useTabHref";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDateShort } from "~/lib/display";
@@ -51,7 +52,7 @@ import { Radio } from "~/components/ui/Radio";
 import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
 import { levelChangeBlock } from "~/projects/lib/level-rules";
-import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
+import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Button } from "~/components/ui/Button";
 import { iconButtonClass } from "~/components/ui/IconButton";
@@ -124,7 +125,6 @@ export function MemberProfileView({
     mentorship,
     achievements,
     compliance,
-    wallet,
     canRevokeWalletPass,
     groups,
     canSeeGroups,
@@ -175,6 +175,7 @@ export function MemberProfileView({
   const page = (
     <div className="os-profile flex flex-col gap-3">
       <PresenceBar className="self-end" />
+      {canRevokeWalletPass && <RevokePassMenuItem firstName={member.firstName} />}
 
       <div className="@container grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,1fr)] 2xl:gap-8">
       <ProfileIdCard
@@ -188,11 +189,6 @@ export function MemberProfileView({
         presenceState={presence?.state ?? null}
         presenceLabel={presenceLabel}
         presencePending={presence === undefined}
-        pass={
-          (isSelf && wallet) || canRevokeWalletPass ? (
-            <WalletPassRow wallet={wallet} isSelf={isSelf} canRevoke={canRevokeWalletPass} />
-          ) : undefined
-        }
         onEditProfile={canEdit ? () => setEditingAbout(true) : undefined}
         editor={editingAbout && canEdit ? <AboutEditor member={member} onClose={() => setEditingAbout(false)} /> : undefined}
         sublineEditor={editingAbout && canEdit ? <SublineEditor member={member} /> : undefined}
@@ -201,7 +197,7 @@ export function MemberProfileView({
             <button
               type="button"
               onClick={() => setEditingAbout(false)}
-              className={cn("rounded-os-item bg-os-id-chip/80 px-4 py-2.5 text-sm font-semibold text-os-id-chip-ink hover:bg-os-id-chip", ID_CARD_PRESSABLE)}
+              className={cn("rounded-os-item bg-os-id-chip/80 px-4 py-2.5 text-sm font-semibold text-os-id-chip-ink hover:bg-os-id-chip-hover", ID_CARD_PRESSABLE)}
             >
               Cancel
             </button>
@@ -233,7 +229,7 @@ export function MemberProfileView({
                 hasPixelBoard={hasPixelBoard}
                 isSelf={isSelf}
                 className={cn(
-                  "flex w-full items-center justify-center rounded-os-item bg-os-id-chip/80 px-4 py-2.5 text-sm font-semibold text-os-id-chip-ink hover:bg-os-id-chip",
+                  "flex w-full items-center justify-center rounded-os-item bg-os-id-chip/80 px-4 py-2.5 text-sm font-semibold text-os-id-chip-ink hover:bg-os-id-chip-hover",
                   ID_CARD_PRESSABLE,
                 )}
               />
@@ -982,97 +978,48 @@ function WorkExperienceModal({
 
 // ─── Check-in pass and assignment levels ────────────────────────────────────
 
-export function WalletPassRow({
-  wallet,
-  isSelf,
-  canRevoke,
-}: {
-  wallet: { apple: boolean; google: boolean } | null;
-  isSelf: boolean;
-  canRevoke: boolean;
-}) {
-  const revokeFetcher = useFetcher<{ error?: string } | null>();
-  const [googleBusy, setGoogleBusy] = useState(false);
-  const [googleError, setGoogleError] = useState<string | null>(null);
-  const confirmSubmit = useConfirmSubmit();
-  const revoking = revokeFetcher.state !== "idle";
+/** Core's way to stop a lost or shared pass. Members manage their own in Settings. */
+export function RevokePassMenuItem({ firstName }: { firstName: string }) {
+  const fetcher = useFetcher<{ error?: string } | null>();
+  const { confirm } = useDialog();
+  const toast = useToast();
+  const revoking = fetcher.state !== "idle";
+  const submitted = useRef(false);
+  useEffect(() => {
+    if (revoking || !submitted.current) return;
+    submitted.current = false;
+    if (fetcher.data?.error) toast.error(fetcher.data.error);
+    else toast.success("Check-in pass revoked");
+  }, [revoking, fetcher.data, toast]);
 
-  async function addToGoogle() {
-    setGoogleBusy(true);
-    setGoogleError(null);
-    try {
-      const res = await fetch("/api/wallet/google/save-url", {
-        credentials: "include",
-      });
-      const body = (await res.json().catch(() => null)) as
-        | { url?: string; error?: string }
-        | null;
-      if (res.ok && body?.url) {
-        window.open(body.url, "_blank", "noopener");
-      } else {
-        setGoogleError(body?.error ?? "Couldn't build the Google Wallet link.");
-      }
-    } catch {
-      setGoogleError("Network error. Try again.");
-    } finally {
-      setGoogleBusy(false);
-    }
+  async function revoke() {
+    const ok = await confirm({
+      title: `Revoke ${firstName}'s check-in pass?`,
+      description: "Their current pass stops working right away. They can add a new one from their own settings.",
+      confirmLabel: "Revoke",
+      tone: "destructive",
+    });
+    if (!ok) return;
+    submitted.current = true;
+    fetcher.submit({ intent: "revoke-wallet-pass" }, { method: "post" });
   }
 
-  const LINK = cn("font-semibold underline underline-offset-2 hover:opacity-80 disabled:opacity-50", TAP_AREA);
-  // Reset sits in the card's ink, not red: on the blue card red read at 2.3:1
-  // and was the loudest thing there. The confirm dialog carries the warning.
-  const CARD_BUTTON = cn("h-auto bg-transparent p-0 text-os-id-ink underline underline-offset-2 hover:bg-transparent hover:text-os-id-ink hover:opacity-80", TAP_AREA);
-
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-[18px] text-os-id-ink">
-        <span className="flex items-center gap-2.5">
-          <Wallet className="size-icon shrink-0" aria-hidden />
-          Check-in pass
-        </span>
-        {isSelf && wallet?.apple && (
-          <a href="/api/wallet/apple/pass" className={LINK}>
-            Apple Wallet
-          </a>
-        )}
-        {isSelf && wallet?.google && (
-          <Button variant="ghost" size="sm" pending={googleBusy} onClick={() => void addToGoogle()} className={cn(CARD_BUTTON, "font-semibold")}>
-            Google Wallet
-          </Button>
-        )}
-        {canRevoke && (
-          <revokeFetcher.Form
-            method="post"
-            onSubmit={confirmSubmit(
-              isSelf
-                ? {
-                    title: "Reset your wallet pass?",
-                    description:
-                      "Your current pass stops working until you re-add it. Anyone holding a copy of the old one can't check in with it.",
-                    confirmLabel: "Reset",
-                    tone: "destructive",
-                  }
-                : {
-                    title: "Revoke this member's wallet pass?",
-                    description:
-                      "Their current pass stops working immediately. They can add a new one from their own settings.",
-                    confirmLabel: "Revoke",
-                    tone: "destructive",
-                  },
-            )}
-          >
-            <input type="hidden" name="intent" value="revoke-wallet-pass" />
-            <Button type="submit" variant="ghost" size="sm" pending={revoking} className={cn(CARD_BUTTON, "font-medium")}>
-              {isSelf ? "Reset" : "Revoke"}
-            </Button>
-          </revokeFetcher.Form>
-        )}
-      </div>
-      {(googleError || revokeFetcher.data?.error) && (
-        <p className="text-xs text-destructive">{googleError ?? revokeFetcher.data?.error}</p>
-      )}
-    </div>
+    <PageBarMenuItems
+      items={[
+        {
+          group: "end",
+          key: "revoke-pass",
+          label: "Revoke check-in pass",
+          icon: Wallet,
+          keywords: ["wallet", "membership pass"],
+          destructive: true,
+          safety: "asks",
+          disabled: revoking,
+          onSelect: () => void revoke(),
+        },
+      ]}
+    />
   );
 }
 
@@ -1138,7 +1085,7 @@ function ProfileLevelEditor({
         })}
         bare
         buttonClassName={cn(
-          "inline-flex items-center gap-1 rounded-md bg-os-well px-2 py-1 text-xs font-medium leading-4 text-foreground transition-colors hover:bg-os-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "inline-flex items-center gap-1 rounded-md bg-os-well px-2 py-1 text-xs font-medium leading-4 text-foreground transition-colors hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           TOUCH_TARGET,
         )}
       />

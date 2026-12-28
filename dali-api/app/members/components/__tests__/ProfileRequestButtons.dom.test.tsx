@@ -67,6 +67,17 @@ describe("ProfileRequestCta", () => {
     expect(buttons()[0].className).toContain(ID_CARD_PRESSABLE);
   });
 
+  it("doesn't answer the pointer once a request is sent", async () => {
+    await mount({
+      openTo: { coffeeChats: true, resumeReviews: true },
+      requests: { coffeeChat: { state: "waiting" }, resumeReview: { state: "waiting" }, history: [] },
+    });
+    for (const b of buttons()) {
+      expect(b.disabled).toBe(true);
+      expect(b.className).toContain("disabled:pointer-events-none");
+    }
+  });
+
   it("shows nothing when the person is open to neither", async () => {
     await mount({});
     expect(buttons()).toHaveLength(0);

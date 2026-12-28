@@ -46,6 +46,11 @@ describe("GridCellView", () => {
     expect(container.querySelector('a[href="/mentorship/notes/n4"]')).not.toBeNull();
   });
 
+  it("rings a week on hover with a gap in the card's color, not white", () => {
+    render(cell({}));
+    expect(container.querySelector("a")!.className).toContain("hover:ring-offset-card");
+  });
+
   it("names each written week by its number and vibe, so ten links don't all read 'Open note'", () => {
     render(cell({}));
     expect(container.querySelector("a")!.getAttribute("aria-label")).toBe("Week 4, Excellent, open note");
