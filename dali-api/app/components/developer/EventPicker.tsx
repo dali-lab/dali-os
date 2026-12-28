@@ -1,3 +1,4 @@
+import { DottedName } from "~/components/ui/DottedName";
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -54,7 +55,9 @@ export function EventPicker({
                         checked={value.includes(event.type)}
                         onChange={(e) => onChange(toggleEvent(value, event.type, e.target.checked))}
                       />
-                      <code className="font-mono text-xs text-os-muted">{event.type}</code>
+                      <code className="min-w-0 text-right font-mono text-xs text-os-muted wrap-anywhere">
+                        <DottedName name={event.type} />
+                      </code>
                     </li>
                   ))}
                 </ul>

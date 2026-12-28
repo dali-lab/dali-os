@@ -34,3 +34,48 @@ export async function expectVisibleOnTouch(locator: Locator, label?: string) {
 export async function computedFontSizePx(locator: Locator): Promise<number> {
   return locator.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 }
+
+/** Fails when text in `root` runs over other text, a button, or the edge of `root`. */
+export async function expectTextStaysPut(root: Locator, label: string) {
+  await expect(root).toBeVisible();
+  const problems = await root.evaluate((el) => {
+    const edge = el.getBoundingClientRect().right;
+    type Piece = { owner: Element; name: string; left: number; right: number; top: number; bottom: number };
+    const pieces: Piece[] = [];
+    const add = (owner: Element, name: string, r: DOMRect) => {
+      let { left, right, top, bottom } = r;
+      for (let node: Element | null = owner; node && el.contains(node); node = node.parentElement) {
+        if (getComputedStyle(node).overflowX === 'visible') continue;
+        const clip = node.getBoundingClientRect();
+        left = Math.max(left, clip.left);
+        right = Math.min(right, clip.right);
+        top = Math.max(top, clip.top);
+        bottom = Math.min(bottom, clip.bottom);
+      }
+      if (right - left > 2 && bottom - top > 5) pieces.push({ owner, name, left, right, top, bottom });
+    };
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const text = walker.currentNode;
+      const owner = text.parentElement!;
+      if (!text.textContent?.trim() || owner.closest('.sr-only')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      for (const r of range.getClientRects()) add(owner, text.textContent.trim(), r);
+    }
+    for (const button of el.querySelectorAll('button[aria-label]')) {
+      if (!button.textContent?.trim()) add(button, `button ${button.getAttribute('aria-label')}`, button.getBoundingClientRect());
+    }
+    const found = pieces.filter((p) => p.right > edge + 1).map((p) => `"${p.name}" runs past the edge`);
+    pieces.forEach((a, i) => {
+      for (const b of pieces.slice(i + 1)) {
+        if (a.owner === b.owner) continue;
+        const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (x > 2 && y > 5) found.push(`"${a.name}" covers "${b.name}"`);
+      }
+    });
+    return found;
+  });
+  expect(problems, label).toEqual([]);
+}

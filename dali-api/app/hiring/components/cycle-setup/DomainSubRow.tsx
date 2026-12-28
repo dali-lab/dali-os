@@ -21,7 +21,7 @@ export function DomainSubRow({
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span className="w-20 shrink-0 text-muted-foreground">{label}</span>
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-foreground">{value}</div>
+        <div className="flex min-w-0 flex-1 basis-40 flex-wrap items-center gap-2 text-foreground">{value}</div>
         {action && <div className="flex shrink-0 items-center gap-1">{action}</div>}
       </div>
       {editor && <div className="sm:pl-[5.75rem]">{editor}</div>}

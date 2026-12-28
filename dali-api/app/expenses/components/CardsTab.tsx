@@ -260,8 +260,10 @@ export function CardsTab({
           <ul className={cn(panel, "flex flex-col divide-y divide-border px-5 py-1")}>
             {categories.map((c) => (
               <li key={c.id} className="flex items-center gap-3 py-2 text-sm">
-                <span className="min-w-0 flex-1 truncate text-foreground">{c.label}</span>
-                <span className="font-mono text-xs text-muted-foreground">{c.chartString ?? ""}</span>
+                <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+                  <span className="truncate text-foreground sm:flex-1">{c.label}</span>
+                  {c.chartString && <span className="break-all font-mono text-xs text-muted-foreground">{c.chartString}</span>}
+                </span>
                 {c.archived ? (
                   <StatusTag word="Archived" />
                 ) : (

@@ -1,3 +1,4 @@
+import { DottedName } from "~/components/ui/DottedName";
 import { formatTimeOnly } from "~/lib/display";
 import { Bot, CalendarRange, FileText, Layers, ScrollText, User } from "lucide-react";
 import { FilterBar, choiceFilter, dateRangeFilter, filterCountText } from "~/components/FilterBar";
@@ -166,10 +167,10 @@ function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
     <li>
       <div className="flex items-center gap-3 rounded-os-item px-4 py-3 transition-colors hover:bg-os-card-hover">
         <AuditActorAvatar actor={e.actor} actorId={e.actorId} />
-        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground wrap-anywhere">
           <AuditActorName actor={e.actor} actorId={e.actorId} />
           <span className="rounded-md bg-muted/70 px-1.5 py-0.5 font-mono text-xs text-foreground">
-            {e.action}
+            <DottedName name={e.action} />
           </span>
           {(e.target || e.targetId) && (
             <span className="flex min-w-0 items-center gap-1">

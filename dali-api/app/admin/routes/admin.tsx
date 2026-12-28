@@ -1,3 +1,4 @@
+import { DottedName } from "~/components/ui/DottedName";
 import { SectionHeading } from "~/components/SectionHeading";
 import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
@@ -184,7 +185,7 @@ export default function AdminOverview() {
 
       <section
         aria-label="System health"
-        className="grid grid-cols-2 gap-px overflow-hidden rounded-os-card bg-muted/60 sm:grid-cols-3 lg:grid-cols-5"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-os-card bg-muted/60 sm:grid-cols-3 xl:grid-cols-5"
       >
         <HealthTile
           to="/members"
@@ -292,10 +293,10 @@ export default function AdminOverview() {
               {recent.map((e) => (
                 <li key={e.id} className="flex items-start gap-3 rounded-os-item px-3 py-3">
                   <AuditActorAvatar actor={e.actor} actorId={e.actorId} />
-                  <div className="min-w-0 flex-1 text-sm leading-snug">
+                  <div className="min-w-0 flex-1 text-sm leading-snug wrap-anywhere">
                     <p className="text-muted-foreground">
                       <AuditActorName actor={e.actor} actorId={e.actorId} />{" "}
-                      <span className="font-mono text-xs">{e.action}</span>
+                      <span className="font-mono text-xs"><DottedName name={e.action} /></span>
                       {e.target && (
                         <>
                           {" "}
