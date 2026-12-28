@@ -11,7 +11,7 @@ People is the lab directory. It lists every active member and, on a second view,
 
 ## Find someone
 
-Open [People](/members) from the sidebar (under **Lab**).
+Open [People](/members) from the sidebar (under **Lab**). It opens on the **Directory** tab. Current members also see a **Groups** tab, with every group and its roster. See [Member groups](/help/articles/groups).
 
 - Use the **Active** and **Alumni** switch to change who is listed. Alumni are sorted by class year, newest first.
 - Type in the search box to match a name or an email address.
@@ -69,7 +69,7 @@ When a member has turned on resume reviews, a **Resume review** button shows on 
 
 ## Add a new member
 
-Core and Admin see a **New member** button on the People page. Fill in first name, last name and email (required), plus optional Dartmouth email, class year and profile fields, then click **Create**. If the person already exists, they are promoted to a member instead of duplicated.
+Core and Admin see a **New member** button on the **Directory** tab. Fill in first name, last name and email (required), plus optional Dartmouth email, class year and profile fields, then click **Create**. If the person already exists, they are promoted to a member instead of duplicated.
 
 ## Who can see what
 
