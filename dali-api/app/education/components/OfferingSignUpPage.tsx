@@ -191,12 +191,10 @@ export function OfferingSignUpPage({
             </Link>
             {!isManager && <CoinBadge reason="workshop" />}
           </div>
-          {myStatus !== "Submitted" && (
+          {myStatus !== "Submitted" && !(reviewed && !full) && (
             <p className="text-sm text-muted-foreground">
               {reviewed
-                ? full
-                  ? "An instructor reads each application and can add you to the waitlist."
-                  : "An instructor reads each application. You hear back either way."
+                ? "An instructor reads each application and can add you to the waitlist."
                 : full
                   ? "You move in if a seat opens before sign-up closes, and you get a notification."
                   : n > 1

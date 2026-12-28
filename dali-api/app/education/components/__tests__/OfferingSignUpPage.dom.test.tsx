@@ -105,6 +105,13 @@ describe("OfferingSignUpPage", () => {
     expect(aside().querySelector('a[href="/education/o1/apply"]')?.textContent).toBe("Join the waitlist");
   });
 
+  it("shows no review note under Apply when a reviewed course has seats", () => {
+    mount({ offering: { ...base, requiresReview: true } });
+    expect(aside().querySelector('a[href="/education/o1/apply"]')?.textContent).toBe("Apply");
+    expect(text()).not.toContain("An instructor reads each application");
+    expect(text()).not.toContain("You hear back either way");
+  });
+
   it("offers an application, not a waitlist, when a reviewed course is full", () => {
     mount({ offering: { ...base, requiresReview: true }, course: { ...header, approvedCount: 20 } });
     expect(aside().querySelector('a[href="/education/o1/apply"]')?.textContent).toBe("Apply");
