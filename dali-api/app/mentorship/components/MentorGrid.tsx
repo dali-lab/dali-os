@@ -464,7 +464,7 @@ function WeekFormMarker({
         </button>
       }
     >
-      <div className="flex min-w-[240px] flex-col gap-3 p-1 text-sm">
+      <div className="flex w-60 flex-col gap-3 p-1 text-sm">
         <span className="text-xs font-medium text-muted-foreground">Week {cell.week}</span>
         <div className="flex items-center justify-between gap-4">
           <span>Weekly note</span>

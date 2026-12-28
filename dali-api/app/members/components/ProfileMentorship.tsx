@@ -130,7 +130,7 @@ function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | n
       }
     >
       {(close) => (
-        <div className="flex min-w-[240px] flex-col gap-3 p-1">
+        <div className="flex w-60 flex-col gap-3 p-1">
           <span className="text-sm font-semibold text-foreground">Weekly 1:1</span>
           <Select ariaLabel="Day" value={day} onChange={setDay} options={DAYS.map((d, i) => ({ value: String(i), label: d }))} />
           <Select

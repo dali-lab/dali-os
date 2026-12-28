@@ -21,6 +21,7 @@ import {
   FloatingFocusManager,
   FloatingPortal,
 } from "@floating-ui/react";
+import { cn } from "~/lib/cn";
 import { usePanelClass } from "./os-styles";
 
 // Generic anchored popover: a trigger + a portaled panel of ARBITRARY content
@@ -106,7 +107,7 @@ export function Popover({
               ref={refs.setFloating}
               style={floatingStyles}
               aria-label={ariaLabel}
-              className={panelClassName ?? `${panelClass} p-2`}
+              className={cn(panelClassName ?? `${panelClass} p-2`, "[:where(&>*)]:max-w-full")}
               {...getFloatingProps()}
             >
               {typeof children === "function" ? children(close) : children}
