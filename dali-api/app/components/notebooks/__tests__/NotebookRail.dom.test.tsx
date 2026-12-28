@@ -663,7 +663,7 @@ describe("NotebookRail Move to notebook", () => {
     expect(byLabel("Options for Oct 6")).toBeNull();
   });
 
-  it("opens a picker across every space that leaves the current notebook out", async () => {
+  it("opens a picker across every space with the current notebook greyed out", async () => {
     await rail({ workspaceType: "Project", workspaceId: "p1" });
     await menuItem("Options for Oct 6", "Move to notebook");
 
@@ -671,8 +671,10 @@ describe("NotebookRail Move to notebook", () => {
     const listing = vi.mocked(fetch).mock.calls.map((c) => String(c[0])).find((u) => u.startsWith("/api/notebooks"))!;
     const params = new URLSearchParams(listing.split("?")[1] ?? "");
     expect(params.get("workspaceType")).toBeNull();
-    expect(picker()?.textContent).toContain("Retro");
-    expect(picker()?.textContent).not.toContain("Weekly sync");
+    const rowFor = (title: string) => [...picker()!.querySelectorAll("button")].find((b) => b.textContent?.includes(title))!;
+    expect(rowFor("Retro").disabled).toBe(false);
+    expect(rowFor("Weekly sync").disabled).toBe(true);
+    expect(rowFor("Weekly sync").textContent).toContain("Already here");
   });
 
   describe("into another audience", () => {

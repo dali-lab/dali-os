@@ -15,7 +15,7 @@ When you schedule a meeting, tick **Meeting notes** under **Add to this meeting*
 Under **Meeting notes** you choose where the notes go:
 
 - Click a suggested notebook, such as the one for the group you invited or a mentor and mentee pair.
-- Click **Search notebooks** to pick any notebook you can add to.
+- Click **Search notebooks** to pick any notebook you can add to. You can search by the notebook's name or its project's name.
 - Click **New notebook** to make one. Give it a **Name**, pick a template if you want one, and use **Change folder** to choose where it is filed in Drive.
 
 For a repeating meeting, every occurrence adds its own note to the same notebook.
@@ -30,7 +30,7 @@ A notebook with several notes lists them as tabs. Each tab has a menu with **Det
 
 - **Detach from meeting** turns the note into a plain document in the folder the notebook is in. It is no longer the meeting's note.
 - **Remove from notebook** moves the note to the folder the notebook is in.
-- **Move to notebook…** lists every notebook you can edit, in General, in a project or in Core. If the notebook you pick is open to different people, you are asked first: **Who can open it changes** names who will be able to open the note there. A meeting note can only leave its space for a notebook you could also share.
+- **Move to notebook…** lists every notebook you can edit, in General, in a project or in Core. Search by the notebook's name or its project's name. The notebook the note is in now is greyed out and says **Already here**. If the notebook you pick is open to different people, you are asked first: **Who can open it changes** names who will be able to open the note there. A meeting note can only leave its space for a notebook you could also share.
 
 ## Record a meeting
 
