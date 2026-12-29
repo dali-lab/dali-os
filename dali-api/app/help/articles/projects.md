@@ -41,7 +41,7 @@ The top of the page shows the project's icon, name, terms and roles. Below it is
 - **Team**: this term's team. Click a person to open their profile, or **Past terms** to see earlier teams.
 - **Details**: the partner and its contacts, the principal investigator, how many terms in the project is, and the team email.
 
-The project team and Core also see this term's challenge for each role. Core also sees **For Core**, with the payroll chart string, partners, principal investigator and a link to the activity log.
+The project team and Core also see this term's challenge for each role. Core also sees **For Core**, with the payroll chart string, the renewal decision date and a link to the activity log.
 
 ## Who can change what
 
@@ -49,7 +49,7 @@ The project team and Core also see this term's challenge for each role. Core als
 - **Core, and anyone staffed on the project in any term**, can edit content: rename the project, change its icon, edit the description and details, work with epics, stories and tasks, and manage the project's files. Everyone else sees the same page read-only.
 - **Only Core** can change project scope and settings: status, visibility, recording policy, declared roles, terms, challenges, partner links and principal investigators. Only Core can also change the calendar email, GitHub team, Slack channel and repositories in **Details** on Overview. Everyone else on the project sees those four as text when editing. Repositories are `https://github.com` links in the lab's GitHub organization. Core changes a team member's level on that person's profile.
 
-Core sets the principal investigator for this term or a later one with **Change** or **Assign** under **For Core** on Overview.
+Core sets the principal investigator for this term or a later one with the pencil beside it in **Details** on Overview. The pencil beside the partner links or unlinks partners.
 
 ## Team email group
 

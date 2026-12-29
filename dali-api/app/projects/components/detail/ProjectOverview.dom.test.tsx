@@ -112,6 +112,7 @@ const text = (c: HTMLElement) => c.textContent ?? "";
 const button = (c: HTMLElement, label: string) =>
   [...c.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
 
+const CHANGE_PI = '[aria-label="Change principal investigator"]';
 const rows = (c: HTMLElement, label: string) =>
   [...c.querySelectorAll(`ul[aria-label="${label}"] li`)].map((li) => li.textContent);
 
@@ -206,9 +207,9 @@ describe("ProjectOverview", () => {
 
   it("shows the principal investigator, with Change only for Core", () => {
     expect(text(mount().container)).toContain("Grace Hopper");
-    expect(button(mount().container, "Change")).toBeUndefined();
+    expect(mount().container.querySelector(CHANGE_PI)).toBeNull();
     const { container } = mount({ canEditFinance: true });
-    click(button(container, "Change")!);
+    click(container.querySelector(CHANGE_PI)!);
     expect(document.querySelector('input[name="intent"][value="pi"]')).not.toBeNull();
     expect(document.querySelector('input[name="termId"][value="t27w"]')).not.toBeNull();
   });
@@ -216,7 +217,7 @@ describe("ProjectOverview", () => {
   it("lets Core set the principal investigator for a later term, but not a past one", () => {
     const plannedTerms = [...base.plannedTerms, { id: "t27s", code: "27S", sortKey: 6 }];
     const { container } = mount({ canEditFinance: true, plannedTerms });
-    click(button(container, "Change")!);
+    click(container.querySelector(CHANGE_PI)!);
     click(document.querySelector('[role="dialog"] [aria-label="Term"]')!);
     const terms = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
     expect(terms.map((t) => t.textContent)).toEqual(["27W", "27S"]);
@@ -224,11 +225,16 @@ describe("ProjectOverview", () => {
     expect(document.querySelector('input[name="termId"][value="t27s"]')).not.toBeNull();
   });
 
-  it("leaves out the principal investigator when none is set, and offers Core Assign", () => {
-    expect(text(mount({ pisByTerm: { t27w: null } }).container)).not.toContain("Principal investigator");
-    const { container } = mount({ pisByTerm: { t27w: null }, canEditFinance: true });
-    expect(text(container)).toContain("Nobody, 27W");
-    expect(button(container, "Assign")).toBeDefined();
+  it("shows everyone the partner and principal investigator, with a dash when there is none", () => {
+    const { container } = mount({ pisByTerm: { t27w: null } });
+    expect(text(container)).toContain("Partner—");
+    expect(text(container)).toContain("Principal investigator—");
+  });
+
+  it("keeps the partner and principal investigator out of For Core", () => {
+    const { container } = mount({ canEditFinance: true, canManagePartners: true, project: { ...base.project, partners: [partner] } });
+    const forCore = [...container.querySelectorAll("section")].find((s) => s.textContent!.startsWith("For Core"))!;
+    expect(forCore.textContent).not.toMatch(/Partner|Principal investigator/);
   });
 
   it("keeps For Core, the chart string and the activity log away from members", () => {
@@ -262,10 +268,6 @@ describe("ProjectOverview", () => {
   it("renders the infrastructure section in the side column", () => {
     const { container } = mount();
     expect(container.querySelector("aside [data-testid=infra]")).not.toBeNull();
-  });
-
-  it("shows no partner row without a linked partner", () => {
-    expect(text(mount().container)).not.toContain("Partner");
   });
 
   it("shows the partner, its contact and a partner-view link to members", () => {
@@ -363,7 +365,6 @@ describe("ProjectOverview", () => {
   it("lets Core manage partners, linked or not, and nobody else", () => {
     expect(mount().container.querySelector('[aria-label="Manage partners"]')).toBeNull();
     const { container } = mount({ canEditFinance: true, canManagePartners: true });
-    expect(text(container)).toContain("No partner yet");
     click(container.querySelector('[aria-label="Manage partners"]')!);
     expect(document.querySelector('[data-testid="partners-section"]')).not.toBeNull();
   });

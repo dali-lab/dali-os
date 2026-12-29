@@ -6,6 +6,7 @@ import { SectionHeading } from "~/components/SectionHeading";
 import { formatDateShort } from "~/lib/display";
 import { personOption } from "~/components/ui/PersonPicker";
 import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 import { Card } from "~/components/ui/Card";
 import { cn } from "~/lib/cn";
 import { Notice } from "~/components/ui/Notice";
@@ -100,26 +101,20 @@ function CoreRow({ label, detail, action }: { label: string; detail: ReactNode; 
   );
 }
 
-type PiTerm = { id: string; code: string; pi: { userId: string; name: string } | null };
+type Pi = { userId: string; name: string };
 
 function ForCore({
   project,
   chartStrings,
   currentTerm,
-  piTerm,
   renewalDecisionDueAt,
   onChartStrings,
-  onPartners,
-  onChangePi,
 }: {
   project: LoaderData["project"];
   chartStrings: LoaderData["chartStrings"];
   currentTerm: LoaderData["currentTerm"];
-  piTerm: PiTerm | null;
   renewalDecisionDueAt: string | null;
   onChartStrings: () => void;
-  onPartners: (() => void) | null;
-  onChangePi: () => void;
 }) {
   const current = currentTerm
     ? chartStrings.find((c) => c.isCurrent && c.termId === currentTerm.id)
@@ -134,7 +129,6 @@ function ForCore({
   ]
     .filter(Boolean)
     .join(", ");
-  const partners = currentPartners(project).map((p) => p.org.name);
   return (
     <section className={cn(SECTION, "order-8")}>
       <SectionHeading
@@ -157,33 +151,6 @@ function ForCore({
             </Button>
           }
         />
-        {onPartners && (
-          <CoreRow
-            label="Partners"
-            detail={partners.join(", ") || "No partner yet"}
-            action={
-              <Button variant="secondary" size="sm" aria-label="Manage partners" onClick={onPartners}>
-                Manage
-              </Button>
-            }
-          />
-        )}
-        {piTerm && (
-          <CoreRow
-            label="Principal investigator"
-            detail={`${piTerm.pi?.name ?? "Nobody"}, ${piTerm.code}`}
-            action={
-              <Button
-                variant="secondary"
-                size="sm"
-                aria-label={`${piTerm.pi ? "Change" : "Assign"} principal investigator`}
-                onClick={onChangePi}
-              >
-                {piTerm.pi ? "Change" : "Assign"}
-              </Button>
-            }
-          />
-        )}
         {renewalDecisionDueAt && (
           <CoreRow label="Renewal" detail={`Decision due ${formatDateShort(renewalDecisionDueAt, "UTC")}`} />
         )}
@@ -204,6 +171,16 @@ function Mail({ address, children }: { address: string; children?: ReactNode }) 
   );
 }
 
+function WithEdit({ label, onEdit, children }: { label: string; onEdit: (() => void) | null; children: ReactNode }) {
+  if (!onEdit) return children;
+  return (
+    <span className="flex items-center justify-end gap-1">
+      {children}
+      <IconButton label={label} icon={Pencil} onClick={onEdit} className="-my-1.5 -mr-1.5 shrink-0" />
+    </span>
+  );
+}
+
 function ProjectDetails({
   project,
   pi,
@@ -211,13 +188,17 @@ function ProjectDetails({
   isCore,
   canEdit,
   onEdit,
+  onPartners,
+  onChangePi,
 }: {
   project: LoaderData["project"];
-  pi: PiTerm["pi"];
+  pi: Pi | null;
   term: string;
   isCore: boolean;
   canEdit: boolean;
   onEdit: () => void;
+  onPartners: (() => void) | null;
+  onChangePi: (() => void) | null;
 }) {
   const partners = currentPartners(project);
   const contacts = partners.flatMap((p) => p.org.contacts);
@@ -225,9 +206,10 @@ function ProjectDetails({
     <section className={cn(SECTION, "order-7")}>
       <SectionHeading title="Details" actions={canEdit && <EditButton label="Edit project details" onClick={onEdit} />} />
       <div className={OS_DETAIL_CARD}>
-        {partners.length > 0 && (
-          <DetailRow icon={<Building2 className={OS_DETAIL_ICON} />} label="Partner">
+        <DetailRow icon={<Building2 className={OS_DETAIL_ICON} />} label={partners.length > 1 ? "Partners" : "Partner"}>
+          <WithEdit label="Manage partners" onEdit={onPartners}>
             <span className="flex flex-col items-end gap-1">
+              {partners.length === 0 && EMPTY_VALUE}
               {partners.map((p) => (
                 <Link
                   key={p.id}
@@ -238,8 +220,8 @@ function ProjectDetails({
                 </Link>
               ))}
             </span>
-          </DetailRow>
-        )}
+          </WithEdit>
+        </DetailRow>
         {contacts.length > 0 && (
           <DetailRow icon={<UserRound className={OS_DETAIL_ICON} />} label={contacts.length === 1 ? "Partner contact" : "Partner contacts"}>
             <span className="flex flex-col items-end gap-1">
@@ -252,13 +234,17 @@ function ProjectDetails({
             </span>
           </DetailRow>
         )}
-        {pi && (
-          <DetailRow icon={<GraduationCap className={OS_DETAIL_ICON} />} label="Principal investigator">
-            <Link to={`/members/${pi.userId}`} className={INLINE_LINK}>
-              {pi.name}
-            </Link>
-          </DetailRow>
-        )}
+        <DetailRow icon={<GraduationCap className={OS_DETAIL_ICON} />} label="Principal investigator">
+          <WithEdit label="Change principal investigator" onEdit={onChangePi}>
+            {pi ? (
+              <Link to={`/members/${pi.userId}`} className={INLINE_LINK}>
+                {pi.name}
+              </Link>
+            ) : (
+              EMPTY_VALUE
+            )}
+          </WithEdit>
+        </DetailRow>
         <DetailRow icon={<CalendarDays className={OS_DETAIL_ICON} />} label="Term">
           {term}
         </DetailRow>
@@ -433,9 +419,6 @@ export function ProjectOverview({
   const shownCode = pickOverviewTeam(teams, currentTerm).team?.code;
   const shownTerm =
     plannedTerms.find((t) => t.id === currentTerm?.id) ?? plannedTerms.find((t) => t.code === shownCode) ?? null;
-  const shownPi: PiTerm | null = shownTerm
-    ? { id: shownTerm.id, code: shownTerm.code, pi: pisByTerm[shownTerm.id] ?? null }
-    : null;
   const piTerms = shownTerm ? plannedTerms.filter((t) => t.sortKey >= shownTerm.sortKey).sort((a, b) => a.sortKey - b.sortKey) : [];
 
   return (
@@ -458,11 +441,8 @@ export function ProjectOverview({
             project={project}
             chartStrings={chartStrings}
             currentTerm={currentTerm}
-            piTerm={shownPi}
             renewalDecisionDueAt={overview.renewalDecisionDueAt}
             onChartStrings={() => setChartOpen(true)}
-            onPartners={canManagePartners ? () => setManagingPartners(true) : null}
-            onChangePi={() => setChangingPi(true)}
           />
         )}
       </div>
@@ -478,11 +458,13 @@ export function ProjectOverview({
         {(canEdit || schedule.length > 0) && <Schedule items={schedule} className="order-4" />}
         <ProjectDetails
           project={project}
-          pi={shownPi?.pi ?? null}
+          pi={shownTerm ? (pisByTerm[shownTerm.id] ?? null) : null}
           term={termProgress(plannedTerms, project.termCount, currentTerm)}
           isCore={canEditFinance}
           canEdit={canEdit}
           onEdit={() => setEditingDetails(true)}
+          onPartners={canManagePartners ? () => setManagingPartners(true) : null}
+          onChangePi={canEditFinance && piTerms.length > 0 ? () => setChangingPi(true) : null}
         />
         <div className="order-9 empty:hidden lg:order-none">
           <InfraSummaryCard projectId={project.id} card={infra.card} setupErrors={infra.setupErrors} />
