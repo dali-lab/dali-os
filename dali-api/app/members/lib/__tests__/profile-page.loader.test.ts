@@ -81,6 +81,7 @@ import { canEnterPixelLab } from "~/lib/pixel-lab-access.server";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadLevelUpRequest } from "~/members/lib/level-up-request.server";
 import { hasMentorship, loadProfileMentorship } from "~/members/lib/profile-mentorship.server";
+import { loadActivityHistory } from "~/members/lib/activity-history.server";
 import { loadProfilePage } from "../profile-page.server";
 
 const request = new Request("http://localhost/members/u2");
@@ -449,6 +450,16 @@ describe("loadProfilePage private data", () => {
     prisma.domain.findMany.mockClear();
     expect((await run("u1")).allDomains).toEqual([]);
     expect(prisma.domain.findMany).not.toHaveBeenCalled();
+  });
+
+  it("shows staff as Staff rather than Core, keeping a real title", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isStaff: true, hasAlumniView: false } as never);
+    prisma.coreAssignment.findMany.mockResolvedValue([{ leadTitle: "Core" }, { leadTitle: null }]);
+    expect((await run()).roleLabels).toEqual(["Staff"]);
+
+    prisma.coreAssignment.findMany.mockResolvedValue([{ leadTitle: "CTO" }]);
+    expect((await run()).roleLabels).toEqual(["Staff", "CTO"]);
+    expect(loadActivityHistory).toHaveBeenCalledWith(expect.objectContaining({ isStaff: true }));
   });
 
   it("labels the hired roles held this term", async () => {

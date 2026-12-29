@@ -20,12 +20,14 @@ type Education = {
 
 export async function loadActivityHistory({
   targetId,
+  isStaff = false,
   joined,
   education,
   agreements = [],
   now = new Date(),
 }: {
   targetId: string;
+  isStaff?: boolean;
   joined: JoinedLab | null;
   education: Education;
   /** Signed agreements, when the viewer may see compliance. */
@@ -46,7 +48,7 @@ export async function loadActivityHistory({
       },
     }),
     prisma.coreAssignment.findMany({
-      where: startedRole,
+      where: isStaff ? { ...startedRole, backfilled: true } : startedRole,
       select: { id: true, leadTitle: true, term: { select: { code: true } } },
       orderBy: [{ leadTitle: "asc" }, { id: "asc" }],
     }),

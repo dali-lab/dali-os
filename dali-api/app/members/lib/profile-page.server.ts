@@ -626,7 +626,8 @@ export async function loadProfilePage({
   const canRevokeWalletPass = !isSelf && canManageEligibility;
 
   const roleLabels = [
-    ...coreTitles.map((c) => coreRoleLabel(c.leadTitle)),
+    ...(roles.isStaff ? ["Staff"] : []),
+    ...coreTitles.map((c) => coreRoleLabel(c.leadTitle)).filter((label) => !roles.isStaff || label !== "Core"),
     ...domainLeadRows.map((d) => `${d.domain.displayName} Lead`),
     // Named by what they teach: "Instructor" alone doesn't identify a post, and
     // a member can hold several in one term.
@@ -687,6 +688,7 @@ export async function loadProfilePage({
     editableAssignments,
     history: await loadActivityHistory({
       targetId,
+      isStaff: roles.isStaff,
       joined: joinedLab(memberDaliMember),
       education,
       // /sign/:bindingId shows the viewer's own signature, so only your own profile links to it.

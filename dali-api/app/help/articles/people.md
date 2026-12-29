@@ -42,7 +42,7 @@ Cards on this tab:
 
 - **Work experience**: jobs, current ones first.
 - **Alumni details** (alumni only): what to ask them about, a fun fact, life outside of work, their lab greeting and what they are open to.
-- **Roles**: Core or lead roles and the domains the person is eligible for, with their level. Only Core or Admin can change levels, and never their own.
+- **Roles**: Staff, Core or lead roles and the domains the person is eligible for, with their level. Only Core or Admin can change levels, and never their own.
 - **Achievements**: the ones the person has earned.
 
 ### Activity tab

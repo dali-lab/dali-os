@@ -110,6 +110,13 @@ describe("lab roles in a member's history", () => {
     expect(await lines()).toEqual(["Supported Technigala: Lab role (26S)"]);
   });
 
+  it("asks only for a staff member's imported Core terms, from before they were staff", async () => {
+    await events({ isStaff: true });
+    expect(db.coreAssignment.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: { userId: "u1", term: { startDate: { lte: base.now } }, backfilled: true } }),
+    );
+  });
+
   it("doesn't repeat Core when the title is just Core", async () => {
     db.coreAssignment.findMany.mockResolvedValue([{ id: "c1", leadTitle: "Core", term }]);
     expect(await lines()).toEqual(["Served on Core: Lab role (26S)"]);

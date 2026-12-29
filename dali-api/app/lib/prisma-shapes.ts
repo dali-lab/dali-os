@@ -3,6 +3,11 @@ import type { Prisma } from "~/generated/prisma/client";
 // Holds imported pre-domain history; not a role anyone holds.
 export const LEGACY_DOMAIN_ID = "domain_legacy";
 
+// Staff hold a Core row to be in the Core group, not as a paid student role.
+export const NOT_STAFF_WHERE = {
+  NOT: { adminMembership: { isStaff: true } },
+} satisfies Prisma.UserWhereInput;
+
 // Minimal "name card" — user:{ select:{ id, firstName, lastName }}
 export const USER_NAME_SELECT = {
   id: true,

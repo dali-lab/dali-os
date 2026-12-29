@@ -146,7 +146,10 @@ describe("listCoreCandidates", () => {
       ["u2", "Director"],
       ["u1", "Treasurer, Secretary"],
     ]);
-    expect(db.coreAssignment.findMany.mock.calls[0][0].where).toEqual({ termId: "t1" });
+    expect(db.coreAssignment.findMany.mock.calls[0][0].where).toEqual({
+      termId: "t1",
+      user: { NOT: { adminMembership: { isStaff: true } } },
+    });
   });
 });
 
