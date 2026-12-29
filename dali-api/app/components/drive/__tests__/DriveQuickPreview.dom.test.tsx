@@ -80,16 +80,31 @@ describe("DriveQuickPreview", () => {
     await vi.waitFor(() => expect(q("table")?.textContent).toBe("NameTotalPens4"));
   });
 
-  it("falls back to Open when the link can't be made", async () => {
+  it("falls back to the drawing and Open when the link can't be made", async () => {
     fetchMock.mockResolvedValue({ ok: false, json: async () => ({}) });
     await show(file());
-    expect(document.body.textContent).toContain("No inline preview");
+    expect(q("[data-testid='drawn-preview']")).not.toBeNull();
+    expect(document.body.textContent).not.toMatch(/no .*preview/i);
   });
 
   it("does not ask for a link for a type it can't show", async () => {
     await show(file({ contentType: "application/zip" }));
-    expect(document.body.textContent).toContain("No inline preview");
+    expect(q("[data-testid='drawn-preview']")).not.toBeNull();
+    expect(document.body.textContent).not.toMatch(/no .*preview/i);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("draws a document, form or file it can't show, and keeps the icon for a folder", async () => {
+    const shown = async (over: Record<string, unknown>) => {
+      document.body.innerHTML = "";
+      await show(file(over));
+      return q("[data-testid='drawn-preview']") !== null;
+    };
+    expect(await shown({ title: "Kickoff.pptx", contentType: "application/vnd.ms-powerpoint" })).toBe(true);
+    expect(await shown({ type: "doc", isSlides: true })).toBe(true);
+    expect(await shown({ type: "form" })).toBe(true);
+    expect(await shown({ type: "folder" })).toBe(false);
+    expect(q("[data-testid='drive-quick-preview'] svg")).not.toBeNull();
   });
 
   it("is a modal dialog named by the file title, takes focus on open and gives it back on close", async () => {

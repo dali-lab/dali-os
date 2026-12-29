@@ -6,6 +6,7 @@ import { filterViewableFiles } from "~/lib/fileAccess.server";
 import { searchPageContent } from "~/lib/doc-search.server";
 import { DRIVE_PAGE_KINDS } from "~/drive/lib/drive.server";
 import { searchDriveTitles } from "~/drive/lib/drive-search.server";
+import { loadCardPreview } from "~/drive/lib/card-preview.server";
 import { pageOpenHref } from "~/drive/lib/page-href";
 import { MODIFIED_DAYS, type HomeSearchRow, type HomeActivity, type HomeData, type HomeDoc, type HomeItem, type HomeItemKind, type HomeMeeting, type HomeSearchFilters } from "~/drive/lib/space-ui";
 
@@ -20,7 +21,7 @@ const MEETING_WINDOW_DAYS = 14;
 
 type PlacedRow = { workspaceType: string; workspaceId: string | null; projectId?: string | null };
 
-const PAGE_ROW = { ...PAGE_ACCESS_SELECT, title: true, kind: true, iconEmoji: true, updatedAt: true } as const;
+const PAGE_ROW = { ...PAGE_ACCESS_SELECT, contentDocId: true, title: true, kind: true, iconEmoji: true, updatedAt: true } as const;
 
 function pageKind(kind: string): HomeItemKind {
   if (kind === "Whiteboard") return "whiteboard";
@@ -145,10 +146,12 @@ async function recentsSection(userId: string, request: Request): Promise<HomeIte
     const seen = pageTimes.get(p.id);
     if (!seen || seen.at <= p.updatedAt) pageTimes.set(p.id, { page: p, at: p.updatedAt, activity: "edited" });
   }
-  const [pages, viewableFiles] = await Promise.all([
-    viewablePages(userId, [...pageTimes.values()].map((v) => v.page), request),
+  const candidates = [...pageTimes.values()].map((v) => v.page);
+  const [access, viewableFiles] = await Promise.all([
+    getPageAccessBulk(userId, candidates as never, request),
     filterViewableFiles(userId, files, request),
   ]);
+  const pages = candidates.filter((p) => access.get(p.id)?.canView === true);
   const atOf = new Map([...pageTimes].map(([id, v]) => [id, v.at]));
   const formIds = pages.filter((p) => p.kind === "Form").map((p) => p.id);
   const [pageItems, fileLabel, responseCounts] = await Promise.all([
@@ -173,7 +176,14 @@ async function recentsSection(userId: string, request: Request): Promise<HomeIte
     contentType: versionContentType(f.currentVersion),
     activity: "added",
   }));
-  return [...pageItems, ...fileItems].sort((a, b) => b.at.localeCompare(a.at)).slice(0, RECENTS_SHOWN);
+  const recents = [...pageItems, ...fileItems].sort((a, b) => b.at.localeCompare(a.at)).slice(0, RECENTS_SHOWN);
+  return Promise.all(
+    recents.map(async (item) => {
+      const page = item.kind === "file" ? undefined : pageTimes.get(item.id)?.page;
+      const preview = page && (await loadCardPreview(userId, { ...page, canEdit: access.get(page.id)?.canEdit === true }, request));
+      return preview ? { ...item, preview } : item;
+    }),
+  );
 }
 
 async function starredSection(userId: string, request: Request): Promise<HomeItem[]> {
