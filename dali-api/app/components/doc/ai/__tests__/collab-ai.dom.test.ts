@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { BlockNoteEditor, trackPosition } from "@blocknote/core";
 import { withCollaboration } from "@blocknote/core/yjs";
 import { Plugin } from "prosemirror-state";
@@ -9,14 +9,14 @@ import { fitAiForkToCollab } from "../collab-ai";
 
 type ForkDoc = { fork: () => void; merge: (options: { keepChanges: boolean }) => void };
 
-function collabEditor(fit = true) {
+function collabEditor(fit = true, onMerge?: (step: "start" | "done") => void) {
   const ydoc = new Y.Doc();
   const fragment = ydoc.getXmlFragment("doc");
   const editor = BlockNoteEditor.create(
     withCollaboration({ collaboration: { fragment, user: { name: "Ada", color: "#336699" } } }),
   );
   keepCollabUndoAlive(editor);
-  if (fit) fitAiForkToCollab(editor as never);
+  if (fit) fitAiForkToCollab(editor as never, onMerge);
   const el = document.createElement("div");
   document.body.appendChild(el);
   editor.mount(el);
@@ -131,5 +131,26 @@ describe("fitAiForkToCollab: accept and undo", () => {
   it("does nothing on an editor without collaboration", () => {
     const editor = BlockNoteEditor.create();
     expect(() => fitAiForkToCollab(editor as never)).not.toThrow();
+  });
+});
+
+describe("fitAiForkToCollab: version signals", () => {
+  it("signals around the accepted change, with the shared doc still unchanged at the start", () => {
+    const seen: [string, string][] = [];
+    const { editor, fragment, forkDoc, blockId } = collabEditor(true, (step) => seen.push([step, fragment.toString()]));
+    forkDoc.fork();
+    editor.updateBlock(blockId, { content: "AI text" });
+    forkDoc.merge({ keepChanges: true });
+    expect(seen.map(([step]) => step)).toEqual(["start", "done"]);
+    expect(seen[0]![1]).toContain("Hello world");
+    expect(seen[1]![1]).toContain("AI text");
+  });
+
+  it("signals nothing when the change is rejected", () => {
+    const onMerge = vi.fn();
+    const { forkDoc } = collabEditor(true, onMerge);
+    forkDoc.fork();
+    forkDoc.merge({ keepChanges: false });
+    expect(onMerge).not.toHaveBeenCalled();
   });
 });

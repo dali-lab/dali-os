@@ -482,7 +482,7 @@ export async function runDeckAction(userId: string, action: DeckAction, args: De
   let outcome: Outcome = {};
   await transactDeck(args.pageId, userId, (doc) => {
     outcome = apply(doc, action, args, blocks);
-  });
+  }, "agent");
   await prisma.page.update({ where: { id: args.pageId }, data: { lastEditedById: userId } });
   const read: DeckRead = await readDeckModel(args.pageId);
   const slide = outcome.slideId ? read.slides.find((s) => s.id === outcome.slideId) : undefined;

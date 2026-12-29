@@ -9,7 +9,9 @@ const storeDocument = vi.fn();
 const maybeSnapshot = vi.fn();
 const loadDocument = vi.fn();
 const saveVersion = vi.fn();
-vi.mock("../persistence", () => ({ storeDocument, maybeSnapshot, loadDocument, saveVersion }));
+const saveEditorsWork = vi.fn();
+const saveSourcedVersion = vi.fn();
+vi.mock("../persistence", () => ({ storeDocument, maybeSnapshot, loadDocument, saveVersion, saveEditorsWork, saveSourcedVersion, captureDoc: vi.fn() }));
 vi.mock("../agent-presence.server", () => ({
   agentAnnouncer: vi.fn(async () => () => {}),
   bodyTexts: () => [],
@@ -831,7 +833,8 @@ describe("applyDocOps", () => {
 
     expect(saved.map((b) => b.id)).toEqual(["a", "n"]);
     expect(storeDocument).toHaveBeenCalledWith("doc:p1:body", expect.any(Y.Doc));
-    expect(maybeSnapshot).toHaveBeenCalledWith("doc:p1:body", { state: new Uint8Array([1]), plainText: "" }, ["u-ada"]);
+    expect(saveSourcedVersion).toHaveBeenCalledWith("doc:p1:body", { state: new Uint8Array([1]), plainText: "" }, "u-ada", "agent");
+    expect(maybeSnapshot).not.toHaveBeenCalled();
     expect(result.touched).toEqual(["n"]);
   });
 
@@ -865,7 +868,7 @@ describe("applyDocOps", () => {
       { onApplied },
     );
 
-    expect(openDirectConnection).toHaveBeenCalledWith("doc:p1:body", { authorId: "u-ada" });
+    expect(openDirectConnection).toHaveBeenCalledWith("doc:p1:body", { authorId: "u-ada", source: "agent" });
     expect(text(find(read(live), "a"))).toBe("B");
     expect(onApplied).toHaveBeenCalledWith(result);
     expect(conn.disconnect).toHaveBeenCalled();
@@ -1097,7 +1100,7 @@ describe("undo point and author", () => {
 
     await applyDocOps("doc:p1:body", [{ action: "delete", blockId: "b", expectedHash: hashOf(original, "b") }], "u-ada");
 
-    expect(saveVersion).toHaveBeenCalledWith("doc:p1:body", expect.any(Y.Doc), "Before agent edit", ["u-ada"]);
+    expect(saveVersion).toHaveBeenCalledWith("doc:p1:body", expect.any(Y.Doc), "Before agent edit");
     expect(savedIds).toEqual(["a", "b"]);
     expect(order).toEqual(["version", "store"]);
   });

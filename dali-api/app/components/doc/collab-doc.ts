@@ -13,6 +13,7 @@
 import * as Y from "yjs";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { IndexeddbPersistence } from "y-indexeddb";
+import { setAiEditSender } from "./ai-edit-signal";
 import { getCollabUrl } from "~/components/collab/util";
 
 export interface CollabDocEntry {
@@ -51,6 +52,7 @@ export function acquireCollabDoc(documentName: string, token: string): CollabDoc
 
   entry = { ydoc, provider, persistence, refCount: 1, disposeTimer: null };
   docCache.set(documentName, entry);
+  setAiEditSender(documentName, (payload) => provider.sendStateless(payload));
   return entry;
 }
 
@@ -67,6 +69,7 @@ export function releaseCollabDoc(documentName: string) {
     current.persistence.destroy();
     current.ydoc.destroy();
     docCache.delete(documentName);
+    setAiEditSender(documentName, null);
   }, 500);
 }
 

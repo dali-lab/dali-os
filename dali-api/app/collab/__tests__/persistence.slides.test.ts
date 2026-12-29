@@ -4,7 +4,9 @@ import * as Y from "yjs";
 vi.mock("~/lib/db.server", () => {
   const mock: any = {
     collabDocument: { findUnique: vi.fn(), upsert: vi.fn() },
-    collabDocumentVersion: { findUnique: vi.fn(), create: vi.fn() },
+    collabDocumentVersion: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+    $transaction: vi.fn(),
+    $executeRaw: vi.fn(),
   };
   return { prisma: mock };
 });
@@ -99,7 +101,7 @@ describe("loadDocument for a slides room", () => {
 
 describe("forceSnapshot for a slides room", () => {
   it("snapshots the deck's text", async () => {
-    await forceSnapshot(serverFor(deck()) as never, NAME, "Before enhance", ["u1"]);
+    await forceSnapshot(serverFor(deck()) as never, NAME, "Before enhance");
     expect(mockPrisma.collabDocumentVersion.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ name: NAME, label: "Before enhance", plainText: expect.stringContaining("Quarterly review") }),
     });
@@ -117,8 +119,13 @@ describe("restoreVersion for a slides room", () => {
       state: Buffer.from(Y.encodeStateAsUpdate(snapshot)),
     });
 
-    await restoreVersion(serverFor(live) as never, NAME, "v1");
+    mockPrisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(mockPrisma));
+    await restoreVersion(serverFor(live) as never, NAME, "v1", "u1");
 
+    expect(mockPrisma.collabDocumentVersion.create.mock.calls.map(([{ data }]: any) => data.label ?? data.sources)).toEqual([
+      "Before restore",
+      ["restore"],
+    ]);
     expect(live.share.has("blocknote")).toBe(false);
     expect(isDeleted(slidesMap(live).get("b")!)).toBe(true);
     expect(deckTitles(live)).toEqual(["Quarterly review"]);
@@ -127,6 +134,6 @@ describe("restoreVersion for a slides room", () => {
 
   it("rejects a version that belongs to another document", async () => {
     mockPrisma.collabDocumentVersion.findUnique.mockResolvedValue({ id: "v1", name: "slides:other:deck", state: Buffer.from([]) });
-    await expect(restoreVersion(serverFor(deck()) as never, NAME, "v1")).rejects.toThrow("Version not found");
+    await expect(restoreVersion(serverFor(deck()) as never, NAME, "v1", "u1")).rejects.toThrow("Version not found");
   });
 });

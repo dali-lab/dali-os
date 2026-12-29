@@ -1444,6 +1444,8 @@ model CollabDocumentVersion {
   state     Bytes // Y.Doc binary at snapshot time
   plainText String // mirror, for fast preview without decoding `state`
   authorIds String[] // userIds that edited since previous snapshot, best-effort
+  // How the changes were made when it wasn't typing: see VERSION_SOURCES (app/collab/version-sources.ts).
+  sources   String[] @default([])
   // User-given name for a pinned/named version ("Before the rewrite"). Null =
   // an ordinary auto-snapshot. A non-null label marks the version as pinned:
   // named versions are surfaced distinctly and exempt from auto-pruning.

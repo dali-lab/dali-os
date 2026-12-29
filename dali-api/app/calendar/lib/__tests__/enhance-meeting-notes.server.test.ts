@@ -187,8 +187,8 @@ describe("enhanceMeetingNotes", () => {
 
     const result = await enhanceMeetingNotes(ctxFor("u1"), { recordingId: "rec1", apply: true });
 
-    expect(forceSnapshot).toHaveBeenCalledWith(expect.anything(), "doc:p1:body", "Before enhance", ["u1"]);
-    expect(replaceCollabDocContent).toHaveBeenCalledWith("doc:p1:body", [], "u1");
+    expect(forceSnapshot).toHaveBeenCalledWith(expect.anything(), "doc:p1:body", "Before enhance");
+    expect(replaceCollabDocContent).toHaveBeenCalledWith("doc:p1:body", [], "u1", "enhance");
     expect(mockPrisma.meetingRecording.update).toHaveBeenCalledWith({
       where: { id: "rec1" },
       data: { enhancedAt: expect.any(Date), enhancedBy: "Ada Lovelace" },

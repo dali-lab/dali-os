@@ -1672,7 +1672,7 @@ List per-member CE credit compliance for a term. Returns every lab member on tha
 
 ### `list_collab_versions`
 
-List version history snapshots for a collaborative document. Access is gated by the doc's own permission model. Returns versions newest-first with a short plain-text preview. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
+List version history snapshots for a collaborative document. Access is gated by the doc's own permission model. Returns versions newest-first with a short plain-text preview, any name, the authors, and sources: ask-ai, enhance, agent or restore when the changes were not typed. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -4053,7 +4053,7 @@ Move a file or form to a different folder in the Drive. The item takes the drive
 
 ### `name_collab_version`
 
-Set or clear a human-readable label on a collab document version snapshot (e.g. 'Before Q3 review'). An empty string clears the label. Requires at least view access on the document.
+Set or clear a human-readable label on a collab document version snapshot (e.g. 'Before Q3 review'). An empty string clears the label. Requires edit access on the document.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -4307,7 +4307,7 @@ Accept or decline a partner's meeting request (Core only). Accept schedules a re
 
 ### `restore_collab_version`
 
-Restore a collaborative document to a previous version snapshot. Reuses the server-side collab pipeline (restoreVersion) so the Y.Doc clone rule is respected and open editors receive the change via websocket. Requires edit access on the document.
+Restore a collaborative document to a previous version snapshot. Reuses the server-side collab pipeline (restoreVersion) so the Y.Doc clone rule is respected and open editors receive the change via websocket. The current content is saved as a version first. Requires edit access on the document.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
