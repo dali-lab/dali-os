@@ -14,7 +14,7 @@ import { cn } from "~/lib/cn";
 import { DateTile } from "~/components/ui/DateTile";
 import { useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { CommunitySearch } from "~/members/components/CommunitySearch";
-import { DEFAULT_EVENT_WINDOW_DAYS, NO_PEOPLE_FILTERS, hasPeopleFilters, whyLine, type CommunityPerson, type CommunityPlace, type CommunityViewer, type EventFilters, type PeopleFilters } from "~/members/lib/community";
+import { DEFAULT_EVENT_WINDOW_DAYS, NO_PEOPLE_FILTERS, hasPeopleFilters, peopleSortOptions, type CommunityPerson, type CommunityPlace, type EventFilters, type PeopleFilters, type PeopleSort } from "~/members/lib/community";
 import type { CommunityEvent, CommunityFilterOptions } from "~/members/lib/community.server";
 import {
   eventDateBlock,
@@ -26,7 +26,6 @@ import {
 } from "~/members/lib/community-view";
 
 export type CommunityTab = "people" | "events";
-export type PeopleSort = "match" | "name";
 export type PlaceHead = { label: string; peopleCount: number; eventsCount: number; classmates: number };
 
 export const DEFAULT_EVENT_FILTERS: Omit<EventFilters, "query"> = {
@@ -172,8 +171,7 @@ function ActivityMarker({ activity }: { activity: CommunityPerson["activity"] })
   );
 }
 
-export function PersonRow({ person, viewer }: { person: CommunityPerson; viewer: CommunityViewer }) {
-  const why = whyLine(person, viewer);
+export function PersonRow({ person }: { person: CommunityPerson }) {
   const sub = [person.currentJob, person.location].filter(Boolean).join(" · ");
   const year = shortYear(person.classYear);
   return (
@@ -199,7 +197,7 @@ export function PersonRow({ person, viewer }: { person: CommunityPerson; viewer:
           <ActivityMarker activity={person.activity} />
         </span>
         <span className="block truncate text-xs text-muted-foreground">{sub}</span>
-        {why && <span className="block truncate text-xs text-os-accent-ink">{why}</span>}
+        {person.reason && <span className="block truncate text-xs text-os-accent-ink">{person.reason}</span>}
       </span>
     </Link>
   );
@@ -260,6 +258,7 @@ export function EventRow({
             )}
             {event.source === "alumni" && <span>{goingText(event)}</span>}
           </span>
+          {event.reason && <span className="mt-0.5 block truncate text-xs text-os-accent-ink">{event.reason}</span>}
         </span>
       </button>
       {event.source === "alumni" && <RsvpButton event={event} />}
@@ -307,7 +306,7 @@ export type CommunityColumnProps = {
   searchPlaces: CommunityPlace<CommunityPerson>[];
   searchPeople: CommunityPerson[];
   onPickPlace: (keys: string[], name: string) => void;
-  viewer: CommunityViewer;
+  viewerClassYear: number | null;
   tz: string;
   filterOptions: CommunityFilterOptions;
   peopleFilters: PeopleFilters;
@@ -390,10 +389,7 @@ export function CommunityColumn(p: CommunityColumnProps) {
               <Select
                 value={p.sort}
                 onChange={p.onSort}
-                options={[
-                  { value: "match", label: "Best match" },
-                  { value: "name", label: "Name" },
-                ]}
+                options={peopleSortOptions({ hasLocation: p.hasLocation, classYear: p.viewerClassYear })}
                 ariaLabel="Sort"
               />
             </div>
@@ -413,7 +409,7 @@ export function CommunityColumn(p: CommunityColumnProps) {
                 }
               />
             ) : (
-              visible.map((person) => <PersonRow key={person.id} person={person} viewer={p.viewer} />)
+              visible.map((person) => <PersonRow key={person.id} person={person} />)
             )}
             <LoadMore {...pager} />
           </div>

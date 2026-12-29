@@ -8,7 +8,7 @@
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { dateToTermCode } from "~/lib/terms.shared";
-import { joinedLab } from "~/members/lib/joined-lab";
+import { joinedLab } from "~/lib/joined-lab";
 
 export type WalletPassFields = {
   /** "Rachael Huang" — always present (may be a single name if lastName is blank). */

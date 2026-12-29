@@ -4,7 +4,7 @@ import { PageTitle } from "~/components/PageTitle";
 import { SectionHeading } from "~/components/SectionHeading";
 import { Card } from "~/components/ui/Card";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
-import { SkeletonRows } from "~/components/ui/Skeleton";
+import { Skeleton, SkeletonRows } from "~/components/ui/Skeleton";
 import { ROWS_CLASS } from "~/components/ui/Table";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -57,9 +57,26 @@ function RecentCard({ item, onOpen }: { item: HomeItem; onOpen: (href: string) =
       data-testid={`home-recent-${item.id}`}
       onOpen={() => onOpen(item.href)}
       cover={<RecentPreview item={item} />}
+      coverStyle={{ borderBottom: "1px solid var(--color-border)" }}
       title={item.title || "Untitled"}
       facts={`${item.spaceLabel}, ${recentMeta(item)}`}
     />
+  );
+}
+
+function RecentSkeletons() {
+  return (
+    <div role="status" aria-label="Loading Home" data-testid="home-loading" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="overflow-hidden rounded-os-card border border-border bg-card">
+          <Skeleton className="h-[156px] rounded-none max-md:h-[120px]" />
+          <div className="flex h-[78px] flex-col gap-2.5 p-4">
+            <Skeleton className="h-4 w-3/5" />
+            <Skeleton className="h-3 w-2/5" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -212,6 +229,7 @@ export function HomePanel({ spaces, onOpen, actions }: { spaces: SpaceLink[]; on
       <PageTitle hidden>Home</PageTitle>
       <SearchSection spaces={spaces} onOpen={onOpen} actions={actions} />
       {home.status === "error" && <p className="text-sm text-muted-foreground">Couldn't load Home.</p>}
+      {home.status === "loading" && <RecentSkeletons />}
       {data && data.meetings.length > 0 && (
         <Section title="For your next meetings" testid="home-meetings">
           <div className="grid gap-3 md:grid-cols-2">

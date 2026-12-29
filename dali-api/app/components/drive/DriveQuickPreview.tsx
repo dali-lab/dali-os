@@ -17,8 +17,9 @@ import { buttonClasses } from "~/components/ui/Button";
 import { FilePreview } from "~/components/FilePreview";
 import { Modal } from "~/components/Modal";
 import { Z } from "~/components/ui/z";
-import { isPreviewable, kindLabel } from "./browser-items";
+import { isPreviewable } from "./browser-items";
 import { itemIcon } from "./item-icons";
+import { ItemDrawingTile, type DrawnItem } from "./ItemDrawing";
 import { IconButton } from "~/components/ui/IconButton";
 
 type Signed = { state: "loading" } | { state: "failed" } | { state: "ready"; url: string; contentType: string };
@@ -46,8 +47,17 @@ function useSignedPreview(item: DriveItem): Signed {
   return signed;
 }
 
+function drawnItem(item: DriveItem): DrawnItem | null {
+  const title = item.title || "";
+  if (item.type === "file") return { kind: "file", title, contentType: item.contentType };
+  if (item.type === "form") return { kind: "form", title };
+  if (item.type !== "doc") return null;
+  return { kind: item.isWhiteboard ? "whiteboard" : item.isSlides ? "slides" : "doc", title, notebook: item.isNotebook };
+}
+
 export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose: () => void }) {
   const signed = useSignedPreview(item);
+  const drawn = drawnItem(item);
 
   return (
     <Modal
@@ -90,10 +100,7 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
             </div>
           ) : (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
-              <span className="scale-[2.5]">{itemIcon(item)}</span>
-              <p className="text-sm text-muted-foreground">
-                No inline preview for this {kindLabel(item).toLowerCase()}.
-              </p>
+              {drawn ? <ItemDrawingTile item={drawn} /> : <span className="scale-[2.5]">{itemIcon(item)}</span>}
               {item.href && (
                 <a
                   href={item.href}
