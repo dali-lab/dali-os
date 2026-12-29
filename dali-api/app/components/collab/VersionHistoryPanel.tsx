@@ -9,6 +9,7 @@ import { Modal } from "~/components/Modal";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
+import { versionSourceLabel } from "~/collab/version-sources";
 import { relativeTime } from "~/lib/relative-time";
 import { TextInput } from "~/components/ui/TextInput";
 
@@ -23,6 +24,7 @@ interface VersionListItem {
   label: string | null;
   plainTextPreview: string;
   authors: Author[];
+  sources: string[];
 }
 
 interface VersionDetail {
@@ -32,6 +34,7 @@ interface VersionDetail {
   plainText: string;
   html: string;
   authors: Author[];
+  sources: string[];
 }
 
 interface VersionHistoryPanelProps {
@@ -47,6 +50,11 @@ function authorLabel(authors: Author[]): string {
   if (authors.length === 1) return authors[0]!.name;
   if (authors.length === 2) return `${authors[0]!.name} & ${authors[1]!.name}`;
   return `${authors[0]!.name} & ${authors.length - 1} others`;
+}
+
+function creditLabel({ authors, sources }: { authors: Author[]; sources: string[] }): string {
+  const used = sources.map(versionSourceLabel).filter((label) => label !== null);
+  return used.length > 0 ? `${authorLabel(authors)} with ${used.join(" and ")}` : authorLabel(authors);
 }
 
 // Inline label editor shown when the user clicks the pencil/tag button on a
@@ -180,7 +188,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
       !(await dialog.confirm({
         title: "Restore this version?",
         description:
-          "This replaces the current content for everyone. What's there now is not snapshotted first.",
+          "This replaces the current content for everyone. What's there now is saved as a version first, so you can go back.",
         confirmLabel: "Restore",
         tone: "destructive",
       }))
@@ -269,7 +277,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                 {relativeTime(v.createdAt)}
               </div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                {authorLabel(v.authors)}
+                {creditLabel(v)}
               </div>
             </div>
             {canEdit && (
@@ -389,7 +397,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                     {formatDateTime(detail.createdAt, tz)}
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">
-                    {authorLabel(detail.authors)}
+                    {creditLabel(detail)}
                   </div>
                 </div>
                 {canEdit && (

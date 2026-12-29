@@ -133,7 +133,6 @@ function stubFetch(get: () => Record<string, unknown>) {
         snapshot: [],
       });
     }
-    if (url.includes("/api/collab/versions")) return jsonRes({ ok: true });
     return jsonRes({ ok: true, enhancedAt: "2026-01-01T00:05:00Z", enhancedBy: "Ada" });
   });
   vi.stubGlobal("fetch", fetchMock);

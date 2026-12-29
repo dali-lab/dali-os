@@ -91,7 +91,7 @@ describe("restoreCollabVersion", () => {
 
   it("restores, then emits document.version_restored as the member", async () => {
     await restoreCollabVersion(args);
-    expect(restoreVersion).toHaveBeenCalledWith(server, "doc:p1:body", "v1");
+    expect(restoreVersion).toHaveBeenCalledWith(server, "doc:p1:body", "v1", "u1");
     expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
       type: "document.version_restored",
       entityId: "v1",

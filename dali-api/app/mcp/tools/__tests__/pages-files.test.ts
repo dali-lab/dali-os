@@ -225,6 +225,7 @@ describe("pages + files tools", () => {
       "doc:pg-new:body",
       expect.arrayContaining([expect.objectContaining({ type: "heading" })]),
       "u1",
+      "agent",
     );
   });
 

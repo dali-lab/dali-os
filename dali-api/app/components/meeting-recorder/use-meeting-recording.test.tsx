@@ -16,6 +16,7 @@ import type { EnhanceBlockChange, EnhanceMarkEntry, SnapshotBlock } from "./enha
 import type { LatestRecording } from "./types";
 import { resetLiveSession } from "./live-session";
 import { releaseRecordingPresence } from "./recording-presence";
+import { setAiEditSender } from "~/components/doc/ai-edit-signal";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -1143,7 +1144,6 @@ describe("useMeetingRecording.enhanceNow (specs/archive/meeting-recording-rail.m
           snapshot: [],
         });
       }
-      if (url.includes("/api/collab/versions")) return jsonRes({ ok: true });
       return jsonRes({ ok: true, enhancedAt: "2026-01-01T00:05:00Z", enhancedBy: "Ada" });
     });
   }
@@ -1175,7 +1175,12 @@ describe("useMeetingRecording.enhanceNow (specs/archive/meeting-recording-rail.m
     window.localStorage.setItem(backupKey("doc-enhance-1"), JSON.stringify({ id: "r1", link: "l", aiEnabled: false }));
     const posted: { url: string; body: Record<string, unknown> }[] = [];
     vi.stubGlobal("fetch", stubEnhanceFlow(posted));
-    const onApplyEnhance = vi.fn(() => ({ ok: true, priorBlocks: { b1: { id: "b1" } } }));
+    const order: string[] = [];
+    setAiEditSender("doc-enhance-1", (payload) => order.push(payload));
+    const onApplyEnhance = vi.fn(() => {
+      order.push("applied");
+      return { ok: true, priorBlocks: { b1: { id: "b1" } } };
+    });
 
     await mountEnhanceHarness({
       documentName: "doc-enhance-1",
@@ -1189,6 +1194,12 @@ describe("useMeetingRecording.enhanceNow (specs/archive/meeting-recording-rail.m
     });
 
     expect(onApplyEnhance).toHaveBeenCalled();
+    setAiEditSender("doc-enhance-1", null);
+    expect(order).toEqual([
+      '{"type":"ai-edit","step":"start","source":"enhance"}',
+      "applied",
+      '{"type":"ai-edit","step":"done","source":"enhance"}',
+    ]);
     expect(box.current!.enhancedAt).toBe("2026-01-01T00:05:00Z");
     expect(box.current!.enhancedByName).toBe("Ada");
 
@@ -1240,7 +1251,6 @@ describe("useMeetingRecording.enhanceNow (specs/archive/meeting-recording-rail.m
             snapshot: [],
           });
         }
-        if (url.includes("/api/collab/versions")) return jsonRes({ ok: true });
         return jsonRes({ error: "stale" }, 409);
       }),
     );

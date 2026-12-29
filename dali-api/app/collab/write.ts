@@ -18,7 +18,16 @@ import { prisma } from "~/lib/db.server";
 import { getCollabServer } from "./server";
 import { formDraftName } from "./roomName";
 import { agentAnnouncer, bodyTexts, changedTextRange } from "./agent-presence.server";
-import { loadDocument, maybeSnapshot, storeDocument } from "./persistence";
+import {
+  captureDoc,
+  loadDocument,
+  maybeSnapshot,
+  saveEditorsWork,
+  saveSourcedVersion,
+  storeDocument,
+  type StoredDocState,
+} from "./persistence";
+import type { VersionSource } from "./version-sources";
 import {
   BLOCKNOTE_FRAGMENT,
   blocksToFragment,
@@ -36,6 +45,7 @@ export async function replaceCollabDocContent(
   name: string,
   content: DocBlock[] | PMNode,
   authorId: string,
+  source?: VersionSource,
 ): Promise<void> {
   const blocks = ensureBlocks(content);
   const announcer = agentAnnouncer();
@@ -48,6 +58,7 @@ export async function replaceCollabDocContent(
       return changedTextRange(before, live);
     },
     {
+      source,
       afterLiveChange: (range) =>
         void announcer.then((announce) => announce({ action: "editing", docRoom: name, range })),
     },
@@ -70,20 +81,27 @@ export async function transactCollabDoc<T>(
   options: {
     afterLiveChange?: (result: T) => void;
     prepare?: (doc: Y.Doc) => Promise<void>;
+    /** Set when an AI or agent makes the change: it gets a version of its own, apart from people's edits. */
+    source?: VersionSource;
   } = {},
 ): Promise<T> {
+  const { source } = options;
   const server = getCollabServer();
   if (server) {
-    const conn = await server.hocuspocus.openDirectConnection(name, { authorId });
+    const conn = await server.hocuspocus.openDirectConnection(name, source ? { authorId, source } : { authorId });
     try {
       if (options.prepare && conn.document) await options.prepare(conn.document);
+      if (source && conn.document) await saveEditorsWork(name, conn.document);
+      let result: StoredDocState | undefined;
       let outcome: { value: T } | undefined;
       const stored = conn.transact((live) => {
         outcome = { value: mutate(live) };
+        if (source) result = captureDoc(name, live);
       });
       const applied = outcome as { value: T } | undefined;
       if (applied) options.afterLiveChange?.(applied.value);
       await stored;
+      if (source && result) await saveSourcedVersion(name, result, authorId, source);
       return applied!.value;
     } finally {
       await conn.disconnect();
@@ -94,12 +112,10 @@ export async function transactCollabDoc<T>(
   try {
     await loadPersistedDoc(name, live);
     await options.prepare?.(live);
-    let result!: T;
-    live.transact(() => {
-      result = mutate(live);
-    });
+    const result = mutate(live);
     const stored = await storeDocument(name, live);
-    if (stored) await maybeSnapshot(name, stored, [authorId]);
+    if (stored && source) await saveSourcedVersion(name, stored, authorId, source);
+    else if (stored) await maybeSnapshot(name, stored, [authorId]);
     return result;
   } finally {
     live.destroy();

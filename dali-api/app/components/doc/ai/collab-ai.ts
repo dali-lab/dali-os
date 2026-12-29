@@ -28,7 +28,7 @@ function syncedFragment(state: EditorState): Y.XmlFragment | null {
  * positions are tracked through ProseMirror while forked, and an accepted change lands
  * as one undoable step.
  */
-export function fitAiForkToCollab(editor: CollabEditor): void {
+export function fitAiForkToCollab(editor: CollabEditor, onMerge?: (step: "start" | "done") => void): void {
   const fork = editor.getExtension("yForkDoc") as ForkDoc | undefined;
   if (!fork) return;
 
@@ -64,7 +64,9 @@ export function fitAiForkToCollab(editor: CollabEditor): void {
     const undoManager = findCollabUndoManager(editor.prosemirrorState);
     undoManager?.trackedOrigins.add(AI_MERGE_ORIGIN);
     undoManager?.stopCapturing();
+    onMerge?.("start");
     Y.applyUpdate(target.doc!, Y.encodeStateAsUpdate(forked.doc!, Y.encodeStateVector(target.doc!)), AI_MERGE_ORIGIN);
+    onMerge?.("done");
     undoManager?.stopCapturing();
   };
 }

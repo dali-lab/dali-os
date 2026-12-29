@@ -48,6 +48,7 @@ import {
 } from "@blocknote/react";
 import { buildAiFormattingToolbar } from "./ai/AiFormattingToolbar";
 import { AiBar } from "./ai/AiBar";
+import { signalAiEdit } from "./ai-edit-signal";
 import { AiCardHost } from "./ai/AiCardHost";
 import type { AiBarConfig } from "./ai/AiBar";
 import { DocCommentsRail } from "./comments/DocCommentsRail";
@@ -231,7 +232,7 @@ function CollabDocInner(
   );
 
   useMemo(() => (props.undoExtension ? undefined : keepCollabUndoAlive(editor)), [editor, props.undoExtension]);
-  useMemo(() => blockNoteAi?.fitAiForkToCollab(editor as never), [editor, blockNoteAi]);
+  useMemo(() => blockNoteAi?.fitAiForkToCollab(editor as never, (step) => signalAiEdit(props.collab.documentName, step, "ask-ai")), [editor, blockNoteAi, props.collab.documentName]);
 
   useEffect(() => {
     const awareness = entry.provider.awareness;
@@ -800,6 +801,7 @@ function DocView(
           anchorBlockId={anchorBlockId}
           editor={editor}
           config={aiSession}
+          documentName={props.collab?.documentName}
           onClose={() => setAiSession(null)}
           toastInfo={(m) => toast.info(m)}
           toastError={(m) => toast.error(m)}
@@ -877,6 +879,7 @@ function DocView(
             key={aiSession.cursorBlockId ?? "toolbar"}
             editor={editor}
             config={aiSession}
+            documentName={props.collab?.documentName}
             onClose={() => setAiSession(null)}
             toastInfo={(m) => toast.info(m)}
             toastError={(m) => toast.error(m)}

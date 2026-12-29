@@ -37,6 +37,10 @@ Press the Find shortcut (Cmd-F on Mac) or choose **Find and replace** from the m
 
 Choose **Version history** from the menu, or press Cmd-Option-Shift-H. The panel lists earlier versions: ones you or others named, and auto-saved ones. Select a version to preview it. If you can edit the document, use the pencil to **Name this version** or rename it, and **Restore this version** to replace the live document with it, after you confirm. People who can only view or comment can preview versions but not name or restore them.
 
+Restoring saves the current document first, as **Before restore**, so you can go back to it.
+
+Each version shows who made the changes. When someone used AI, their changes get a version of their own that says so, such as **Ada Park with Ask AI**, **with Enhance** or **with an agent**. What people typed before that is saved separately, under their own names.
+
 Auto-saved versions may thin out as they get older, so an old document can show one per day or month. Versions you name are always kept, so name one you want to come back to.
 
 ## Ask AI

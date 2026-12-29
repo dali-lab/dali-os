@@ -26,7 +26,7 @@ const PREVIEW_CHARS = 200;
 export const LIST_COLLAB_VERSIONS_TOOL = {
   name: "list_collab_versions",
   description:
-    "List version history snapshots for a collaborative document. Access is gated by the doc's own permission model. Returns versions newest-first with a short plain-text preview. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
+    "List version history snapshots for a collaborative document. Access is gated by the doc's own permission model. Returns versions newest-first with a short plain-text preview, any name, the authors, and sources: ask-ai, enhance, agent or restore when the changes were not typed. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -65,7 +65,7 @@ export async function runListCollabVersions(callerId: string, input: ListVersion
     where: { AND: [{ name: input.docName }, window.where] },
     orderBy: window.orderBy,
     take: window.take,
-    select: { id: true, createdAt: true, plainText: true, authorIds: true },
+    select: { id: true, createdAt: true, label: true, plainText: true, authorIds: true, sources: true },
   });
   const { rows: versions, page } = keysetPage(fetched, window);
 
@@ -81,6 +81,8 @@ export async function runListCollabVersions(callerId: string, input: ListVersion
     versions: versions.map((v) => ({
       id: v.id,
       createdAt: v.createdAt.toISOString(),
+      label: v.label,
+      sources: v.sources,
       plainTextPreview:
         v.plainText.length > PREVIEW_CHARS
           ? `${v.plainText.slice(0, PREVIEW_CHARS).trimEnd()}…`
@@ -117,7 +119,7 @@ type GetVersionInput = PageArgs & { versionId: string };
 export async function runGetCollabVersion(callerId: string, input: GetVersionInput) {
   const version = await prisma.collabDocumentVersion.findUnique({
     where: { id: input.versionId },
-    select: { id: true, name: true, createdAt: true, plainText: true, authorIds: true },
+    select: { id: true, name: true, createdAt: true, label: true, plainText: true, authorIds: true, sources: true },
   });
   if (!version) throw new CollabVersionError("Version not found", 404);
 
@@ -130,6 +132,8 @@ export async function runGetCollabVersion(callerId: string, input: GetVersionInp
     id: version.id,
     docName: version.name,
     createdAt: version.createdAt.toISOString(),
+    label: version.label,
+    sources: version.sources,
     plainText: chunk.text,
     page: chunk.page,
     authors: await hydrateAuthors(version.authorIds),
@@ -141,7 +145,7 @@ export async function runGetCollabVersion(callerId: string, input: GetVersionInp
 export const RESTORE_COLLAB_VERSION_TOOL = {
   name: "restore_collab_version",
   description:
-    "Restore a collaborative document to a previous version snapshot. Reuses the server-side collab pipeline (restoreVersion) so the Y.Doc clone rule is respected and open editors receive the change via websocket. Requires edit access on the document.",
+    "Restore a collaborative document to a previous version snapshot. Reuses the server-side collab pipeline (restoreVersion) so the Y.Doc clone rule is respected and open editors receive the change via websocket. The current content is saved as a version first. Requires edit access on the document.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -178,7 +182,7 @@ export async function runRestoreCollabVersion(callerId: string, input: RestoreVe
 export const NAME_COLLAB_VERSION_TOOL = {
   name: "name_collab_version",
   description:
-    "Set or clear a human-readable label on a collab document version snapshot (e.g. 'Before Q3 review'). An empty string clears the label. Requires at least view access on the document.",
+    "Set or clear a human-readable label on a collab document version snapshot (e.g. 'Before Q3 review'). An empty string clears the label. Requires edit access on the document.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -204,9 +208,8 @@ export async function runNameCollabVersion(callerId: string, input: NameVersionI
   });
   if (!version) throw new CollabVersionError("Version not found", 404);
 
-  // Auth: view access is sufficient to label (matches web route behaviour).
-  const { allowed } = await authorizeCollabDoc(callerId, version.name);
-  if (!allowed) throw new CollabVersionError("Forbidden", 403);
+  const auth = await authorizeCollabDoc(callerId, version.name);
+  if (!auth.allowed || auth.readOnly) throw new CollabVersionError("Forbidden", 403);
 
   // Empty string clears the label; non-empty sets it.
   const label = input.label.trim() || null;

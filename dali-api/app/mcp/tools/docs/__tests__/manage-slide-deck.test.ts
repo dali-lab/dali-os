@@ -241,7 +241,7 @@ describe("manage_slide_deck delete_slide and move_slide", () => {
     const out = await run({ action: "delete_slide", slideId: "b" });
     expect(isDeleted(slidesMap(env.doc).get("b")!)).toBe(true);
     expect(out.slides.map((s: { id: string }) => s.id)).toEqual(["a", "c"]);
-    expect(env.transact).toHaveBeenCalledWith("p1", "u1", expect.any(Function));
+    expect(env.transact).toHaveBeenCalledWith("p1", "u1", expect.any(Function), "agent");
     expect(env.pageUpdate).toHaveBeenCalledWith({ where: { id: "p1" }, data: { lastEditedById: "u1" } });
   });
 

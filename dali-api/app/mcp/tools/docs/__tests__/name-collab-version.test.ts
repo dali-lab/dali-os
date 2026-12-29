@@ -80,7 +80,7 @@ describe("name_collab_version", () => {
 
   it("clears a label when an empty string is given", async () => {
     mockPrisma.collabDocumentVersion.findUnique.mockResolvedValue({ id: "v1", name: "doc:p1:body" });
-    vi.mocked(authorizeCollabDoc).mockResolvedValue({ allowed: true, readOnly: true });
+    vi.mocked(authorizeCollabDoc).mockResolvedValue({ allowed: true, readOnly: false });
     mockPrisma.collabDocumentVersion.update.mockResolvedValue({ id: "v1", label: null });
 
     const out = await runNameCollabVersion("u1", { versionId: "v1", label: "" });
@@ -88,12 +88,10 @@ describe("name_collab_version", () => {
     expect(nameCollabVersion).toHaveBeenCalledWith(expect.objectContaining({ versionId: "v1", label: null }));
   });
 
-  it("is accessible to read-only viewers (readOnly=true does not block naming)", async () => {
+  it("refuses someone who can only view the document, like the web app", async () => {
     mockPrisma.collabDocumentVersion.findUnique.mockResolvedValue({ id: "v1", name: "doc:p1:body" });
     vi.mocked(authorizeCollabDoc).mockResolvedValue({ allowed: true, readOnly: true });
-    mockPrisma.collabDocumentVersion.update.mockResolvedValue({ id: "v1", label: "Snapshot" });
-
-    const out = await runNameCollabVersion("u1", { versionId: "v1", label: "Snapshot" });
-    expect(out.ok).toBe(true);
+    await expect(runNameCollabVersion("u1", { versionId: "v1", label: "Snapshot" })).rejects.toMatchObject({ status: 403 });
+    expect(nameCollabVersion).not.toHaveBeenCalled();
   });
 });

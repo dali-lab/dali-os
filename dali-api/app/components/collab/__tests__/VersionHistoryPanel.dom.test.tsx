@@ -11,7 +11,7 @@ const { DialogProvider } = await import("~/components/ui/dialog");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const item = { id: "v1", createdAt: new Date().toISOString(), label: null, plainTextPreview: "hi", authors: [] };
+const item = { id: "v1", createdAt: new Date().toISOString(), label: null, plainTextPreview: "hi", authors: [{ id: "u1", name: "Ada Park" }], sources: ["ask-ai"] };
 const detail = { ...item, plainText: "hi", html: "<p>hi</p>" };
 
 let root: Root;
@@ -64,6 +64,11 @@ describe("VersionHistoryPanel edit controls", () => {
     await render(false);
     expect(document.body.textContent).not.toContain("Restore this version");
     expect(document.body.querySelector('[aria-label="Name this version"]')).toBeNull();
+  });
+
+  it("says which AI the author used", async () => {
+    await render(false);
+    expect(document.body.textContent!.match(/Ada Park with Ask AI/g)).toHaveLength(2);
   });
 
   it("shows naming and restore to editors", async () => {
