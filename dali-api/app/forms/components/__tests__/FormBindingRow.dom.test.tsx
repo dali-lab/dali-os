@@ -143,6 +143,14 @@ describe("FormBindingRow", () => {
     expect(posted).toEqual([{ intent: "bind", scope: "a", formId: "f2" }]);
   });
 
+  it("keeps Open form, Change and Remove together, apart from the picker", () => {
+    render({ binding: { formId: "f1", published: true, hasVersion: true } });
+    const actions = button("Change").parentElement!;
+    expect(actions.contains(button("Remove"))).toBe(true);
+    expect(actions.querySelector('a[href="/forms/edit/f1"]')).not.toBeNull();
+    expect(actions.querySelector('[aria-label="Profile form"]')).toBeNull();
+  });
+
   it("has no Remove button when the caller gives no clear intent", () => {
     render({ binding: { formId: "f1", published: true, hasVersion: true }, clearIntent: undefined });
     expect(button("Change")).toBeTruthy();

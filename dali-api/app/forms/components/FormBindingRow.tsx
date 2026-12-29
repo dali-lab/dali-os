@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { SEARCH_THRESHOLD, Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
@@ -66,6 +66,7 @@ export function FormBindingRow({
   locked?: string;
   onSaved?: () => void;
 }) {
+  const bindFormId = useId();
   const confirmSubmit = useConfirmSubmit();
   const { confirm } = useDialog();
   const bind = useFetcher<ActionResult>();
@@ -121,9 +122,10 @@ export function FormBindingRow({
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <bind.Form
+            id={bindFormId}
             method="post"
             action={action}
-            className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
+            className="min-w-0 flex-[1_1_220px]"
             onSubmit={(e) => {
               const id = new FormData(e.currentTarget).get("formId");
               tried.current = typeof id === "string" ? id : null;
@@ -136,56 +138,56 @@ export function FormBindingRow({
             {hidden.map(([name, value]) => (
               <input key={name} type="hidden" name={name} value={value} />
             ))}
-            <div className="min-w-0 flex-[1_1_220px]">
-              <Select
-                name="formId"
-                defaultValue={binding?.formId ?? ""}
-                placeholder="Choose a form"
-                emptyLabel="No forms yet"
-                ariaLabel={title}
-                options={bindableFormOptions(forms)}
-                buttonClassName="w-full"
-                searchable={forms.length > SEARCH_THRESHOLD}
-                searchPlaceholder="Search forms"
-                noMatchesLabel="No forms match"
-              />
-            </div>
+            <Select
+              name="formId"
+              defaultValue={binding?.formId ?? ""}
+              placeholder="Choose a form"
+              emptyLabel="No forms yet"
+              ariaLabel={title}
+              options={bindableFormOptions(forms)}
+              buttonClassName="w-full"
+              searchable={forms.length > SEARCH_THRESHOLD}
+              searchPlaceholder="Search forms"
+              noMatchesLabel="No forms match"
+            />
+          </bind.Form>
+          <div className="flex flex-wrap items-center gap-2">
             {openForm}
-            <Button type="submit" variant="secondary" pending={bind.state !== "idle"}>
+            <Button type="submit" form={bindFormId} variant="secondary" pending={bind.state !== "idle"}>
               {binding ? "Change" : "Use form"}
             </Button>
-          </bind.Form>
-          {create && !binding && (
-            <make.Form method="post" action={action}>
-              <input type="hidden" name="intent" value={create.intent} />
-              {hidden.map(([name, value]) => (
-                <input key={name} type="hidden" name={name} value={value} />
-              ))}
-              <Button type="submit" variant="secondary" pending={make.state !== "idle"}>
-                {create.label}
-              </Button>
-            </make.Form>
-          )}
-          {binding && clearIntent && (
-            <clear.Form
-              method="post"
-              action={action}
-              onSubmit={confirmSubmit({
-                title: `Remove the ${title.toLowerCase()}?`,
-                description: removeDescription ?? "",
-                confirmLabel: "Remove",
-                tone: "destructive",
-              })}
-            >
-              <input type="hidden" name="intent" value={clearIntent} />
-              {hidden.map(([name, value]) => (
-                <input key={name} type="hidden" name={name} value={value} />
-              ))}
-              <Button type="submit" variant="secondary" pending={clear.state !== "idle"}>
-                Remove
-              </Button>
-            </clear.Form>
-          )}
+            {create && !binding && (
+              <make.Form method="post" action={action}>
+                <input type="hidden" name="intent" value={create.intent} />
+                {hidden.map(([name, value]) => (
+                  <input key={name} type="hidden" name={name} value={value} />
+                ))}
+                <Button type="submit" variant="secondary" pending={make.state !== "idle"}>
+                  {create.label}
+                </Button>
+              </make.Form>
+            )}
+            {binding && clearIntent && (
+              <clear.Form
+                method="post"
+                action={action}
+                onSubmit={confirmSubmit({
+                  title: `Remove the ${title.toLowerCase()}?`,
+                  description: removeDescription ?? "",
+                  confirmLabel: "Remove",
+                  tone: "destructive",
+                })}
+              >
+                <input type="hidden" name="intent" value={clearIntent} />
+                {hidden.map(([name, value]) => (
+                  <input key={name} type="hidden" name={name} value={value} />
+                ))}
+                <Button type="submit" variant="secondary" pending={clear.state !== "idle"}>
+                  Remove
+                </Button>
+              </clear.Form>
+            )}
+          </div>
         </div>
       )}
       {publishSlot && binding?.hasVersion && (
