@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ projectAssignment: { findMany: vi.fn() }, term: { findMany: vi.fn() } }));
+const db = vi.hoisted(() => ({
+  projectAssignment: { findMany: vi.fn() },
+  coreAssignment: { findMany: vi.fn() },
+  domainLeadAssignment: { findMany: vi.fn() },
+  technigalaAssignment: { findMany: vi.fn() },
+  term: { findMany: vi.fn() },
+}));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 
 import { loadActivityHistory } from "../activity-history.server";
@@ -10,6 +16,9 @@ const base = { targetId: "u1", joined: null, education: null, now: new Date("202
 
 beforeEach(() => {
   db.projectAssignment.findMany.mockResolvedValue([]);
+  db.coreAssignment.findMany.mockResolvedValue([]);
+  db.domainLeadAssignment.findMany.mockResolvedValue([]);
+  db.technigalaAssignment.findMany.mockResolvedValue([]);
   db.term.findMany.mockResolvedValue([S26]);
 });
 
@@ -82,6 +91,35 @@ describe("projects in a member's history", () => {
     expect(imported).toMatchObject({ href: "/projects/p-imported", date: "2026-03-30" });
     expect(early).toMatchObject({ href: "/projects/p-early", date: "2026-03-30" });
     expect(late).toMatchObject({ href: "/projects/p-late", date: "2026-04-20T15:00:00.000Z" });
+  });
+});
+
+describe("lab roles in a member's history", () => {
+  const term = { code: "26S" };
+  const lines = async () => (await events({})).map((e) => `${e.verb} ${e.title}: ${e.meta} (${e.term})`);
+
+  it("lists Core terms for someone with no projects, with their title when they had one", async () => {
+    db.coreAssignment.findMany.mockResolvedValue([
+      { id: "c1", leadTitle: "Design Lead", term },
+      { id: "c2", leadTitle: null, term: { code: "26W" } },
+    ]);
+    db.term.findMany.mockResolvedValue([S26, { ...S26, code: "26W", sortKey: 20261 }]);
+    expect(await lines()).toEqual(["Served on Core: Design Lead (26S)", "Served on Core: Lab role (26W)"]);
+  });
+
+  it("lists domain lead and Technigala terms", async () => {
+    db.domainLeadAssignment.findMany.mockResolvedValue([{ id: "d1", domain: { displayName: "Fullstack Dev" }, term }]);
+    db.technigalaAssignment.findMany.mockResolvedValue([{ id: "t1", term }]);
+    expect(await lines()).toEqual(["Led Fullstack Dev: Domain lead (26S)", "Supported Technigala: Lab role (26S)"]);
+  });
+
+  it("asks only for this member's roles in terms that have started, imported ones included", async () => {
+    await events({});
+    for (const model of [db.coreAssignment, db.domainLeadAssignment, db.technigalaAssignment]) {
+      expect(model.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ where: { userId: "u1", term: { startDate: { lte: base.now } } } }),
+      );
+    }
   });
 });
 

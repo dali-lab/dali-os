@@ -18,8 +18,6 @@ type Education = {
   ceCredits: Array<{ termCode: string; count: number }>;
 } | null;
 
-/** The Activity tab's History: projects joined, offerings taught and taken
- *  (only when the viewer may see education), and joining the lab. */
 export async function loadActivityHistory({
   targetId,
   joined,
@@ -34,7 +32,8 @@ export async function loadActivityHistory({
   agreements?: Array<{ signatureId: string; documentName: string; context: string; signedAt: string; href?: string }>;
   now?: Date;
 }): Promise<HistoryGroup[]> {
-  const [assignments, terms] = await Promise.all([
+  const startedRole = { userId: targetId, term: { startDate: { lte: now } } };
+  const [assignments, coreRows, domainLeadRows, technigalaRows, terms] = await Promise.all([
     prisma.projectAssignment.findMany({
       where: { userId: targetId },
       select: {
@@ -45,6 +44,20 @@ export async function loadActivityHistory({
         domain: { select: { name: true } },
         term: { select: { code: true, startDate: true, endDate: true } },
       },
+    }),
+    prisma.coreAssignment.findMany({
+      where: startedRole,
+      select: { id: true, leadTitle: true, term: { select: { code: true } } },
+      orderBy: [{ leadTitle: "asc" }, { id: "asc" }],
+    }),
+    prisma.domainLeadAssignment.findMany({
+      where: startedRole,
+      select: { id: true, domain: { select: { displayName: true } }, term: { select: { code: true } } },
+      orderBy: { domain: { displayName: "asc" } },
+    }),
+    prisma.technigalaAssignment.findMany({
+      where: startedRole,
+      select: { id: true, term: { select: { code: true } } },
     }),
     prisma.term.findMany({ select: { code: true, sortKey: true, startDate: true, endDate: true } }),
   ]);
@@ -69,6 +82,33 @@ export async function loadActivityHistory({
       strong: true,
       assignmentId: a.id,
       href: `/projects/${a.project.id}`,
+    })),
+    ...coreRows.map((c) => ({
+      key: `core-${c.id}`,
+      termCode: c.term.code,
+      date: null,
+      verb: "Served on",
+      title: "Core",
+      meta: c.leadTitle || "Lab role",
+      strong: true,
+    })),
+    ...domainLeadRows.map((d) => ({
+      key: `domain-lead-${d.id}`,
+      termCode: d.term.code,
+      date: null,
+      verb: "Led",
+      title: d.domain.displayName,
+      meta: "Domain lead",
+      strong: true,
+    })),
+    ...technigalaRows.map((t) => ({
+      key: `technigala-${t.id}`,
+      termCode: t.term.code,
+      date: null,
+      verb: "Supported",
+      title: "Technigala",
+      meta: "Lab role",
+      strong: true,
     })),
     ...agreements.map((a) => ({
       key: `signed-${a.signatureId}`,
