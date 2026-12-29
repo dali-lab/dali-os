@@ -6,7 +6,7 @@ import { drainAuthors, recordAuthor } from "~/collab/pending-authors.server";
 import { blocksToFragment } from "~/collab/blocknote-server";
 
 const NAME = "doc:page1:body";
-const stored = (text = "hello") => ({ state: new Uint8Array([1, 2, 3]) as Uint8Array<ArrayBuffer>, plainText: text });
+const stored = (text = "hello", last = 3) => ({ state: new Uint8Array([1, 2, last]) as Uint8Array<ArrayBuffer>, plainText: text });
 
 beforeEach(async () => {
   drainAuthors(NAME);
@@ -33,8 +33,15 @@ describe("maybeSnapshot", () => {
     expect(await maybeSnapshot(NAME, stored(), [])).toBe(false);
     expect(await versions()).toHaveLength(1);
     await setLatestAge(31_000);
-    expect(await maybeSnapshot(NAME, stored("later"), [])).toBe(true);
+    expect(await maybeSnapshot(NAME, stored("later", 4), [])).toBe(true);
     expect(await versions()).toHaveLength(2);
+  });
+
+  it("saves nothing when a document was opened and closed without a change", async () => {
+    await saveSourcedVersion(NAME, stored(), "ada", "ask-ai");
+    await setLatestAge(31_000);
+    expect(await maybeSnapshot(NAME, stored(), [])).toBe(false);
+    expect(await versions()).toHaveLength(1);
   });
 
   it("concurrent stores on one doc produce exactly one snapshot", async () => {

@@ -11,6 +11,17 @@ const SOURCE_LABELS: Record<VersionSource, string> = {
   restore: "a restore",
 };
 
+const SOURCE_TAGS: Record<VersionSource, string> = {
+  "ask-ai": "Ask AI",
+  enhance: "Enhance",
+  agent: "Agent",
+  restore: "Restored",
+};
+
+export function versionSourceTag(source: string): string | null {
+  return SOURCE_TAGS[source as VersionSource] ?? null;
+}
+
 export function versionSourceLabel(source: string): string | null {
   return SOURCE_LABELS[source as VersionSource] ?? null;
 }

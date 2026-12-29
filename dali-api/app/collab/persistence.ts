@@ -355,15 +355,7 @@ export async function storeDocument(
   return { state, plainText };
 }
 
-/**
- * Conditionally append a CollabDocumentVersion snapshot. No-op for presence
- * rooms, and throttled so consecutive `onStoreDocument` ticks (which fire
- * every 2s during active editing) don't all create rows. Called from
- * onStoreDocument and onDisconnect after the live state has been persisted.
- *
- * Idle docs produce no snapshots: Hocuspocus only fires onStoreDocument when
- * there are pending Y updates, so silence on the doc means silence here.
- */
+/** Saves an automatic version, at most one every 30s and only when the document changed. Returns whether it saved one. */
 export async function maybeSnapshot(
   name: string,
   stored: StoredDocState,
@@ -383,11 +375,10 @@ export async function maybeSnapshot(
     const latest = await tx.collabDocumentVersion.findFirst({
       where: { name },
       orderBy: { createdAt: "desc" },
-      select: { createdAt: true },
+      select: { createdAt: true, state: true },
     });
-    if (latest && Date.now() - latest.createdAt.getTime() < SNAPSHOT_MIN_INTERVAL_MS) {
-      return false;
-    }
+    if (latest && Date.now() - latest.createdAt.getTime() < SNAPSHOT_MIN_INTERVAL_MS) return false;
+    if (latest && Buffer.compare(latest.state, stored.state) === 0) return false;
 
     await tx.collabDocumentVersion.create({
       data: {

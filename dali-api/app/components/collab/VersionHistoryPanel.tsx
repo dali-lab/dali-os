@@ -9,7 +9,12 @@ import { Modal } from "~/components/Modal";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
-import { versionSourceLabel } from "~/collab/version-sources";
+import { Pill } from "~/components/ui/Pill";
+import { Segmented } from "~/components/ui/Segmented";
+import { Select } from "~/components/ui/floating";
+import { AUTOMATIC_VERSION_LABELS } from "~/collab/version-labels";
+import { versionSourceLabel, versionSourceTag } from "~/collab/version-sources";
+import { VersionChanges, changeSummary, useVersionChanges, type CompareWith } from "./VersionChanges";
 import { relativeTime } from "~/lib/relative-time";
 import { TextInput } from "~/components/ui/TextInput";
 
@@ -128,6 +133,9 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<VersionDetail | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [view, setView] = useState<"changes" | "document">("changes");
+  const [against, setAgainst] = useState<CompareWith>("previous");
+  const changes = useVersionChanges(view === "changes" ? selectedId : null, against);
   // Track which version row is being inline-edited (null = none).
   const [editingLabelId, setEditingLabelId] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -243,9 +251,9 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
     [detail, toast],
   );
 
-  // Split versions into named (pinned) and auto sections for the list.
-  const namedVersions = versions?.filter((v) => v.label !== null) ?? [];
-  const autoVersions = versions?.filter((v) => v.label === null) ?? [];
+  const isNamed = (v: VersionListItem) => v.label !== null && !AUTOMATIC_VERSION_LABELS.includes(v.label);
+  const namedVersions = versions?.filter(isNamed) ?? [];
+  const autoVersions = versions?.filter((v) => !isNamed(v)) ?? [];
 
   function renderVersionRow(v: VersionListItem) {
     const isSelected = v.id === selectedId;
@@ -277,9 +285,13 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                 {relativeTime(v.createdAt)}
               </div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                {creditLabel(v)}
+                {authorLabel(v.authors)}
               </div>
             </div>
+            {v.sources.map((source) => {
+              const tag = versionSourceTag(source);
+              return tag && <Pill key={source}>{tag}</Pill>;
+            })}
             {canEdit && (
               <>
             <Tooltip content={v.label ? "Rename version" : "Name this version"} placement="right">
@@ -417,10 +429,39 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                 </Tooltip>
                 )}
               </div>
-              {/* Rich HTML preview — uses blocknote/prose container for on-brand
-                  rendering; falls back to monospace plainText if html is empty. */}
+              <div className="px-6 pt-4 flex flex-wrap items-center gap-x-3 gap-y-2 shrink-0">
+                <Segmented
+                  ariaLabel="Show"
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    { value: "changes", label: "Changes" },
+                    { value: "document", label: "Document" },
+                  ]}
+                />
+                {view === "changes" && (
+                  <>
+                    <span className="text-xs text-muted-foreground">Compared with</span>
+                    <Select<CompareWith>
+                      ariaLabel="Compared with"
+                      size="sm"
+                      value={against}
+                      onChange={setAgainst}
+                      options={[
+                        { value: "previous", label: "Previous version" },
+                        { value: "current", label: "Current document" },
+                      ]}
+                    />
+                    <span className="ml-auto text-xs text-muted-foreground" aria-live="polite">
+                      {changes?.changes?.rows && changeSummary(changes.changes.rows)}
+                    </span>
+                  </>
+                )}
+              </div>
               <div className="flex-1 overflow-y-auto p-6">
-                {detail.html ? (
+                {view === "changes" ? (
+                  <VersionChanges key={`${detail.id}:${against}`} result={changes} against={against} />
+                ) : detail.html ? (
                   <div
                     className="bn-container prose prose-sm max-w-none text-foreground"
                     // The html is server-generated from trusted Y.Doc state — not

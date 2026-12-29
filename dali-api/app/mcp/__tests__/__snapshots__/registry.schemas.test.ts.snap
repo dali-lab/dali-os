@@ -3310,7 +3310,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_collab_versions",
-  "description": "List version history snapshots for a collaborative document. Access is gated by the doc's own permission model. Returns versions newest-first with a short plain-text preview. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
+  "description": "List version history snapshots for a collaborative document. Access is gated by the doc's own permission model. Returns versions newest-first with a short plain-text preview, any name, the authors, and sources: ask-ai, enhance, agent or restore when the changes were not typed. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -3368,7 +3368,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "restore_collab_version",
-  "description": "Restore a collaborative document to a previous version snapshot. Reuses the server-side collab pipeline (restoreVersion) so the Y.Doc clone rule is respected and open editors receive the change via websocket. Requires edit access on the document.",
+  "description": "Restore a collaborative document to a previous version snapshot. Reuses the server-side collab pipeline (restoreVersion) so the Y.Doc clone rule is respected and open editors receive the change via websocket. The current content is saved as a version first. Requires edit access on the document.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -3387,7 +3387,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "name_collab_version",
-  "description": "Set or clear a human-readable label on a collab document version snapshot (e.g. 'Before Q3 review'). An empty string clears the label. Requires at least view access on the document.",
+  "description": "Set or clear a human-readable label on a collab document version snapshot (e.g. 'Before Q3 review'). An empty string clears the label. Requires edit access on the document.",
   "inputSchema": {
     "type": "object",
     "properties": {

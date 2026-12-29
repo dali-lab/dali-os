@@ -362,7 +362,7 @@ describe("maybeSnapshot", () => {
 
   it("creates snapshot when last is older than 30s", async () => {
     mockPrisma.collabDocumentVersion.findFirst.mockResolvedValue({
-      createdAt: new Date(Date.now() - 35_000), // 35s ago
+      createdAt: new Date(Date.now() - 35_000), state: new Uint8Array([0]), // 35s ago
     });
     mockPrisma.collabDocumentVersion.create.mockResolvedValue({});
 
