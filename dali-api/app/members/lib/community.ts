@@ -457,14 +457,25 @@ export function edgePosition(view: EdgeView, place: { lat: number; lng: number }
 }
 
 export type EdgePin = EdgePosition & { key: string; label: string; count: number };
+const EDGE_CLEARANCE = { top: 60, bottom: 52, zoomButtons: 124, zoomWidth: 56, side: 12 };
+
+/** Moves an edge pin clear of the legend, the zoom buttons and the map credit. */
+export function clearOfControls<T extends EdgePosition>(pin: T, view: Pick<EdgeView, "width" | "height">): T {
+  const c = EDGE_CLEARANCE;
+  const lowest = view.height - (pin.side === "left" ? c.zoomButtons : c.bottom);
+  const x = pin.side === "bottom" ? c.zoomWidth + (pin.x / view.width) * (view.width - c.zoomWidth - c.side) : pin.x;
+  return { ...pin, x, y: Math.max(c.top, Math.min(pin.y, lowest)) };
+}
+
+const EDGE_PILL = { width: 150, height: 32 };
 export type MergedEdgePin = EdgePin & { keys: string[] };
 
-/** Pins whose bubbles would overlap become one: counts add up, the biggest place names it. */
-export function mergeEdgePins(pins: readonly EdgePin[], minGapPx: number = 26): MergedEdgePin[] {
+/** Pins whose pills would overlap become one: counts add up, the biggest place names it. */
+export function mergeEdgePins(pins: readonly EdgePin[]): MergedEdgePin[] {
   const ranked = [...pins].sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
   const merged: MergedEdgePin[] = [];
   for (const pin of ranked) {
-    const home = merged.find((m) => Math.hypot(m.x - pin.x, m.y - pin.y) < minGapPx);
+    const home = merged.find((m) => Math.abs(m.x - pin.x) < EDGE_PILL.width && Math.abs(m.y - pin.y) < EDGE_PILL.height);
     if (home) {
       home.count += pin.count;
       home.keys.push(pin.key);

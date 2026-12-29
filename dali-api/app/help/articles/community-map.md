@@ -57,7 +57,7 @@ The list always shows the people and events in the part of the map you are looki
 
 Places with no one matching your filters fade on the map. Click a place to see just the people and events there. The top of the list names the place, and the place shows as a chip in the search box. On the **People** tab it says how many people are there and how many are from your class. On the **Events** tab it says how many upcoming events there are and how many people are based there. Both tab counts follow the place. Click the **x** on the chip to go back to everything and zoom the map out to everyone.
 
-Places close together share one marker that says how many people are there, such as **12 people**. Zoom in and it splits into its places. Click it to see everyone in all of those places and zoom to them.
+Places close together share one marker that says how many people are there, such as **12 people**. Zoom in, with the **+** button in the bottom left corner or by scrolling, and it splits into its places. Click it to see everyone in all of those places and zoom to them.
 
 ### Pick a place from search
 
@@ -70,7 +70,7 @@ Use the arrow keys and **Enter**, or click. **Esc** closes the list. Press **Ent
 
 ### Pins at the edge of the map
 
-People outside the part of the map you are looking at show as a small numbered bubble on the map's edge, on the side where they are, with the place name beside it. Places that would overlap share one bubble with the total. Click one to zoom to that place.
+People outside the part of the map you are looking at show as a small label on the map's edge, on the side where they are, with the place name and how many people are there. Places that would overlap share one label with the total. Click one to zoom to that place.
 
 ### Who was active lately
 
@@ -82,7 +82,7 @@ The **Events** tab lists upcoming events in the map view, plus those that are **
 
 - Each row shows the date, title, day, time and place, who is going, and an **RSVP** button. **You know** counts the people going who were in the lab in the same term as you. A line shows when there is a reason you might want to go: someone you worked with is hosting or going, it is near you, or you share something else with the host. After you RSVP it reads **Going**.
 - Click an event, or its date marker on the map, to open it. You see the full date and time, the place, the host, the description, and who is going, with the people you share the most with first and what you share under each name.
-- Yellow date markers are events hosted by alumni. Pink ones are DALI events. Alumni see both. DALI events open their own page when you click them.
+- Date markers with a yellow top are events hosted by alumni. A pink top means a DALI event. Alumni see both. DALI events open their own page when you click them.
 - In an open event, click **Going** to RSVP. Then you can click **Add to calendar** to download a calendar file, or **Can't go** to take your RSVP back.
 - Some events are for alumni only. Students only see events open to students.
 
