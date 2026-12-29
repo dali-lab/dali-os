@@ -98,6 +98,9 @@ describe("OfferingSignUpPage", () => {
     expect(text()).not.toContain("Certificate");
     expect(text()).not.toContain("80% of sessions");
     expect(container.textContent).toContain("Mon, Jan 11");
+    const rows = Array.from(container.querySelectorAll("ol li")).map((li) => li.textContent);
+    expect(rows[0]).toContain("Mon, Jan 11");
+    expect(rows[0]).toContain("6:00 – 7:30 PM ET");
   });
 
   it("offers the waitlist when every seat is filled", () => {

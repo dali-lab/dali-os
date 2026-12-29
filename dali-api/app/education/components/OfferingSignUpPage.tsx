@@ -7,8 +7,8 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { ROWS_CLASS, ROW_CLASS } from "~/components/ui/Table";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import { cn } from "~/lib/cn";
-import { formatDateShort, formatDeadline } from "~/lib/display";
-import { APPLICATION_TZ } from "~/lib/timezone";
+import { formatDateShort, formatDeadline, formatTimeRange } from "~/lib/display";
+import { APPLICATION_TZ, APPLICATION_TZ_LABEL } from "~/lib/timezone";
 import { CoinBadge } from "~/components/alumni-game/CoinBadge";
 import { ApplicationStatusNotice } from "~/education/components/ApplicationStatusNotice";
 import { CourseHeader } from "~/education/components/course/CourseHeader";
@@ -232,7 +232,12 @@ export function OfferingSignUpPage({
                     >
                       <span className="w-5 shrink-0 tabular-nums text-muted-foreground">{s.sequence}</span>
                       <span className="min-w-0 flex-1 truncate font-medium text-foreground">{sessionName(s)}</span>
-                      <span className="shrink-0 text-muted-foreground">{sessionDay(s.datetime, APPLICATION_TZ)}</span>
+                      <span className="shrink-0 text-right text-muted-foreground">
+                        {sessionDay(s.datetime, APPLICATION_TZ)}
+                        <span className="block text-xs sm:ml-2 sm:inline sm:text-sm">
+                          {formatTimeRange(s.datetime, s.endsAt, APPLICATION_TZ)} {APPLICATION_TZ_LABEL}
+                        </span>
+                      </span>
                     </li>
                   ))}
                 </ol>
