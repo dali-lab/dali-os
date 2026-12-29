@@ -139,9 +139,9 @@ export function markdownImageAlt(name: string): string {
 
 function markdownImage(block: MediaBlock, editor: MediaEditor) {
   const out = imageToExternalHTML({})(block, editor);
+  if (!out) return out;
   const img = out.dom.tagName === "IMG" ? out.dom : out.dom.querySelector("img");
-  if (!img) return out;
-  if (out.dom !== img) return out;
+  if (!img || out.dom !== img) return out;
   const width = block.props.previewWidth;
   const marked = img.getAttribute("src")!.replace(/[ ()]/g, (c) => MD_URL_MARKS[c as keyof typeof MD_URL_MARKS]);
   img.setAttribute("src", marked);
@@ -187,13 +187,6 @@ export const createMediaVideoSpec = (options: MediaOptions = {}) =>
         return imageToExternalHTML({})(block as unknown as MediaBlock, editor as unknown as MediaEditor);
       }
       if (embed) return withCaption(watchLink(block.props.url, embed), block.props.caption);
-      if (!block.props.showPreview) {
-        const link = document.createElement("a");
-        const href = safeHref(block.props.url);
-        if (href) link.href = href;
-        link.textContent = block.props.name || block.props.url;
-        return withCaption(link, block.props.caption);
-      }
       const video = document.createElement("video");
       video.src = block.props.url;
       video.controls = true;

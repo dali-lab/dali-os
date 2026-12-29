@@ -24,7 +24,7 @@ import {
   useExtensionState,
 } from "@blocknote/react";
 import { ClipboardCopy, Copy, Trash2 } from "lucide-react";
-import { useCallback, useContext } from "react";
+import { useContext } from "react";
 import type { FC } from "react";
 import type { SideMenuProps } from "@blocknote/react";
 import { markOfProps, firstLineOf } from "~/components/meeting-recorder/enhance-plan";
@@ -33,25 +33,29 @@ import { EnhanceReviewContext } from "./enhance-review-context";
 import { copyBlocksToClipboard, stripIds } from "./block-clipboard";
 import { useOptionalToast } from "~/components/ui/toast";
 
+function useSideMenuBlock() {
+  const editor = useBlockNoteEditor<any, any, any>();
+  const id = useExtensionState(SideMenuExtension, { editor, selector: (state) => state?.blockId });
+  return id ? editor.getBlock(id) : undefined;
+}
+
 // ── 1. Duplicate item ────────────────────────────────────────────────────────
 
 function DuplicateBlockItem({ children }: { children: React.ReactNode }) {
   const Components = useComponentsContext()!;
   const editor = useBlockNoteEditor<any, any, any>();
 
-  const block = useExtensionState(SideMenuExtension, {
-    editor,
-    selector: (state) => state?.block,
-  });
+  const block = useSideMenuBlock();
 
-  const onClick = useCallback(() => {
-    if (!block) return;
+  const onClick = () => {
+    const current = block && editor.getBlock(block.id);
+    if (!current) return;
     editor.insertBlocks(
-      [stripIds(block as never) as Parameters<typeof editor.insertBlocks>[0][number]],
-      block,
+      [stripIds(current as never) as Parameters<typeof editor.insertBlocks>[0][number]],
+      current,
       "after",
     );
-  }, [editor, block]);
+  };
 
   if (!block) return null;
 
@@ -66,14 +70,14 @@ function CopyBlockItem({ children }: { children: React.ReactNode }) {
   const Components = useComponentsContext()!;
   const editor = useBlockNoteEditor<any, any, any>();
   const toast = useOptionalToast();
-  const block = useExtensionState(SideMenuExtension, { editor, selector: (state) => state?.block });
+  const block = useSideMenuBlock();
   if (!block) return null;
   return (
     <Components.Generic.Menu.Item
       className="bn-menu-item"
       icon={<ClipboardCopy className="size-icon" />}
       onClick={() => {
-        void copyBlocksToClipboard(editor, [block]).then((ok) => {
+        void copyBlocksToClipboard(editor, [editor.getBlock(block.id) ?? block]).then((ok) => {
           if (ok) toast?.success("Block copied. Paste it into any doc or resource page.");
           else toast?.error("Couldn't copy the block.");
         });
@@ -87,7 +91,7 @@ function CopyBlockItem({ children }: { children: React.ReactNode }) {
 function DeleteBlockItem({ children }: { children: React.ReactNode }) {
   const Components = useComponentsContext()!;
   const editor = useBlockNoteEditor<any, any, any>();
-  const block = useExtensionState(SideMenuExtension, { editor, selector: (state) => state?.block });
+  const block = useSideMenuBlock();
   if (!block) return null;
   return (
     <Components.Generic.Menu.Item
@@ -109,13 +113,9 @@ function DeleteBlockItem({ children }: { children: React.ReactNode }) {
 
 function EnhanceReviewMenuItems() {
   const Components = useComponentsContext()!;
-  const editor = useBlockNoteEditor<any, any, any>();
   const review = useContext(EnhanceReviewContext);
 
-  const block = useExtensionState(SideMenuExtension, {
-    editor,
-    selector: (state) => state?.block,
-  });
+  const block = useSideMenuBlock();
 
   if (!review || !block) return null;
   const mark = markOfProps(block.props as Record<string, unknown>);

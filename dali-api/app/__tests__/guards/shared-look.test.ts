@@ -113,10 +113,20 @@ describe("menus", () => {
 });
 
 describe("document text", () => {
+  it("only sets or reads BlockNote variables that BlockNote still has", () => {
+    const names = (css: string) => new Set(css.match(/--bn-[a-z0-9-]+/g));
+    const theirs = names(readFileSync(join(APP_ROOT, "../node_modules/@blocknote/shadcn/dist/style.css"), "utf8"));
+    const ours = ["components/doc/theme.css", "components/slides/collab/slide-editor.css"].flatMap((file) => [
+      ...names(readFileSync(join(APP_ROOT, file), "utf8")),
+    ]);
+    expect(ours.length).toBeGreaterThan(10);
+    expect(ours.filter((name) => !theirs.has(name))).toEqual([]);
+  });
+
   it("takes the page's font over BlockNote's own Inter", () => {
     const theme = readFileSync(join(APP_ROOT, "components/doc/theme.css"), "utf8");
-    expect(theme).toMatch(/\.dali-doc \.bn-default-styles[^{]*\{\s*font-family: var\(--bn-font-family\);/);
-    expect(theme).toMatch(/\.doc-canvas--serif \.bn-root[^{]*\{\s*--bn-font-family: var\(--doc-font\);/);
+    expect(theme).toMatch(/\.dali-doc \.bn-default-styles[^{]*\{\s*font-family: var\(--bn-font-family-default\);/);
+    expect(theme).toMatch(/\.doc-canvas--serif \.bn-root[^{]*\{\s*--bn-font-family-default: var\(--doc-font\);/);
   });
 });
 

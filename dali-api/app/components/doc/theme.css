@@ -22,37 +22,41 @@
 /* ── 1. BlockNote variables → DALI tokens ──────────────────────────────── */
 .bn-root,
 .bn-root[data-color-scheme="dark"] {
-  --bn-colors-editor-text: var(--color-foreground);
-  --bn-colors-editor-background: transparent;
-  --bn-colors-menu-text: var(--color-popover-foreground);
-  --bn-colors-menu-background: var(--color-popover);
-  --bn-colors-tooltip-text: var(--color-brand-white);
-  --bn-colors-tooltip-background: var(--color-navy-deep);
-  --bn-colors-hovered-text: var(--color-accent-foreground);
-  --bn-colors-hovered-background: var(--color-accent);
-  --bn-colors-selected-text: var(--color-brand-white);
-  --bn-colors-selected-background: var(--color-accent-teal);
-  --bn-colors-disabled-text: var(--color-muted-foreground);
-  --bn-colors-disabled-background: var(--color-muted);
-  --bn-colors-shadow: rgb(8 35 48 / 0.2); /* navy-deep ink, matches --shadow-* */
-  --bn-colors-border: var(--color-border);
-  --bn-colors-side-menu: var(--color-muted-foreground);
+  --bn-text-color-primary: var(--color-foreground);
+  --bn-background-color-editor: transparent;
+  --bn-text-color-menu: var(--color-popover-foreground);
+  --bn-background-color-menu: var(--color-popover);
+  --bn-text-color-tooltip: var(--color-brand-white);
+  --bn-background-color-tooltip: var(--color-navy-deep);
+  --bn-text-color-hovered: var(--color-accent-foreground);
+  --bn-background-color-hovered: var(--color-accent);
+  --bn-text-color-selected: var(--color-brand-white);
+  --bn-background-color-selected: var(--color-accent-teal);
+  --bn-text-color-disabled: var(--color-muted-foreground);
+  --bn-background-color-disabled: var(--color-muted);
+  /* navy-deep ink, matches --shadow-* */
+  --bn-shadow-default: 0 4px 12px rgb(8 35 48 / 0.2);
+  --bn-shadow-subtle: 0 2px 6px var(--color-border);
+  --bn-border-color: var(--color-border);
+  --bn-text-color-muted: var(--color-muted-foreground);
 
   /* DALI-fied highlight swatches (colored text + background pickers). */
-  --bn-colors-highlights-red-text: var(--color-accent-coral);
-  --bn-colors-highlights-red-background: color-mix(in srgb, var(--color-accent-coral) 25%, var(--color-card));
-  --bn-colors-highlights-blue-text: var(--color-dali-teal-dark);
-  --bn-colors-highlights-blue-background: color-mix(in srgb, var(--color-accent-teal) 22%, var(--color-card));
-  --bn-colors-highlights-yellow-text: var(--color-foreground);
-  --bn-colors-highlights-yellow-background: color-mix(in srgb, var(--color-accent-yellow) 40%, var(--color-card));
+  --bn-highlight-red-text: var(--color-accent-coral);
+  --bn-highlight-red-background: color-mix(in srgb, var(--color-accent-coral) 25%, var(--color-card));
+  --bn-highlight-blue-text: var(--color-dali-teal-dark);
+  --bn-highlight-blue-background: color-mix(in srgb, var(--color-accent-teal) 22%, var(--color-card));
+  --bn-highlight-yellow-text: var(--color-foreground);
+  --bn-highlight-yellow-background: color-mix(in srgb, var(--color-accent-yellow) 40%, var(--color-card));
 
-  --bn-border-radius: var(--radius);
-  --bn-font-family: var(--font-sans);
+  --bn-radius-small: calc(var(--radius) - 2px);
+  --bn-radius-medium: var(--radius);
+  --bn-radius-large: calc(var(--radius) + 2px);
+  --bn-font-family-default: var(--font-sans);
 }
 
 .dali-doc .bn-default-styles,
 .dali-doc-rail .bn-default-styles {
-  font-family: var(--bn-font-family);
+  font-family: var(--bn-font-family-default);
 }
 
 /* ── 2. Density / layout ───────────────────────────────────────────────── */
@@ -210,7 +214,7 @@
   gap: 10px;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid var(--bn-colors-border, rgba(120, 120, 120, 0.25));
+  border: 1px solid var(--bn-border-color, rgba(120, 120, 120, 0.25));
   border-radius: 8px;
   text-decoration: none;
   color: inherit;
@@ -230,7 +234,7 @@
 }
 .dali-embed--card:hover {
   border-color: var(--accent-coral, rgba(120, 120, 120, 0.5));
-  background: var(--bn-colors-hovered-background, rgba(120, 120, 120, 0.06));
+  background: var(--bn-background-color-hovered, rgba(120, 120, 120, 0.06));
 }
 .dali-embed__icon {
   flex: none;
@@ -272,7 +276,7 @@
   font-size: 12px;
   padding: 3px 12px;
   border-radius: 6px;
-  border: 1px solid var(--bn-colors-border, rgba(120, 120, 120, 0.25));
+  border: 1px solid var(--bn-border-color, rgba(120, 120, 120, 0.25));
   cursor: pointer;
 }
 .dali-video-embed {
@@ -394,7 +398,7 @@ html.dark .dali-doc .bn-thread-mark:not([data-orphan="true"]):hover {
 
 #doc-comments-panel .bn-thread,
 [id^="doc-comments-"] .bn-thread {
-  border-radius: var(--bn-border-radius, var(--radius));
+  border-radius: var(--bn-radius-medium, var(--radius));
 }
 
 /* ── W1: Page-surface styles (paper canvas, top bar, title) ────────────────
@@ -469,12 +473,12 @@ html.dark .dali-doc .bn-thread-mark:not([data-orphan="true"]):hover {
 .doc-canvas--mono {
   --doc-font: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-/* .bn-root declares --bn-font-family directly (section 1 above), so the
+/* .bn-root declares --bn-font-family-default directly (section 1 above), so the
  * override must land on .bn-root itself — an inherited value from a wrapper
  * would lose to that own-element declaration. */
 .doc-canvas--serif .bn-root,
 .doc-canvas--mono .bn-root {
-  --bn-font-family: var(--doc-font);
+  --bn-font-family-default: var(--doc-font);
 }
 .doc-canvas--serif .doc-title,
 .doc-canvas--mono .doc-title {
@@ -574,7 +578,7 @@ html:root .doc-canvas--small .doc-title {
   .bn-block:not(:has(.bn-toggle-wrapper))
   .bn-block-group
   .bn-block-outer:not([data-prev-depth-changed])::before {
-  border-left: 1px solid var(--bn-colors-side-menu);
+  border-left: 1px solid var(--bn-text-color-muted);
 }
 
 /* ── 5. Right-hand comments rail ────────────────────────────────────────── */
@@ -1050,7 +1054,7 @@ html.dark .dali-find-match--current {
 .dali-cmp {
   position: relative;
   width: 100%;
-  --cmp-border: var(--bn-colors-border, var(--color-os-container-hi));
+  --cmp-border: var(--bn-border-color, var(--color-os-container-hi));
   --cmp-tone: var(--color-os-grey);
   --cmp-solid: var(--color-os-grey);
   --cmp-on: var(--color-os-bg);
@@ -1362,7 +1366,7 @@ body[data-modal-open] .bn-side-menu {
 /* Block side menu: the + and the drag grip share one box and size, centered on
    the block's first line, so they read as one matched pair. */
 .dali-doc .bn-side-menu { align-items: center; gap: 2px; }
-.dali-doc .bn-side-menu .bn-button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 6px; color: var(--bn-colors-side-menu); }
+.dali-doc .bn-side-menu .bn-button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 6px; color: var(--bn-text-color-muted); }
 .dali-doc .bn-side-menu .bn-button svg { width: 18px; height: 18px; }
 
 /* Quick links popover, refined (overrides the earlier block). */
