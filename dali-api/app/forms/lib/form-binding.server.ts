@@ -5,10 +5,6 @@ export type BindableForm = { id: string; name: string; published: boolean };
 
 export const FORM_GONE = "That form no longer exists.";
 
-export function bindableFormLabel(f: { name: string; published: boolean }): string {
-  return f.published ? f.name : `${f.name} (unpublished)`;
-}
-
 export async function listBindableForms(): Promise<BindableForm[]> {
   return prisma.form.findMany({
     where: { archivedAt: null, versions: { some: {} } },

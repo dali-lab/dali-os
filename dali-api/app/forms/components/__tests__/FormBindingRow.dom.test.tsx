@@ -72,11 +72,47 @@ async function pick(label: string) {
 }
 
 describe("FormBindingRow", () => {
-  it("labels unpublished forms one way and sends the hidden fields with the pick", async () => {
+  it("shows unpublished under the name and sends the hidden fields with the pick", async () => {
     render();
-    await pick("Survey (unpublished)");
+    await pick("SurveyUnpublished");
     await act(async () => button("Use form").click());
     expect(posted).toEqual([{ intent: "bind", scope: "a", formId: "f2" }]);
+  });
+
+  it("has no search box for a short list", () => {
+    render();
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="Profile form"]')!.click());
+    expect(document.querySelector('[placeholder="Search forms"]')).toBeNull();
+  });
+
+  it("searches a long list by name and sends the match", async () => {
+    render({
+      forms: [
+        ...Array.from({ length: 9 }, (_, i) => ({ id: `n${i}`, name: `Challenge ${i}`, published: false })),
+        { id: "m", name: "Mentor check-in", published: true },
+      ],
+    });
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="Profile form"]')!.click());
+    const search = document.querySelector<HTMLInputElement>('[placeholder="Search forms"]')!;
+    const type = (text: string) =>
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, text);
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+    type("zzz");
+    expect(options()).toHaveLength(0);
+    expect(document.body.textContent).toContain("No forms match");
+    type("mentor");
+    expect(options().map((o) => o.textContent)).toEqual(["Mentor check-in"]);
+    await act(async () => options()[0].click());
+    await act(async () => button("Use form").click());
+    expect(posted).toEqual([{ intent: "bind", scope: "a", formId: "m" }]);
+  });
+
+  it("says when the bound form is unpublished", () => {
+    render({ binding: { formId: "f2", published: false, hasVersion: true } });
+    expect(document.body.textContent).toContain("This form is unpublished.");
   });
 
   it("asks before moving a form used elsewhere, then resends with the acknowledgement", async () => {
@@ -97,7 +133,7 @@ describe("FormBindingRow", () => {
       binding: { formId: "f1", published: true, hasVersion: true },
       changeConfirm: { title: "Change the form?", description: "58 members already responded." },
     });
-    await pick("Survey (unpublished)");
+    await pick("SurveyUnpublished");
     await act(async () => button("Change").click());
     await settle();
     expect(document.body.textContent).toContain("58 members already responded.");

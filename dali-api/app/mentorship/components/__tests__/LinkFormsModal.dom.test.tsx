@@ -92,7 +92,7 @@ describe("LinkFormsModal", () => {
     act(() => tab("Design (DES)").click());
     act(() => trigger("Mentee form").click());
     const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
-      (o) => o.textContent === "Design mentee (unpublished)",
+      (o) => o.textContent === "Design menteeUnpublished",
     )!;
     await act(async () => option.click());
     const use = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Use form")!;

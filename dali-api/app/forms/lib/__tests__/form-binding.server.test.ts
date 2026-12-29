@@ -26,7 +26,6 @@ import { canEditDomainSetup } from "~/hiring/lib/domain-windows.server";
 import { updateCycle } from "~/hiring/lib/cycle-update.server";
 import {
   assertBindableForm,
-  bindableFormLabel,
   claimForm,
   listBindableForms,
   releaseRefusal,
@@ -59,11 +58,6 @@ describe("listBindableForms", () => {
       orderBy: { name: "asc" },
       select: { id: true, name: true, published: true },
     });
-  });
-
-  it("labels unpublished forms one way", () => {
-    expect(bindableFormLabel({ name: "A", published: true })).toBe("A");
-    expect(bindableFormLabel({ name: "A", published: false })).toBe("A (unpublished)");
   });
 });
 

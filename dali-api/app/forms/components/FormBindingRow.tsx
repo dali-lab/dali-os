@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
-import { Select } from "~/components/ui/floating";
+import { SEARCH_THRESHOLD, Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
 import { Toggle } from "~/components/ui/Toggle";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
@@ -24,7 +24,8 @@ export function useOnSaved(fetcher: { state: string; data?: ActionResult }, onSa
 export function bindableFormOptions(forms: BindableForm[]) {
   return forms.map((f) => ({
     value: f.id,
-    label: `${f.name}${f.published ? "" : " (unpublished)"}`,
+    label: f.name,
+    description: f.published ? undefined : "Unpublished",
   }));
 }
 
@@ -144,6 +145,9 @@ export function FormBindingRow({
                 ariaLabel={title}
                 options={bindableFormOptions(forms)}
                 buttonClassName="w-full"
+                searchable={forms.length > SEARCH_THRESHOLD}
+                searchPlaceholder="Search forms"
+                noMatchesLabel="No forms match"
               />
             </div>
             {openForm}
@@ -200,8 +204,8 @@ export function FormBindingRow({
         />
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {binding && !publishSlot && !binding.published && unpublishedNote && (
-        <p className="text-sm text-os-amber">{unpublishedNote}</p>
+      {binding && !publishSlot && !binding.published && (
+        <p className="text-sm text-os-amber">{unpublishedNote ?? "This form is unpublished."}</p>
       )}
       {binding && !binding.hasVersion && (
         <p className="text-sm text-os-amber">
