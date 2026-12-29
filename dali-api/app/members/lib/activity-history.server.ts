@@ -52,7 +52,7 @@ export async function loadActivityHistory({
     }),
     prisma.domainLeadAssignment.findMany({
       where: startedRole,
-      select: { id: true, domain: { select: { displayName: true } }, term: { select: { code: true } } },
+      select: { domain: { select: { displayName: true } }, term: { select: { code: true } } },
       orderBy: { domain: { displayName: "asc" } },
     }),
     prisma.technigalaAssignment.findMany({
@@ -68,6 +68,11 @@ export async function loadActivityHistory({
     startDate: t.startDate.toISOString(),
     endDate: t.endDate.toISOString(),
   }));
+
+  const ledByTerm = new Map<string, string[]>();
+  for (const d of domainLeadRows) {
+    ledByTerm.set(d.term.code, [...(ledByTerm.get(d.term.code) ?? []), d.domain.displayName]);
+  }
 
   const events = [
     ...assignments.map((a) => ({
@@ -89,16 +94,16 @@ export async function loadActivityHistory({
       date: null,
       verb: "Served on",
       title: "Core",
-      meta: c.leadTitle || "Lab role",
+      meta: c.leadTitle && c.leadTitle !== "Core" ? c.leadTitle : "Lab role",
       strong: true,
     })),
-    ...domainLeadRows.map((d) => ({
-      key: `domain-lead-${d.id}`,
-      termCode: d.term.code,
+    ...[...ledByTerm].map(([termCode, names]) => ({
+      key: `domain-lead-${termCode}`,
+      termCode,
       date: null,
       verb: "Led",
-      title: d.domain.displayName,
-      meta: "Domain lead",
+      title: names.length === 1 ? names[0] : `${names.length} domains`,
+      meta: names.length === 1 ? "Domain lead" : `Domain lead · ${names.join(", ")}`,
       strong: true,
     })),
     ...technigalaRows.map((t) => ({

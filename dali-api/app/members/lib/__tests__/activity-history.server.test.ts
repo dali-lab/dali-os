@@ -108,9 +108,21 @@ describe("lab roles in a member's history", () => {
   });
 
   it("lists domain lead and Technigala terms", async () => {
-    db.domainLeadAssignment.findMany.mockResolvedValue([{ id: "d1", domain: { displayName: "Fullstack Dev" }, term }]);
+    db.domainLeadAssignment.findMany.mockResolvedValue([{ domain: { displayName: "Fullstack Dev" }, term }]);
     db.technigalaAssignment.findMany.mockResolvedValue([{ id: "t1", term }]);
     expect(await lines()).toEqual(["Led Fullstack Dev: Domain lead (26S)", "Supported Technigala: Lab role (26S)"]);
+  });
+
+  it("doesn't repeat Core when the title is just Core", async () => {
+    db.coreAssignment.findMany.mockResolvedValue([{ id: "c1", leadTitle: "Core", term }]);
+    expect(await lines()).toEqual(["Served on Core: Lab role (26S)"]);
+  });
+
+  it("puts several domains led in one term on one line", async () => {
+    db.domainLeadAssignment.findMany.mockResolvedValue(
+      ["Animation", "Writing"].map((displayName) => ({ domain: { displayName }, term })),
+    );
+    expect(await lines()).toEqual(["Led 2 domains: Domain lead · Animation, Writing (26S)"]);
   });
 
   it("asks only for this member's roles in terms that have started, imported ones included", async () => {
