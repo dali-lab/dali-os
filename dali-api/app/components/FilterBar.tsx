@@ -5,7 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { MultiSelectList, Popover, type MultiSelectOption, type SelectOption } from "~/components/ui/floating";
-import { OS_PANEL_CLASS, OS_MENU_ITEM_CLASS } from "~/components/ui/floating/styles";
+import { OS_MENU_ITEM_CLASS, PANEL_COLUMN_CLASS, SEARCH_PANEL_CLASS } from "~/components/ui/floating/styles";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { cn } from "~/lib/cn";
 
@@ -140,7 +140,6 @@ export function filterCountText(shown: number, total: number, [one, many]: reado
   return `${number} ${total === 1 ? one : many}`;
 }
 
-const PANEL_CLASS = cn(OS_PANEL_CLASS, "flex max-w-[22rem] flex-col");
 const FOCUSABLE = "button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
 
 /** Two steps in one panel: which column, then its picker. */
@@ -206,8 +205,8 @@ function FilterPanel({ columns }: { columns: FilterBarColumn[] }) {
     );
   }
   return (
-    <div className="w-60">
-      <div className="flex items-center justify-between px-1.5 pb-1 pt-1">
+    <div className={cn(PANEL_COLUMN_CLASS, "w-60")}>
+      <div className="flex shrink-0 items-center justify-between px-1.5 pb-2.5 pt-1">
         <span className="text-xs font-semibold text-os-muted">
           <button type="button" onClick={() => setStageKey(null)} className="mr-1 text-muted-foreground hover:text-foreground">
             Filters /
@@ -218,7 +217,7 @@ function FilterPanel({ columns }: { columns: FilterBarColumn[] }) {
           <span className="text-xs font-semibold text-foreground">{stage.status ?? `${stage.count} selected`}</span>
         )}
       </div>
-      <div ref={body}>{stage.renderPicker({ autoFocus: true })}</div>
+      <div ref={body} className={PANEL_COLUMN_CLASS}>{stage.renderPicker({ autoFocus: true })}</div>
     </div>
   );
 }
@@ -268,7 +267,7 @@ export function FilterBar({
       {columns.length > 0 && (
         <Popover
           ariaLabel="Filter"
-          panelClassName={PANEL_CLASS}
+          panelClassName={SEARCH_PANEL_CLASS}
           trigger={(open) => (
             <Button variant="secondary" className={open ? "bg-os-btn-hover" : undefined}>
               <ListFilter className="size-icon" aria-hidden />
@@ -316,7 +315,7 @@ function FilterChip({ column }: { column: FilterBarColumn }) {
         {column.label}
       </span>
       <Popover
-        panelClassName={cn(PANEL_CLASS, "w-64 pt-0")}
+        panelClassName={cn(SEARCH_PANEL_CLASS, "w-64")}
         trigger={(open) => (
           <button
             type="button"

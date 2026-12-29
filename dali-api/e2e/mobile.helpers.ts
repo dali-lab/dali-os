@@ -79,3 +79,11 @@ export async function expectTextStaysPut(root: Locator, label: string) {
   });
   expect(problems, label).toEqual([]);
 }
+
+/** Waits until React has attached its handlers, so the first press counts. */
+export async function hydrated(locator: Locator) {
+  await expect(locator).toBeVisible({ timeout: 90_000 });
+  await expect
+    .poll(() => locator.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))), { timeout: 90_000 })
+    .toBe(true);
+}

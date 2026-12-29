@@ -112,11 +112,13 @@ function MoveToEpicList({ targets, onPick }: { targets: PlanEpicChoice[]; onPick
       {shown.length === 0 ? (
         <p className="px-2 py-1.5 text-xs text-muted-foreground">No epics match</p>
       ) : (
-        shown.map((t) => (
-          <MenuItem key={t.id} label={t.title} onSelect={() => onPick(t.id)}>
-            <span className="truncate">{t.title}</span>
-          </MenuItem>
-        ))
+        <div role="none" className="max-h-72 overflow-y-auto">
+          {shown.map((t) => (
+            <MenuItem key={t.id} label={t.title} onSelect={() => onPick(t.id)}>
+              <span className="truncate">{t.title}</span>
+            </MenuItem>
+          ))}
+        </div>
       )}
     </>
   );
