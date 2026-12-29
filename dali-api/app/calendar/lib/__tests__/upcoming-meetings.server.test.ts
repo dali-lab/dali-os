@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     scheduledMeeting: { findMany: vi.fn() },
+    page: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }));
 vi.mock("~/lib/pageAccess.server", async () => {
@@ -12,7 +13,7 @@ vi.mock("~/lib/pageAccess.server", async () => {
 
 import { prisma } from "~/lib/db.server";
 import { getPageAccessBulk } from "~/lib/pageAccess.server";
-import { UPCOMING_LIMIT, loadUpcomingMeetings } from "~/calendar/lib/upcoming-meetings.server";
+import { UPCOMING_LIMIT, loadProjectMeetings, loadUpcomingMeetings } from "~/calendar/lib/upcoming-meetings.server";
 
 const m = prisma as any;
 const NOW = new Date("2026-10-13T12:00:00Z");
@@ -215,5 +216,110 @@ describe("loadUpcomingMeetings", () => {
     await loadUpcomingMeetings("core-user");
     const { where } = m.scheduledMeeting.findMany.mock.calls[0][0];
     expect(where.AND).toEqual([{ OR: [{ organizerId: "core-user" }, { participantUserIds: { has: "core-user" } }] }]);
+  });
+});
+
+describe("loadProjectMeetings", () => {
+  const row = (extra: Record<string, unknown> = {}) => ({
+    id: "m1",
+    title: "Sensitive planning",
+    meetingType: "Team",
+    organizerId: "lead",
+    participantUserIds: ["guest"],
+    location: null,
+    meetingUrl: "https://zoom.us/j/1",
+    videoProvider: "Zoom",
+    rooms: [],
+    selectedAt: hours(2),
+    durationMinutes: 60,
+    recurrenceRule: "FREQ=WEEKLY",
+    exceptions: [],
+    ...extra,
+  });
+  const run = (viewer: { userId: string; onTeam: boolean }) => loadProjectMeetings({ projectId: "p1", viewer, now: NOW });
+  const team = () => run({ userId: "u1", onTeam: true });
+  const outsider = () => run({ userId: "u9", onTeam: false });
+
+  beforeEach(() => m.page.findMany.mockResolvedValue([]));
+
+  it("gives the team the meeting, its place, video link and notes", async () => {
+    stub([row()]);
+    m.page.findMany.mockResolvedValue([{ ...notebook("n1", { kind: "FreeForm" }), meetingNoteId: "m1" }]);
+    expect(await team()).toEqual([
+      {
+        key: "m1",
+        title: "Sensitive planning",
+        isPartner: false,
+        startsAt: hours(2).toISOString(),
+        endsAt: hours(3).toISOString(),
+        weekly: true,
+        place: "Zoom",
+        href: expect.stringContaining("/calendar/meeting/m1"),
+        joinUrl: "https://zoom.us/j/1",
+        notesHref: "/documents/n1",
+      },
+    ]);
+  });
+
+  it("leaves out notes the viewer can't open", async () => {
+    stub([row()]);
+    m.page.findMany.mockResolvedValue([{ ...notebook("n1"), meetingNoteId: "m1" }]);
+    allow(["n1"]);
+    expect((await team())[0]!.notesHref).toBeNull();
+  });
+
+  it("gives everyone else only the day and time of the regular team and partner meetings", async () => {
+    stub([
+      row({ rooms: [{ name: "Sudikoff 006" }] }),
+      row({ id: "m2", meetingType: "Partner", selectedAt: hours(3) }),
+      row({ id: "m3", meetingType: "Other" }),
+      row({ id: "m4", meetingType: null }),
+      row({ id: "m5", recurrenceRule: null }),
+    ]);
+    const shown = await outsider();
+    const hidden = { place: null, href: null, joinUrl: null, notesHref: null };
+    expect(shown).toMatchObject([
+      { title: "Team meeting", ...hidden },
+      { title: "Partner meeting", isPartner: true, ...hidden },
+    ]);
+    expect(JSON.stringify(shown)).not.toMatch(/m1|m2|Sensitive|zoom|Sudikoff/i);
+    expect(m.page.findMany).not.toHaveBeenCalled();
+  });
+
+  it.each(["lead", "guest"])("gives the whole meeting to someone invited from outside the team (%s)", async (userId) => {
+    stub([row({ meetingType: "Other", recurrenceRule: null })]);
+    expect(await run({ userId, onTeam: false })).toMatchObject([{ title: "Sensitive planning", joinUrl: "https://zoom.us/j/1" }]);
+  });
+
+  it("says where a meeting is by its room, then a typed place, then the video service, never a link", async () => {
+    const place = async (extra: Record<string, unknown>) => {
+      stub([row(extra)]);
+      return (await team())[0]!.place;
+    };
+    expect(await place({ rooms: [{ name: "Room 1" }], location: "Cafe" })).toBe("Room 1");
+    expect(await place({ location: "Cafe" })).toBe("Cafe");
+    expect(await place({ location: "https://zoom.us/j/1", videoProvider: "GoogleMeet" })).toBe("Google Meet");
+    expect(await place({ location: "https://example.org", videoProvider: "Manual" })).toBeNull();
+  });
+
+  it("only links to web addresses", async () => {
+    stub([row({ meetingUrl: "javascript:alert(1)" })]);
+    expect((await team())[0]!.joinUrl).toBeNull();
+  });
+
+  it.each([
+    ["FREQ=WEEKLY;BYDAY=TU", true],
+    ["FREQ=WEEKLY;INTERVAL=2", false],
+    ["FREQ=WEEKLY;BYDAY=TU,TH", false],
+    ["FREQ=DAILY", false],
+    [null, false],
+  ])("reads %s as weekly: %s", async (recurrenceRule, weekly) => {
+    stub([row({ recurrenceRule })]);
+    expect((await team())[0]!.weekly).toBe(weekly);
+  });
+
+  it("doesn't call a moved occurrence weekly", async () => {
+    stub([row({ exceptions: [{ originalStart: hours(2), overrideStart: hours(5), overrideDurationMin: null, cancelled: false }] })]);
+    expect(await team()).toMatchObject([{ startsAt: hours(5).toISOString(), weekly: false }]);
   });
 });

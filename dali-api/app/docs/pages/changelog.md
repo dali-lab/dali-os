@@ -20,6 +20,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `manage_epic` has a `comment` action that adds a comment to an epic (`epicId`, `body`).
 - Events `epic.comment.created`, `epic.comment.updated` and `epic.comment.deleted`, and `story.reordered` when an epic's stories change order.
 - `manage_story` has a `reorder` action that sets the order of an epic's stories (`epicId` and `storyIds`, listing every story in the epic that is not archived).
+- Projects have a `summary`, one line of up to 140 characters. `update_project` sets it, and `get_project` returns it.
 - `get_task`, `list_my_tasks`, `list_board_tasks` and `list_epics` return `attention`, the reasons a task or epic needs a look. `list_my_tasks` and `list_board_tasks` take `attention: true` to return only those tasks.
 - `manage_task` has an `acknowledge_attention` action that marks a quiet task as still being worked on (`taskId`).
 - `manage_agreement` has a `rescind` action that takes an agreement out of force and tells the people asked to sign (`documentId`, `bindingId`, optional `note`).

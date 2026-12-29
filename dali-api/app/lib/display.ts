@@ -119,6 +119,11 @@ export function formatDay(date: When, timeZone: string = APPLICATION_TZ, options
   return formatInTimeZone(d, timeZone, { weekday: "short", month: "short", day: "numeric", ...yearPart(d, timeZone, options) });
 }
 
+/** "Thursday", for something that happens every week. */
+export function formatWeekday(date: When, timeZone: string = APPLICATION_TZ): string {
+  return formatInTimeZone(date, timeZone, { weekday: "long" });
+}
+
 /** "10:58 AM". */
 export function formatTimeOnly(date: When, timeZone: string = APPLICATION_TZ): string {
   return formatInTimeZone(date, timeZone, { hour: "numeric", minute: "2-digit" });

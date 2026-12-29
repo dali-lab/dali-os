@@ -54,6 +54,7 @@ export async function runGetProjectOverview(input: Input) {
     select: {
       id: true,
       name: true,
+      summary: true,
       description: true,
       status: true,
       imageUrl: true,
@@ -149,6 +150,7 @@ export async function runGetProjectOverview(input: Input) {
   return {
     id: project.id,
     name: project.name,
+    summary: project.summary,
     description: project.description,
     status: project.status,
     imageUrl: externalImageUrl(project.imageUrl),

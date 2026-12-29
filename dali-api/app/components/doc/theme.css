@@ -516,6 +516,21 @@ html.dark .dali-doc .bn-thread-mark:not([data-orphan="true"]):hover {
 html:root .dali-doc .bn-editor {
   font-size: 15px;
 }
+
+/* A document inside a page card, at the sizes <Markdown> uses for the same text. */
+html:root .dali-doc--card .bn-editor {
+  padding: 0;
+  font-size: var(--text-sm);
+}
+.dali-doc.dali-doc--card [data-content-type="heading"] {
+  --level: var(--text-lg);
+}
+.dali-doc.dali-doc--card [data-content-type="heading"][data-level="2"] {
+  --level: var(--text-base);
+}
+.dali-doc.dali-doc--card [data-content-type="heading"][data-level="3"] {
+  --level: 1em;
+}
 html:root .doc-canvas--small .dali-doc .bn-editor {
   font-size: 13px;
 }

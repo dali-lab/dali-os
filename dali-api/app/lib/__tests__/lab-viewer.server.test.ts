@@ -87,7 +87,7 @@ describe("requireLabViewer", () => {
 
   it("sends an applicant or external instructor without a member row to /portal", async () => {
     mocks.getUserRoles.mockResolvedValue(roles({ isLabMember: false, isCore: true }));
-    const res = await thrown(requireLabViewer(req, { allow: labMemberOrCore, flag: "project-overview" }));
+    const res = await thrown(requireLabViewer(req, { allow: labMemberOrCore, flag: "mcp-email" }));
     expect(res.headers.get("Location")).toBe("/portal");
     expect(mocks.isFeatureEnabled).not.toHaveBeenCalled();
   });
@@ -107,23 +107,23 @@ describe("requireLabViewer", () => {
   });
 
   it("lets a current member through with auth, user, userId and roles", async () => {
-    const out = await requireLabViewer(req, { flag: "project-overview" });
+    const out = await requireLabViewer(req, { flag: "mcp-email" });
     expect(out.userId).toBe("u1");
     expect(out.user).toBe(user);
     expect(out.roles.isLabMember).toBe(true);
     expect(mocks.getUserRoles).toHaveBeenCalledWith("u1", req);
-    expect(mocks.isFeatureEnabled).toHaveBeenCalledWith("project-overview", "u1", out.roles, req);
+    expect(mocks.isFeatureEnabled).toHaveBeenCalledWith("mcp-email", "u1", out.roles, req);
   });
 
   it("lets alumni with a member row through", async () => {
     mocks.getUserRoles.mockResolvedValue(roles({ hasAlumniView: true }));
-    const out = await requireLabViewer(req, { flag: "project-overview", allow: labMemberOrCore });
+    const out = await requireLabViewer(req, { flag: "mcp-email", allow: labMemberOrCore });
     expect(out.userId).toBe("u1");
   });
 
   it("404s a member when the flag is off", async () => {
     mocks.isFeatureEnabled.mockResolvedValue(false);
-    const res = await thrown(requireLabViewer(req, { flag: "project-overview" }));
+    const res = await thrown(requireLabViewer(req, { flag: "mcp-email" }));
     expect(res.status).toBe(404);
   });
 
@@ -133,7 +133,7 @@ describe("requireLabViewer", () => {
   });
 
   it("404s when allow rejects, before checking the flag", async () => {
-    const res = await thrown(requireLabViewer(req, { flag: "project-overview", allow: (r) => r.isCore }));
+    const res = await thrown(requireLabViewer(req, { flag: "mcp-email", allow: (r) => r.isCore }));
     expect(res.status).toBe(404);
     expect(mocks.isFeatureEnabled).not.toHaveBeenCalled();
   });
