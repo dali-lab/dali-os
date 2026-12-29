@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchPerson, rankMatches, type Match, type MatchPerson, type MatchTerm, type MatchViewer } from "../community-match";
+import { NO_MATCH, eventReason, matchPerson, rankMatches, type Match, type MatchPerson, type MatchTerm, type MatchViewer } from "../community-match";
 
 const SEASONS = { W: 1, S: 2, X: 3, F: 4 } as const;
 const term = (code: string): MatchTerm => ({
@@ -110,11 +110,12 @@ describe("matchPerson scores", () => {
     expect(past.score).toBeGreaterThan(classmate);
     expect(core.score).toBeLessThan(past.score);
     expect(teammate.score).toBeLessThan(past.score / 2);
+    expect(teammate.strength).toBeGreaterThan(past.strength);
   });
 
   it("ignores terms that haven't started", () => {
     const future = { projects: on("Evergreen", "27W") };
-    expect(match(future, future)).toEqual({ score: 0, reason: null, group: null, overlapped: false });
+    expect(match(future, future)).toEqual(NO_MATCH);
   });
 
   it("lifts alumni for students, but not for other alumni", () => {
@@ -134,11 +135,39 @@ describe("matchPerson scores", () => {
   });
 });
 
+describe("eventReason", () => {
+  const m = (over: Partial<Match> = {}): Match => ({ ...NO_MATCH, ...over });
+  const worked = m({ workedTogether: true, reason: "You worked on Evergreen together, 25F", group: "project:e" });
+  const classmate = m({ reason: "Your class", group: "class" });
+  const sam = (match: Match) => ({ firstName: "Sam", match });
+
+  it("leads with a host you worked with", () => {
+    expect(eventReason({ host: sam(worked), guests: [worked], nearViewer: true })).toBe(
+      "Sam is hosting · You worked on Evergreen together, 25F",
+    );
+  });
+
+  it("then counts guests you worked with, and nobody else", () => {
+    expect(eventReason({ host: sam(classmate), guests: [worked, classmate, m()], nearViewer: true })).toBe("1 person you worked with is going");
+    expect(eventReason({ host: null, guests: [worked, worked], nearViewer: false })).toBe("2 people you worked with are going");
+  });
+
+  it("then says it is near you, then what else you share with the host", () => {
+    expect(eventReason({ host: sam(classmate), guests: [classmate], nearViewer: true })).toBe("Near you");
+    expect(eventReason({ host: sam(classmate), guests: [], nearViewer: false })).toBe("Sam is hosting · Your class");
+  });
+
+  it("says nothing for a stranger's event, or because the host lives nearby", () => {
+    expect(eventReason({ host: sam(m()), guests: [m()], nearViewer: false })).toBeNull();
+    expect(eventReason({ host: sam(m({ reason: "Near you in Boston, MA", group: "nearby" })), guests: [], nearViewer: false })).toBeNull();
+  });
+});
+
 describe("rankMatches", () => {
   const DAY = new Date("2026-11-09T12:00:00Z");
   const item = (id: string, over: Partial<Match> = {}) => ({
     id,
-    match: { score: 5, reason: "Your class", group: id, overlapped: true, ...over },
+    match: { score: 5, reason: "Your class", group: id, overlapped: true, workedTogether: false, strength: 5, ...over },
   });
   const ids = (items: ReturnType<typeof item>[], viewer = "v", day = DAY) => rankMatches(items, viewer, day).map((i) => i.id);
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { peopleFiltersFromSearch, HANOVER, NO_PEOPLE_FILTERS, activityBucket, filterByBounds, filterEvents, filterPeople, groupByPlace, hasPeopleFilters, haversineKm, locatePerson, minZoomToFill, clusterPlaces, edgePosition, mergeEdgePins, placesWithin, suggestPeople, suggestPlaces, type EdgeView, placesLabel, sortPeople, peopleSortOptions, type PeopleSort, whyLine, type CommunityAlum, type CommunityPerson, type CommunityViewer } from "../community";
+import { peopleFiltersFromSearch, HANOVER, NO_PEOPLE_FILTERS, activityBucket, filterByBounds, filterEvents, filterPeople, groupByPlace, hasPeopleFilters, haversineKm, locatePerson, minZoomToFill, clusterPlaces, edgePosition, mergeEdgePins, placesWithin, suggestPeople, suggestPlaces, type EdgeView, placesLabel, sortPeople, peopleSortOptions, type PeopleSort, isNearViewer, type CommunityAlum, type CommunityPerson } from "../community";
 
 const alum = (id: string, location: string, lat: number, lng: number): CommunityAlum => ({
   id,
@@ -192,21 +192,13 @@ describe("filterPeople", () => {
   });
 });
 
-describe("whyLine", () => {
-  const viewer: CommunityViewer = { classYear: 2020, projectIds: ["p1"], lat: HANOVER.lat, lng: HANOVER.lng };
-  const atlas = [{ id: "p1", name: "Atlas", term: "20F" }];
-
-  it("names a shared project with its term", () => {
-    expect(whyLine(person("a", { projects: atlas }), viewer)).toBe("Also on Atlas, 20F");
-  });
-
-  it("says old project for a student on a project the viewer was on", () => {
-    expect(whyLine(person("a", { projects: atlas, isStudent: true }), viewer)).toBe("On your old project");
-  });
-
-  it("falls back to class, then to nothing", () => {
-    expect(whyLine(person("a", { classYear: 2020 }), viewer)).toBe("Your class");
-    expect(whyLine(person("a", { classYear: 2019 }), viewer)).toBeNull();
+describe("isNearViewer", () => {
+  it("is within 50 km, and false when either place is missing", () => {
+    const boston = { lat: 42.36, lng: -71.06 };
+    expect(isNearViewer({ lat: 42.37, lng: -71.11 }, boston)).toBe(true);
+    expect(isNearViewer(HANOVER, boston)).toBe(false);
+    expect(isNearViewer({ lat: null, lng: null }, boston)).toBe(false);
+    expect(isNearViewer(boston, { lat: null, lng: null })).toBe(false);
   });
 });
 

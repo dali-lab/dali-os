@@ -80,6 +80,7 @@ const event = (id: string, over: Partial<CommunityEvent> = {}): CommunityEvent =
   knownGoingCount: 2,
   viewerGoing: false,
   attendees: [{ id: "p9", name: "Grace Going", photoUrl: null, reason: "Your class" }],
+  reason: "Hal is hosting · Your class",
   canManage: false,
   href: null,
   ...over,
@@ -101,7 +102,6 @@ const baseData = () => ({
     canHost: true,
     hasLocation: true,
     classYear: 2020,
-    projectIds: [] as string[],
     lat: 43.7,
     lng: -72.29,
   },
@@ -509,6 +509,7 @@ describe("events tab", () => {
     expect(text()).toContain("Online");
     expect(document.querySelector('[data-testid="dim"]')!.textContent).toBe("true");
     expect(text()).toContain("4 going, 2 you know");
+    expect(text()).toContain("Hal is hosting · Your class");
     expect(button("RSVP")).toBeDefined();
   });
 

@@ -80,8 +80,8 @@ A person who signed in within the last day shows **Active today** with a filled 
 
 The **Events** tab lists upcoming events in the map view, plus those that are **Online**. Times show in your time zone. It opens on the next 3 months. Use **Filter** to change the date (the next 7 days, 30 days or 3 months, or any time with the chip removed), or to show only alumni or DALI events, or events in person or online. While you are on this tab, people on the map are dimmed.
 
-- Each row shows the date, title, day, time and place, who is going, and an **RSVP** button. After you RSVP it reads **Going**.
-- Click an event, or its date marker on the map, to open it. You see the full date and time, the place, the host, the description, and who is going, with the people you know first.
+- Each row shows the date, title, day, time and place, who is going, and an **RSVP** button. **You know** counts the people going who were in the lab in the same term as you. A line shows when there is a reason you might want to go: someone you worked with is hosting or going, it is near you, or you share something else with the host. After you RSVP it reads **Going**.
+- Click an event, or its date marker on the map, to open it. You see the full date and time, the place, the host, the description, and who is going, with the people you share the most with first and what you share under each name.
 - Yellow date markers are events hosted by alumni. Pink ones are DALI events. Alumni see both. DALI events open their own page when you click them.
 - In an open event, click **Going** to RSVP. Then you can click **Add to calendar** to download a calendar file, or **Can't go** to take your RSVP back.
 - Some events are for alumni only. Students only see events open to students.

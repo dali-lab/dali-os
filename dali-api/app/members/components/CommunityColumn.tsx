@@ -262,6 +262,7 @@ export function EventRow({
             )}
             {event.source === "alumni" && <span>{goingText(event)}</span>}
           </span>
+          {event.reason && <span className="mt-0.5 block truncate text-xs text-os-accent-ink">{event.reason}</span>}
         </span>
       </button>
       {event.source === "alumni" && <RsvpButton event={event} />}

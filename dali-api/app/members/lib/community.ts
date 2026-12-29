@@ -185,22 +185,16 @@ export type EventAudience = "alumni" | "alumni_and_students";
 
 export type CommunityViewer = {
   classYear: number | null;
-  projectIds: string[];
   lat: number | null;
   lng: number | null;
 };
 
-/** What an event guest shares with the viewer. People on the map carry a richer `reason`. */
-export function whyLine(
-  p: Pick<CommunityPerson, "projects" | "isStudent" | "classYear">,
-  viewer: CommunityViewer,
-): string | null {
-  const shared = p.projects.find((pr) => viewer.projectIds.includes(pr.id));
-  if (shared) {
-    return p.isStudent ? "On your old project" : `Also on ${shared.name}, ${shared.term}`;
-  }
-  if (p.classYear != null && p.classYear === viewer.classYear) return "Your class";
-  return null;
+export function isNearViewer(
+  p: { lat: number | null; lng: number | null },
+  viewer: Pick<CommunityViewer, "lat" | "lng">,
+): boolean {
+  if (p.lat == null || p.lng == null || viewer.lat == null || viewer.lng == null) return false;
+  return haversineKm({ lat: p.lat, lng: p.lng }, { lat: viewer.lat, lng: viewer.lng }) <= NEARBY_KM;
 }
 
 export type PeopleSort = "suggested" | "nearest" | "classYear" | "name";

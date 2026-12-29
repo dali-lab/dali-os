@@ -26,6 +26,19 @@ export type Match = {
   group: string | null;
   /** They were in the lab in the same term as the viewer. */
   overlapped: boolean;
+  /** They were on a project or Core together. */
+  workedTogether: boolean;
+  /** The score before current teammates are moved down the suggestions. */
+  strength: number;
+};
+
+export const NO_MATCH: Match = {
+  score: 0,
+  reason: null,
+  group: null,
+  overlapped: false,
+  workedTogether: false,
+  strength: 0,
 };
 
 export const NEW_PERSON_EVERY = 5;
@@ -166,7 +179,7 @@ export function matchPerson(
   }
 
   const signals = [...worked, ...background];
-  if (signals.length === 0) return { score: 0, reason: null, group: null, overlapped: false };
+  if (signals.length === 0) return NO_MATCH;
 
   let extra = background.reduce((sum, s) => sum + s.points, 0);
   if (viewer.isStudent && !p.isStudent) extra += 3;
@@ -183,7 +196,23 @@ export function matchPerson(
     reason: shown.reason,
     group: shown.group,
     overlapped: overlap.length > 0,
+    workedTogether: worked.length > 0,
+    strength: total,
   };
+}
+
+/** Why an event is worth a look. Guests are only counted here, never named. */
+export function eventReason(e: {
+  host: { firstName: string; match: Match } | null;
+  guests: readonly Match[];
+  nearViewer: boolean;
+}): string | null {
+  const hostReason =
+    e.host?.match.reason && e.host.match.group !== "nearby" ? `${e.host.firstName} is hosting · ${e.host.match.reason}` : null;
+  if (hostReason && e.host?.match.workedTogether) return hostReason;
+  const worked = e.guests.filter((g) => g.workedTogether).length;
+  if (worked > 0) return `${worked} ${worked === 1 ? "person" : "people"} you worked with ${worked === 1 ? "is" : "are"} going`;
+  return e.nearViewer ? "Near you" : hostReason;
 }
 
 function shuffleKey(text: string): number {
