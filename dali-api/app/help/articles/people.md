@@ -47,7 +47,7 @@ Cards on this tab:
 
 ### Activity tab
 
-History, grouped by term: projects and when they joined, and the terms they were on Core, led a domain or supported Technigala. Core and the member themselves also see workshops and miniseries they taught, took or applied to, CE credits earned, agreements signed, and this term's standing: staffing forms, agreements and CE credit.
+History, grouped by term: projects and when they joined, and the terms they were on Core or supported Technigala. Core and the member themselves also see workshops and miniseries they taught, took or applied to, CE credits earned, agreements signed, and this term's standing: staffing forms, agreements and CE credit.
 
 ### Mentorship tab
 

@@ -61,7 +61,9 @@ import {
   type Level,
 } from "~/admin/lib/eligibility";
 import {
+  NOT_A_LEVELED_DOMAIN,
   applyEligibilityWithNotify,
+  isLeveledDomain,
   removeEligibility,
 } from "~/admin/lib/eligibility.server";
 import { getOnboardingFormBinding } from "~/members/lib/onboarding-form.server";
@@ -585,7 +587,7 @@ export async function loadProfilePage({
   ] = await Promise.all([
     canManageEligibility && !isSelf
       ? prisma.domain.findMany({
-          where: { active: true },
+          where: { active: true, isSystem: false },
           select: { id: true, displayName: true },
           orderBy: { displayName: "asc" },
         })
@@ -853,6 +855,7 @@ export async function runProfileAction({
     if (!domainId || !level) {
       return { error: "Pick a domain and a level." };
     }
+    if (!(await isLeveledDomain(domainId))) return { error: NOT_A_LEVELED_DOMAIN };
     await applyEligibilityWithNotify({
       userId: targetId,
       domainId,

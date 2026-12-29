@@ -440,6 +440,9 @@ describe("loadProfilePage private data", () => {
 
     vi.mocked(isCore).mockResolvedValue(true);
     expect((await run()).allDomains).toEqual([{ id: "d1", displayName: "Engineering" }]);
+    expect(prisma.domain.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { active: true, isSystem: false } }),
+    );
 
     prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
     prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });

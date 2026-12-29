@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({
   projectAssignment: { findMany: vi.fn() },
   coreAssignment: { findMany: vi.fn() },
-  domainLeadAssignment: { findMany: vi.fn() },
   technigalaAssignment: { findMany: vi.fn() },
   term: { findMany: vi.fn() },
 }));
@@ -17,7 +16,6 @@ const base = { targetId: "u1", joined: null, education: null, now: new Date("202
 beforeEach(() => {
   db.projectAssignment.findMany.mockResolvedValue([]);
   db.coreAssignment.findMany.mockResolvedValue([]);
-  db.domainLeadAssignment.findMany.mockResolvedValue([]);
   db.technigalaAssignment.findMany.mockResolvedValue([]);
   db.term.findMany.mockResolvedValue([S26]);
 });
@@ -107,10 +105,9 @@ describe("lab roles in a member's history", () => {
     expect(await lines()).toEqual(["Served on Core: Design Lead (26S)", "Served on Core: Lab role (26W)"]);
   });
 
-  it("lists domain lead and Technigala terms", async () => {
-    db.domainLeadAssignment.findMany.mockResolvedValue([{ domain: { displayName: "Fullstack Dev" }, term }]);
+  it("lists Technigala terms", async () => {
     db.technigalaAssignment.findMany.mockResolvedValue([{ id: "t1", term }]);
-    expect(await lines()).toEqual(["Led Fullstack Dev: Domain lead (26S)", "Supported Technigala: Lab role (26S)"]);
+    expect(await lines()).toEqual(["Supported Technigala: Lab role (26S)"]);
   });
 
   it("doesn't repeat Core when the title is just Core", async () => {
@@ -118,16 +115,9 @@ describe("lab roles in a member's history", () => {
     expect(await lines()).toEqual(["Served on Core: Lab role (26S)"]);
   });
 
-  it("puts several domains led in one term on one line", async () => {
-    db.domainLeadAssignment.findMany.mockResolvedValue(
-      ["Animation", "Writing"].map((displayName) => ({ domain: { displayName }, term })),
-    );
-    expect(await lines()).toEqual(["Led 2 domains: Domain lead · Animation, Writing (26S)"]);
-  });
-
   it("asks only for this member's roles in terms that have started, imported ones included", async () => {
     await events({});
-    for (const model of [db.coreAssignment, db.domainLeadAssignment, db.technigalaAssignment]) {
+    for (const model of [db.coreAssignment, db.technigalaAssignment]) {
       expect(model.findMany).toHaveBeenLastCalledWith(
         expect.objectContaining({ where: { userId: "u1", term: { startDate: { lte: base.now } } } }),
       );
