@@ -244,7 +244,7 @@ Ask: does the person need the page behind it while they use it?
 - Closing never throws work away: it autosaves, or `Modal`, `ModalCancel` and `ModalClose` ask.
 - A record panel uses `useRecordPanel` and `SidePanelContent`, with `j` / `k`. Its values are
   `PanelRow`s: `PANEL_FIELD` for one people can change, `PanelFact` for one they can't.
-- Feedback is `useToast()`.
+- Feedback is `useToast()`. A dropdown with a search scrolls only its rows (`SEARCH_PANEL_CLASS`, `PANEL_ROWS_CLASS`), never `sticky`.
 
 ### Creating from New
 

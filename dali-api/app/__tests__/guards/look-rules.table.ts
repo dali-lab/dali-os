@@ -28,6 +28,7 @@ const ROW = "text-left|justify-between|w-full|absolute|rounded-os-card|rounded-x
 const WASH = "bg-(?:os-amber|os-green|os-red|os-danger|destructive|os-accent-ink)/\\d+";
 const lineOf = (source: string, index: number) => source.slice(0, index).split("\n").length;
 const matches = (source: string, re: RegExp) => [...source.matchAll(re)].map((m) => lineOf(source, m.index));
+const scrollerOf = (el: El): El | undefined => (el.parent && !/(?<![\w:-])overflow-(?:y-)?(?:auto|scroll)/.test(el.parent.cls) ? scrollerOf(el.parent) : el.parent);
 const level = (el: El) =>
   el.name === "PageTitle" || el.name === "RecordHeader" ? 1
   : el.name === "DisplayTitle" ? Number(/\d/.exec(el.attr("as") ?? "")?.[0] ?? (el.attr("as") ? 0 : 2))
@@ -659,6 +660,25 @@ export const RULES = {
     allows: ['<svg viewBox="0 0 120 40" />'],
   },
 
+  "sticky header that rows show around": {
+    use: "a column where only the rows scroll: SEARCH_PANEL_CLASS and PANEL_ROWS_CLASS in ui/floating/styles.ts. Sticky stops below the scroller's padding, so rows show above it, and arrow keys park rows behind it.",
+    find: (els, _source, file) =>
+      els.filter((e) =>
+        has(e.cls, "sticky") && has(e.cls, "top-0") &&
+        (file.startsWith("components/ui/floating/") ||
+          within(e).some((c) => /^(SearchInput|TextInput|input)$/.test(c.name)) ||
+          has(scrollerOf(e)?.cls ?? "", "(?:p|py|pt)-(?!0(?![.\\d]))[\\w.\\[\\]]+"))),
+    breaks: [
+      ["components/ui/floating/Select.tsx", '<div className="sticky top-0 bg-os-raised" />'],
+      '<div className="sticky top-0 z-10 bg-card"><div><SearchInput /></div></div>',
+      '<div className="overflow-y-auto p-1.5"><div><h3 className="sticky top-0 bg-card">Monday</h3></div></div>',
+    ],
+    allows: [
+      '<div className="overflow-y-auto"><h3 className="sticky top-0 bg-card pb-2">Monday</h3></div>',
+      '<div className="overflow-y-auto px-2 pt-0"><h3 className="sticky top-0 bg-card">Monday</h3></div>',
+      '<div className={SEARCH_PANEL_CLASS}><SearchInput /><ul className={PANEL_ROWS_CLASS} /></div>',
+    ],
+  },
   "loading in words": {
     use: "SkeletonRows, SkeletonText or Spinner.",
     find: each((e) => e.text.some((t) => /^Loading\b/.test(t)) && !has(e.cls, "sr-only") && e.name !== "Spinner"),
