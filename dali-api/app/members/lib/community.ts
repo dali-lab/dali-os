@@ -22,6 +22,10 @@ export type CommunityPerson = {
   /** Domain names from their project terms, plus "Core team". */
   roles: string[];
   projects: { id: string; name: string; term: string }[];
+  /** Place in the viewer's suggested order, 0 first. */
+  rank: number;
+  /** The strongest thing they share with the viewer. */
+  reason: string | null;
 };
 
 export type CommunityAlum = Pick<
@@ -181,46 +185,49 @@ export type EventAudience = "alumni" | "alumni_and_students";
 
 export type CommunityViewer = {
   classYear: number | null;
-  projectIds: string[];
   lat: number | null;
   lng: number | null;
 };
 
-/** The one teal line under a row: what you share with them. */
-export function whyLine(
-  p: Pick<CommunityPerson, "projects" | "isStudent" | "classYear">,
-  viewer: CommunityViewer,
-): string | null {
-  const shared = p.projects.find((pr) => viewer.projectIds.includes(pr.id));
-  if (shared) {
-    return p.isStudent ? "On your old project" : `Also on ${shared.name}, ${shared.term}`;
-  }
-  if (p.classYear != null && p.classYear === viewer.classYear) return "Your class";
-  return null;
+export function isNearViewer(
+  p: { lat: number | null; lng: number | null },
+  viewer: Pick<CommunityViewer, "lat" | "lng">,
+): boolean {
+  if (p.lat == null || p.lng == null || viewer.lat == null || viewer.lng == null) return false;
+  return haversineKm({ lat: p.lat, lng: p.lng }, { lat: viewer.lat, lng: viewer.lng }) <= NEARBY_KM;
 }
 
-export function isNearViewer(p: { lat: number; lng: number }, viewer: CommunityViewer): boolean {
-  if (viewer.lat == null || viewer.lng == null) return false;
-  return haversineKm(p, { lat: viewer.lat, lng: viewer.lng }) <= NEARBY_KM;
-}
-
-function matchScore(p: CommunityPerson, viewer: CommunityViewer): number {
-  let score = 0;
-  if (p.projects.some((pr) => viewer.projectIds.includes(pr.id))) score += 4;
-  if (p.classYear != null && p.classYear === viewer.classYear) score += 2;
-  if (isNearViewer(p, viewer)) score += 1;
-  return score;
-}
+export type PeopleSort = "suggested" | "nearest" | "classYear" | "name";
 
 export function sortPeople(
   people: readonly CommunityPerson[],
-  by: "match" | "name",
-  viewer: CommunityViewer,
+  by: PeopleSort,
+  viewer: Pick<CommunityViewer, "classYear" | "lat" | "lng">,
 ): CommunityPerson[] {
-  const byName = (a: CommunityPerson, b: CommunityPerson) => a.name.localeCompare(b.name);
-  return [...people].sort(
-    by === "name" ? byName : (a, b) => matchScore(b, viewer) - matchScore(a, viewer) || byName(a, b),
-  );
+  if (by === "name") return [...people].sort((a, b) => a.name.localeCompare(b.name));
+  const byRank = (a: CommunityPerson, b: CommunityPerson) => a.rank - b.rank;
+  const { classYear, lat, lng } = viewer;
+  let distance: ((p: CommunityPerson) => number) | null = null;
+  if (by === "nearest" && lat != null && lng != null) distance = (p) => haversineKm(p, { lat, lng });
+  if (by === "classYear" && classYear != null) {
+    distance = (p) => (p.classYear == null ? Number.MAX_VALUE : Math.abs(p.classYear - classYear));
+  }
+  if (!distance) return [...people].sort(byRank);
+  const away = new Map(people.map((p) => [p.id, distance(p)]));
+  return [...people].sort((a, b) => away.get(a.id)! - away.get(b.id)! || byRank(a, b));
+}
+
+/** Sorts that need something the viewer hasn't set are left out. */
+export function peopleSortOptions(viewer: {
+  hasLocation: boolean;
+  classYear: number | null;
+}): { value: PeopleSort; label: string }[] {
+  return [
+    { value: "suggested", label: "Suggested" },
+    ...(viewer.hasLocation ? [{ value: "nearest" as const, label: "Nearest" }] : []),
+    ...(viewer.classYear != null ? [{ value: "classYear" as const, label: "Class year" }] : []),
+    { value: "name", label: "Name" },
+  ];
 }
 
 export type EventFilters = {

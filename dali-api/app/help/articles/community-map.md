@@ -29,9 +29,13 @@ The page has a list on the left and the map filling the rest. On a small screen 
 
 - Switch between **People** and **Events** at the top of the list. Each shows how many match. You are not in your own list or counts.
 - The **People** tab shows only people. Events live in the **Events** tab.
-- Search people by name or company. Each row shows the person's photo, class year, job, city and, when you share something, a line such as **Also on** a project, **Your class** or **On your old project**. A coffee cup means they are open to coffee chats. Students have a **Student** tag. Click a row to open the profile.
+- Search people by name or company. Each row shows the person's photo, class year, job, city and, when you share something, a line with the strongest thing you share, such as **You worked on** a project **together**, **Also on** a project, **Your class** or **Also in** a domain. A coffee cup means they are open to coffee chats. Students have a **Student** tag. Click a row to open the profile.
 - Students who have not set a location appear in Hanover, NH.
-- Sort with **Best match**, which puts people you share a project, class or city with first, or by **Name**.
+- Change the order with the sort menu above the list:
+  - **Suggested** puts people you worked with on a project or on Core first. It then uses projects you were on at different times, class year, terms you were both in the lab, domain, major, hometown and city. People you work with this term are lower down, and some people you haven't overlapped with are mixed in. For students, alumni they share something with come higher. Ties change order once a day.
+  - **Nearest** starts with the people closest to where you are based. It shows once you have set your location.
+  - **Class year** starts with your class, then the years on either side. It shows if your profile has a class year.
+  - **Name** is A to Z.
 - A line under the list says how many alumni have no location yet. If your own profile has no location, an **Add where you're based** link takes you to your profile to set it.
 
 ### Filters
@@ -76,8 +80,8 @@ A person who signed in within the last day shows **Active today** with a filled 
 
 The **Events** tab lists upcoming events in the map view, plus those that are **Online**. Times show in your time zone. It opens on the next 3 months. Use **Filter** to change the date (the next 7 days, 30 days or 3 months, or any time with the chip removed), or to show only alumni or DALI events, or events in person or online. While you are on this tab, people on the map are dimmed.
 
-- Each row shows the date, title, day, time and place, who is going, and an **RSVP** button. After you RSVP it reads **Going**.
-- Click an event, or its date marker on the map, to open it. You see the full date and time, the place, the host, the description, and who is going, with the people you know first.
+- Each row shows the date, title, day, time and place, who is going, and an **RSVP** button. **You know** counts the people going who were in the lab in the same term as you. A line shows when there is a reason you might want to go: someone you worked with is hosting or going, it is near you, or you share something else with the host. After you RSVP it reads **Going**.
+- Click an event, or its date marker on the map, to open it. You see the full date and time, the place, the host, the description, and who is going, with the people you share the most with first and what you share under each name.
 - Yellow date markers are events hosted by alumni. Pink ones are DALI events. Alumni see both. DALI events open their own page when you click them.
 - In an open event, click **Going** to RSVP. Then you can click **Add to calendar** to download a calendar file, or **Can't go** to take your RSVP back.
 - Some events are for alumni only. Students only see events open to students.
