@@ -121,6 +121,20 @@ describe("auditSignInFailure", () => {
     );
   });
 
+  it.each([
+    ["request", (headers: Headers) => ({ request: new Request("https://x.test/api/auth", { headers }) })],
+    ["headers only, as from the /login action", (headers: Headers) => ({ headers })],
+  ])("records the ip and user agent from %s", async (_name, client) => {
+    await auditSignInFailure({
+      path: "/sign-in/email-otp",
+      context: { returned: new FakeAPIError("BAD_REQUEST", { code: "INVALID_OTP" }) },
+      ...client(new Headers({ "Fly-Client-IP": "1.2.3.4", "User-Agent": "UA" })),
+    });
+    expect(mockAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ ip: "1.2.3.4", userAgent: "UA" }),
+    );
+  });
+
   it("falls back to the status when the error has no code", async () => {
     await auditSignInFailure({
       path: "/passkey/verify-authentication",
