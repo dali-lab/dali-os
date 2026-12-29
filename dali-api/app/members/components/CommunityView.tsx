@@ -6,7 +6,7 @@ import { ChevronDown, Coffee, FileText } from "lucide-react";
 import { Popover } from "~/components/ui/floating";
 import { Toggle } from "~/components/ui/Toggle";
 import { OS_PANEL_CLASS } from "~/components/ui/floating/styles";
-import { CommunityColumn, DEFAULT_EVENT_FILTERS, type CommunityTab, type PeopleSort } from "~/members/components/CommunityColumn";
+import { CommunityColumn, DEFAULT_EVENT_FILTERS, type CommunityTab } from "~/members/components/CommunityColumn";
 import { CommunityMap, type MapPlace } from "~/members/components/CommunityMap";
 import { EventPanel } from "~/members/components/EventPanel";
 import { HostEventModal } from "~/members/components/HostEventModal";
@@ -20,6 +20,7 @@ import {
   sortPeople,
   type MapBounds,
   type PeopleFilters,
+  type PeopleSort,
 } from "~/members/lib/community";
 import type { CommunityData, CommunityEvent } from "~/members/lib/community.server";
 import { classmatesAt, eventsAtPlace, openToSummary, splitEventsByPlace } from "~/members/lib/community-view";
@@ -106,7 +107,7 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
     peopleFiltersFromSearch(params, filterOptions.projects.map((p) => p.id)),
   );
   const [eventFilters, setEventFilters] = useState(DEFAULT_EVENT_FILTERS);
-  const [sort, setSort] = useState<PeopleSort>("match");
+  const [sort, setSort] = useState<PeopleSort>("suggested");
   const [selection, setSelection] = useState<{ keys: string[]; name: string | null } | null>(null);
   const [fitRequest, setFitRequest] = useState<{ keys: string[]; id: number } | null>(null);
   const [bounds, setBounds] = useState<MapBounds | null>(null);
@@ -211,7 +212,7 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
           searchPlaces={allPlaces}
           searchPeople={people}
           onPickPlace={pickPlace}
-          viewer={viewer}
+          viewerClassYear={viewer.classYear}
           tz={tz}
           filterOptions={filterOptions}
           peopleFilters={peopleFilters}

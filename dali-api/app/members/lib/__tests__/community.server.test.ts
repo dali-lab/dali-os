@@ -6,13 +6,14 @@ vi.mock("~/lib/db.server", () => ({
     communityEvent: { findMany: vi.fn() },
   },
 }));
-vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(), currentTerm: vi.fn() }));
 vi.mock("~/calendar/lib/upcoming-meetings-list.server", () => ({ listUpcomingMeetings: vi.fn() }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (v: string | null) => (v ? `https://img/${v}` : null)) }));
 
 import { prisma } from "~/lib/db.server";
-import { getUserRoles } from "~/lib/roles";
+import { currentTerm, getUserRoles } from "~/lib/roles";
 import { listUpcomingMeetings } from "~/calendar/lib/upcoming-meetings-list.server";
+import { NO_MATCH, type Match } from "../community-match";
 import { loadCommunity, loadCommunityEvents, loadCommunityPeople, type CommunityViewerData } from "../community.server";
 
 const db = prisma as unknown as {
@@ -40,6 +41,8 @@ const row = (id: string, over: Record<string, unknown> = {}) => ({
   lastActiveAt: null,
   hideActivity: false,
   workExperiences: [],
+  majors: [],
+  hometown: null,
   projectAssignments: [],
   coreAssignments: [],
   ...over,
@@ -55,6 +58,7 @@ const assignment = (projectId: string, name: string, code: string, sortKey: numb
 beforeEach(() => {
   vi.resetAllMocks();
   roles.mockResolvedValue({ hasAlumniView: true, isAdmin: false });
+  vi.mocked(currentTerm).mockResolvedValue({ code: "26F", sortKey: 20264 } as never);
   db.user.findUnique.mockResolvedValue({
     firstName: "Vi",
     lastName: "Viewer",
@@ -62,7 +66,10 @@ beforeEach(() => {
     membershipStatus: "Alumni",
     currentLocationLat: 30.27,
     currentLocationLng: -97.74,
-    projectAssignments: [{ projectId: "p1" }],
+    majors: [],
+    hometown: null,
+    projectAssignments: [assignment("p1", "Atlas", "21S", 212, "Design")],
+    coreAssignments: [],
   });
   db.communityEvent.findMany.mockResolvedValue([]);
   meetings.mockResolvedValue([]);
@@ -80,7 +87,8 @@ describe("loadCommunityPeople", () => {
           assignment("p1", "Atlas", "21S", 212, "Design"),
           assignment("p2", "Beacon", "19F", 190, "Development"),
         ],
-        coreAssignments: [{ id: "c1" }],
+        coreAssignments: [{ term: { code: "19W", sortKey: 191 } }],
+        hometown: "Private Town",
       }),
     ]);
     const { people } = await loadCommunityPeople("viewer", NOW);
@@ -103,9 +111,12 @@ describe("loadCommunityPeople", () => {
           { id: "p1", name: "Atlas", term: "21S" },
           { id: "p2", name: "Beacon", term: "19F" },
         ],
+        rank: 0,
+        reason: "You worked on Atlas together, 21S",
       },
     ]);
     expect(JSON.stringify(people)).not.toContain("lastActiveAt");
+    expect(JSON.stringify(people)).not.toContain("Private Town");
   });
 
   it("leaves the viewer out of the people query", async () => {
@@ -144,7 +155,7 @@ describe("loadCommunityPeople", () => {
     db.user.findMany.mockResolvedValue([
       row("a", { classYear: 2020, projectAssignments: [assignment("p1", "Atlas", "20F", 200, "Design")] }),
       row("b", { classYear: 2020, projectAssignments: [assignment("p1", "Atlas", "20F", 200, "Design")] }),
-      row("c", { classYear: 2024, coreAssignments: [{ id: "x" }] }),
+      row("c", { classYear: 2024, coreAssignments: [{ term: { code: "24W", sortKey: 241 } }] }),
     ]);
     const { filterOptions } = await loadCommunityPeople("viewer", NOW);
     expect(filterOptions.classYears).toEqual([
@@ -184,15 +195,41 @@ describe("loadCommunityPeople", () => {
       canHost: true,
       hasLocation: true,
       classYear: 2020,
-      projectIds: ["p1"],
       lat: 30.27,
       lng: -97.74,
     });
   });
 
+  it("ranks people by what they share with the viewer, keeping the query order in the list", async () => {
+    db.user.findMany.mockResolvedValue([
+      row("stranger", { classYear: 1999, currentLocationLat: 0, currentLocationLng: 0 }),
+      row("classmate", { currentLocationLat: 0, currentLocationLng: 0 }),
+      row("teammate", { projectAssignments: [assignment("p1", "Atlas", "21S", 212, "Design")] }),
+    ]);
+    const { people } = await loadCommunityPeople("viewer", NOW);
+    expect(people.map((p) => [p.id, p.rank, p.reason])).toEqual([
+      ["stranger", 2, null],
+      ["classmate", 1, "Your class"],
+      ["teammate", 0, "You worked on Atlas together, 21S"],
+    ]);
+  });
+
+  it("doesn't call a student near because both default to Hanover", async () => {
+    const nowhere = { currentLocation: null, currentLocationLat: null, currentLocationLng: null, membershipStatus: "Active" };
+    db.user.findUnique.mockResolvedValue({ ...row("viewer", nowhere), classYear: 2027 });
+    db.user.findMany.mockResolvedValue([row("stu", nowhere)]);
+    expect((await loadCommunityPeople("viewer", NOW)).people[0].reason).toBeNull();
+  });
+
+  it("doesn't match on the Legacy history bucket as a domain", async () => {
+    db.user.findUnique.mockResolvedValue(row("viewer", { classYear: null, currentLocationLat: null, projectAssignments: [assignment("p8", "Old", "15F", 154, "Legacy")] }));
+    db.user.findMany.mockResolvedValue([row("a", { projectAssignments: [assignment("p9", "Older", "12F", 124, "Legacy")] })]);
+    expect((await loadCommunityPeople("viewer", NOW)).people[0].reason).toBeNull();
+  });
+
   it("does not let a current student host", async () => {
     roles.mockResolvedValue({ hasAlumniView: false, isAdmin: false });
-    db.user.findUnique.mockResolvedValue({ membershipStatus: "Active", projectAssignments: [], currentLocationLat: null, currentLocationLng: null });
+    db.user.findUnique.mockResolvedValue({ membershipStatus: "Active", majors: [], hometown: null, projectAssignments: [], coreAssignments: [], currentLocationLat: null, currentLocationLng: null });
     db.user.findMany.mockResolvedValue([]);
     const { viewer } = await loadCommunityPeople("viewer", NOW);
     expect(viewer).toMatchObject({ isAlum: false, canHost: false, lat: 43.7044, lng: -72.2887 });
@@ -206,11 +243,17 @@ const viewerData = (over: Partial<CommunityViewerData> = {}): CommunityViewerDat
   canHost: true,
   hasLocation: true,
   classYear: 2020,
-  projectIds: ["p1"],
   lat: 30,
   lng: -97,
   ...over,
 });
+
+const match = (over: Partial<Match> = {}): Match => ({ ...NO_MATCH, ...over });
+const matches = new Map([
+  ["classmate", match({ reason: "Your class", group: "class", strength: 3 })],
+  ["labmate", match({ reason: "In the lab with you, 21S", group: "overlap", overlapped: true, strength: 2 })],
+  ["teammate", match({ reason: "On Atlas with you now", group: "project:p1", overlapped: true, workedTogether: true, strength: 12, score: 1 })],
+]);
 
 const eventRow = (over: Record<string, unknown> = {}) => ({
   id: "ev1",
@@ -234,17 +277,17 @@ const eventRow = (over: Record<string, unknown> = {}) => ({
 
 const rsvp = (userId: string, over: Record<string, unknown> = {}) => ({
   userId,
-  user: { firstName: userId, lastName: "X", photoUrl: null, classYear: 2010, membershipStatus: "Alumni", projectAssignments: [], ...over },
+  user: { firstName: userId, lastName: "X", photoUrl: null, ...over },
 });
 
 describe("loadCommunityEvents", () => {
   it("asks for upcoming, not-cancelled events and every audience for alumni", async () => {
-    await loadCommunityEvents(viewerData(), false, NOW);
+    await loadCommunityEvents(viewerData(), matches, false, NOW);
     expect(db.communityEvent.findMany.mock.calls[0][0].where).toEqual({ cancelledAt: null, endsAt: { gte: NOW } });
   });
 
   it("shows students only the events open to students", async () => {
-    await loadCommunityEvents(viewerData({ isAlum: false }), false, NOW);
+    await loadCommunityEvents(viewerData({ isAlum: false }), matches, false, NOW);
     expect(db.communityEvent.findMany.mock.calls[0][0].where).toEqual({
       cancelledAt: null,
       endsAt: { gte: NOW },
@@ -252,40 +295,47 @@ describe("loadCommunityEvents", () => {
     });
   });
 
-  it("counts who is going, puts people you know first, and flags the viewer", async () => {
+  it("counts only lab overlap as people you know, and lists the strongest connections first", async () => {
     db.communityEvent.findMany.mockResolvedValue([
-      eventRow({
-        rsvps: [
-          rsvp("stranger"),
-          rsvp("viewer"),
-          rsvp("classmate", { classYear: 2020 }),
-          rsvp("teammate", { projectAssignments: [{ project: { id: "p1", name: "Atlas" }, term: { code: "20F" } }] }),
-        ],
-      }),
+      eventRow({ rsvps: ["stranger", "viewer", "labmate", "classmate", "teammate"].map((id) => rsvp(id)) }),
     ]);
-    const [e] = await loadCommunityEvents(viewerData(), false, NOW);
-    expect(e.goingCount).toBe(4);
+    const [e] = await loadCommunityEvents(viewerData(), matches, false, NOW);
+    expect(e.goingCount).toBe(5);
     expect(e.viewerGoing).toBe(true);
     expect(e.knownGoingCount).toBe(2);
     expect(e.attendees.map((a) => [a.id, a.reason])).toEqual([
+      ["teammate", "On Atlas with you now"],
       ["classmate", "Your class"],
-      ["teammate", "Also on Atlas, 20F"],
+      ["labmate", "In the lab with you, 21S"],
       ["stranger", null],
     ]);
+    expect(e.reason).toBe("1 person you worked with is going");
+  });
+
+  it("gives a reason from the host or the place, but none on your own event", async () => {
+    const reason = async (row: Record<string, unknown>, viewer: Partial<CommunityViewerData> = {}) => {
+      db.communityEvent.findMany.mockResolvedValue([eventRow(row)]);
+      return (await loadCommunityEvents(viewerData(viewer), matches, false, NOW))[0].reason;
+    };
+    expect(await reason({ hostId: "teammate", rsvps: [rsvp("teammate")] })).toBe("Hal is hosting · On Atlas with you now");
+    expect(await reason({})).toBe("Near you");
+    expect(await reason({}, { hasLocation: false })).toBeNull();
+    expect(await reason({ online: true })).toBeNull();
+    expect(await reason({ hostId: "viewer", rsvps: [rsvp("teammate")] })).toBeNull();
   });
 
   it("shows at most five attendees", async () => {
     db.communityEvent.findMany.mockResolvedValue([eventRow({ rsvps: Array.from({ length: 9 }, (_, i) => rsvp(`u${i}`)) })]);
-    const [e] = await loadCommunityEvents(viewerData(), false, NOW);
+    const [e] = await loadCommunityEvents(viewerData(), matches, false, NOW);
     expect(e.goingCount).toBe(9);
     expect(e.attendees).toHaveLength(5);
   });
 
   it("lets the host and admins manage an event, but not other members", async () => {
     db.communityEvent.findMany.mockResolvedValue([eventRow()]);
-    expect((await loadCommunityEvents(viewerData({ id: "host" }), false, NOW))[0].canManage).toBe(true);
-    expect((await loadCommunityEvents(viewerData(), true, NOW))[0].canManage).toBe(true);
-    expect((await loadCommunityEvents(viewerData(), false, NOW))[0].canManage).toBe(false);
+    expect((await loadCommunityEvents(viewerData({ id: "host" }), matches, false, NOW))[0].canManage).toBe(true);
+    expect((await loadCommunityEvents(viewerData(), matches, true, NOW))[0].canManage).toBe(true);
+    expect((await loadCommunityEvents(viewerData(), matches, false, NOW))[0].canManage).toBe(false);
   });
 
   it("pins in-person DALI events at Hanover and files link-only ones under online", async () => {
@@ -307,7 +357,7 @@ describe("loadCommunityEvents", () => {
       meeting("zoom", { meetingUrl: "https://zoom.example.edu/1" }),
       meeting("iv", { source: "interview" }),
     ]);
-    const events = await loadCommunityEvents(viewerData(), false, NOW);
+    const events = await loadCommunityEvents(viewerData(), matches, false, NOW);
     expect(events.map((e) => [e.title, e.source, e.online, e.location, e.lat])).toEqual([
       ["room", "dali", false, "Studio", 43.7044],
       ["zoom", "dali", true, "Online", null],
@@ -321,11 +371,22 @@ describe("loadCommunityEvents", () => {
     meetings.mockResolvedValue([
       { id: "m", title: "Early", startsAt: "2026-11-10T15:00:00.000Z", endsAt: "2026-11-10T16:00:00.000Z", location: "Studio", meetingUrl: null, attendeeCount: 2, description: null, source: "dali", occurrenceStart: "2026-11-10T15:00:00.000Z" },
     ]);
-    expect((await loadCommunityEvents(viewerData(), false, NOW)).map((e) => e.title)).toEqual(["Early", "Mixer"]);
+    expect((await loadCommunityEvents(viewerData(), matches, false, NOW)).map((e) => e.title)).toEqual(["Early", "Mixer"]);
   });
 });
 
 describe("loadCommunity", () => {
+  it("matches guests who have no pin on the map", async () => {
+    db.user.findMany.mockResolvedValue([
+      row("lost", { currentLocationLat: null, currentLocationLng: null, projectAssignments: [assignment("p1", "Atlas", "21S", 212, "Design")] }),
+    ]);
+    db.communityEvent.findMany.mockResolvedValue([eventRow({ rsvps: [rsvp("lost")] })]);
+    const data = await loadCommunity("viewer", NOW);
+    expect(data.people).toEqual([]);
+    expect(data.events[0].attendees[0].reason).toBe("You worked on Atlas together, 21S");
+    expect(data).not.toHaveProperty("matches");
+  });
+
   it("passes admin status through so admins can manage events", async () => {
     roles.mockResolvedValue({ hasAlumniView: false, isAdmin: true });
     db.user.findMany.mockResolvedValue([]);
