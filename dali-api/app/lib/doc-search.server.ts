@@ -107,17 +107,6 @@ export async function markPageIndexed(pageId: string, sourceUpdatedAt: Date): Pr
   `;
 }
 
-/** The start of each page's indexed text. It checks no access, so pass only pages the viewer can open. */
-export async function readPageOpenings(pageIds: string[], maxChars: number): Promise<Map<string, string>> {
-  if (pageIds.length === 0) return new Map();
-  const rows = await prisma.$queryRaw<{ pageId: string; opening: string }[]>`
-    SELECT "pageId", left("content", ${maxChars}::int) AS opening
-    FROM "PageSearchIndex"
-    WHERE "pageId" = ANY(${pageIds})
-  `;
-  return new Map(rows.map((r) => [r.pageId, r.opening]));
-}
-
 type ExactRow = {
   id: string;
   title: string;

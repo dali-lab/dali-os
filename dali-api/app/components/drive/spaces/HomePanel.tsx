@@ -57,6 +57,7 @@ function RecentCard({ item, onOpen }: { item: HomeItem; onOpen: (href: string) =
       data-testid={`home-recent-${item.id}`}
       onOpen={() => onOpen(item.href)}
       cover={<RecentPreview item={item} />}
+      coverStyle={{ borderBottom: "1px solid var(--color-border)" }}
       title={item.title || "Untitled"}
       facts={`${item.spaceLabel}, ${recentMeta(item)}`}
     />

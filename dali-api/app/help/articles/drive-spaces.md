@@ -29,7 +29,7 @@ Search from the box at the top of Home, and narrow the results with **Filter**: 
 
 Under **For your next meetings** you see up to two meetings coming up, with their notes and any documents attached to them. The section is hidden when you have no meetings.
 
-**Recent** shows four cards for what you opened or edited last. A document's card shows its first lines, and an image's card shows the image. Only you see your Home, but the text is visible if you share your screen. **Favorites** lists your favorites with the space each one is in.
+**Recent** shows four cards for what you opened or edited last. A card shows the start of a document, the latest note in a notebook, the first slide of a deck, the first questions of a form you can edit, or the image itself. Other items show a drawing of their type. Only you see your Home, but what is on the cards is visible if you share your screen. **Favorites** lists your favorites with the space each one is in.
 
 ## Past
 

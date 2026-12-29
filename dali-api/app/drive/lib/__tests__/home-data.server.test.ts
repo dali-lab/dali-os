@@ -15,7 +15,8 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/pageAccess.server", () => ({ PAGE_ACCESS_SELECT: { id: true }, getPageAccessBulk: vi.fn() }));
 vi.mock("~/lib/fileAccess.server", () => ({ filterViewableFiles: vi.fn() }));
 vi.mock("~/calendar/lib/upcoming-meetings-list.server", () => ({ listUpcomingMeetings: vi.fn() }));
-vi.mock("~/lib/doc-search.server", () => ({ searchPageContent: vi.fn(), readPageOpenings: vi.fn() }));
+vi.mock("~/lib/doc-search.server", () => ({ searchPageContent: vi.fn() }));
+vi.mock("~/drive/lib/card-preview.server", () => ({ loadCardPreview: vi.fn() }));
 vi.mock("~/drive/lib/drive.server", () => ({ DRIVE_PAGE_KINDS: ["Folder", "FreeForm", "Whiteboard", "Slides", "Form"] }));
 vi.mock("~/drive/lib/drive-search.server", () => ({ searchDriveTitles: vi.fn() }));
 
@@ -23,7 +24,8 @@ import { prisma } from "~/lib/db.server";
 import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
 import { listUpcomingMeetings } from "~/calendar/lib/upcoming-meetings-list.server";
-import { readPageOpenings, searchPageContent } from "~/lib/doc-search.server";
+import { searchPageContent } from "~/lib/doc-search.server";
+import { loadCardPreview } from "~/drive/lib/card-preview.server";
 import { searchDriveTitles } from "~/drive/lib/drive-search.server";
 import { NO_HOME_FILTERS } from "../space-ui";
 import { loadHome, searchHome } from "../home-data.server";
@@ -64,7 +66,7 @@ beforeEach(() => {
   db.project.findMany.mockResolvedValue([{ id: "p1", name: "Bike Share" }]);
   db.educationOffering.findMany.mockResolvedValue([]);
   db.user.findMany.mockResolvedValue([]);
-  vi.mocked(readPageOpenings).mockResolvedValue(new Map());
+  vi.mocked(loadCardPreview).mockResolvedValue(null);
 });
 
 describe("Home: next meetings", () => {
@@ -122,22 +124,28 @@ describe("Home: recent", () => {
   const edited = (...pages: ReturnType<typeof page>[]) =>
     db.page.findMany.mockImplementation(async ({ where }: any) => (where.lastEditedById ? pages : []));
 
-  it("adds the first lines of documents only, and none when there is no text", async () => {
-    edited(page("doc"), page("blank"), page("deck", { kind: "Slides" }), page("nb", { kind: "Notebook" }));
-    vi.mocked(readPageOpenings).mockResolvedValue(new Map([["doc", "Goals\nShip it"], ["blank", ""]]));
+  it("puts each page's own content on its card, and leaves the drawing where there is none", async () => {
+    edited(page("doc"), page("blank"));
+    const preview = { type: "text" as const, lines: [{ kind: "text" as const, text: "Ship it" }] };
+    vi.mocked(loadCardPreview).mockImplementation(async (_u, p) => (p.id === "doc" ? preview : null));
     const { recents } = await loadHome("u1", request, NOW);
-    const linesOf = Object.fromEntries(recents.map((r) => [r.id, r.openingLines]));
-    expect(linesOf).toEqual({ doc: ["Goals", "Ship it"], blank: undefined, deck: undefined, nb: undefined });
-    expect(vi.mocked(readPageOpenings).mock.calls[0][0].sort()).toEqual(["blank", "doc"]);
+    expect(Object.fromEntries(recents.map((r) => [r.id, r.preview]))).toEqual({ doc: preview, blank: undefined });
   });
 
-  it("never reads the text of a document the viewer cannot open", async () => {
-    edited(page("mine"), page("locked"));
+  it("asks only about pages the viewer can open, and says which they can edit", async () => {
+    edited(page("mine"), page("shared"), page("locked"));
     vi.mocked(getPageAccessBulk).mockImplementation(
-      async (_u, pages) => new Map((pages as { id: string }[]).map((p) => [p.id, { canView: p.id !== "locked" } as never])),
+      async (_u, pages) => new Map((pages as { id: string }[]).map((p) => [p.id, { canView: p.id !== "locked", canEdit: p.id === "mine" } as never])),
     );
     await loadHome("u1", request, NOW);
-    expect(vi.mocked(readPageOpenings).mock.calls[0][0]).toEqual(["mine"]);
+    const asked = vi.mocked(loadCardPreview).mock.calls.map(([, p]) => [p.id, p.canEdit]);
+    expect(Object.fromEntries(asked)).toEqual({ mine: true, shared: false });
+  });
+
+  it("reads content for the four cards shown and no more", async () => {
+    edited(...["a", "b", "c", "d", "e", "f"].map((id, i) => page(id, { updatedAt: hoursAgo(i + 1) })));
+    await loadHome("u1", request, NOW);
+    expect(vi.mocked(loadCardPreview).mock.calls.map(([, p]) => p.id)).toEqual(["a", "b", "c", "d"]);
   });
 
   it("merges pages the viewer opened and edited, newest first, once each, four at most", async () => {
