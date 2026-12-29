@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { afterCommit, emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { ensureProjectGroup } from "~/lib/groups.server";
 import { BadRequestError, ForbiddenError } from "~/lib/http-error";
 import {
@@ -10,12 +10,14 @@ import {
   repoUrlRule,
 } from "~/lib/github-repo-policy.server";
 import { isProjectImageValueAllowed } from "./project-image-keys";
+import { SUMMARY_MAX } from "./project-links";
 import { PROJECT_STATUSES, type ProjectStatus } from "./project-lifecycle";
 
 export type ProjectSettingsPatch = {
   name?: string;
   status?: string;
   iconEmoji?: string;
+  summary?: string;
   description?: string;
   imageUrl?: string;
   isPrivate?: boolean;
@@ -90,6 +92,27 @@ export function normalizeTermCount(n: number): number {
 const blankToNull = (s: string) => s.trim() || null;
 const cleanList = (urls: string[]) => urls.map((u) => u.trim()).filter(Boolean);
 
+export type ProjectEdit = { projectId: string; actorId: string; request?: Request };
+
+export function emitProjectUpdated(tx: EventTx, edit: ProjectEdit, fields: string[]): Promise<void> {
+  return emit(tx, {
+    type: "project.updated",
+    entityId: edit.projectId,
+    actor: memberActor(edit.actorId),
+    data: { fields },
+    request: edit.request,
+  });
+}
+
+async function updateAbout(projectId: string, description: string | null, actorId: string): Promise<void> {
+  try {
+    const { pushDescriptionToAbout } = await import("./project-about.server");
+    await pushDescriptionToAbout(projectId, description, actorId);
+  } catch (err) {
+    console.error(`[project-about] could not update the About section of ${projectId}`, err);
+  }
+}
+
 export async function updateProjectSettings(
   opts: {
     projectId: string;
@@ -122,6 +145,12 @@ export async function updateProjectSettings(
   }
   if (patch.status !== undefined) data.status = patch.status as ProjectStatus;
   if (patch.iconEmoji !== undefined) data.iconEmoji = blankToNull(patch.iconEmoji);
+  if (patch.summary !== undefined) {
+    data.summary = blankToNull(patch.summary.replace(/\s+/g, " "));
+    if (((data.summary as string | null) ?? "").length > SUMMARY_MAX) {
+      throw new BadRequestError(`Keep the summary to ${SUMMARY_MAX} characters.`);
+    }
+  }
   if (patch.description !== undefined) data.description = blankToNull(patch.description);
   if (patch.imageUrl !== undefined) data.imageUrl = blankToNull(patch.imageUrl);
   if (patch.isPrivate !== undefined) data.isPrivate = patch.isPrivate;
@@ -192,9 +221,12 @@ export async function updateProjectSettings(
     } else {
       await db.project.update({ where: { id: projectId }, data });
     }
+    if (changed.includes("description")) {
+      afterCommit(() => void updateAbout(projectId, data.description as string | null, opts.actorId));
+    }
     const fields = changed.filter((k) => k !== "status");
     if (fields.length > 0) {
-      await emit(db, { type: "project.updated", entityId: projectId, actor, data: { fields }, request: opts.request });
+      await emitProjectUpdated(db, { projectId, actorId: opts.actorId, request: opts.request }, fields);
     }
     if (changed.includes("status")) {
       await emit(db, {

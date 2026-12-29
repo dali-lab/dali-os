@@ -4549,9 +4549,11 @@ model Project {
   id              String           @id @default(cuid())
   expenses        Expense[]
   name            String
-  // Short plain-text blurb shown at the top of the project detail page.
-  // Rich/long-form content lives in the collab overview page instead.
+  // One line under the project's name.
+  summary         String?
+  // Markdown copy of the About room (projectAbout:{id}:body), kept by COLLAB_SOURCES.projectAbout.
   description     String?
+  links           ProjectLink[]
   // Project-owned Google Workspace identity (e.g.,
   // "projectalpha@dali.dartmouth.edu"). Calendar events for this project
   // are owned by this identity, not the organizer's personal calendar. Also
@@ -7509,6 +7511,20 @@ model PartnerMembership {
 
 // Many-to-many: projects can have multiple partners, and partners can fund
 // multiple projects.
+model ProjectLink {
+  id        String   @id @default(cuid())
+  projectId String
+  url       String
+  label     String
+  // Names a link the project already has (its site, a repository, a Figma file) instead of adding one.
+  renames   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, url])
+}
+
 model ProjectPartner {
   id                 String          @id @default(cuid())
   projectId          String

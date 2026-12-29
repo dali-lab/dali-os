@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { RouterProvider, createMemoryRouter, redirect } from "react-router";
 
 vi.mock("~/components/infra/InfraSummaryCard", () => ({
@@ -13,6 +13,13 @@ vi.mock("./DetailsSegments", () => ({
   DetailsEditOs: () => <div data-testid="details-edit" />,
 }));
 vi.mock("./PartnersSection", () => ({ PartnersSection: () => <div data-testid="partners-section" /> }));
+const doc = vi.hoisted(() => ({ props: null as Record<string, any> | null }));
+vi.mock("~/components/doc/DocEditor", () => ({
+  DocEditor: (props: Record<string, any>) => {
+    doc.props = props;
+    return <div data-testid="doc-editor" />;
+  },
+}));
 const zone = vi.hoisted(() => ({ current: "UTC" }));
 vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => zone.current }));
 
@@ -33,7 +40,9 @@ const base = {
   project: {
     id: "p1",
     name: "Atlas",
+    summary: null,
     description: "A field app for rangers.",
+    links: [],
     deploymentUrl: "https://trails.dali.app",
     slackChannelName: "proj-trails",
     slackChannelId: "C1",
@@ -69,6 +78,7 @@ const base = {
   schedule: [],
   whatsNew: [],
   currentUserId: "viewer",
+  collab: { token: "t", userName: "Viewer", userId: "viewer" },
 };
 
 const plain = { note: null, href: null, joinUrl: null, notesHref: null };
@@ -116,6 +126,8 @@ const CHANGE_PI = '[aria-label="Change principal investigator"]';
 const rows = (c: HTMLElement, label: string) =>
   [...c.querySelectorAll(`ul[aria-label="${label}"] li`)].map((li) => li.textContent);
 
+beforeEach(() => void (doc.props = null));
+
 describe("ProjectOverview", () => {
   it("shows the description and a row for each filled-in link, with what it opens", () => {
     const { container } = mount();
@@ -160,27 +172,106 @@ describe("ProjectOverview", () => {
     expect(edits(viewer)).toEqual([]);
     const { container } = mount({ canEdit: true });
     expect(button(container, "Add link")).toBeDefined();
-    expect(edits(container)).toEqual(["Edit description", "Edit project details"]);
+    expect(edits(container)).toEqual(["Edit About", "Edit Live site", "Edit trails-app", "Edit project details"]);
   });
 
-  it("opens the link editor from Add link", () => {
+  const field = (name: string) => document.querySelector<HTMLInputElement>(`[role=dialog] input[name="${name}"]`);
+  const guide = { id: "l1", url: "https://brand.example.org/guide", label: "Brand guide", renames: false };
+  const withLink = { ...base.project, links: [guide] };
+
+  it("adds a link by its address and an optional name", () => {
     const { container } = mount({ canEdit: true });
     click(button(container, "Add link")!);
-    expect(document.querySelector('[data-testid="details-edit"]')).not.toBeNull();
-    expect(document.querySelector('input[name="intent"][value="details"]')).not.toBeNull();
+    expect(field("intent")!.value).toBe("link-save");
+    expect(field("linkId")).toBeNull();
+    expect(field("url")!.value).toBe("");
+    expect(field("label")!.value).toBe("");
+    expect(button(document.body, "Remove link")).toBeUndefined();
   });
 
-  it("opens the same editor from Project details", () => {
+  it("opens an added link with its address, name and Remove", () => {
+    const { container } = mount({ canEdit: true, project: withLink });
+    expect(rows(container, "Links")).toContain("Brand guidebrand.example.org");
+    click(container.querySelector('[aria-label="Edit Brand guide"]')!);
+    expect(field("linkId")!.value).toBe("l1");
+    expect(field("url")!.value).toBe(guide.url);
+    expect(field("label")!.value).toBe("Brand guide");
+    expect(button(document.body, "Remove link")!.getAttribute("value")).toBe("link-remove");
+  });
+
+  it("only renames a link that Details holds", () => {
+    const { container } = mount({ canEdit: true });
+    click(container.querySelector('[aria-label="Edit Live site"]')!);
+    expect(field("intent")!.value).toBe("link-rename");
+    expect(field("url")!.type).toBe("hidden");
+    expect(field("url")!.value).toBe("https://trails.dali.app");
+    expect(button(document.body, "Remove link")).toBeUndefined();
+  });
+
+  it("closes the link dialog once saved and keeps it open with the reason when turned down", async () => {
+    for (const [result, open] of [[{ ok: true }, false], [{ error: "That link is already here." }, true]] as const) {
+      const { container, unmount } = mount({ canEdit: true, project: withLink }, () => result);
+      click(container.querySelector('[aria-label="Edit Brand guide"]')!);
+      await act(async () => click(button(document.body, "Save")!));
+      await act(async () => {});
+      expect(document.querySelector("[role=dialog]") !== null).toBe(open);
+      if (open) expect(document.querySelector("[role=dialog]")!.textContent).toContain("That link is already here.");
+      unmount();
+    }
+  });
+
+  it("edits the project's details from Details", () => {
     const { container } = mount({ canEdit: true });
     click(container.querySelector('[aria-label="Edit project details"]')!);
     expect(document.querySelector('[data-testid="details-edit"]')).not.toBeNull();
   });
 
-  it("posts the description edit with the description intent", () => {
+  it("opens the About room to edit, then keeps showing it read-only", () => {
     const { container } = mount({ canEdit: true });
-    click(button(container, "Edit")!);
-    expect(container.querySelector('input[name="intent"][value="description"]')).not.toBeNull();
-    expect(container.querySelector("textarea[name=description]")).not.toBeNull();
+    expect(doc.props).toBeNull();
+    click(container.querySelector('[aria-label="Edit About"]')!);
+    expect(doc.props).toMatchObject({ editable: true, collab: { documentName: "projectAbout:p1:body", token: "t" } });
+    expect(text(container)).toContain("Everyone in the lab can read this.");
+    click(button(container, "Done")!);
+    expect(doc.props).toMatchObject({ editable: false });
+    expect(text(container)).not.toContain("Add a section");
+  });
+
+  it("tells editors that a current partner can read About", () => {
+    const { container } = mount({ canEdit: true, project: { ...base.project, partners: [partner] } });
+    click(container.querySelector('[aria-label="Edit About"]')!);
+    expect(text(container)).toContain("Everyone in the lab and the partner can read this.");
+  });
+
+  it("offers the sections About doesn't have yet and adds the one picked", () => {
+    const { container } = mount({ canEdit: true });
+    click(container.querySelector('[aria-label="Edit About"]')!);
+    const editor = {
+      document: [{ id: "b1", type: "paragraph", content: [] }],
+      insertBlocks: vi.fn(() => [{ id: "h" }, { id: "p" }]),
+      removeBlocks: vi.fn(),
+      setTextCursorPosition: vi.fn(),
+      focus: vi.fn(),
+    };
+    act(() => doc.props!.onEditorReady(editor));
+    act(() => doc.props!.onChange([{ type: "heading", content: [{ type: "text", text: "this term", styles: {} }], children: [] }]));
+    expect(button(container, "This term")).toBeUndefined();
+    expect(button(container, "Words we use")).toBeDefined();
+    click(button(container, "How we work")!);
+    expect(editor.insertBlocks).toHaveBeenCalledWith(
+      [expect.objectContaining({ type: "heading", content: "How we work" }), { type: "paragraph" }],
+      editor.document[0],
+      "after",
+    );
+    expect(editor.removeBlocks).toHaveBeenCalledWith([editor.document[0]]);
+    expect(editor.setTextCursorPosition).toHaveBeenCalledWith({ id: "p" }, "start");
+  });
+
+  it("can't open About without a session token", () => {
+    const { container } = mount({ canEdit: true, collab: null });
+    click(container.querySelector('[aria-label="Edit About"]')!);
+    expect(doc.props).toBeNull();
+    expect(text(container)).toContain("A field app for rangers.");
   });
 
   it("lists the current term's team with its count and a Mentor badge", () => {

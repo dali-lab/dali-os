@@ -20,10 +20,12 @@
 
 import * as Y from "yjs";
 import { prisma } from "~/lib/db.server";
-import { isCore, isDomainLead } from "~/lib/roles";
+import { isCore, isDomainLead, isProjectMember } from "~/lib/roles";
 import {
   BLOCKNOTE_FRAGMENT,
   blocksToFragment,
+  blocksToMarkdown,
+  markdownToBlocks,
   type DocBlock,
 } from "./blocknote-server";
 import { ensureBlocks } from "./legacy/pm-to-blocknote";
@@ -47,6 +49,12 @@ export interface CollabSource {
   // for Map rooms) and fall back to a JSON serialisation for the plainText
   // snapshot mirror. seedRegistryDoc is also skipped for structured rooms.
   structured?: true;
+}
+
+/** A sized image exports as an HTML tag, which the Markdown readers drop. */
+function withoutImageWidth(block: DocBlock): DocBlock {
+  const { previewWidth: _, ...props } = (block.props ?? {}) as Record<string, unknown>;
+  return { ...block, props: block.type === "image" ? props : block.props, children: block.children.map(withoutImageWidth) } as DocBlock;
 }
 
 export const COLLAB_SOURCES: Record<string, CollabSource> = {
@@ -95,6 +103,22 @@ export const COLLAB_SOURCES: Record<string, CollabSource> = {
       });
       if (!post) return false;
       return post.authorId === userSub || (await isCore(userSub));
+    },
+  },
+
+  // A project's About. Its team and Core edit; everyone else (partners, the
+  // MCP tools, link cards) reads the synced Markdown in Project.description.
+  projectAbout: {
+    async seed(id) {
+      const project = await prisma.project.findUnique({ where: { id }, select: { description: true } });
+      return project?.description ? markdownToBlocks(project.description) : null;
+    },
+    async syncBack(id, blocks) {
+      const markdown = await blocksToMarkdown(blocks.map(withoutImageWidth));
+      await prisma.project.updateMany({ where: { id }, data: { description: markdown.trim() || null } });
+    },
+    async authorize(userSub, id) {
+      return (await isCore(userSub)) || (await isProjectMember(userSub, id));
     },
   },
 

@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 
 type Row = { label: string; onSelect: () => void };
 const menu = vi.hoisted(() => ({ rows: [] as Row[] }));
+const submit = vi.hoisted(() => vi.fn());
 const menuRow = (label: string) => menu.rows.find((r) => r.label === label);
 vi.mock("~/components/shell/page-bar-slot", () => ({
   PageBarMenuItems: ({ items }: { items: Row[] }) => {
@@ -16,7 +17,7 @@ vi.mock("~/components/shell/page-bar-slot", () => ({
 
 vi.mock("react-router", async (orig) => ({
   ...(await orig<typeof import("react-router")>()),
-  useSubmit: () => vi.fn(),
+  useSubmit: () => submit,
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
 }));
 
@@ -27,13 +28,14 @@ vi.mock("~/projects/components/ProjectIconPicker", () => ({
 }));
 
 import { act, useEffect } from "react";
-import { renderDom } from "~/test-utils/render";
+import { renderDom, typeInto } from "~/test-utils/render";
 import { ProjectHeader } from "./ProjectHeader";
 import type { LoaderData } from "./types";
 
 const project = {
   id: "p1",
   name: "Atlas",
+  summary: null,
   status: "Active",
   iconEmoji: null,
   imageUrlResolved: null,
@@ -148,5 +150,36 @@ describe("ProjectHeader", () => {
     expect(editor.container.querySelector('[data-testid="cover-modal"]')).not.toBeNull();
     act(() => menuRow("Add icon")!.onSelect());
     expect(editor.container.querySelector('[data-testid="icon-dialog"]')).not.toBeNull();
+  });
+
+  describe("summary", () => {
+    const mount = (summary: string | null, canEdit = true) =>
+      renderDom(<ProjectHeader project={{ ...project, summary }} partnerNames={[]} canEdit={canEdit} />).container;
+    const button = (c: HTMLElement, label: string) => [...c.querySelectorAll("button")].find((b) => b.textContent === label)!;
+    const field = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[aria-label="Summary"]')!;
+    const press = (el: HTMLElement, key: string) =>
+      act(() => void el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+
+    it("shows the line to everyone and offers to add one only to editors", () => {
+      expect(mount("A map for rangers", false).textContent).toContain("A map for rangers");
+      expect(mount(null, false).textContent).not.toContain("summary");
+      expect(button(mount(null), "Add a one-line summary")).toBeDefined();
+    });
+
+    it("saves on Enter, not on Escape or when nothing changed", () => {
+      submit.mockClear();
+      const c = mount("Old");
+      act(() => button(c, "Old").click());
+      expect(field(c).maxLength).toBe(140);
+      press(field(c), "Enter");
+      act(() => button(c, "Old").click());
+      typeInto(field(c), "New");
+      press(field(c), "Escape");
+      expect(submit).not.toHaveBeenCalled();
+      act(() => button(c, "Old").click());
+      typeInto(field(c), " New ");
+      press(field(c), "Enter");
+      expect(submit).toHaveBeenCalledExactlyOnceWith({ intent: "summary", summary: "New" }, { method: "post" });
+    });
   });
 });

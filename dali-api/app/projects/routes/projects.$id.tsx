@@ -256,6 +256,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
             schedule={schedule}
             whatsNew={whatsNew}
             currentUserId={currentUserId}
+            collab={collabToken ? { token: collabToken, userName, userId: currentUserId } : null}
           />
         )}
         {/* Progress (os): the timeline and the board are one surface — the plan

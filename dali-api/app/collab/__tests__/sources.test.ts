@@ -11,10 +11,10 @@ vi.mock("~/lib/db.server", () => {
   };
   return { prisma: mock };
 });
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn(), isProjectMember: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { currentTerm, isCore } from "~/lib/roles";
+import { currentTerm, isCore, isProjectMember } from "~/lib/roles";
 import { COLLAB_SOURCES, isStructuredRoom, seedRegistryDoc, syncRegistryDocBack } from "../sources";
 import { BLOCKNOTE_FRAGMENT, blocksToFragment, plainTextToBlocks } from "../blocknote-server";
 import { ydocToBlocks } from "../read";
@@ -224,5 +224,17 @@ describe("resources source", () => {
     expect(await source.seed("p1")).toBeNull();
     await source.syncBack!("p1", [{ id: "c" }] as any);
     expect(mockPrisma.resourcesPage.updateMany).toHaveBeenCalledWith({ where: { id: "p1" }, data: { contentJson: [{ id: "c" }] } });
+  });
+});
+
+describe("a project's About", () => {
+  it.each([
+    [true, false, true],
+    [false, true, true],
+    [false, false, false],
+  ])("with core %s and on the project %s, may edit: %s", async (core, member, allowed) => {
+    vi.mocked(isCore).mockResolvedValue(core);
+    vi.mocked(isProjectMember).mockResolvedValue(member);
+    expect(await COLLAB_SOURCES.projectAbout!.authorize("u1", "p1")).toBe(allowed);
   });
 });

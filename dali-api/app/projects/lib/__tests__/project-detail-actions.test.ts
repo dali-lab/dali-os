@@ -29,6 +29,7 @@ vi.mock("~/partners/lib/partner-access", () => ({
   updateProjectPartnerDates: vi.fn(),
 }));
 vi.mock("~/partners/lib/partner-renewals.server", () => ({ setTermPi: vi.fn() }));
+vi.mock("../project-links.server", () => ({ saveProjectLink: vi.fn(), renameOwnLink: vi.fn(), removeProjectLink: vi.fn() }));
 vi.mock("../project-terms.server", () => ({ replaceProjectTerms: vi.fn() }));
 
 import { prisma as realPrisma } from "~/lib/db.server";
@@ -36,6 +37,8 @@ import { isCore } from "~/lib/roles";
 import { ensureProjectGroup } from "~/lib/groups.server";
 import { setTermPi } from "~/partners/lib/partner-renewals.server";
 import { linkProjectPartner } from "~/partners/lib/partner-access";
+import { BadRequestError } from "~/lib/http-error";
+import { removeProjectLink, renameOwnLink, saveProjectLink } from "../project-links.server";
 import { replaceProjectTerms } from "../project-terms.server";
 import { saveInfraConfig } from "~/lib/infra/config-save.server";
 import { runProjectDetailAction } from "../project-detail-actions.server";
@@ -229,12 +232,41 @@ describe("header", () => {
 });
 
 describe("single-field intents", () => {
-  it("description trims and nulls blank", async () => {
-    await run({ intent: "description", description: "  Hi  " }, false);
-    expect(updateData()).toEqual({ description: "Hi" });
+  it("summary trims, joins lines and nulls blank", async () => {
+    await run({ intent: "summary", summary: "  A map\n for rangers  " }, false);
+    expect(updateData()).toEqual({ summary: "A map for rangers" });
     prisma.project.update.mockClear();
-    await run({ intent: "description", description: "  " }, false);
-    expect(updateData()).toEqual({ description: null });
+    await run({ intent: "summary", summary: "  " }, false);
+    expect(updateData()).toEqual({ summary: null });
+  });
+
+  it("turns down a summary over 140 characters", async () => {
+    expect(await run({ intent: "summary", summary: "a".repeat(141) }, false)).toEqual({
+      error: "Keep the summary to 140 characters.",
+    });
+    expect(prisma.project.update).not.toHaveBeenCalled();
+    await run({ intent: "summary", summary: "a".repeat(140) }, false);
+    expect(prisma.project.update).toHaveBeenCalled();
+  });
+
+  it("sends link intents to the link writers with who is saving", async () => {
+    const who = expect.objectContaining({ projectId: "p1", actorId: "u1" });
+    await run({ intent: "link-save", url: "a.com", label: "A" }, false);
+    expect(saveProjectLink).toHaveBeenLastCalledWith(who);
+    expect(saveProjectLink).toHaveBeenLastCalledWith(expect.objectContaining({ id: null, url: "a.com", label: "A" }));
+    await run({ intent: "link-save", linkId: "l1", url: "a.com", label: "A" }, false);
+    expect(saveProjectLink).toHaveBeenLastCalledWith(expect.objectContaining({ id: "l1" }));
+    await run({ intent: "link-rename", url: "a.com", label: "B" }, false);
+    expect(renameOwnLink).toHaveBeenCalledWith(expect.objectContaining({ url: "a.com", label: "B" }));
+    await run({ intent: "link-remove", linkId: "l1" }, false);
+    expect(removeProjectLink).toHaveBeenCalledWith(expect.objectContaining({ projectId: "p1", id: "l1" }));
+  });
+
+  it("shows a turned-down link as an error and lets other failures through", async () => {
+    vi.mocked(saveProjectLink).mockRejectedValueOnce(new BadRequestError("That link is already here."));
+    expect(await run({ intent: "link-save", url: "a.com" }, false)).toEqual({ error: "That link is already here." });
+    vi.mocked(saveProjectLink).mockRejectedValueOnce(new Error("db down"));
+    await expect(run({ intent: "link-save", url: "a.com" }, false)).rejects.toThrow("db down");
   });
 
   it("update-image trims and nulls blank", async () => {
@@ -408,7 +440,8 @@ describe("where a save lands", () => {
 
   it.each([
     ["details", { intent: "details", termCount: "3" }],
-    ["description", { intent: "description", description: "New" }],
+    ["summary", { intent: "summary", summary: "New" }],
+    ["link-save", { intent: "link-save", url: "a.com" }],
     ["status", { intent: "status", status: "Paused" }],
     ["visibility", { intent: "visibility" }],
     ["recordingPolicy", { intent: "recordingPolicy" }],

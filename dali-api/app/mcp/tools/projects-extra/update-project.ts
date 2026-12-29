@@ -2,6 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { HttpError } from "~/lib/http-error";
 import { updateProjectSettings } from "~/projects/lib/project-settings.server";
+import { SUMMARY_MAX } from "~/projects/lib/project-links";
 import { PROJECT_STATUSES as STATUSES } from "~/projects/lib/project-lifecycle";
 
 export class UpdateProjectError extends Error {
@@ -16,7 +17,7 @@ export class UpdateProjectError extends Error {
 export const UPDATE_PROJECT_TOOL = {
   name: "update_project",
   description:
-    "Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, description, imageUrl, isPrivate, calendarEmail, repoUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status, isPrivate, calendarEmail, repoUrls, githubTeamSlug and slackChannelName are Core only. Pairs with `get_project (include settings)` which reads these same fields.",
+    "Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, summary, description, imageUrl, isPrivate, calendarEmail, repoUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status, isPrivate, calendarEmail, repoUrls, githubTeamSlug and slackChannelName are Core only. Pairs with `get_project (include settings)` which reads these same fields.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -31,9 +32,13 @@ export const UPDATE_PROJECT_TOOL = {
         type: "string",
         description: "Single emoji icon. Pass an empty string to clear.",
       },
+      summary: {
+        type: "string",
+        description: `One line shown under the project's name, up to ${SUMMARY_MAX} characters. Pass an empty string to clear.`,
+      },
       description: {
         type: "string",
-        description: "Short plain-text description. Pass an empty string to clear.",
+        description: "The About section on the project's Overview, as Markdown. Replaces what is there. Partners see it too. Pass an empty string to clear.",
       },
       imageUrl: {
         type: "string",
@@ -85,6 +90,7 @@ type UpdateProjectInput = {
   name?: string;
   status?: string;
   iconEmoji?: string;
+  summary?: string;
   description?: string;
   imageUrl?: string;
   isPrivate?: boolean;

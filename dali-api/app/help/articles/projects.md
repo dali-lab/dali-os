@@ -25,7 +25,7 @@ Only Core can create projects. Click **New project** on the hub, then fill in a 
 
 ## The project page
 
-The top of the page shows the project's icon, name, terms and roles. Below it is a row with the tabs on the left and the open tab's own buttons on the right, like **New** on Progress and **Upload** on Drive. On a narrow window those buttons shrink to icons, then fold into a **⋯** menu. The tabs are:
+The top of the page shows the project's icon, name, a one-line summary, terms and roles. Below it is a row with the tabs on the left and the open tab's own buttons on the right, like **New** on Progress and **Upload** on Drive. On a narrow window those buttons shrink to icons, then fold into a **⋯** menu. The tabs are:
 
 - **Overview**: where a project opens. It says what the project is and has its links, schedule, news, team and details.
 - **Progress**: the Board, List and Timeline of epics, stories, tasks and sprints. See [Project progress, sprints and the board](/help/articles/project-progress) and [Tasks and the project board](/help/articles/tasks).
@@ -34,8 +34,8 @@ The top of the page shows the project's icon, name, terms and roles. Below it is
 
 ## Overview
 
-- **About**: what the project is.
-- **Links**: the live site, Slack channel, Figma files and repositories. Below them are the documents the team pinned, the product requirements and the latest statement of work, if you can open them.
+- **About**: what the project is, and anything the team wants people to know, like how they work.
+- **Links**: the live site, Slack channel, Figma files, repositories and any other link the team added. Below them are the documents the team pinned, the product requirements and the latest statement of work, if you can open them.
 - **Schedule**: the next team meetings, partner meetings and sprint. Everyone in the lab sees which days and times the regular team and partner meetings are. The place, **Join video** and **Open notes** show only to the project team, Core and people invited to the meeting.
 - **What's new**: documents, files and meeting notes added in the last 30 days, and people who joined the team. You only see items you can open.
 - **Team**: this term's team. Click a person to open their profile, or **Past terms** to see earlier teams.
@@ -43,10 +43,18 @@ The top of the page shows the project's icon, name, terms and roles. Below it is
 
 The project team and Core also see this term's challenge for each role. Core also sees **For Core**, with the payroll chart string, the renewal decision date and a link to the activity log.
 
+### Make it yours
+
+If you are on the project or in Core, you can edit these on Overview:
+
+- **Summary**: click **Add a one-line summary** under the project's name, or click the summary to change it. It holds up to 140 characters. Press Enter to save or Escape to cancel.
+- **About**: click **Edit** and write. It saves as you type, and other people can edit at the same time. **How we work**, **Words we use** and **This term** each add a heading to start from. Click **Done** when you finish. If the project has a partner, they read About in the partner portal too.
+- **Links**: click **Add link** and paste an address. The name is optional. To change a link, point at it and click the pencil, where you can also remove links you added. The live site, Figma files and repositories can be renamed there, but their addresses are in **Details**. A project can have 20 added links.
+
 ## Who can change what
 
 - **Everyone in the lab** can read any project page.
-- **Core, and anyone staffed on the project in any term**, can edit content: rename the project, change its icon, edit the description and details, work with epics, stories and tasks, and manage the project's files. Everyone else sees the same page read-only.
+- **Core, and anyone staffed on the project in any term**, can edit content: rename the project, change its icon, edit the summary, About, links and details, work with epics, stories and tasks, and manage the project's files. Everyone else sees the same page read-only.
 - **Only Core** can change project scope and settings: status, visibility, recording policy, declared roles, terms, challenges, partner links and principal investigators. Only Core can also change the calendar email, GitHub team, Slack channel and repositories in **Details** on Overview. Everyone else on the project sees those four as text when editing. Repositories are `https://github.com` links in the lab's GitHub organization. Core changes a team member's level on that person's profile.
 
 Core sets the principal investigator for this term or a later one with the pencil beside it in **Details** on Overview. The pencil beside the partner links or unlinks partners.

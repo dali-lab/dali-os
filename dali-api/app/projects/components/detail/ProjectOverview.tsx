@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Form, Link, useActionData, useNavigation } from "react-router";
+import { useState, type ReactNode } from "react";
+import { Form, Link } from "react-router";
 import { AtSign, Building2, CalendarDays, Github, GraduationCap, Pencil, UserRound, Users } from "lucide-react";
 import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { SectionHeading } from "~/components/SectionHeading";
@@ -10,9 +10,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { Card } from "~/components/ui/Card";
 import { cn } from "~/lib/cn";
 import { Notice } from "~/components/ui/Notice";
-import { TextArea } from "~/components/ui/TextArea";
 import { Select } from "~/components/ui/floating";
-import { Markdown } from "~/components/Markdown";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { DetailRow, OS_DETAIL_CARD, OS_DETAIL_ICON } from "~/components/os-page";
@@ -22,10 +20,12 @@ import { ChallengeSection } from "~/projects/components/detail/ChallengeSection"
 import { DetailsEditOs } from "~/projects/components/detail/DetailsSegments";
 import { PartnersSection } from "~/projects/components/detail/PartnersSection";
 import { type LoaderData } from "~/projects/components/detail/types";
+import { About, type AboutCollab } from "~/projects/components/detail/overview/About";
 import { Links } from "~/projects/components/detail/overview/Links";
 import { Schedule } from "~/projects/components/detail/overview/Schedule";
 import { SECTION } from "~/projects/components/detail/overview/section";
 import { Team } from "~/projects/components/detail/overview/Team";
+import { useCloseOnSave } from "~/projects/components/detail/overview/useCloseOnSave";
 import { WhatsNew } from "~/projects/components/detail/overview/WhatsNew";
 import { pickOverviewTeam, termProgress, type ScheduleItem } from "~/projects/lib/overview";
 
@@ -36,56 +36,6 @@ function EditButton({ label, onClick }: { label: string; onClick: () => void }) 
       <Pencil className="size-icon-sm" aria-hidden />
       Edit
     </Button>
-  );
-}
-
-function DescriptionForm({ description, onClose }: { description: string | null; onClose: () => void }) {
-  const { saving, error, onSubmit } = useCloseOnSave(onClose);
-  return (
-    <Form method="post" className="os-form flex flex-col gap-3" onSubmit={onSubmit}>
-      <input type="hidden" name="intent" value="description" />
-      <TextArea
-        name="description"
-        aria-label="Description"
-        rows={6}
-        defaultValue={description ?? ""}
-        placeholder="What the project is and who it is for. Markdown works here."
-        autoFocus
-      />
-      {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" pending={saving}>
-          Save
-        </Button>
-      </div>
-    </Form>
-  );
-}
-
-function About({ project, canEdit }: { project: LoaderData["project"]; canEdit: boolean }) {
-  const [editing, setEditing] = useState(false);
-  const close = useCallback(() => setEditing(false), []);
-  return (
-    <section className={cn(SECTION, "order-1")}>
-      <SectionHeading
-        title="About"
-        actions={canEdit && !editing && <EditButton label="Edit description" onClick={() => setEditing(true)} />}
-      />
-      <Card className="p-4">
-        {editing ? (
-          <DescriptionForm description={project.description} onClose={close} />
-        ) : project.description ? (
-          <div className="max-w-reading text-sm leading-relaxed text-foreground">
-            <Markdown>{project.description}</Markdown>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">No description yet.</p>
-        )}
-      </Card>
-    </section>
   );
 }
 
@@ -268,23 +218,6 @@ function ProjectDetails({
   );
 }
 
-function useCloseOnSave(onClose: () => void) {
-  const saving = useNavigation().state !== "idle";
-  const error = useActionData<{ error?: string }>()?.error;
-  const [sent, setSent] = useState(false);
-  const started = useRef(false);
-  useEffect(() => {
-    if (saving) {
-      started.current = sent;
-      return;
-    }
-    if (!started.current) return;
-    started.current = false;
-    if (!error) onClose();
-  }, [saving, sent, error, onClose]);
-  return { saving: saving && sent, error: sent && !saving ? error : undefined, onSubmit: () => setSent(true) };
-}
-
 function ChangePiDialog({
   terms,
   pisByTerm,
@@ -387,6 +320,7 @@ export function ProjectOverview({
   schedule,
   whatsNew,
   currentUserId,
+  collab,
 }: {
   project: LoaderData["project"];
   teams: LoaderData["teams"];
@@ -407,6 +341,7 @@ export function ProjectOverview({
   schedule: ScheduleItem[];
   whatsNew: LoaderData["whatsNew"];
   currentUserId: string;
+  collab: AboutCollab | null;
 }) {
   const [editingDetails, setEditingDetails] = useState(false);
   const [managingPartners, setManagingPartners] = useState(false);
@@ -424,7 +359,7 @@ export function ProjectOverview({
   return (
     <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
       <div className="contents min-w-0 lg:flex lg:flex-col lg:gap-6">
-        <About project={project} canEdit={canEdit} />
+        <About project={project} canEdit={canEdit} collab={collab} className="order-1" />
         {canEdit && (
           <ChallengeSection
             className={cn(SECTION, "order-2")}
@@ -452,7 +387,6 @@ export function ProjectOverview({
           project={project}
           documents={keyDocuments}
           canEdit={canEdit}
-          onAdd={() => setEditingDetails(true)}
           className="order-3"
         />
         {(canEdit || schedule.length > 0) && <Schedule items={schedule} className="order-4" />}

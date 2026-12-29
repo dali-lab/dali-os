@@ -11,9 +11,29 @@ import {
   termProgress,
 } from "../overview";
 
-const none = { deploymentUrl: null, slackChannelName: null, slackChannelId: null, repoUrls: [], figmaUrls: [] };
+const none = { deploymentUrl: null, slackChannelName: null, slackChannelId: null, repoUrls: [], figmaUrls: [], links: [] };
 
 describe("buildLinkChips", () => {
+  it("puts added links before repositories and uses the names a team gave", () => {
+    const repo = "https://github.com/dali-lab/api";
+    const chips = buildLinkChips({
+      ...none,
+      deploymentUrl: "https://a.org",
+      repoUrls: [repo],
+      links: [
+        { id: "l1", url: "https://www.brand.org/x", label: "Brand guide", renames: false },
+        { id: "l2", url: repo, label: "Server", renames: true },
+        { id: "l3", url: "https://github.com/dali-lab/gone", label: "Old", renames: true },
+      ],
+    });
+    expect(chips.map((c) => [c.kind, c.label, c.meta])).toEqual([
+      ["deployment", "Live site", "a.org"],
+      ["added", "Brand guide", "brand.org"],
+      ["repo", "Server", "GitHub"],
+    ]);
+    expect(chips[1]!.linkId).toBe("l1");
+  });
+
   it("shows nothing when no link is filled in", () => {
     expect(buildLinkChips(none)).toEqual([]);
   });
@@ -63,6 +83,7 @@ describe("buildLinkChips", () => {
       slackChannelId: null,
       repoUrls: ["https://github.com/o/r"],
       figmaUrls: ["https://figma.com/design/k/n"],
+      links: [],
     });
     expect(chips.map((c) => c.kind)).toEqual(["deployment", "slack", "figma", "repo"]);
   });

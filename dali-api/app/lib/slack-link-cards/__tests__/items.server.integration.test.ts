@@ -340,6 +340,15 @@ describe("meetings", () => {
 });
 
 describe("projects and tasks", () => {
+  it("shows a project's summary when it has one, and a heading without its marks", async () => {
+    const lines = async (data: { summary?: string; description?: string }) => {
+      await prisma.project.update({ where: { id: project.id }, data });
+      return (await card({ kind: "project", id: project.id }))!.lines;
+    };
+    expect(await lines({ description: "## Goal\nMore." })).toEqual([["Goal"]]);
+    expect(await lines({ summary: "Study with a lantern" })).toEqual([["Study with a lantern"]]);
+  });
+
   it("shows a project's first line and a task's status, deadline and people", async () => {
     expect(await card({ kind: "project", id: project.id })).toEqual({
       kind: "Project",

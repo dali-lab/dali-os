@@ -13,6 +13,7 @@ export type ProjectSettings = {
   id: string;
   name: string;
   status: string;
+  summary: string | null;
   description: string | null;
   imageUrl: string | null;
   /** How many terms the project is *planned* to run — not derived from `terms`. */
@@ -45,6 +46,7 @@ export async function runGetProjectSettings(
       id: true,
       name: true,
       status: true,
+      summary: true,
       description: true,
       imageUrl: true,
       termCount: true,
@@ -79,6 +81,7 @@ export async function runGetProjectSettings(
     id: project.id,
     name: project.name,
     status: project.status,
+    summary: project.summary,
     description: project.description,
     imageUrl: await resolvePhotoUrl(project.imageUrl),
     termCount: project.termCount,

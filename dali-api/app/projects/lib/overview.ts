@@ -3,12 +3,14 @@ import { DAY_MS, utcDayMs } from "~/lib/lab-weeks.shared";
 import { flattenSprints } from "~/projects/progress/sprints";
 import type { ProgressBoardData } from "~/projects/progress/types";
 
-export type LinkChipKind = "deployment" | "slack" | "repo" | "figma";
+export type LinkChipKind = "deployment" | "slack" | "repo" | "figma" | "added";
 
 /** Past this many, repositories fold into one row. */
 export const REPOS_SHOWN = 2;
 
-export type LinkChip = { key: string; kind: LinkChipKind; label: string; meta: string; href: string | null };
+export type LinkChip = { key: string; kind: LinkChipKind; label: string; meta: string; href: string | null; linkId?: string };
+
+export type SavedLink = { id: string; url: string; label: string; renames: boolean };
 
 type LinkSource = {
   deploymentUrl: string | null;
@@ -16,6 +18,7 @@ type LinkSource = {
   slackChannelId: string | null;
   repoUrls: string[];
   figmaUrls: string[];
+  links: SavedLink[];
 };
 
 function parse(url: string): URL | null {
@@ -49,11 +52,12 @@ export function figmaLabel(url: string): string {
 
 export function buildLinkChips(project: LinkSource): LinkChip[] {
   const chips: LinkChip[] = [];
+  const nameFor = (url: string, usual: string) => project.links.find((l) => l.renames && l.url === url)?.label ?? usual;
   if (project.deploymentUrl) {
     chips.push({
       key: "deployment",
       kind: "deployment",
-      label: "Live site",
+      label: nameFor(project.deploymentUrl, "Live site"),
       meta: hostLabel(project.deploymentUrl),
       href: project.deploymentUrl,
     });
@@ -70,10 +74,14 @@ export function buildLinkChips(project: LinkSource): LinkChip[] {
     });
   }
   for (const url of project.figmaUrls) {
-    chips.push({ key: `figma:${url}`, kind: "figma", label: figmaLabel(url), meta: "Figma", href: url });
+    chips.push({ key: `figma:${url}`, kind: "figma", label: nameFor(url, figmaLabel(url)), meta: "Figma", href: url });
+  }
+  for (const link of project.links) {
+    if (link.renames) continue;
+    chips.push({ key: link.id, kind: "added", label: link.label, meta: hostLabel(link.url), href: link.url, linkId: link.id });
   }
   for (const url of project.repoUrls) {
-    chips.push({ key: `repo:${url}`, kind: "repo", label: repoLabel(url), meta: "GitHub", href: url });
+    chips.push({ key: `repo:${url}`, kind: "repo", label: nameFor(url, repoLabel(url)), meta: "GitHub", href: url });
   }
   return chips;
 }

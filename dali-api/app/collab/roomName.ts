@@ -11,6 +11,7 @@
  *   doc:{pageId}:body                  FreeForm Page bodies (DocumentEditor)
  *   blogPost:{postId}:body             a blog post body (synced to contentJson)
  *   resources:{pageId}:body            a Resources domain page (synced to contentJson)
+ *   projectAbout:{projectId}:body      a project's About (synced to Project.description as Markdown)
  *   presence:{pageId}                  ephemeral, no persistence
  *   signing:{documentId}:draft         SigningDocument body — prose (BlockNote)
  *   form:{formId}:draft                Form question list — structured Y.Array
@@ -28,6 +29,11 @@ export function interviewNotesRoomName(interviewId: string): string {
 /** A blog post body. Registry-backed (COLLAB_SOURCES.blogPost). */
 export function blogPostRoomName(postId: string): string {
   return `blogPost:${postId}:body`;
+}
+
+/** A project's About section. Registry-backed (COLLAB_SOURCES.projectAbout). */
+export function projectAboutRoomName(projectId: string): string {
+  return `projectAbout:${projectId}:body`;
 }
 
 // The collab room backing a FreeForm Page's rich-text body. Seeded pages can

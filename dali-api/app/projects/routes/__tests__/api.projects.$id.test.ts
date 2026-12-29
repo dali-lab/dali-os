@@ -132,6 +132,7 @@ describe("DELETE /api/projects/:id", () => {
     const res = await call();
 
     expect(res.status).toBe(200);
+    expect(mockPrisma.collabDocument.deleteMany.mock.calls[0]![0].where.name.in).toContain(`projectAbout:${PROJECT_ID}:body`);
     expect(mockPrisma.page.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ["page-overview", "f-team", "f-receiver"] } },
     });
