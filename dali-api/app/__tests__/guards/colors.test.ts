@@ -132,7 +132,6 @@ describe("the accent fill's label", () => {
   it("is always the on-accent color, and that color sits on nothing else", () => {
     const src = (f: string) => readAppFile(f);
     expect(src("hiring/lib/apply-sections.ts")).toContain('bg: "bg-os-accent", pillText: "text-os-on-accent"');
-    expect(src("members/components/CommunityMap.tsx")).toContain("background:var(--color-os-accent);color:var(--color-os-on-accent)");
     expect(src("projects/progress/panels/SprintsField.tsx")).not.toContain("text-os-on-accent");
   });
 });

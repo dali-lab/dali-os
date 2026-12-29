@@ -28,10 +28,9 @@ const fake = vi.hoisted(() => {
     zoom = 1;
     touchZoomRotate = { disableRotation: vi.fn() };
     keyboard = { disableRotation: vi.fn() };
-    constructor(options: Record<string, unknown> & { container: HTMLElement; style: string }) {
+    constructor(options: Record<string, unknown> & { container: HTMLElement }) {
       this.options = options;
       this.container = options.container;
-      this.styles.push(options.style);
       state.maps.push(this);
     }
     on(type: string, fn: Handler) {
@@ -41,12 +40,13 @@ const fake = vi.hoisted(() => {
     fire(type: string) {
       for (const fn of this.handlers.get(type) ?? []) fn();
     }
-    layers = new Set(["boundary_3"]);
-    getLayer(id: string) {
-      return this.layers.has(id) ? { id } : undefined;
+    transform: ((previous: undefined, next: unknown) => { layers: { paint: Record<string, string> }[] }) | null = null;
+    getStyle() {
+      return { layers: [{ id: "background", type: "background" }] };
     }
-    setLayerZoomRange = vi.fn();
     setPaintProperty = vi.fn();
+    zoomIn = vi.fn();
+    zoomOut = vi.fn();
     getZoom() {
       return this.zoom;
     }
@@ -61,8 +61,9 @@ const fake = vi.hoisted(() => {
       return { getSouth: () => b.south, getWest: () => b.west, getNorth: () => b.north, getEast: () => b.east };
     }
     setMinZoom = vi.fn();
-    setStyle(style: string) {
+    setStyle(style: string, options: { transformStyle: NonNullable<FakeMap["transform"]> }) {
       this.styles.push(style);
+      this.transform = options.transformStyle;
     }
     fitBounds(bounds: FakeBounds, options: Record<string, unknown>) {
       this.fits.push({ bounds, options });
@@ -127,7 +128,7 @@ vi.mock("maplibre-gl", () => fake.module);
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
 vi.mock("maplibre-gl/dist/maplibre-gl-worker.mjs?url", () => ({ default: "/assets/maplibre-worker.mjs" }));
 
-const { CommunityMap, mapStyleUrl, showStateBorders } = await import("../CommunityMap");
+const { CommunityMap } = await import("../CommunityMap");
 type Props = Parameters<typeof CommunityMap>[0];
 
 const person = (id: string, over: Partial<CommunityPerson> = {}): CommunityPerson => ({
@@ -233,47 +234,81 @@ afterEach(() => {
 });
 
 describe("CommunityMap", () => {
-  it("loads MapLibre with the bundled worker, the dark style, and rotation off", async () => {
+  it("loads MapLibre with the bundled worker, one base style, and rotation off", async () => {
     await mount();
     expect(fake.state.workerUrl).toBe("/assets/maplibre-worker.mjs");
-    expect(theMap().styles).toEqual(["https://tiles.openfreemap.org/styles/dark"]);
+    expect(theMap().styles).toEqual(["https://tiles.openfreemap.org/styles/positron"]);
     expect(theMap().options).toMatchObject({ dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0 });
     expect(theMap().touchZoomRotate.disableRotation).toHaveBeenCalled();
     expect(theMap().keyboard.disableRotation).toHaveBeenCalled();
   });
 
-  it("starts on the light style in light mode and follows theme switches", async () => {
-    document.documentElement.classList.add("light");
-    await mount();
-    expect(theMap().styles).toEqual([mapStyleUrl(false)]);
+  describe("theme", () => {
+    const LAND = { light: "rgb(250, 250, 250)", dark: "rgb(20, 20, 20)" };
+    const load = () => theMap().transform!(undefined, { layers: [{ id: "background", type: "background", paint: {} }] });
+    const setLight = (light: boolean) =>
+      act(async () => {
+        document.documentElement.classList.toggle("light", light);
+        await Promise.resolve();
+      });
 
-    await act(async () => {
-      document.documentElement.classList.remove("light");
-      await Promise.resolve();
+    beforeEach(() => {
+      const real = window.getComputedStyle.bind(window);
+      vi.spyOn(window, "getComputedStyle").mockImplementation((el, pseudo) =>
+        el instanceof HTMLSpanElement && el.hidden
+          ? ({ color: document.documentElement.classList.contains("light") ? LAND.light : LAND.dark } as CSSStyleDeclaration)
+          : real(el, pseudo),
+      );
     });
-    expect(theMap().styles).toEqual([mapStyleUrl(false), mapStyleUrl(true)]);
 
-    await act(async () => {
-      document.documentElement.classList.add("other");
-      await Promise.resolve();
+    it("colors the base style from the tokens of the current theme", async () => {
+      await mount();
+      expect(load().layers[0].paint["background-color"]).toBe(LAND.dark);
+      theMap().fire("style.load");
+      expect(theMap().setPaintProperty).not.toHaveBeenCalled();
+      expect(theMap().container.querySelector("span[hidden]")).toBeNull();
     });
-    expect(theMap().styles).toHaveLength(2);
+
+    it("recolors in place on a theme switch, without loading the style again", async () => {
+      await mount();
+      load();
+      theMap().fire("style.load");
+      await setLight(true);
+      expect(theMap().setPaintProperty.mock.calls).toEqual([["background", "background-color", LAND.light]]);
+      expect(theMap().styles).toHaveLength(1);
+
+      await act(async () => {
+        document.documentElement.classList.add("other");
+        await Promise.resolve();
+      });
+      expect(theMap().setPaintProperty).toHaveBeenCalledTimes(1);
+      document.documentElement.classList.remove("other");
+    });
+
+    it("catches up when the theme switches while the style is loading", async () => {
+      await mount();
+      load();
+      await setLight(true);
+      expect(theMap().setPaintProperty).not.toHaveBeenCalled();
+      theMap().fire("style.load");
+      expect(theMap().setPaintProperty).toHaveBeenCalledWith("background", "background-color", LAND.light);
+    });
   });
 
-  it("shows state borders at country zoom whenever a style loads", async () => {
+  it("zooms with the buttons", async () => {
     await mount();
-    expect(theMap().setPaintProperty).not.toHaveBeenCalled();
-    theMap().fire("style.load");
-    expect(theMap().setLayerZoomRange).toHaveBeenCalledWith("boundary_3", 3, 24);
-    expect(theMap().setPaintProperty).toHaveBeenCalledWith("boundary_3", "line-color", "hsl(0,0%,62%)");
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Zoom in"]')!.click());
+    expect(theMap().zoomIn).toHaveBeenCalledTimes(1);
+    expect(theMap().zoomOut).not.toHaveBeenCalled();
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Zoom out"]')!.click());
+    expect(theMap().zoomOut).toHaveBeenCalledTimes(1);
   });
 
-  it("brightens the dark style's state borders and skips layers a style doesn't have", () => {
-    const m = { getLayer: (id: string) => (id === "boundary_state" ? {} : undefined), setLayerZoomRange: vi.fn(), setPaintProperty: vi.fn() };
-    showStateBorders(m as never);
-    expect(m.setLayerZoomRange).not.toHaveBeenCalled();
-    expect(m.setPaintProperty).toHaveBeenCalledTimes(1);
-    expect(m.setPaintProperty).toHaveBeenCalledWith("boundary_state", "line-color", "hsl(0,0%,38%)");
+  it("tops an alumni event's date in yellow and a DALI event's in pink", async () => {
+    await mount({ events: [EVENT, { ...EVENT, id: "ev2", source: "dali", startsAt: "2026-12-05T15:00:00.000Z" }] });
+    const top = (text: string) => pinFor(text).element.firstElementChild!.firstElementChild!.className;
+    expect(top("NOV")).toContain("bg-accent-yellow");
+    expect(top("DEC")).toContain("bg-accent-pink");
   });
 
   it("puts one pin on each place and each located event", async () => {
@@ -285,17 +320,17 @@ describe("CommunityMap", () => {
 
   it("anchors place pins on the first photo and event pins above their point", async () => {
     await mount();
-    expect(pinFor("Ada hanover").options).toMatchObject({ anchor: "top-left", offset: [-15, -15] });
-    expect(pinFor("NOV").options).toMatchObject({ anchor: "top-left", offset: [-22, -66] });
+    expect(pinFor("Ada hanover").options).toMatchObject({ anchor: "top-left", offset: [-17, -17] });
+    expect(pinFor("NOV").options).toMatchObject({ anchor: "top-left", offset: [-20, -66] });
   });
 
   it("labels a shared place with the place and a count, not one person's name", async () => {
     const people = [person("a", { name: "Ada" }), person("b"), person("c"), person("d")];
     await mount({ places: [place("nyc", -74, 40.7, people)], events: [] });
     const pin = live()[0].element;
-    expect(pin.textContent).toContain("Place nyc · 4");
+    expect(pin.textContent).toContain("Place nyc4");
     expect(pin.textContent).not.toContain("Ada");
-    expect(pin.querySelectorAll("span, img").length).toBe(4);
+    expect(pin.querySelectorAll("span, img").length).toBe(5);
   });
 
   it("labels a one-person place with their name, as text not markup", async () => {
@@ -421,7 +456,7 @@ describe("CommunityMap", () => {
       await mount({ places: [CAMBRIDGE, BOSTON], events: [] });
       expect(live()).toHaveLength(1);
       await zoomTo(12.4);
-      expect(live().map((m) => m.element.firstElementChild!.lastElementChild!.textContent)).toEqual(["Place boston · 3", "Ada c1"]);
+      expect(live().map((m) => [...m.element.firstElementChild!.children].slice(1).map((c) => c.textContent))).toEqual([["Place boston", "3"], ["Ada c1"]]);
       await zoomTo(3);
       expect(live()).toHaveLength(1);
     });
@@ -468,7 +503,7 @@ describe("CommunityMap", () => {
       fake.state.center = { lat: 30, lng: -175 };
     });
 
-    it("shows a count bubble and name on the edge for a place out of view, none for one in view", async () => {
+    it("shows a name and count on the edge for a place out of view, none for one in view", async () => {
       await mount();
       expect(host.querySelectorAll("[data-edge-pin]")).toHaveLength(1);
       const pin = edgePin("right")!;
@@ -496,13 +531,23 @@ describe("CommunityMap", () => {
       expect(edgePin()!.style.opacity).toBe("0.5");
     });
 
-    it("merges places that would overlap into one bubble with the total", async () => {
+    it("merges places that would overlap into one with the total", async () => {
       const PARIS = place("paris", 2.35, 48.85, [person("p1"), person("p2")]);
       await mount({ places: [HANOVER, LONDON, PARIS] });
       const pins = host.querySelectorAll("[data-edge-pin]");
       expect(pins).toHaveLength(1);
       expect(pins[0].textContent).toContain("3");
       expect(pins[0].textContent).toContain("Place paris");
+    });
+
+    it("keeps a pin inside whichever edge it sits on", async () => {
+      await mount();
+      expect(edgePin("right")!.style.right).toBe("12px");
+      expect(edgePin("right")!.style.left).toBe("");
+
+      const PERU = place("lima", -72.29, -12);
+      await render({ places: [PERU] });
+      expect(edgePin("bottom")!.style.transform).toBe("translate(-52.75%, -50%)");
     });
 
     it("clicking selects the place and fits the map to it", async () => {

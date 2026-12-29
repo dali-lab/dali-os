@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { peopleFiltersFromSearch, HANOVER, NO_PEOPLE_FILTERS, activityBucket, filterByBounds, filterEvents, filterPeople, groupByPlace, hasPeopleFilters, haversineKm, locatePerson, minZoomToFill, clusterPlaces, edgePosition, mergeEdgePins, placesWithin, suggestPeople, suggestPlaces, type EdgeView, placesLabel, sortPeople, whyLine, type CommunityAlum, type CommunityPerson, type CommunityViewer } from "../community";
+import { peopleFiltersFromSearch, HANOVER, NO_PEOPLE_FILTERS, activityBucket, filterByBounds, filterEvents, filterPeople, groupByPlace, hasPeopleFilters, haversineKm, locatePerson, minZoomToFill, clusterPlaces, clearOfControls, edgePosition, mergeEdgePins, placesWithin, suggestPeople, suggestPlaces, type EdgeView, placesLabel, sortPeople, whyLine, type CommunityAlum, type CommunityPerson, type CommunityViewer } from "../community";
 
 const alum = (id: string, location: string, lat: number, lng: number): CommunityAlum => ({
   id,
@@ -429,11 +429,39 @@ describe("edgePosition", () => {
   });
 });
 
+describe("clearOfControls", () => {
+  const view = { width: 1000, height: 600 };
+  const at = (side: "left" | "right" | "top" | "bottom", x: number, y: number) => clearOfControls({ side, x, y }, view);
+
+  it("leaves a pin halfway down a side where it is", () => {
+    expect(at("left", 26, 300)).toEqual({ side: "left", x: 26, y: 300 });
+  });
+  it("drops pins below the legend", () => {
+    expect(at("top", 200, 26).y).toBe(60);
+    expect(at("left", 26, 30).y).toBe(60);
+  });
+  it("lifts pins above the map credit, and on the left above the zoom buttons", () => {
+    expect(at("bottom", 900, 574).y).toBe(548);
+    expect(at("right", 974, 574).y).toBe(548);
+    expect(at("left", 26, 574).y).toBe(476);
+  });
+  it("starts the bottom row to the right of the zoom buttons", () => {
+    expect(at("bottom", 0, 574).x).toBe(56);
+    expect(at("bottom", 1000, 574).x).toBe(988);
+  });
+});
+
 describe("mergeEdgePins", () => {
   const pin = (key: string, count: number, x: number, y: number) => ({ key, label: `Place ${key}`, count, x, y, side: "right" as const });
 
   it("leaves pins that do not overlap alone", () => {
     expect(mergeEdgePins([pin("a", 1, 780, 40), pin("b", 2, 780, 300)])).toHaveLength(2);
+  });
+
+  it("measures the whole pill: side by side needs more room than stacked", () => {
+    expect(mergeEdgePins([pin("a", 1, 400, 26), pin("b", 2, 500, 26)])).toHaveLength(1);
+    expect(mergeEdgePins([pin("a", 1, 400, 26), pin("b", 2, 560, 26)])).toHaveLength(2);
+    expect(mergeEdgePins([pin("a", 1, 780, 200), pin("b", 2, 780, 235)])).toHaveLength(2);
   });
 
   it("merges overlapping pins: counts add up and the biggest place names it", () => {
