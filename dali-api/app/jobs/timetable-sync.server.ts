@@ -3,7 +3,7 @@ import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
 import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
 import { dartmouthTermCode } from "~/lib/terms.shared";
-import { loadTermOfferings, type CourseInfo, type KnownTermData } from "~/lib/dartmouth-sections.server";
+import { loadTermOfferings, SectionsNotFoundError, type CourseInfo, type KnownTermData } from "~/lib/dartmouth-sections.server";
 import { parseInstructors, type OfferingSession } from "~/calendar/lib/offering";
 import { computePendingChange } from "~/lib/class-pending-change.server";
 import { classChangeKey } from "~/lib/outbound-keys.server";
@@ -135,7 +135,15 @@ export async function runTimetableSync(ctx: JobContext): Promise<JobResult> {
         },
       });
 
-      const loaded = await loadTermOfferings(term.id, sisTerm, ctx.now, knownFromRows(old));
+      const neverSynced = term.id !== current.id && old.length === 0;
+      const loaded = await loadTermOfferings(term.id, sisTerm, ctx.now, knownFromRows(old)).catch((err: unknown) => {
+        if (neverSynced && err instanceof SectionsNotFoundError) return null;
+        throw err;
+      });
+      if (!loaded) {
+        unpublished.push(term.code);
+        continue;
+      }
       const rows = loaded.rows;
       if (rows.length === 0) {
         if (term.id === current.id) failures.record(`term ${term.code}`, new Error(`${sisTerm} returned no rows`));

@@ -2,12 +2,17 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn() }));
-vi.mock("~/lib/dartmouth-sections.server", () => ({ loadTermOfferings: vi.fn() }));
+vi.mock("~/lib/dartmouth-sections.server", () => ({
+  loadTermOfferings: vi.fn(),
+  SectionsNotFoundError: class extends Error {
+    message = "returned 404";
+  },
+}));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
-import { loadTermOfferings } from "~/lib/dartmouth-sections.server";
+import { loadTermOfferings, SectionsNotFoundError } from "~/lib/dartmouth-sections.server";
 import { notify } from "~/lib/notify.server";
 import { runTimetableSync } from "~/jobs/timetable-sync.server";
 import { offeringFingerprint } from "~/lib/class-pending-change.server";
@@ -217,6 +222,42 @@ describe("runTimetableSync", () => {
     expect(mockTx).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ items: 1, failed: 0 });
     expect(result.note).toContain("1/3 terms synced, not published yet: 27W, 27S");
+  });
+
+  it("notes a 404 on a never-synced upcoming term as not published, without failing", async () => {
+    mockPrisma.term.findMany.mockResolvedValue([
+      { id: "t-fall", code: "26F" },
+      { id: "t-winter", code: "27W" },
+    ]);
+    mockLoad.mockResolvedValueOnce(loaded([row()])).mockRejectedValue(new SectionsNotFoundError());
+
+    const result = await runTimetableSync(ctx());
+
+    expect(mockTx).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ items: 1, failed: 0, errors: [] });
+    expect(result.note).toContain("1/2 terms synced, not published yet: 27W");
+  });
+
+  it("still fails an upcoming term that 404s after it has synced before", async () => {
+    mockPrisma.term.findMany.mockResolvedValue([
+      { id: "t-fall", code: "26F" },
+      { id: "t-winter", code: "27W" },
+    ]);
+    mockPrisma.courseOffering.findMany.mockResolvedValue([
+      { courseId: null, courseSyncedAt: null, title: "T", instructors: [] },
+    ]);
+    mockLoad.mockResolvedValueOnce(loaded([row()])).mockRejectedValue(new SectionsNotFoundError());
+
+    const result = await runTimetableSync(ctx());
+
+    expect(mockTx).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ failed: 1, errors: ["term 27W: returned 404"] });
+  });
+
+  it("still fails when the current term 404s, even if it has never synced", async () => {
+    mockLoad.mockRejectedValue(new SectionsNotFoundError());
+
+    await expect(runTimetableSync(ctx())).rejects.toThrow("term 26F: returned 404");
   });
 
   it("succeeds with a note when only unpublished upcoming terms are in the term list", async () => {
