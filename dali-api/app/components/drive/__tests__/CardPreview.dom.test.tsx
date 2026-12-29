@@ -39,6 +39,13 @@ describe("CardPreview", () => {
     expect(el.textContent).toBe("Dec 22Dec 15Standup");
   });
 
+  it("draws the top of a CSV as a grid, with its first row as the header", async () => {
+    const el = await show({ type: "table", rows: [["Name", "Hours"], ["Ada", "12"]] });
+    const cells = [...el.querySelectorAll(".grid > span")];
+    expect(cells.map((c) => c.textContent)).toEqual(["Name", "Hours", "Ada", "12"]);
+    expect(cells.map((c) => c.classList.contains("font-semibold"))).toEqual([true, true, false, false]);
+  });
+
   it("draws a form's questions with their choices, and nothing that can be filled in", async () => {
     const el = await show({ type: "form", questions: [{ label: "Your name?" }, { label: "Which day?", options: ["Tuesday", "Thursday"] }] });
     expect(el.textContent).toBe("Your name?Which day?TuesdayThursday");

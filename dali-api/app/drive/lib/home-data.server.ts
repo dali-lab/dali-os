@@ -6,7 +6,7 @@ import { filterViewableFiles } from "~/lib/fileAccess.server";
 import { searchPageContent } from "~/lib/doc-search.server";
 import { DRIVE_PAGE_KINDS } from "~/drive/lib/drive.server";
 import { searchDriveTitles } from "~/drive/lib/drive-search.server";
-import { loadCardPreview } from "~/drive/lib/card-preview.server";
+import { loadCardPreview, loadFilePreview } from "~/drive/lib/card-preview.server";
 import { pageOpenHref } from "~/drive/lib/page-href";
 import { MODIFIED_DAYS, type HomeSearchRow, type HomeActivity, type HomeData, type HomeDoc, type HomeItem, type HomeItemKind, type HomeMeeting, type HomeSearchFilters } from "~/drive/lib/space-ui";
 
@@ -137,7 +137,7 @@ async function recentsSection(userId: string, request: Request): Promise<HomeIte
       where: { archivedAt: null, currentVersion: { is: { uploadedById: userId } } },
       orderBy: { updatedAt: "desc" },
       take,
-      select: { id: true, title: true, updatedAt: true, projectId: true, workspaceType: true, workspaceId: true, folderPageId: true, linkAccess: true, linkPermission: true, currentVersion: { select: { fileName: true, contentType: true } } },
+      select: { id: true, title: true, updatedAt: true, projectId: true, workspaceType: true, workspaceId: true, folderPageId: true, linkAccess: true, linkPermission: true, currentVersion: { select: { s3Key: true, fileName: true, contentType: true } } },
     }),
   ]);
   const pageTimes = new Map<string, { page: (typeof edited)[number]; at: Date; activity: HomeActivity }>();
@@ -179,8 +179,11 @@ async function recentsSection(userId: string, request: Request): Promise<HomeIte
   const recents = [...pageItems, ...fileItems].sort((a, b) => b.at.localeCompare(a.at)).slice(0, RECENTS_SHOWN);
   return Promise.all(
     recents.map(async (item) => {
-      const page = item.kind === "file" ? undefined : pageTimes.get(item.id)?.page;
-      const preview = page && (await loadCardPreview(userId, { ...page, canEdit: access.get(page.id)?.canEdit === true }, request));
+      const page = pageTimes.get(item.id)?.page;
+      const file = viewableFiles.find((f) => f.id === item.id);
+      const preview = page
+        ? await loadCardPreview(userId, { ...page, canEdit: access.get(page.id)?.canEdit === true }, request)
+        : file && (await loadFilePreview(file));
       return preview ? { ...item, preview } : item;
     }),
   );

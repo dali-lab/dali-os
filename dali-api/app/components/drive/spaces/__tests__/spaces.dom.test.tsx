@@ -320,6 +320,7 @@ describe("HomePanel", () => {
       }),
     );
     expect(q("home-recent-d1")!.textContent).toContain("Bike Share, 1 hour ago");
+    expect(q("home-recent-d1")!.querySelector("p .truncate")!.textContent).toBe("Bike Share,");
     expect(q("home-recent-d1")!.querySelector("[data-testid='drawn-preview']")).not.toBeNull();
     const img = q("home-recent-f1")!.querySelector("img")!;
     expect(img.getAttribute("src")).toBe("https://signed.example/thumb.png");
