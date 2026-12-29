@@ -31,6 +31,8 @@ vi.mock("~/members/lib/legacy-roles.server", () => ({
 vi.mock("~/members/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
 vi.mock("~/admin/lib/eligibility.server", () => ({
   applyEligibilityWithNotify: vi.fn(),
+  isLeveledDomain: vi.fn(),
+  NOT_A_LEVELED_DOMAIN: "That domain doesn't have levels.",
   removeEligibility: vi.fn(),
 }));
 
@@ -44,7 +46,7 @@ import { rotateWalletSecret } from "~/wallet/lib/wallet-token.server";
 import { pushWalletPassUpdate } from "~/wallet/lib/wallet-apns.server";
 import { geocodePlace } from "~/lib/geocode.server";
 import { sendCoffeeChatInvite } from "~/members/lib/coffee-chat.server";
-import { applyEligibilityWithNotify, removeEligibility } from "~/admin/lib/eligibility.server";
+import { isLeveledDomain, applyEligibilityWithNotify, removeEligibility } from "~/admin/lib/eligibility.server";
 import { runProfileAction } from "~/members/lib/profile-page.server";
 
 const db = prisma as any;
@@ -69,6 +71,7 @@ const written = () => db.user.update.mock.calls[0][0].data;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(isLeveledDomain).mockResolvedValue(true);
   db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db));
   vi.mocked(isAdmin).mockResolvedValue(false);
   vi.mocked(isCore).mockResolvedValue(false);
@@ -356,6 +359,15 @@ describe("Core-only eligibility intents", () => {
       actorId: "core-1",
       request: expect.any(Request),
     });
+  });
+
+  it.each(["add-eligibility", "set-eligibility-level"])("refuses %s on a system domain like Core", async (intent) => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(isLeveledDomain).mockResolvedValue(false);
+    expect(await run({ intent, domainId: "domain_core_system", level: "P3" }, { targetId: OTHER })).toEqual({
+      error: "That domain doesn't have levels.",
+    });
+    expect(applyEligibilityWithNotify).not.toHaveBeenCalled();
   });
 
   it("asks for a domain and a valid level", async () => {

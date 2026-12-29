@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { NOT_STAFF_WHERE } from "~/lib/prisma-shapes";
 import { rowsToCsv as rowsToCsvShared } from "~/lib/csv";
 import type { Level } from "~/lib/level";
 import { DALI_PROGRAMS_GL, type ChartStringType } from "~/lib/chart-string";
@@ -180,7 +181,7 @@ export type RoleCandidate = {
 
 export async function listCoreCandidates(termId: string): Promise<RoleCandidate[]> {
   const rows = await prisma.coreAssignment.findMany({
-    where: { termId },
+    where: { termId, user: NOT_STAFF_WHERE },
     select: {
       userId: true,
       leadTitle: true,

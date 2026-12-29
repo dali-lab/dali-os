@@ -61,7 +61,9 @@ import {
   type Level,
 } from "~/admin/lib/eligibility";
 import {
+  NOT_A_LEVELED_DOMAIN,
   applyEligibilityWithNotify,
+  isLeveledDomain,
   removeEligibility,
 } from "~/admin/lib/eligibility.server";
 import { getOnboardingFormBinding } from "~/members/lib/onboarding-form.server";
@@ -585,7 +587,7 @@ export async function loadProfilePage({
   ] = await Promise.all([
     canManageEligibility && !isSelf
       ? prisma.domain.findMany({
-          where: { active: true },
+          where: { active: true, isSystem: false },
           select: { id: true, displayName: true },
           orderBy: { displayName: "asc" },
         })
@@ -624,7 +626,8 @@ export async function loadProfilePage({
   const canRevokeWalletPass = !isSelf && canManageEligibility;
 
   const roleLabels = [
-    ...coreTitles.map((c) => coreRoleLabel(c.leadTitle)),
+    ...(roles.isStaff ? ["Staff"] : []),
+    ...coreTitles.map((c) => coreRoleLabel(c.leadTitle)).filter((label) => !roles.isStaff || label !== "Core"),
     ...domainLeadRows.map((d) => `${d.domain.displayName} Lead`),
     // Named by what they teach: "Instructor" alone doesn't identify a post, and
     // a member can hold several in one term.
@@ -685,6 +688,7 @@ export async function loadProfilePage({
     editableAssignments,
     history: await loadActivityHistory({
       targetId,
+      isStaff: roles.isStaff,
       joined: joinedLab(memberDaliMember),
       education,
       // /sign/:bindingId shows the viewer's own signature, so only your own profile links to it.
@@ -853,6 +857,7 @@ export async function runProfileAction({
     if (!domainId || !level) {
       return { error: "Pick a domain and a level." };
     }
+    if (!(await isLeveledDomain(domainId))) return { error: NOT_A_LEVELED_DOMAIN };
     await applyEligibilityWithNotify({
       userId: targetId,
       domainId,

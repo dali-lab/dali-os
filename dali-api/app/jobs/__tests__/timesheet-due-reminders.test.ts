@@ -56,7 +56,6 @@ describe("paidRoleUserIds", () => {
     expect(ids.sort()).toEqual(["u1", "u2", "u3", "u4", "u5"]);
     for (const model of [
       "projectAssignment",
-      "coreAssignment",
       "instructorAssignment",
       "domainLeadAssignment",
     ]) {
@@ -64,6 +63,11 @@ describe("paidRoleUserIds", () => {
         expect.objectContaining({ where: { termId: "term-26f" } }),
       );
     }
+    expect(mockPrisma.coreAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { termId: "term-26f", user: { NOT: { adminMembership: { isStaff: true } } } },
+      }),
+    );
     expect(mockPrisma.customHire.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { archivedAt: null } }),
     );
