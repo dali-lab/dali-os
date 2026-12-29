@@ -17,7 +17,7 @@
 //                         If result showing → confirm("Discard AI response?").
 //   - Accept / Revert buttons inside AiBar: close as usual (via onClose prop).
 //   - Clicks INSIDE the card (including portaled children) are never treated as
-//     outside — guarded via card div contains() and the portalElement contains().
+//     outside — guarded via contains() on the card and its portal.
 
 import { offset } from "@floating-ui/react";
 import { useCallback, useEffect, useRef } from "react";
@@ -32,10 +32,6 @@ interface AiCardHostProps extends AiBarProps {
   anchorBlockId: string;
   /** dialog.confirm accessor — threaded from DocView which has DialogProvider. */
   dialog: DialogApi;
-  /** Portal target: the .dali-doc-floating-root div (inside .dali-doc wrapper).
-   *  Passed to BlockPopover so the floating card portals into the editor subtree
-   *  (same fix as FloatingComposerController/FloatingThreadController). */
-  portalElement: HTMLElement | null;
   /** Called when the AI writes into a new block — updates the anchor position. */
   onAnchorChange?: (blockId: string) => void;
 }
@@ -43,7 +39,6 @@ interface AiCardHostProps extends AiBarProps {
 export function AiCardHost({
   anchorBlockId,
   dialog,
-  portalElement,
   onClose,
   onAnchorChange,
   ...barProps
@@ -86,8 +81,8 @@ export function AiCardHost({
       // Clicks inside the card div itself — pass through.
       if (card.contains(target)) return;
 
-      // Clicks inside the portal root — could be portaled content. Pass through.
-      if (portalElement && portalElement.contains(target)) return;
+      // The popover's own padding, and anything portaled into it.
+      if (card.closest("[data-floating-ui-portal]")?.contains(target)) return;
 
       // Actual outside click.
       if (!hasResultRef.current) {
@@ -107,7 +102,7 @@ export function AiCardHost({
 
     document.addEventListener("mousedown", onMouseDown, true);
     return () => document.removeEventListener("mousedown", onMouseDown, true);
-  }, [dialog, handleClose, portalElement]);
+  }, [dialog, handleClose]);
 
   // Measure the full card stack height and sync it to --dali-ai-bar-h on the
   // editor DOM element so the flow spacer (dali-ai-spacer) matches the card.
@@ -142,7 +137,6 @@ export function AiCardHost({
   return (
     <BlockPopover
       blockId={anchorBlockId}
-      portalElement={portalElement}
       useFloatingOptions={{
         open: true,
         placement: "bottom-start",

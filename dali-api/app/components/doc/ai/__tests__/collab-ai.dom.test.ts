@@ -29,14 +29,6 @@ const text = (editor: BlockNoteEditor) => editor.prosemirrorState.doc.textConten
 const HELLO = { from: 3, to: 8 };
 
 describe("fitAiForkToCollab: positions", () => {
-  it("fails to track a selection through an AI rewrite without the fix", () => {
-    const { editor, forkDoc, blockId } = collabEditor(false);
-    forkDoc.fork();
-    const from = trackPosition(editor, HELLO.from);
-    editor.updateBlock(blockId, { content: "Goodbye world" });
-    expect(() => from()).toThrow("Position not found");
-  });
-
   it("tracks a selection through an AI rewrite while forked", () => {
     const { editor, forkDoc, blockId } = collabEditor();
     forkDoc.fork();

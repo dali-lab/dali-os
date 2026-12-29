@@ -1,8 +1,8 @@
 /* Text boxes on a slide take their look from the theme, not the app: type, colour and spacing come from the slot. */
 html:root .dali-slide-slot {
-  --bn-colors-editor-text: currentColor;
-  --bn-colors-editor-background: transparent;
-  --bn-font-family: inherit;
+  --bn-text-color-primary: currentColor;
+  --bn-background-color-editor: transparent;
+  --bn-font-family-default: inherit;
 }
 html:root .dali-slide-slot .dali-doc,
 html:root .dali-slide-slot .bn-container,

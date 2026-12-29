@@ -41,11 +41,9 @@ import type { User } from "@blocknote/core";
 import {
   SuggestionMenuController,
   useCreateBlockNote,
-  FloatingComposerController,
-  FloatingThreadController,
   FormattingToolbarController,
-  ThreadsSidebar,
 } from "@blocknote/react";
+import { FloatingComposerController, FloatingThreadController, ThreadsSidebar } from "@blocknote/react/comments";
 import { buildAiFormattingToolbar } from "./ai/AiFormattingToolbar";
 import { AiBar } from "./ai/AiBar";
 import { signalAiEdit } from "./ai-edit-signal";
@@ -806,7 +804,6 @@ function DocView(
           toastInfo={(m) => toast.info(m)}
           toastError={(m) => toast.error(m)}
           dialog={dialog}
-          portalElement={floatingRootRef.current}
           onAnchorChange={handleAnchorChange}
         />
       )}
