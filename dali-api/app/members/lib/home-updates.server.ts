@@ -1,6 +1,5 @@
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
-import { BLOG_LISTING_ORDER } from "~/blog/lib/blog-post.server";
 import { blogListing } from "~/blog/lib/blog-preview";
 import { resolveStoryCover } from "~/blog/lib/story-cover.server";
 import { resolvePhotoUrl } from "~/lib/photo";
@@ -23,7 +22,7 @@ export async function loadHomeUpdates(now: Date = new Date()): Promise<HomeUpdat
 async function loadStories(since: Date): Promise<HomeUpdate[]> {
   const rows = await prisma.blogPost.findMany({
     where: { publishedAt: { not: null, gte: since } },
-    orderBy: BLOG_LISTING_ORDER,
+    orderBy: { publishedAt: "desc" },
     take: HOME_UPDATE_LIMIT,
     select: {
       id: true,

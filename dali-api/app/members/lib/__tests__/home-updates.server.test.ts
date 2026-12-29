@@ -6,7 +6,6 @@ const db = vi.hoisted(() => ({
   projectShowcase: { findMany: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
-vi.mock("~/blog/lib/blog-post.server", () => ({ BLOG_LISTING_ORDER: [{ publishedAt: "desc" }] }));
 vi.mock("~/blog/lib/story-cover.server", () => ({
   resolveStoryCover: vi.fn(async (src: string | null) => ({ coverImageUrl: src, coverThumbUrl: src ? `thumb:${src}` : null })),
 }));
@@ -64,6 +63,7 @@ describe("loadHomeUpdates", () => {
     db.auditLog.findMany.mockResolvedValue([{ targetId: "p1", createdAt: now }]);
     await loadHomeUpdates(now);
     expect(db.blogPost.findMany.mock.calls[0][0].where.publishedAt).toMatchObject({ not: null });
+    expect(db.blogPost.findMany.mock.calls[0][0].orderBy).toEqual({ publishedAt: "desc" });
     expect(db.auditLog.findMany.mock.calls[0][0].where).toMatchObject({
       action: "project.showcase-status",
       metadata: { path: ["status"], equals: "Published" },

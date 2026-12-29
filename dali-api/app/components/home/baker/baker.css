@@ -1,17 +1,22 @@
 /* Copy sits on the art's sky, so its colors follow the art (day or night), not the app theme. */
-.baker-hero {
-  container: baker / inline-size;
+.baker-hero,
+.baker-banner {
   position: relative;
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  overflow: clip;
   background: #93c3f1;
   color: #12263a;
   transition: background-color 2s ease, color 2s ease;
 }
 
-.baker-hero[data-night] {
+.baker-hero {
+  container: baker / inline-size;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: clip;
+}
+
+.baker-hero[data-night],
+.baker-banner[data-night] {
   background: #0f1a3a;
   color: #f4f2ed;
 }
@@ -192,18 +197,9 @@
 }
 
 .baker-banner {
-  position: relative;
-  height: max(300px, clamp(35cqi, 100cqh - 178px, 45.486cqi));
+  height: max(300px, clamp(35cqi, 100cqh - var(--below-banner, 178px), 45.486cqi));
   overflow: hidden;
   border-radius: var(--radius-os-card);
-  background: #93c3f1;
-  color: #12263a;
-  transition: color 2s ease;
-}
-
-.baker-banner[data-night] {
-  background: #0f1a3a;
-  color: #f4f2ed;
 }
 
 .baker-banner .baker-art {

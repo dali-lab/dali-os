@@ -7,6 +7,11 @@
   padding: 16px 16px 32px;
 }
 
+/* The unfinished-profile card takes its height from the header, so Coming up still opens in view. */
+.alumni-home[data-onboarding] {
+  --below-banner: 276px;
+}
+
 .alumni-home-columns {
   display: grid;
   gap: 32px;

@@ -37,7 +37,7 @@ export default function AlumniHome({
   data: AlumniHomeData;
 }) {
   return (
-    <div className="alumni-home" style={TONES}>
+    <div className="alumni-home" data-onboarding={profile ? "" : undefined} style={TONES}>
       <BakerBanner now={now} greeting={greeting} detail={detail} action={action} />
       {profile && (
         <Card className="shrink-0">
