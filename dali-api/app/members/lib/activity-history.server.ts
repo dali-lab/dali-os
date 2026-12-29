@@ -2,7 +2,7 @@ import { prisma } from "~/lib/db.server";
 import type { OfferingType } from "~/education/lib/offering-type";
 import { attendanceCopy, type AttendanceSummary } from "~/education/lib/session-time";
 import { groupHistory, termForDate, type HistoryGroup } from "./activity-history";
-import type { JoinedLab } from "./joined-lab";
+import type { JoinedLab } from "~/lib/joined-lab";
 
 type Education = {
   attended: Array<{

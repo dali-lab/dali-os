@@ -19,7 +19,7 @@ import {
 import { redirect, replace } from "react-router";
 import { loadLevelUpRequest, type LevelUpRequest } from "~/members/lib/level-up-request.server";
 import { loadActivityHistory } from "~/members/lib/activity-history.server";
-import { joinedLab } from "~/members/lib/joined-lab";
+import { joinedLab } from "~/lib/joined-lab";
 import type { HistoryGroup } from "~/members/lib/activity-history";
 import {
   hasMentorship,
