@@ -26,7 +26,9 @@ type NotebookRow = Prisma.PageGetPayload<{ select: typeof NOTEBOOK_SELECT }>;
 export async function loadUpcomingMeetings(viewerId: string, request?: Request): Promise<UpcomingMeeting[]> {
   const now = new Date();
   const windowEnd = new Date(now.getTime() + UPCOMING_WINDOW_DAYS * 24 * 60 * 60_000);
-  const series = soonestPerSeries(await upcomingMeetings(viewerId, now, windowEnd), now, windowEnd);
+  const series = soonestPerSeries(await upcomingMeetings(viewerId, now, windowEnd), now, windowEnd).flatMap(
+    ({ meeting, next }) => (meeting.notebook ? [{ meetingId: meeting.id, title: meeting.title, next, notebook: meeting.notebook }] : []),
+  );
 
   const notebooks = new Map<string, NotebookRow>();
   for (const { notebook } of series) notebooks.set(notebook.id, notebook);
@@ -43,8 +45,6 @@ export async function loadUpcomingMeetings(viewerId: string, request?: Request):
       href: pageOpenHref(notebook.kind, notebook.id),
     }));
 }
-
-type MeetingRow = Awaited<ReturnType<typeof upcomingMeetings>>[number];
 
 function upcomingMeetings(viewerId: string, now: Date, windowEnd: Date) {
   return prisma.scheduledMeeting.findMany({
@@ -69,19 +69,60 @@ function upcomingMeetings(viewerId: string, now: Date, windowEnd: Date) {
   });
 }
 
+type Series = Parameters<typeof expandOccurrences>[0] & { exceptions: Parameters<typeof expandOccurrences>[1] };
+
 /** One entry per meeting series: its earliest occurrence still running or starting by windowEnd, soonest first. */
-function soonestPerSeries(meetings: MeetingRow[], now: Date, windowEnd: Date) {
+function soonestPerSeries<T extends Series>(meetings: T[], now: Date, windowEnd: Date): { meeting: T; next: Occurrence }[] {
   const scanFrom = new Date(now.getTime() - GUARD_MS);
   const scanTo = new Date(windowEnd.getTime() + GUARD_MS);
-  const rows: { meetingId: string; title: string; next: Occurrence; notebook: NotebookRow }[] = [];
+  const rows: { meeting: T; next: Occurrence }[] = [];
   for (const meeting of meetings) {
-    if (!meeting.notebook) continue;
     let next: Occurrence | null = null;
     for (const occ of expandOccurrences(meeting, meeting.exceptions, scanFrom, scanTo)) {
       if (occ.end <= now || occ.start > windowEnd) continue;
       if (!next || occ.start < next.start) next = occ;
     }
-    if (next) rows.push({ meetingId: meeting.id, title: meeting.title, next, notebook: meeting.notebook });
+    if (next) rows.push({ meeting, next });
   }
   return rows.sort((a, b) => a.next.start.getTime() - b.next.start.getTime());
+}
+
+export const PROJECT_MEETING_LIMIT = 5;
+const PROJECT_WINDOW_DAYS = 28;
+
+export type ProjectMeeting = { id: string; title: string; startsAt: string; endsAt: string; occurrence: string | null };
+
+/** The next time each of a project's meetings runs. Who may see them is the caller's check. */
+export async function loadProjectMeetings(projectId: string, now = new Date()): Promise<ProjectMeeting[]> {
+  const windowEnd = new Date(now.getTime() + PROJECT_WINDOW_DAYS * 24 * 60 * 60_000);
+  const meetings = await prisma.scheduledMeeting.findMany({
+    where: {
+      projectId,
+      status: { not: "Cancelled" },
+      selectedAt: { not: null, lte: new Date(windowEnd.getTime() + GUARD_MS) },
+      OR: [
+        { recurrenceRule: { not: null } },
+        { selectedAt: { gte: new Date(now.getTime() - GUARD_MS) } },
+      ],
+    },
+    select: {
+      id: true,
+      title: true,
+      selectedAt: true,
+      durationMinutes: true,
+      recurrenceRule: true,
+      exceptions: {
+        select: { originalStart: true, overrideStart: true, overrideDurationMin: true, cancelled: true },
+      },
+    },
+  });
+  return soonestPerSeries(meetings, now, windowEnd)
+    .slice(0, PROJECT_MEETING_LIMIT)
+    .map(({ meeting, next }) => ({
+      id: meeting.id,
+      title: meeting.title,
+      startsAt: next.start.toISOString(),
+      endsAt: next.end.toISOString(),
+      occurrence: meeting.recurrenceRule ? next.originalStart.toISOString() : null,
+    }));
 }

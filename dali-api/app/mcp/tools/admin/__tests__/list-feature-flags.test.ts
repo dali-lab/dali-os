@@ -16,7 +16,7 @@ function makeCtx(userId = "u-core"): McpCtx {
   };
 }
 
-const FLAG = { key: "project-overview", enabled: false, everyone: false, roles: ["isCore"], userIds: ["u-1"], note: null };
+const FLAG = { key: "mcp-email", enabled: false, everyone: false, roles: ["isCore"], userIds: ["u-1"], note: null };
 
 beforeEach(() => {
   vi.clearAllMocks();

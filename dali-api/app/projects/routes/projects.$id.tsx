@@ -5,8 +5,6 @@ import { Settings } from "lucide-react";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { useActionData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
-import { useFeatureFlag } from "~/components/FeatureFlags";
-import { cn } from "~/lib/cn";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { PresenceBar } from "~/components/collab/PresenceBar";
 import type { Route } from "./+types/projects.$id";
@@ -16,21 +14,13 @@ import { ProjectViewSwitch } from "../components/ProjectViewSwitch";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { ProjectMentorshipTab } from "~/mentorship/components/ProjectMentorshipTab";
-import { LEGACY_TAB_TO_TAB } from "../lib/project-tabs";
+import { PROJECT_TABS, boardLinkOnProgress, parseProjectTab } from "../lib/project-tabs";
+import { buildComingUp, buildSprintPulse } from "../lib/overview";
 import { loadProjectDetail } from "../lib/project-detail.server";
 import { runProjectDetailAction } from "../lib/project-detail-actions.server";
-import {
-  OS_TABS,
-  OS_TAB_ICONS,
-  OS_TAB_LABELS,
-  isOsTab,
-  isTab,
-  type OsTab,
-  type Tab,
-} from "~/projects/components/detail/constants";
+import { PROJECT_TAB_ICONS, PROJECT_TAB_LABELS } from "~/projects/components/detail/constants";
 import { ProjectHeader } from "~/projects/components/detail/ProjectHeader";
 import { DeleteProjectSection, SaveAsTemplateSection, ScopeTab } from "~/projects/components/detail/ProjectSettings";
-import { OverviewTab } from "~/projects/components/detail/OverviewTab";
 import { ProjectOverview } from "~/projects/components/detail/ProjectOverview";
 import { ProjectDriveTab } from "~/projects/components/detail/ProjectDriveTab";
 import { ProgressTab } from "~/projects/progress/ProgressTab";
@@ -91,7 +81,7 @@ export function shouldRevalidate({
       currentUrl.searchParams.get(key) !== nextUrl.searchParams.get(key);
     const needsMeetingsGrid =
       nextUrl.searchParams.get("tab") === "meetings" && LOADER_SEARCH_PARAMS.some(changed);
-    return needsMeetingsGrid;
+    return needsMeetingsGrid || boardLinkOnProgress(nextUrl) !== null;
   }
   return defaultShouldRevalidate;
 }
@@ -122,7 +112,6 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
     project,
     teams,
     upcomingMeetings,
-    projectCalendar,
     recentActivity,
     epics,
     timelineTerms,
@@ -137,7 +126,6 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
     domainScopeGrid,
     canEdit,
     canEditScope,
-    canEditAssignmentLevel,
     canViewScope,
     hasActivePartner,
     linkablePartnerOrgs,
@@ -156,26 +144,28 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
   // The action's success returns vary by intent (some redirect, infra-config
   // returns { ok }), so narrow to the error-bearing shape for the page banner.
   const actionError = actionData && "error" in actionData ? actionData.error : undefined;
-  const overviewLayout = useFeatureFlag("project-overview");
   const [searchParams] = useSearchParams();
   const partnerNames = project.partners.map((p) => p.org.name);
   const tabParam = searchParams.get("tab");
-  // Read the param under whichever tab set is live, translating one written in
-  // the other. A ?tab=mentorship deep link from a non-mentor would otherwise
-  // render an empty body (valid tab, but its content branch is gated) — treat
-  // it as invalid and fall back to the default.
-  const resolveTab = (): Tab | OsTab => {
-    const want = isOsTab(tabParam)
-      ? tabParam
-      : isTab(tabParam)
-        ? LEGACY_TAB_TO_TAB[tabParam]
-        : "progress";
-    if (want === "mentorship" && !canViewMentorshipTab) return "progress";
-    return want;
-  };
-  const tab = resolveTab();
+  const wanted = parseProjectTab(tabParam);
+  const tab = wanted === "mentorship" && !canViewMentorshipTab ? "overview" : wanted;
   const settingsOpen = tabParam === "settings" && canViewScope;
   const { tabHref, openTab } = useTabHref();
+
+  const pulse = useMemo(() => progress && buildSprintPulse(tasks, progress, currentUserId), [tasks, progress, currentUserId]);
+  const comingUp = useMemo(
+    () =>
+      progress
+        ? buildComingUp({
+            projectId: project.id,
+            meetings: upcomingMeetings,
+            epics: boardOptions.epics,
+            epicStatus: progress.rollups.epics,
+            todayMs: progress.todayMs,
+          })
+        : [],
+    [project.id, progress, upcomingMeetings, boardOptions.epics],
+  );
 
   const headerPeople = useMemo(() => {
     const seen = new Set<string>();
@@ -193,7 +183,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
     <PageBarMenuItems
       items={[canViewScope && { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => openTab("settings") }]}
     />
-    <div className={cn("flex flex-col", "gap-6")}>
+    <div className="flex flex-col gap-6">
       <PresenceBar className="self-end" />
 
       {/* Overview header — always on top, not behind a tab */}
@@ -207,9 +197,9 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
       <PageTabRow
         label="Project sections"
         className="max-sm:[&_[data-slot=tabs]_svg]:hidden"
-        tabs={OS_TABS.filter((t) => t !== "mentorship" || canViewMentorshipTab).map((t) => ({
-          label: overviewLayout && t === "details" ? "Overview" : OS_TAB_LABELS[t],
-          icon: OS_TAB_ICONS[t],
+        tabs={PROJECT_TABS.filter((t) => t !== "mentorship" || canViewMentorshipTab).map((t) => ({
+          label: PROJECT_TAB_LABELS[t],
+          icon: PROJECT_TAB_ICONS[t],
           active: !settingsOpen && tab === t,
           href: tabHref(t),
         }))}
@@ -225,57 +215,8 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
         </Notice>
       )}
 
-      {!settingsOpen && (tab === "overview" || tab === "details") && (
-        <div className="motion-safe:animate-fade-rise">
-        {overviewLayout ? (
-          <ProjectOverview
-            project={project}
-            teams={teams}
-            canEdit={canEdit}
-            canEditFinance={canEditScope}
-            canManagePartners={canEditScope}
-            linkablePartnerOrgs={linkablePartnerOrgs}
-            domainScopeGrid={domainScopeGrid}
-            plannedTerms={plannedTerms}
-            pisByTerm={pisByTerm}
-            coreMembers={coreMembers}
-            currentTerm={currentTerm}
-            chartStrings={chartStrings}
-            allTermOptions={allTermOptions}
-            infra={infra}
-            overview={overview}
-          />
-        ) : (
-          <OverviewTab
-            // Under the os tabs the timeline is the Progress tab's own content,
-            // so Project details renders without it.
-            planning={null}
-            showMeetings={false}
-            project={project}
-            teams={teams}
-            upcomingMeetings={upcomingMeetings}
-            recentActivity={recentActivity}
-            canEdit={canEdit}
-            canEditFinance={canEditScope}
-            canEditAssignmentLevel={canEditAssignmentLevel}
-            canManagePartners={canEditScope}
-            hasActivePartner={hasActivePartner}
-            linkablePartnerOrgs={linkablePartnerOrgs}
-            domainScopeGrid={domainScopeGrid}
-            plannedTerms={plannedTerms}
-            pisByTerm={pisByTerm}
-            coreMembers={coreMembers}
-            currentTerm={currentTerm}
-            chartStrings={chartStrings}
-            allTermOptions={allTermOptions}
-            infra={infra}
-          />
-        )}
-        </div>
-      )}
-
       {settingsOpen && (
-        <div className="flex flex-col gap-6 motion-safe:animate-fade-rise">
+        <div className="flex flex-col gap-6">
           <h2 className="sr-only">Project settings</h2>
           <ScopeTab
             project={project}
@@ -300,14 +241,32 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
           document under the current offset, and the browser clamped you back to
           the top — the header scrolling itself into view again read as the page
           snapping. The floor keeps that scroll range alive.
-
-          It was 70vh, which bought that at the price of most of a screen of
-          empty card under Project details — the floor is not free space, it is
-          space every tab pays for whether or not it needs it. A quarter of the
-          viewport is enough to keep the scroll range alive without the page
-          ending in a void. */}
+ */}
       {!settingsOpen && (
-      <div key={tab} className={cn("flex flex-col", "gap-6 min-h-[25vh]", "motion-safe:animate-fade-rise")}>
+      <div key={tab} className="flex min-h-[25vh] flex-col gap-6">
+        {tab === "overview" && (
+          <ProjectOverview
+            project={project}
+            teams={teams}
+            canEdit={canEdit}
+            canEditFinance={canEditScope}
+            canManagePartners={canEditScope}
+            linkablePartnerOrgs={linkablePartnerOrgs}
+            domainScopeGrid={domainScopeGrid}
+            plannedTerms={plannedTerms}
+            pisByTerm={pisByTerm}
+            coreMembers={coreMembers}
+            currentTerm={currentTerm}
+            chartStrings={chartStrings}
+            allTermOptions={allTermOptions}
+            infra={infra}
+            overview={overview}
+            pulse={pulse}
+            comingUp={comingUp}
+            recentActivity={recentActivity}
+            currentUserId={currentUserId}
+          />
+        )}
         {/* Progress (os): the timeline and the board are one surface — the plan
             above, the work under it — rather than two tabs you flip between to
             answer one question. */}

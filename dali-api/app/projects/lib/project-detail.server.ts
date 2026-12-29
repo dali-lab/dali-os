@@ -1,6 +1,8 @@
 import { redirect } from "react-router";
 import { redactCoreOnlyProjectFields } from "~/lib/project-field-visibility";
 import { listProjectChartStrings } from "~/lib/chart-string.server";
+import { loadProjectMeetings } from "~/calendar/lib/upcoming-meetings.server";
+import { boardLinkOnProgress } from "~/projects/lib/project-tabs";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { buildProjectCalendar } from "~/projects/lib/project-calendar.server";
 import { prisma } from "~/lib/db.server";
@@ -73,6 +75,9 @@ export async function loadProjectDetail({
   if (!auth.ok) return redirectToLogin(request);
   const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
+
+  const onProgress = boardLinkOnProgress(new URL(request.url));
+  if (onProgress) return redirect(onProgress);
 
   // ── Stage 1: project row + project-independent queries in parallel ──────────
   // allDomains, bidDomains, allTerms, and role checks don't need the project
@@ -313,7 +318,7 @@ export async function loadProjectDetail({
     scopeRows,
     bidDomains,
     linkablePartnerOrgs,
-    meetingRows,
+    upcomingMeetings,
     presenceUser,
     activityRows,
   ] = await Promise.all([
@@ -359,18 +364,8 @@ export async function loadProjectDetail({
           select: { id: true, name: true },
         })
       : Promise.resolve([]),
-    // Next upcoming meetings for this project (Overview card). Bounded to 5;
-    // cancelled and unscheduled (selectedAt null) meetings are excluded.
-    prisma.scheduledMeeting.findMany({
-      where: {
-        projectId: project.id,
-        status: { not: "Cancelled" },
-        selectedAt: { gte: new Date() },
-      },
-      orderBy: { selectedAt: "asc" },
-      take: 5,
-      select: { id: true, title: true, selectedAt: true, durationMinutes: true },
-    }),
+    // The meeting page itself opens only for the team and Core, so nobody else gets the titles.
+    canEdit ? loadProjectMeetings(project.id) : Promise.resolve([]),
     // Presence user (collab editor wiring).
     getPresenceUser(
       auth.user.sub,
@@ -774,20 +769,7 @@ export async function loadProjectDetail({
     },
   }));
   const hasActivePartner = partnerships.some((p) => p.active);
-  // linkablePartnerOrgs, meetingRows, and activityRows all fetched in Stage 2.
-
-  const upcomingMeetings = meetingRows.flatMap((m) =>
-    m.selectedAt
-      ? [
-          {
-            id: m.id,
-            title: m.title,
-            startsAt: m.selectedAt.toISOString(),
-            durationMinutes: m.durationMinutes,
-          },
-        ]
-      : [],
-  );
+  // linkablePartnerOrgs and activityRows are both fetched in Stage 2.
 
   // activityRows is already mapped to the final shape by the async IIFE in Stage 2.
   const recentActivity = activityRows;

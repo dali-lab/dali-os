@@ -4,6 +4,19 @@ import { STATUS_DOT, type StatusMeaning } from "~/lib/status-meaning";
 
 export type StatusCount<T extends string = string> = { value: T; label: string; dot?: StatusMeaning; count: number };
 
+/** A bar split by its counts, in the colors of their dots. Say the counts in words beside it. */
+export function StatusBar({ counts, className }: { counts: StatusCount[]; className?: string }) {
+  const shown = counts.filter((c) => c.count > 0);
+  if (shown.length === 0) return null;
+  return (
+    <div aria-hidden data-slot="bar" className={cn("flex h-2 gap-0.5 overflow-hidden rounded-full", className)}>
+      {shown.map((c) => (
+        <span key={c.value} data-value={c.value} className={cn("min-w-1", STATUS_DOT[c.dot ?? "unset"])} style={{ flexGrow: c.count }} />
+      ))}
+    </div>
+  );
+}
+
 /**
  * "All 18, In review 4": the row under the toolbar of a queue someone works
  * through by status. It takes the place of Status in Filter and of the total.
@@ -29,7 +42,6 @@ export function StatusCounts<T extends string>({
   bar?: boolean;
   className?: string;
 }) {
-  const sum = counts.reduce((n, c) => n + c.count, 0);
   const chip = (key: string, on: boolean, pick: T | null, name: string, count: number, dot?: StatusMeaning) => (
     <button
       key={key}
@@ -54,15 +66,7 @@ export function StatusCounts<T extends string>({
         {chip("all", value === null, null, "All", total)}
         {counts.map((c) => chip(c.value, value === c.value, c.value, c.label, c.count, c.dot))}
       </div>
-      {bar && sum > 0 && (
-        <div aria-hidden data-slot="bar" className="flex h-2 gap-0.5 overflow-hidden rounded-full">
-          {counts
-            .filter((c) => c.count > 0)
-            .map((c) => (
-              <span key={c.value} data-value={c.value} className={cn("min-w-1", STATUS_DOT[c.dot ?? "unset"])} style={{ flexGrow: c.count }} />
-            ))}
-        </div>
-      )}
+      {bar && <StatusBar counts={counts} />}
     </div>
   );
 }

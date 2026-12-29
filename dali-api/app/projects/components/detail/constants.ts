@@ -1,30 +1,16 @@
 import { ChartGantt, Heart, HardDrive, Info, type LucideIcon } from "lucide-react";
+import type { ProjectTab } from "~/projects/lib/project-tabs";
 
-// "Scope" is no longer a public tab — its domain/term/challenge config moved
-// into a settings popup (gated to Core/Admin/Staff). Public tabs are just the
-// content views. Board and Planning are separate tabs (Linear-style: different
-// data gets real navigation); the only sub-controls are display toggles and
-// filters, never a second tab level.
-const TABS = ["overview", "board", "mentorship"] as const;
-export type Tab = (typeof TABS)[number];
-export function isTab(x: string | null): x is Tab {
-  return (TABS as readonly string[]).includes(x ?? "");
-}
-export const OS_TABS = ["progress", "drive", "details", "mentorship"] as const;
-export type OsTab = (typeof OS_TABS)[number];
-export function isOsTab(x: string | null): x is OsTab {
-  return (OS_TABS as readonly string[]).includes(x ?? "");
-}
-export const OS_TAB_LABELS: Record<OsTab, string> = {
+export const PROJECT_TAB_LABELS: Record<ProjectTab, string> = {
+  overview: "Overview",
   progress: "Progress",
   drive: "Drive",
-  details: "Project details",
   mentorship: "Mentorship",
 };
-export const OS_TAB_ICONS: Record<OsTab, LucideIcon> = {
+export const PROJECT_TAB_ICONS: Record<ProjectTab, LucideIcon> = {
+  overview: Info,
   progress: ChartGantt,
   drive: HardDrive,
-  details: Info,
   mentorship: Heart,
 };
 export const ACTIVITY_LABELS: Record<string, string> = {

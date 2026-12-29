@@ -11,6 +11,7 @@ import { FilterBar, choiceFilter, listFilter } from "~/components/FilterBar";
 import { Select } from "~/components/ui/floating";
 import { useClientSlice } from "~/hooks/useClientSlice";
 import { cn } from "~/lib/cn";
+import { DateTile } from "~/components/ui/DateTile";
 import { useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { CommunitySearch } from "~/members/components/CommunitySearch";
 import { DEFAULT_EVENT_WINDOW_DAYS, NO_PEOPLE_FILTERS, hasPeopleFilters, whyLine, type CommunityPerson, type CommunityPlace, type CommunityViewer, type EventFilters, type PeopleFilters } from "~/members/lib/community";
@@ -205,17 +206,12 @@ export function PersonRow({ person, viewer }: { person: CommunityPerson; viewer:
 }
 
 function DateBlock({ startsAt, tz, source }: { startsAt: string; tz: string; source: CommunityEvent["source"] }) {
-  const { month, day } = eventDateBlock(startsAt, tz);
   return (
-    <span
-      className={cn(
-        "flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-os-item text-navy-deep",
-        source === "dali" ? "bg-accent-pink" : "bg-accent-yellow",
-      )}
-    >
-      <span className="text-xs font-bold leading-none">{month}</span>
-      <span className="mt-0.5 text-lg font-bold leading-none">{day}</span>
-    </span>
+    <DateTile
+      at={startsAt}
+      timeZone={tz}
+      className={cn("text-navy-deep", source === "dali" ? "bg-accent-pink" : "bg-accent-yellow")}
+    />
   );
 }
 
