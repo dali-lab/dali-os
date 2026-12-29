@@ -3,6 +3,7 @@ import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import type { Route } from "./+types/core.communications.announcements";
 import { coreHandle } from "~/core/coreNav";
+import { listPublishedForms } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import { listVisibleGroupsForUser } from "~/lib/groups.server";
 import { requireAuth } from "~/lib/auth";
@@ -48,11 +49,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       select: { id: true, firstName: true, lastName: true, daliEmail: true },
     }),
     listVisibleGroupsForUser(auth.user.sub),
-    prisma.form.findMany({
-      where: { published: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
+    listPublishedForms(),
   ]);
 
   const groupById = new Map(visibleGroups.map((g) => [g.id, g]));

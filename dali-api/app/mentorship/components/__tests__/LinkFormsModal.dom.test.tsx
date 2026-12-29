@@ -4,6 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
+import { bindableForm } from "~/forms/lib/__tests__/bindable-form-fixture";
 import { LinkFormsModal } from "../TermFormStatus";
 import { emptyDomainTermForms } from "../../lib/term-forms";
 
@@ -14,8 +15,8 @@ const DOMAINS = [
   { id: "des", label: "Design (DES)" },
 ];
 const FORMS = [
-  { id: "f-dev", name: "Dev mentee", published: true },
-  { id: "f-des", name: "Design mentee", published: false },
+  bindableForm({ id: "f-dev", name: "Dev mentee" }),
+  bindableForm({ id: "f-des", name: "Design mentee", published: false }),
 ];
 
 let container: HTMLDivElement;
@@ -92,7 +93,7 @@ describe("LinkFormsModal", () => {
     act(() => tab("Design (DES)").click());
     act(() => trigger("Mentee form").click());
     const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
-      (o) => o.textContent === "Design menteeUnpublished",
+      (o) => o.textContent === "Design menteeUsed by Fall 2026 Hiring · Unpublished",
     )!;
     await act(async () => option.click());
     const use = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Use form")!;

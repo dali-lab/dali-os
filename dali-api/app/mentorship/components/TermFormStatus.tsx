@@ -3,6 +3,7 @@ import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { useId, useState } from "react";
 import { Check, X } from "lucide-react";
 import { FormBindingRow } from "~/forms/components/FormBindingRow";
+import type { BindableForm } from "~/forms/lib/form-picker";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { AnswerValue } from "~/forms/components/AnswerValue";
 import { Drawer } from "~/components/ui/Drawer";
@@ -181,7 +182,7 @@ export function LinkFormsModal({
   domains: { id: string; label: string }[];
   initialDomainId: string;
   termForms: TermForms;
-  forms: { id: string; name: string; published: boolean }[];
+  forms: BindableForm[];
 }) {
   const titleId = useId();
   const [domainId, setDomainId] = useState(initialDomainId || domains[0]?.id || "");

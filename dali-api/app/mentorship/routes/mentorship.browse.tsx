@@ -60,6 +60,7 @@ import { assignFormToTerm, countTermPairs, loadFormAssignments } from "../lib/fo
 import type { FormAssignment } from "../lib/form-assignments";
 import { LinkFormsModal } from "../components/TermFormStatus";
 import { AssignFormModal } from "../components/AssignFormModal";
+import type { BindableForm } from "~/forms/lib/form-picker";
 import { listSelectableForms } from "~/projects/lib/form-slots";
 
 export const handle = {
@@ -110,7 +111,7 @@ type LoaderData = {
   assignFormEnabled: boolean;
   formAssignments: FormAssignment[];
   pairCount: number;
-  formOptions: { id: string; name: string; published: boolean }[];
+  formOptions: BindableForm[];
   isCore: boolean;
   warningsEnabled: boolean;
   warnedIds: string[];

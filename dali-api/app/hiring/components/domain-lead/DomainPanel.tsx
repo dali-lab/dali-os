@@ -1,3 +1,4 @@
+import type { BindableForm } from "~/forms/lib/form-picker";
 import { Notice } from "~/components/ui/Notice";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { CyclePicker } from "~/components/TermPicker";
@@ -32,7 +33,7 @@ import { DelibsSection } from "~/hiring/components/domain-lead/DelibsSection";
 import { DecisionPillBadge, PrePipelinePillBadge } from "~/hiring/components/domain-lead/DecisionPills";
 import { DomainApplicationsTable } from "~/hiring/components/domain-lead/DomainApplicationsTable";
 
-export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry: DomainLeadEntry; title: ReactNode; allForms: { id: string; name: string }[]; emailEngagement: Record<string, EngagementSummary> }) {
+export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry: DomainLeadEntry; title: ReactNode; allForms: BindableForm[]; emailEngagement: Record<string, EngagementSummary> }) {
   const tz = useUserTimeZone();
   const { assignment, cycle, availableCycles, apps, linkedChallengeForms, isChallengeReady, interviews, reviewers: cycleReviewers, delibsSessions, draftDecisions, cycleReviewersForDomain, delibRounds: roundSummaries, rubricVersionOptions, currentRubricVersionId, rubricCriteria, interviewers, hasApplicationReviews, confidentialityRequired } = entry;
   const os = useOsChrome();

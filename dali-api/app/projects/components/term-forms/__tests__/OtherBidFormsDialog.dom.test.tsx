@@ -16,6 +16,7 @@ vi.mock("~/components/Modal", () => ({
     createElement("div", null, createElement("h2", null, title), subtitle && createElement("p", null, subtitle)),
 }));
 
+import { bindableForm } from "~/forms/lib/__tests__/bindable-form-fixture";
 import { OtherBidFormsDialog } from "../BidIntent";
 
 let root: Root;
@@ -32,8 +33,8 @@ async function mount(current: string[]) {
         termId: "t27w",
         current,
         options: [
-          { id: "engs", name: "ENGS 27W Project Bids" },
-          { id: "design", name: "Design bids" },
+          bindableForm({ id: "engs", name: "ENGS 27W Project Bids", usedBy: [], questionCount: 4 }),
+          bindableForm({ id: "design", name: "Design bids" }),
         ],
         onClose: vi.fn(),
         onDone,
@@ -66,6 +67,14 @@ describe("OtherBidFormsDialog", () => {
     expect(body.getAll("formId")).toEqual(["engs", "design"]);
     expect(toast.success).toHaveBeenCalledWith("Those forms now count as bids.");
     expect(onDone).toHaveBeenCalled();
+  });
+
+  it("says where each form is used", async () => {
+    await mount([]);
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="Other bid forms"]')!.click());
+    const rows = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent);
+    expect(rows[0]).toContain("Not used · 4 questions · Apr 30");
+    expect(rows[1]).toContain("Used by Fall 2026 Hiring");
   });
 
   it("shows the server's refusal and stays open", async () => {

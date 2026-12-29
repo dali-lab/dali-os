@@ -88,7 +88,14 @@ const EDUCATION_SLOT_LABELS: Record<string, string> = {
   "instructor-exit": "instructor exit survey",
 };
 
-export async function formUsages(formId: string): Promise<FormUsage[]> {
+type PlacedUsage = {
+  formId: string | null;
+  /** The label's short form, for a row in a picker. */
+  place: string;
+  usage: FormUsage;
+};
+
+async function exclusiveUsages(forms: string | { in: string[] }): Promise<PlacedUsage[]> {
   const { manageCoursePath } = await import("~/education/lib/studio-model");
   const [
     mentorshipLinks,
@@ -101,13 +108,11 @@ export async function formUsages(formId: string): Promise<FormUsage[]> {
     hiringChallenges,
     educationOfferings,
     educationBindings,
-    attachedCount,
-    openTodoCount,
-    banners,
   ] = await Promise.all([
     prisma.mentorshipTermForm.findMany({
-      where: { formId },
+      where: { formId: forms },
       select: {
+        formId: true,
         termId: true,
         domainId: true,
         role: true,
@@ -116,12 +121,13 @@ export async function formUsages(formId: string): Promise<FormUsage[]> {
       },
     }),
     prisma.onboardingProfileFormBinding.findFirst({
-      where: { formId },
-      select: { id: true },
+      where: { formId: forms },
+      select: { formId: true },
     }),
     prisma.staffingCycleFormBinding.findMany({
-      where: { formId },
+      where: { formId: forms },
       select: {
+        formId: true,
         slot: true,
         staffingCycleId: true,
         columnMapping: true,
@@ -129,38 +135,219 @@ export async function formUsages(formId: string): Promise<FormUsage[]> {
       },
     }),
     prisma.partnerApplicationFormBinding.findFirst({
-      where: { formId },
-      select: { id: true },
+      where: { formId: forms },
+      select: { formId: true },
     }),
     prisma.partnerSurveyFormBinding.findFirst({
-      where: { formId },
-      select: { id: true },
+      where: { formId: forms },
+      select: { formId: true },
     }),
     // Hiring: cycle general/internal application form + per-domain challenges.
     prisma.applicationCycle.findMany({
-      where: { applicationFormId: formId },
-      select: { id: true, name: true, ...CYCLE_STATUS_SELECT },
+      where: { applicationFormId: forms },
+      select: { id: true, applicationFormId: true, name: true, ...CYCLE_STATUS_SELECT },
     }),
     prisma.applicationCycle.findMany({
-      where: { continuedInterestFormId: formId },
-      select: { id: true, name: true, ...CYCLE_STATUS_SELECT },
+      where: { continuedInterestFormId: forms },
+      select: { id: true, continuedInterestFormId: true, name: true, ...CYCLE_STATUS_SELECT },
     }),
     prisma.cycleDomainForm.findMany({
-      where: { formId },
+      where: { formId: forms },
       select: {
+        formId: true,
         applicationCycle: { select: { id: true, name: true, ...CYCLE_STATUS_SELECT } },
         domain: { select: { id: true, displayName: true } },
       },
     }),
     // Education: offering application form + other education form bindings.
     prisma.educationOffering.findMany({
-      where: { applicationFormId: formId },
-      select: { id: true, title: true, status: true, endsAt: true },
+      where: { applicationFormId: forms },
+      select: { id: true, applicationFormId: true, title: true, status: true, endsAt: true },
     }),
     prisma.educationFormBinding.findMany({
-      where: { formId },
-      select: { slot: true, offering: { select: { id: true, title: true, status: true, endsAt: true } } },
+      where: { formId: forms },
+      select: { formId: true, slot: true, offering: { select: { id: true, title: true, status: true, endsAt: true } } },
     }),
+  ]);
+
+  const now = new Date();
+  const usages: PlacedUsage[] = [];
+  for (const b of staffingBindings) {
+    const slotName = isSlot(b.slot) ? SLOTS[b.slot] : b.slot;
+    usages.push({
+      formId: b.formId,
+      place: `${b.staffingCycle.term.code} ${slotName}`,
+      usage: {
+        kind: "staffing",
+        key: `staffing:${b.staffingCycleId}:${b.slot}`,
+        label: `${b.staffingCycle.term.code} ${slotName}`,
+        href: isSlot(b.slot)
+          ? termFormHref(b.slot, b.staffingCycle.term.id, { view: "settings" })
+          : "/core/staffing",
+        controlsOpen: true,
+        oneResponse: true,
+        termCode: b.staffingCycle.term.code,
+        slot: b.slot,
+        ended: termEnded(b.staffingCycle.term, now),
+        columns: parseColumnMapping(b.columnMapping)?.entries ?? null,
+      },
+    });
+  }
+  if (partnerBinding) {
+    usages.push({
+      formId: partnerBinding.formId,
+      place: "Partner application",
+      usage: {
+        kind: "partner-application",
+        key: "partner-application",
+        label: "Partner application",
+        href: "/core/partners/settings",
+        controlsOpen: true,
+        oneResponse: false,
+        ended: false,
+      },
+    });
+  }
+  if (partnerSurveyBinding) {
+    usages.push({
+      formId: partnerSurveyBinding.formId,
+      place: "Partner post-project survey",
+      usage: {
+        kind: "partner-survey",
+        key: "partner-survey",
+        label: "Partner post-project survey",
+        href: "/core/partners/settings",
+        controlsOpen: true,
+        oneResponse: false,
+        ended: false,
+      },
+    });
+  }
+  for (const c of hiringCycles) {
+    usages.push({
+      formId: c.applicationFormId,
+      place: c.name,
+      usage: {
+        kind: "hiring",
+        key: `hiring-application:${c.id}`,
+        label: `${c.name}, application form`,
+        href: `/hiring/lead/cycle/${c.id}`,
+        controlsOpen: true,
+        oneResponse: true,
+        ended: cycleEnded(c),
+      },
+    });
+  }
+  for (const c of hiringContinuedInterestCycles) {
+    usages.push({
+      formId: c.continuedInterestFormId,
+      place: c.name,
+      usage: {
+        kind: "hiring",
+        key: `hiring-continued-interest:${c.id}`,
+        label: `${c.name}, continued interest form`,
+        href: `/hiring/lead/cycle/${c.id}`,
+        controlsOpen: true,
+        oneResponse: true,
+        ended: cycleEnded(c),
+      },
+    });
+  }
+  for (const ch of hiringChallenges) {
+    usages.push({
+      formId: ch.formId,
+      place: ch.applicationCycle.name,
+      usage: {
+        kind: "hiring",
+        key: `hiring-challenge:${ch.applicationCycle.id}:${ch.domain.id}`,
+        label: `${ch.applicationCycle.name}, ${ch.domain.displayName} challenge`,
+        href: `/hiring/lead/cycle/${ch.applicationCycle.id}`,
+        controlsOpen: true,
+        oneResponse: false,
+        ended: cycleEnded(ch.applicationCycle),
+      },
+    });
+  }
+  for (const o of educationOfferings) {
+    usages.push({
+      formId: o.applicationFormId,
+      place: o.title,
+      usage: {
+        kind: "education",
+        key: `education-application:${o.id}`,
+        label: `${o.title}, application form`,
+        href: manageCoursePath(o.id),
+        controlsOpen: true,
+        oneResponse: true,
+        ended: offeringEnded(o, now),
+      },
+    });
+  }
+  for (const b of educationBindings) {
+    usages.push({
+      formId: b.formId,
+      place: b.offering.title,
+      usage: {
+        kind: "education",
+        key: `education-feedback:${b.offering.id}:${b.slot}`,
+        label: `${b.offering.title}, ${EDUCATION_SLOT_LABELS[b.slot] ?? b.slot}`,
+        href: manageCoursePath(b.offering.id),
+        controlsOpen: false,
+        oneResponse: true,
+        ended: offeringEnded(b.offering, now),
+      },
+    });
+  }
+  for (const m of mentorshipLinks) {
+    usages.push({
+      formId: m.formId,
+      place: `${m.term.code} ${m.domain.displayName} ${m.role} form`,
+      usage: {
+        kind: "mentorship",
+        key: `mentorship:${m.termId}:${m.domainId}:${m.role}`,
+        label: `${m.term.code} ${m.domain.displayName} ${m.role} form`,
+        href: "/mentorship/browse",
+        controlsOpen: false,
+        oneResponse: false,
+        ended: termEnded(m.term, now),
+      },
+    });
+  }
+  if (onboardingBinding) {
+    usages.push({
+      formId: onboardingBinding.formId,
+      place: "New member onboarding profile",
+      usage: {
+        kind: "onboarding-profile",
+        key: "onboarding-profile",
+        label: "New member onboarding profile",
+        href: "/hiring/settings",
+        controlsOpen: true,
+        oneResponse: false,
+        ended: false,
+      },
+    });
+  }
+  return usages;
+}
+
+export async function formPlaces(
+  formIds: string[],
+): Promise<Map<string, { usedBy: string[]; lastUsedBy: string[] }>> {
+  const byForm = new Map(formIds.map((id) => [id, { usedBy: [] as string[], lastUsedBy: [] as string[] }]));
+  if (formIds.length === 0) return byForm;
+  for (const { formId, place, usage } of await exclusiveUsages({ in: formIds })) {
+    const places = formId ? byForm.get(formId) : undefined;
+    if (!places) continue;
+    const list = usage.ended ? places.lastUsedBy : places.usedBy;
+    if (!list.includes(place)) list.push(place);
+  }
+  return byForm;
+}
+
+export async function formUsages(formId: string): Promise<FormUsage[]> {
+  const [exclusive, attachedCount, openTodoCount, banners] = await Promise.all([
+    exclusiveUsages(formId),
     prisma.notification.count({ where: { formId } }),
     prisma.notification.count({
       where: { formId, isTodo: true, readAt: null },
@@ -171,124 +358,7 @@ export async function formUsages(formId: string): Promise<FormUsage[]> {
     }),
   ]);
 
-  const now = new Date();
-  const usages: FormUsage[] = [];
-  for (const b of staffingBindings) {
-    const slotName = isSlot(b.slot) ? SLOTS[b.slot] : b.slot;
-    usages.push({
-      kind: "staffing",
-      key: `staffing:${b.staffingCycleId}:${b.slot}`,
-      label: `${b.staffingCycle.term.code} ${slotName}`,
-      href: isSlot(b.slot)
-        ? termFormHref(b.slot, b.staffingCycle.term.id, { view: "settings" })
-        : "/core/staffing",
-      controlsOpen: true,
-      oneResponse: true,
-      termCode: b.staffingCycle.term.code,
-      slot: b.slot,
-      ended: termEnded(b.staffingCycle.term, now),
-      columns: parseColumnMapping(b.columnMapping)?.entries ?? null,
-    });
-  }
-  if (partnerBinding) {
-    usages.push({
-      kind: "partner-application",
-      key: "partner-application",
-      label: "Partner application",
-      href: "/core/partners/settings",
-      controlsOpen: true,
-      oneResponse: false,
-      ended: false,
-    });
-  }
-  if (partnerSurveyBinding) {
-    usages.push({
-      kind: "partner-survey",
-      key: "partner-survey",
-      label: "Partner post-project survey",
-      href: "/core/partners/settings",
-      controlsOpen: true,
-      oneResponse: false,
-      ended: false,
-    });
-  }
-  for (const c of hiringCycles) {
-    usages.push({
-      kind: "hiring",
-      key: `hiring-application:${c.id}`,
-      label: `${c.name}, application form`,
-      href: `/hiring/lead/cycle/${c.id}`,
-      controlsOpen: true,
-      oneResponse: true,
-      ended: cycleEnded(c),
-    });
-  }
-  for (const c of hiringContinuedInterestCycles) {
-    usages.push({
-      kind: "hiring",
-      key: `hiring-continued-interest:${c.id}`,
-      label: `${c.name}, continued interest form`,
-      href: `/hiring/lead/cycle/${c.id}`,
-      controlsOpen: true,
-      oneResponse: true,
-      ended: cycleEnded(c),
-    });
-  }
-  for (const ch of hiringChallenges) {
-    usages.push({
-      kind: "hiring",
-      key: `hiring-challenge:${ch.applicationCycle.id}:${ch.domain.id}`,
-      label: `${ch.applicationCycle.name}, ${ch.domain.displayName} challenge`,
-      href: `/hiring/lead/cycle/${ch.applicationCycle.id}`,
-      controlsOpen: true,
-      oneResponse: false,
-      ended: cycleEnded(ch.applicationCycle),
-    });
-  }
-  for (const o of educationOfferings) {
-    usages.push({
-      kind: "education",
-      key: `education-application:${o.id}`,
-      label: `${o.title}, application form`,
-      href: manageCoursePath(o.id),
-      controlsOpen: true,
-      oneResponse: true,
-      ended: offeringEnded(o, now),
-    });
-  }
-  for (const b of educationBindings) {
-    usages.push({
-      kind: "education",
-      key: `education-feedback:${b.offering.id}:${b.slot}`,
-      label: `${b.offering.title}, ${EDUCATION_SLOT_LABELS[b.slot] ?? b.slot}`,
-      href: manageCoursePath(b.offering.id),
-      controlsOpen: false,
-      oneResponse: true,
-      ended: offeringEnded(b.offering, now),
-    });
-  }
-  for (const m of mentorshipLinks) {
-    usages.push({
-      kind: "mentorship",
-      key: `mentorship:${m.termId}:${m.domainId}:${m.role}`,
-      label: `${m.term.code} ${m.domain.displayName} ${m.role} form`,
-      href: "/mentorship/browse",
-      controlsOpen: false,
-      oneResponse: false,
-      ended: termEnded(m.term, now),
-    });
-  }
-  if (onboardingBinding) {
-    usages.push({
-      kind: "onboarding-profile",
-      key: "onboarding-profile",
-      label: "New member onboarding profile",
-      href: "/hiring/settings",
-      controlsOpen: true,
-      oneResponse: false,
-      ended: false,
-    });
-  }
+  const usages = exclusive.map((u) => u.usage);
   if (attachedCount > 0) {
     const todos =
       openTodoCount > 0

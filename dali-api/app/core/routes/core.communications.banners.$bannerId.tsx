@@ -3,6 +3,7 @@ import type { Route } from "./+types/core.communications.banners.$bannerId";
 import { listAllGroups } from "~/lib/groups.server";
 import { orderGroupsForPicker } from "~/lib/group-kind";
 import { fullName } from "~/lib/display";
+import { listPublishedForms } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import { coreHandle } from "~/core/coreNav";
 import { requireCommsViewer } from "~/core/lib/communications.server";
@@ -35,11 +36,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       select: { mediaUrl: true },
       take: 12,
     }),
-    prisma.form.findMany({
-      where: { published: true, archivedAt: null },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, audience: true },
-    }),
+    listPublishedForms(),
   ]);
   return {
     banner,

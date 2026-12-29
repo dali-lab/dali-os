@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
-import { SEARCH_THRESHOLD, Select } from "~/components/ui/floating";
+import { FormSelect } from "~/forms/components/FormSelect";
+import type { BindableForm } from "~/forms/lib/form-picker";
 import { Button } from "~/components/ui/Button";
 import { Toggle } from "~/components/ui/Toggle";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
@@ -8,7 +9,6 @@ import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 type ActionResult = { ok?: boolean; error?: string; needsMove?: boolean };
 
 export type BoundForm = { formId: string; published: boolean; hasVersion: boolean };
-export type BindableForm = { id: string; name: string; published: boolean };
 
 export function useOnSaved(fetcher: { state: string; data?: ActionResult }, onSaved?: () => void) {
   const [wasBusy, setWasBusy] = useState(false);
@@ -19,14 +19,6 @@ export function useOnSaved(fetcher: { state: string; data?: ActionResult }, onSa
       if (!fetcher.data?.error) onSaved?.();
     }
   }, [fetcher.state, fetcher.data, wasBusy, onSaved]);
-}
-
-export function bindableFormOptions(forms: BindableForm[]) {
-  return forms.map((f) => ({
-    value: f.id,
-    label: f.name,
-    description: f.published ? undefined : "Unpublished",
-  }));
 }
 
 export function FormBindingRow({
@@ -138,18 +130,7 @@ export function FormBindingRow({
             {hidden.map(([name, value]) => (
               <input key={name} type="hidden" name={name} value={value} />
             ))}
-            <Select
-              name="formId"
-              defaultValue={binding?.formId ?? ""}
-              placeholder="Choose a form"
-              emptyLabel="No forms yet"
-              ariaLabel={title}
-              options={bindableFormOptions(forms)}
-              buttonClassName="w-full"
-              searchable={forms.length > SEARCH_THRESHOLD}
-              searchPlaceholder="Search forms"
-              noMatchesLabel="No forms match"
-            />
+            <FormSelect name="formId" defaultValue={binding?.formId ?? ""} ariaLabel={title} forms={forms} />
           </bind.Form>
           <div className="flex flex-wrap items-center gap-2">
             {openForm}

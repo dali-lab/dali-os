@@ -10,7 +10,7 @@ import { Toggle } from "~/components/ui/Toggle";
 import { Radio } from "~/components/ui/Radio";
 import { DateField } from "~/components/ui/DateField";
 import { ToggleChip } from "~/components/ui/ToggleChip";
-import { Combobox, Select } from "~/components/ui/floating";
+import { Combobox, SEARCH_THRESHOLD, Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
@@ -432,6 +432,9 @@ export function BannerEditor({ data }: { data: EditorData }) {
                     ariaLabel="Form"
                     placeholder="Pick a form"
                     emptyLabel="No forms yet"
+                    searchable={data.forms.length > SEARCH_THRESHOLD}
+                    searchPlaceholder="Search forms"
+                    noMatchesLabel="No forms match"
                     buttonClassName="w-full"
                     options={data.forms.map((f) => ({
                       value: f.id,
