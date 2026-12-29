@@ -1,7 +1,7 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { assertNoHorizontalOverflow } from './helpers';
-import { expectInViewport, expectTouchTarget } from './mobile.helpers';
+import { expectInViewport, expectTouchTarget, hydrated } from './mobile.helpers';
 
 const ADMIN = 'admin@dali.dartmouth.edu';
 const PROJECT = '/projects/project-dali-os';
@@ -9,13 +9,6 @@ const EMPTY_PROJECT = '/projects/project-hood-vr';
 
 test.use({ timezoneId: 'UTC' });
 test.setTimeout(120_000);
-
-async function hydrated(locator: Locator) {
-  await expect(locator).toBeVisible({ timeout: 90_000 });
-  await expect
-    .poll(() => locator.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))), { timeout: 90_000 })
-    .toBe(true);
-}
 
 async function openHub(page: Page, query = '', project = PROJECT) {
   await page.goto(`${project}${query}`, { waitUntil: 'domcontentloaded' });
