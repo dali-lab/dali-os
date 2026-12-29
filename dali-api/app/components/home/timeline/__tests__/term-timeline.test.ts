@@ -11,6 +11,7 @@ const event: TimelineEvent = {
   goingCount: 12,
   classmates: 3,
   viewerGoing: false,
+  attendees: [],
   href: null,
 };
 

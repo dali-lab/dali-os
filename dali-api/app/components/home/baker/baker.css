@@ -184,7 +184,62 @@
   margin-bottom: 6px;
 }
 
+/* The alumni home header. It keeps the art's own shape (288 by 131) while Coming up still fits
+   under it, then gives up the roof below the clocks, never the clocks. */
+.baker-banner-frame {
+  container: baker / inline-size;
+  flex: none;
+}
+
+.baker-banner {
+  position: relative;
+  height: max(300px, clamp(35cqi, 100cqh - 178px, 45.486cqi));
+  overflow: hidden;
+  border-radius: var(--radius-os-card);
+  background: #93c3f1;
+  color: #12263a;
+  transition: color 2s ease;
+}
+
+.baker-banner[data-night] {
+  background: #0f1a3a;
+  color: #f4f2ed;
+}
+
+.baker-banner .baker-art {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+.baker-banner-copy {
+  position: relative;
+  display: flex;
+  max-width: 62%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: clamp(18px, 2.8cqi, 32px);
+}
+
+.baker-banner .baker-overline {
+  white-space: nowrap;
+}
+
+/* Narrow, the greeting takes more lines, so the art grows to keep all of it on the sky. */
+@container baker (max-width: 599px) {
+  .baker-banner {
+    height: 380px;
+  }
+}
+
+.baker-banner .baker-heading {
+  overflow-wrap: anywhere;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .baker-banner,
   .baker-hero,
   .baker-night {
     transition: none;

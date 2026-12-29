@@ -2,12 +2,14 @@ import { prisma } from "~/lib/db.server";
 import { listUpcomingMeetings } from "~/calendar/lib/upcoming-meetings-list.server";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { fullName } from "~/lib/display";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 import type { OpenToChoices } from "~/members/lib/open-to";
 import type { TermGap, TimelineEvent, TimelineProjects, ProjectPeer } from "~/components/home/timeline/term-timeline";
 
 export const TIMELINE_EVENT_LIMIT = 3;
 const DALI_WINDOW_DAYS = 90;
+const FACES_SHOWN = 3;
 
 export async function loadHomeEvents(
   viewer: { id: string; hasAlumniView: boolean },
@@ -29,14 +31,20 @@ export async function loadHomeEvents(
         online: true,
         placeName: true,
         host: { select: { firstName: true, lastName: true } },
-        rsvps: { select: { userId: true, user: { select: { classYear: true } } } },
+        rsvps: {
+          orderBy: { createdAt: "asc" },
+          select: {
+            userId: true,
+            user: { select: { classYear: true, firstName: true, lastName: true, photoUrl: true } },
+          },
+        },
       },
     }),
     listUpcomingMeetings(viewer.id, now, new Date(now.getTime() + DALI_WINDOW_DAYS * 86_400_000)),
     prisma.user.findUnique({ where: { id: viewer.id }, select: { classYear: true } }),
   ]);
 
-  const alumni = rows.map((r): TimelineEvent => {
+  const alumni = await Promise.all(rows.map(async (r): Promise<TimelineEvent> => {
     const others = r.rsvps.filter((g) => g.userId !== viewer.id);
     return {
       id: r.id,
@@ -49,9 +57,16 @@ export async function loadHomeEvents(
       classmates:
         me?.classYear == null ? 0 : others.filter((g) => g.user.classYear === me.classYear).length,
       viewerGoing: r.rsvps.some((g) => g.userId === viewer.id),
+      attendees: await Promise.all(
+        others.slice(0, FACES_SHOWN).map(async (g) => ({
+          id: g.userId,
+          name: fullName(g.user) || "Member",
+          photoUrl: await resolvePhotoUrl(g.user.photoUrl),
+        })),
+      ),
       href: null,
     };
-  });
+  }));
 
   const dali = meetings
     .filter((m) => m.source === "dali")
@@ -66,6 +81,7 @@ export async function loadHomeEvents(
         goingCount: m.attendeeCount,
         classmates: 0,
         viewerGoing: false,
+        attendees: [],
         href: meetingOccurrenceHref(m.id, m.occurrenceStart),
       }),
     );

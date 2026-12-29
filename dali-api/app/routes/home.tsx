@@ -13,6 +13,11 @@ import { resolvePhotoUrl } from "~/lib/photo";
 import { fullName, formatDateShort, formatDateRange } from "~/lib/display";
 import MilestoneHero from "~/components/home/MilestoneHero";
 import BakerHero from "~/components/home/baker/BakerHero";
+import AlumniHome, { type AlumniHomeData } from "~/components/home/alumni/AlumniHome";
+import { HOME_PHOTO_LIMIT } from "~/components/home/alumni/LabPhotos";
+import { loadGalleryHighlights } from "~/community/lib/gallery.server";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
+import { loadHomeUpdates } from "~/members/lib/home-updates.server";
 import { AlumniProfileCard } from "~/components/home/AlumniProfileCard";
 import Timeline from "~/components/home/timeline/Timeline";
 import { termGapLine, type ProjectPeer, type TermGap, type TimelineEvent, type TimelineTerm } from "~/components/home/timeline/term-timeline";
@@ -49,20 +54,24 @@ export async function loader({ request }: Route.LoaderArgs) {
     return { me, tz, today, landing: landingWeek(today, preview) };
   });
 
-  const alumniHomeCheck = showsAlumniHome(auth.user.sub, request);
-  const [{ me, tz, landing }, tasks, week, birthdays, alumniHome, timeline] = await Promise.all([
+  const homeKind = whichHome(auth.user.sub, request);
+  const [{ me, tz, landing }, tasks, week, birthdays, kind, timeline, onePage] = await Promise.all([
     shell,
     timed(request, 'home.tasks', () => loadHomeTasks(auth.user.sub, request)),
     shell.then(({ today, landing }) => loadTermWeek(isLandingBackgroundId(preview) ? landing.from : today, request)),
     timed(request, 'home.birthdays', () => loadBirthdaysToday()),
-    alumniHomeCheck,
+    homeKind,
     timed(request, 'home.timeline', async () =>
-      (await alumniHomeCheck) ? loadTimeline(auth.user.sub, request) : null,
+      (await homeKind) === "baker" ? loadTimeline(auth.user.sub, request) : null,
+    ),
+    timed(request, 'home.onePage', async () =>
+      (await homeKind) === "onePage" ? loadOnePage(auth.user.sub, request) : null,
     ),
   ]);
+  const alumniHome = kind !== "member";
 
   const alumniProfile = alumniHome && me && !me.alumniOnboardedAt ? await loadAlumniProfile(auth.user.sub, me.alumniOnboardingStep) : null;
-  const openTo = alumniHome && me?.alumniOnboardedAt ? await loadOpenTo(auth.user.sub) : null;
+  const openTo = kind === "baker" && me?.alumniOnboardedAt ? await loadOpenTo(auth.user.sub) : null;
 
   const __loaderTotal = performance.now() - __loaderStart;
   if (__loaderTotal >= 400) console.log(`[perf-total] home loader ${__loaderTotal.toFixed(0)}ms`);
@@ -91,6 +100,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     alumniProfile,
     openTo,
     timeline,
+    onePage,
     tz,
     now: Date.now(),
   };
@@ -132,8 +142,23 @@ async function loadAlumniProfile(userId: string, rawStep: string | null) {
   return { step, ...(await loadLabProgress(userId)) };
 }
 
-async function showsAlumniHome(userId: string, request: Request): Promise<boolean> {
-  return (await readOnlyRoles(userId, request)).hasAlumniView;
+async function whichHome(userId: string, request: Request): Promise<"member" | "baker" | "onePage"> {
+  const roles = await readOnlyRoles(userId, request);
+  if (!roles.hasAlumniView) return "member";
+  return (await isFeatureEnabled("alumni-home", userId, roles, request)) ? "onePage" : "baker";
+}
+
+const HOME_EVENT_LIMIT = 2;
+
+async function loadOnePage(userId: string, request: Request): Promise<AlumniHomeData & { gap: TermGap | null }> {
+  const term = await currentTermStrict(request);
+  const [events, updates, photos, gap] = await Promise.all([
+    loadHomeEvents({ id: userId, hasAlumniView: true }),
+    loadHomeUpdates(),
+    loadGalleryHighlights({ id: userId, core: false, name: "" }, HOME_PHOTO_LIMIT, { display: true }),
+    term ? null : loadTermGap(),
+  ]);
+  return { events: events.slice(0, HOME_EVENT_LIMIT), updates, photos, gap };
 }
 
 async function loadBirthdaysToday(): Promise<BirthdayPerson[]> {
@@ -215,22 +240,25 @@ const HOME_TASK_LIMIT = 6;
 export const handle = { fitViewport: true, bleedPane: true };
 
 export default function Home() {
-  const { user, greeting, week, milestoneTitle, background, tasks, birthdays, alumniHome, alumniProfile, openTo, timeline, tz, now } =
+  const { user, greeting, week, milestoneTitle, background, tasks, birthdays, alumniHome, alumniProfile, openTo, timeline, onePage, tz, now } =
     useLoaderData<typeof loader>();
   const firstName = user.firstName || user.email.split("@")[0];
 
   if (alumniHome) {
+    const gap = (onePage ?? timeline)?.gap;
+    const header = {
+      now,
+      greeting: `${greeting}, ${firstName}`,
+      detail: week ? `Week ${week.index} of ${week.term}` : gap ? termGapLine(gap) : undefined,
+      action: (
+        <Link to="/projects" className={buttonClasses("primary")}>
+          {!week && gap?.last ? `See ${gap.last}'s projects` : "See this term's projects"}
+        </Link>
+      ),
+    };
+    if (onePage) return <AlumniHome {...header} tz={tz} profile={alumniProfile} data={onePage} />;
     return (
-      <BakerHero
-        now={now}
-        greeting={`${greeting}, ${firstName}`}
-        detail={week ? `Week ${week.index} of ${week.term}` : timeline?.gap ? termGapLine(timeline.gap) : undefined}
-        action={
-          <Link to="/projects" className={buttonClasses("primary")}>
-            {!week && timeline?.gap?.last ? `See ${timeline.gap.last}'s projects` : "See this term's projects"}
-          </Link>
-        }
-      >
+      <BakerHero {...header}>
         {(alumniProfile || openTo || timeline) && (
           <div className="baker-panel">
             {alumniProfile && <AlumniProfileCard profile={alumniProfile} />}

@@ -1,0 +1,42 @@
+/* Phones scroll the whole page. Wider windows scroll inside the shell's fixed-height column. */
+.alumni-home {
+  container: alumni-home / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px 16px 32px;
+}
+
+.alumni-home-columns {
+  display: grid;
+  gap: 32px;
+}
+
+.alumni-home-news {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 24px;
+}
+
+@media (min-width: 48rem) {
+  .alumni-home {
+    container-type: size;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+@container alumni-home (min-width: 900px) {
+  .alumni-home-columns {
+    grid-template-columns: minmax(0, 640fr) minmax(0, 456fr);
+    align-items: start;
+    gap: 48px;
+  }
+
+  /* Events come first when the columns stack, and sit on the right when they don't. */
+  .alumni-home-news {
+    order: 1;
+  }
+}
