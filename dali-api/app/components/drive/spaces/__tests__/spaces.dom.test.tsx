@@ -267,6 +267,20 @@ describe("HomePanel", () => {
     expect(container.querySelector("[aria-label='Searching']")).toBeNull();
   });
 
+  it("holds the recent cards' place while Home loads, then shows document text with them", async () => {
+    let answer!: (res: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+    await mount(createElement(MemoryRouter, null, createElement(HomePanel, { spaces: [], onOpen: vi.fn() })));
+    expect(q("home-loading")!.children).toHaveLength(4);
+    const recents = [{ id: "d1", kind: "doc", title: "Plan", href: "/documents/d1", spaceLabel: "Lab", at: hoursAgo(1), openingLines: ["Ship the map"] }];
+    await act(async () => {
+      answer(new Response(JSON.stringify({ meetings: [], recents, starred: [] })));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(q("home-loading")).toBeNull();
+    expect(q("home-recent-d1")!.textContent).toContain("Ship the map");
+  });
+
   it("hides the meetings section when there are none", async () => {
     await mountHome(home());
     expect(q("home-meetings")).toBeNull();

@@ -171,6 +171,8 @@ export type HomeItem = {
   activity?: HomeActivity;
   responses?: number;
   notebook?: boolean;
+  /** A document's first lines, for its card. */
+  openingLines?: string[];
 };
 export type HomeActivity = "edited" | "opened" | "added";
 export type HomeSearchRow = HomeItem & { spaceKey: string; ownerId: string | null; ownerName: string | null; snippet: string };

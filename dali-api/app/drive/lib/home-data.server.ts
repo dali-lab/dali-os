@@ -3,9 +3,10 @@ import type { PageKind, Prisma, WorkspaceType } from "~/generated/prisma/client"
 import { prisma } from "~/lib/db.server";
 import { PAGE_ACCESS_SELECT, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
-import { searchPageContent } from "~/lib/doc-search.server";
+import { readPageOpenings, searchPageContent } from "~/lib/doc-search.server";
 import { DRIVE_PAGE_KINDS } from "~/drive/lib/drive.server";
 import { searchDriveTitles } from "~/drive/lib/drive-search.server";
+import { OPENING_CHARS, openingLines } from "~/drive/lib/opening-lines";
 import { pageOpenHref } from "~/drive/lib/page-href";
 import { MODIFIED_DAYS, type HomeSearchRow, type HomeActivity, type HomeData, type HomeDoc, type HomeItem, type HomeItemKind, type HomeMeeting, type HomeSearchFilters } from "~/drive/lib/space-ui";
 
@@ -173,7 +174,14 @@ async function recentsSection(userId: string, request: Request): Promise<HomeIte
     contentType: versionContentType(f.currentVersion),
     activity: "added",
   }));
-  return [...pageItems, ...fileItems].sort((a, b) => b.at.localeCompare(a.at)).slice(0, RECENTS_SHOWN);
+  const recents = [...pageItems, ...fileItems].sort((a, b) => b.at.localeCompare(a.at)).slice(0, RECENTS_SHOWN);
+  const documents = recents.filter((item) => item.kind === "doc" && !item.notebook);
+  const openings = await readPageOpenings(documents.map((item) => item.id), OPENING_CHARS);
+  for (const item of documents) {
+    const lines = openingLines(openings.get(item.id) ?? "");
+    if (lines.length > 0) item.openingLines = lines;
+  }
+  return recents;
 }
 
 async function starredSection(userId: string, request: Request): Promise<HomeItem[]> {

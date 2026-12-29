@@ -5,7 +5,7 @@ import { appFilesWithText } from "./lib/source";
 
 /** Tables that aren't lists of records: authored text, a thumbnail, a heat grid, printed and mailed output. */
 const NOT_RECORDS =
-  /^(components\/(ui\/Table|Markdown|docs\/|doc\/|slides\/|drive\/spaces\/RecentPreview)|hiring\/components\/lead-cycle\/InterviewCoverage|email\/lib|lib\/|generated\/)/;
+  /^(components\/(ui\/Table|Markdown|docs\/|doc\/|slides\/|drive\/ItemDrawing)|hiring\/components\/lead-cycle\/InterviewCoverage|email\/lib|lib\/|generated\/)/;
 const FILES = appFilesWithText(/\.tsx$/, NOT_RECORDS);
 
 describe("tables", () => {

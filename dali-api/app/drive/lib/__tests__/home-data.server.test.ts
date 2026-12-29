@@ -15,7 +15,7 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/pageAccess.server", () => ({ PAGE_ACCESS_SELECT: { id: true }, getPageAccessBulk: vi.fn() }));
 vi.mock("~/lib/fileAccess.server", () => ({ filterViewableFiles: vi.fn() }));
 vi.mock("~/calendar/lib/upcoming-meetings-list.server", () => ({ listUpcomingMeetings: vi.fn() }));
-vi.mock("~/lib/doc-search.server", () => ({ searchPageContent: vi.fn() }));
+vi.mock("~/lib/doc-search.server", () => ({ searchPageContent: vi.fn(), readPageOpenings: vi.fn() }));
 vi.mock("~/drive/lib/drive.server", () => ({ DRIVE_PAGE_KINDS: ["Folder", "FreeForm", "Whiteboard", "Slides", "Form"] }));
 vi.mock("~/drive/lib/drive-search.server", () => ({ searchDriveTitles: vi.fn() }));
 
@@ -23,7 +23,7 @@ import { prisma } from "~/lib/db.server";
 import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
 import { listUpcomingMeetings } from "~/calendar/lib/upcoming-meetings-list.server";
-import { searchPageContent } from "~/lib/doc-search.server";
+import { readPageOpenings, searchPageContent } from "~/lib/doc-search.server";
 import { searchDriveTitles } from "~/drive/lib/drive-search.server";
 import { NO_HOME_FILTERS } from "../space-ui";
 import { loadHome, searchHome } from "../home-data.server";
@@ -64,6 +64,7 @@ beforeEach(() => {
   db.project.findMany.mockResolvedValue([{ id: "p1", name: "Bike Share" }]);
   db.educationOffering.findMany.mockResolvedValue([]);
   db.user.findMany.mockResolvedValue([]);
+  vi.mocked(readPageOpenings).mockResolvedValue(new Map());
 });
 
 describe("Home: next meetings", () => {
@@ -118,6 +119,27 @@ describe("Home: next meetings", () => {
 });
 
 describe("Home: recent", () => {
+  const edited = (...pages: ReturnType<typeof page>[]) =>
+    db.page.findMany.mockImplementation(async ({ where }: any) => (where.lastEditedById ? pages : []));
+
+  it("adds the first lines of documents only, and none when there is no text", async () => {
+    edited(page("doc"), page("blank"), page("deck", { kind: "Slides" }), page("nb", { kind: "Notebook" }));
+    vi.mocked(readPageOpenings).mockResolvedValue(new Map([["doc", "Goals\nShip it"], ["blank", ""]]));
+    const { recents } = await loadHome("u1", request, NOW);
+    const linesOf = Object.fromEntries(recents.map((r) => [r.id, r.openingLines]));
+    expect(linesOf).toEqual({ doc: ["Goals", "Ship it"], blank: undefined, deck: undefined, nb: undefined });
+    expect(vi.mocked(readPageOpenings).mock.calls[0][0].sort()).toEqual(["blank", "doc"]);
+  });
+
+  it("never reads the text of a document the viewer cannot open", async () => {
+    edited(page("mine"), page("locked"));
+    vi.mocked(getPageAccessBulk).mockImplementation(
+      async (_u, pages) => new Map((pages as { id: string }[]).map((p) => [p.id, { canView: p.id !== "locked" } as never])),
+    );
+    await loadHome("u1", request, NOW);
+    expect(vi.mocked(readPageOpenings).mock.calls[0][0]).toEqual(["mine"]);
+  });
+
   it("merges pages the viewer opened and edited, newest first, once each, four at most", async () => {
     db.userFavorite.findMany.mockImplementation(async ({ where }: any) =>
       where.visitedAt
