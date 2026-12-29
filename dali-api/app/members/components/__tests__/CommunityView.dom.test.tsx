@@ -52,6 +52,8 @@ const person = (id: string, over: Partial<CommunityPerson> = {}): CommunityPerso
   activity: null,
   roles: [],
   projects: [],
+  rank: 0,
+  reason: null,
   ...over,
 });
 
@@ -239,8 +241,15 @@ describe("people list", () => {
     expect(quietRow.querySelector("[data-activity]")).toBeNull();
   });
 
-  it("marks students, coffee chats and the shared project", async () => {
-    await mount({ viewer: { ...baseData().viewer, projectIds: ["pr1"] } });
+  it("lists people in suggested order by default", async () => {
+    await mount({ people: PEOPLE.map((p, i) => ({ ...p, rank: PEOPLE.length - i })) });
+    const hrefs = [...document.querySelectorAll('aside a[href^="/members/"]')].map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(["london", "boston", "quiet", "week", "today"].map((id) => `/members/${id}`));
+    expect(document.querySelector('[aria-label="Sort"]')!.textContent).toContain("Suggested");
+  });
+
+  it("marks students, coffee chats and what you share", async () => {
+    await mount({ people: PEOPLE.map((p) => (p.id === "today" ? { ...p, reason: "Also on Maps, 21F" } : p)) });
     const quiet = document.querySelector('a[href="/members/quiet"]')!;
     expect(quiet.textContent).toContain("Student");
     const today = document.querySelector('a[href="/members/today"]')!;

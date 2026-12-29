@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { getUserRoles } from "~/lib/roles";
+import { currentTerm, getUserRoles } from "~/lib/roles";
 import { listUpcomingMeetings } from "~/calendar/lib/upcoming-meetings-list.server";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { LAB_MEMBER_WHERE, LEGACY_DOMAIN_ID, MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
@@ -14,6 +14,7 @@ import {
   type CommunityViewer,
   type EventAudience,
 } from "~/members/lib/community";
+import { matchPerson, rankMatches, type Match, type MatchPerson } from "~/members/lib/community-match";
 
 const CORE_TEAM = "Core team";
 const EVENT_WINDOW_DAYS = 90;
@@ -82,10 +83,51 @@ export type CommunityData = {
 const jobLabel = (w: { position: string; company: string } | undefined) =>
   w ? `${w.position} at ${w.company}` : null;
 
+const hasCoordinates = (u: { currentLocationLat: number | null; currentLocationLng: number | null }) =>
+  u.currentLocationLat != null && u.currentLocationLng != null;
+
 function tally<K>(keys: Iterable<K>): Map<K, number> {
   const counts = new Map<K, number>();
   for (const k of keys) counts.set(k, (counts.get(k) ?? 0) + 1);
   return counts;
+}
+
+const MATCH_SELECT = {
+  majors: true,
+  hometown: true,
+  projectAssignments: {
+    select: {
+      project: { select: { id: true, name: true } },
+      term: { select: { code: true, sortKey: true } },
+      domainId: true,
+      domain: { select: { displayName: true } },
+    },
+  },
+  coreAssignments: { select: { term: { select: { code: true, sortKey: true } } } },
+} as const;
+
+type MatchRow = {
+  majors: string[];
+  hometown: string | null;
+  projectAssignments: {
+    project: { id: string; name: string };
+    term: { code: string; sortKey: number };
+    domainId: string;
+    domain: { displayName: string };
+  }[];
+  coreAssignments: { term: { code: string; sortKey: number } }[];
+};
+
+function matchFields(u: MatchRow): Pick<MatchPerson, "majors" | "hometown" | "projects" | "coreTerms" | "domains"> {
+  return {
+    majors: u.majors,
+    hometown: u.hometown,
+    projects: u.projectAssignments.map((a) => ({ ...a.project, term: a.term })),
+    coreTerms: u.coreAssignments.map((c) => c.term),
+    domains: [
+      ...new Set(u.projectAssignments.filter((a) => a.domainId !== LEGACY_DOMAIN_ID).map((a) => a.domain.displayName)),
+    ].sort(),
+  };
 }
 
 export function buildFilterOptions(people: readonly CommunityPerson[]): CommunityFilterOptions {
@@ -114,7 +156,7 @@ export async function loadCommunityPeople(
   filterOptions: CommunityFilterOptions;
   roles: Awaited<ReturnType<typeof getUserRoles>>;
 }> {
-  const [users, me, roles] = await Promise.all([
+  const [users, me, roles, term] = await Promise.all([
     prisma.user.findMany({
       where: { ...LAB_MEMBER_WHERE, id: { not: viewerId } },
       orderBy: MEMBER_LIST_ORDER_BY,
@@ -140,15 +182,7 @@ export async function loadCommunityPeople(
           take: 1,
           select: { position: true, company: true },
         },
-        projectAssignments: {
-          select: {
-            project: { select: { id: true, name: true } },
-            term: { select: { code: true, sortKey: true } },
-            domainId: true,
-            domain: { select: { displayName: true } },
-          },
-        },
-        coreAssignments: { take: 1, select: { id: true } },
+        ...MATCH_SELECT,
       },
     }),
     prisma.user.findUnique({
@@ -158,16 +192,20 @@ export async function loadCommunityPeople(
         lastName: true,
         classYear: true,
         membershipStatus: true,
+        currentLocation: true,
+        currentLocationCity: true,
+        currentLocationRegion: true,
         currentLocationLat: true,
         currentLocationLng: true,
-        projectAssignments: { select: { projectId: true } },
+        ...MATCH_SELECT,
       },
     }),
     getUserRoles(viewerId),
+    currentTerm(),
   ]);
 
   let unplaced = 0;
-  const people: CommunityPerson[] = [];
+  const placed: { id: string; person: Omit<CommunityPerson, "rank" | "reason">; forMatch: MatchPerson }[] = [];
   await Promise.all(
     users.map(async (u) => {
       const isStudent = u.membershipStatus !== "Alumni";
@@ -188,12 +226,8 @@ export async function loadCommunityPeople(
           });
         }
       }
-      const domains = [
-        ...new Set(
-          u.projectAssignments.filter((a) => a.domainId !== LEGACY_DOMAIN_ID).map((a) => a.domain.displayName),
-        ),
-      ].sort();
-      people.push({
+      const fields = matchFields(u);
+      const person = {
         id: u.id,
         name: fullName(u) || (isStudent ? "Student" : "Alum"),
         photoUrl: await resolvePhotoUrl(u.photoUrl),
@@ -204,34 +238,58 @@ export async function loadCommunityPeople(
         openToCoffeeChats: u.openToCoffeeChats,
         openToResumeReviews: u.openToResumeReviews,
         activity: activityBucket(u.lastActiveAt, u.hideActivity, now),
-        roles: u.coreAssignments.length ? [...domains, CORE_TEAM] : domains,
+        roles: u.coreAssignments.length ? [...fields.domains, CORE_TEAM] : fields.domains,
         projects: [...latestByProject.values()].map(({ id, name, term }) => ({ id, name, term })),
+      };
+      placed.push({
+        id: u.id,
+        person,
+        forMatch: {
+          id: u.id,
+          isStudent,
+          classYear: u.classYear,
+          ...fields,
+          spot: hasCoordinates(u) ? { label: spot.location, lat: spot.lat, lng: spot.lng } : null,
+          openToCoffeeChats: u.openToCoffeeChats,
+          activity: person.activity,
+        },
       });
     }),
   );
   const order = new Map(users.map((u, i) => [u.id, i]));
-  people.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+  placed.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
 
   const viewerIsStudent = me?.membershipStatus !== "Alumni";
-  const viewerSpot = me
-    ? locatePerson({
-        isStudent: viewerIsStudent,
-        currentLocation: null,
-        currentLocationLat: me.currentLocationLat,
-        currentLocationLng: me.currentLocationLng,
-      })
-    : null;
+  const viewerSpot = me ? locatePerson({ ...me, isStudent: viewerIsStudent }) : null;
   const viewer: CommunityViewerData = {
     id: viewerId,
     name: me ? fullName(me) : "",
     isAlum: !viewerIsStudent,
     canHost: roles.hasAlumniView,
-    hasLocation: me?.currentLocationLat != null && me.currentLocationLng != null,
+    hasLocation: me != null && hasCoordinates(me),
     classYear: me?.classYear ?? null,
-    projectIds: me?.projectAssignments.map((a) => a.projectId) ?? [],
+    projectIds: me?.projectAssignments.map((a) => a.project.id) ?? [],
     lat: viewerSpot?.lat ?? null,
     lng: viewerSpot?.lng ?? null,
   };
+
+  const domainShare = new Map(
+    [...tally(placed.flatMap((p) => p.forMatch.domains))].map(([domain, count]) => [domain, count / placed.length]),
+  );
+  const forViewer = me && {
+    id: viewerId,
+    isStudent: viewerIsStudent,
+    classYear: me.classYear,
+    ...matchFields(me),
+    spot: viewer.hasLocation && viewerSpot ? { label: viewerSpot.location, lat: viewerSpot.lat, lng: viewerSpot.lng } : null,
+  };
+  const noMatch: Match = { score: 0, reason: null, group: null, overlapped: false };
+  const matched = placed.map((p) => ({
+    ...p,
+    match: forViewer ? matchPerson(p.forMatch, forViewer, domainShare, term?.sortKey ?? null) : noMatch,
+  }));
+  const rank = new Map(rankMatches(matched, viewerId, now).map((m, i) => [m.id, i]));
+  const people = matched.map((m) => ({ ...m.person, rank: rank.get(m.id)!, reason: m.match.reason }));
   return { viewer, people, unplaced, filterOptions: buildFilterOptions(people), roles };
 }
 

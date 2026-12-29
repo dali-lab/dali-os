@@ -145,6 +145,8 @@ const person = (id: string, over: Partial<CommunityPerson> = {}): CommunityPerso
   activity: null,
   roles: [],
   projects: [],
+  rank: 0,
+  reason: null,
   ...over,
 });
 
