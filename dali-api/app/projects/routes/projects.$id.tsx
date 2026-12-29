@@ -15,7 +15,7 @@ import { ProjectIcon } from "~/components/ProjectIcon";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { ProjectMentorshipTab } from "~/mentorship/components/ProjectMentorshipTab";
 import { PROJECT_TABS, boardLinkOnProgress, parseProjectTab } from "../lib/project-tabs";
-import { buildComingUp, buildSprintPulse } from "../lib/overview";
+import { buildSchedule } from "../lib/overview";
 import { loadProjectDetail } from "../lib/project-detail.server";
 import { runProjectDetailAction } from "../lib/project-detail-actions.server";
 import { PROJECT_TAB_ICONS, PROJECT_TAB_LABELS } from "~/projects/components/detail/constants";
@@ -112,7 +112,8 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
     project,
     teams,
     upcomingMeetings,
-    recentActivity,
+    keyDocuments,
+    whatsNew,
     epics,
     timelineTerms,
     tasks,
@@ -152,19 +153,9 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
   const settingsOpen = tabParam === "settings" && canViewScope;
   const { tabHref, openTab } = useTabHref();
 
-  const pulse = useMemo(() => progress && buildSprintPulse(tasks, progress, currentUserId), [tasks, progress, currentUserId]);
-  const comingUp = useMemo(
-    () =>
-      progress
-        ? buildComingUp({
-            projectId: project.id,
-            meetings: upcomingMeetings,
-            epics: boardOptions.epics,
-            epicStatus: progress.rollups.epics,
-            todayMs: progress.todayMs,
-          })
-        : [],
-    [project.id, progress, upcomingMeetings, boardOptions.epics],
+  const schedule = useMemo(
+    () => buildSchedule({ meetings: upcomingMeetings, partnerCheckInAt: overview.partnerCheckInAt, progress }),
+    [upcomingMeetings, overview, progress],
   );
 
   const headerPeople = useMemo(() => {
@@ -261,9 +252,9 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
             allTermOptions={allTermOptions}
             infra={infra}
             overview={overview}
-            pulse={pulse}
-            comingUp={comingUp}
-            recentActivity={recentActivity}
+            keyDocuments={keyDocuments}
+            schedule={schedule}
+            whatsNew={whatsNew}
             currentUserId={currentUserId}
           />
         )}

@@ -7,6 +7,7 @@ import {
   formatDeadline,
   formatSessionWhen,
   formatTimeOnly,
+  formatWeekday,
   formatTimeRange,
   initialsFromName,
   termCodeLabel,
@@ -175,5 +176,12 @@ describe("dates", () => {
     expect(formatSessionWhen("2026-12-26T04:00:00Z", "2026-12-26T06:00:00Z", ET, at)).toBe(
       "Fri, Dec 25, 11:00 PM – Sat, Dec 26, 1:00 AM",
     );
+  });
+});
+
+describe("formatWeekday", () => {
+  it("names the day in the reader's time zone", () => {
+    expect(formatWeekday("2027-01-08T03:00:00Z", "America/New_York")).toBe("Thursday");
+    expect(formatWeekday("2027-01-08T03:00:00Z", "UTC")).toBe("Friday");
   });
 });

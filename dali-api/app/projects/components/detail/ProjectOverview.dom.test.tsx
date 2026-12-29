@@ -39,6 +39,10 @@ const base = {
     slackChannelId: "C1",
     repoUrls: ["https://github.com/dali-lab/trails-app"],
     figmaUrls: [],
+    calendarEmail: null,
+    githubTeamSlug: null,
+    teamGroupEmail: null,
+    termCount: 2,
     partners: [],
   },
   teams: [
@@ -61,7 +65,28 @@ const base = {
   allTermOptions: [],
   infra: { card: null, setupErrors: [] },
   overview: { partnerCheckInAt: null, renewalDecisionDueAt: null },
+  keyDocuments: [],
+  schedule: [],
+  whatsNew: [],
+  currentUserId: "viewer",
 };
+
+const plain = { note: null, href: null, joinUrl: null, notesHref: null };
+const schedule = [
+  {
+    key: "m1",
+    title: "Team meeting",
+    at: "2027-01-07T16:00:00.000Z",
+    allDay: false,
+    weekly: true,
+    note: "Sudikoff 006",
+    href: "/calendar/meeting/m1",
+    joinUrl: "https://zoom.us/j/1",
+    notesHref: "/documents/n1",
+  },
+  { ...plain, key: "m2", title: "Partner meeting", at: "2027-01-11T14:00:00.000Z", allDay: false, weekly: false, joinUrl: "https://zoom.us/j/2" },
+  { ...plain, key: "sprint", title: "Next sprint starts", at: "2027-01-13T00:00:00.000Z", allDay: true, weekly: true },
+];
 
 const partner = {
   id: "pp1",
@@ -87,12 +112,36 @@ const text = (c: HTMLElement) => c.textContent ?? "";
 const button = (c: HTMLElement, label: string) =>
   [...c.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
 
+const rows = (c: HTMLElement, label: string) =>
+  [...c.querySelectorAll(`ul[aria-label="${label}"] li`)].map((li) => li.textContent);
+
 describe("ProjectOverview", () => {
-  it("shows the description and a chip for each filled-in link", () => {
+  it("shows the description and a row for each filled-in link, with what it opens", () => {
     const { container } = mount();
     expect(text(container)).toContain("A field app for rangers.");
-    const chips = [...container.querySelectorAll('ul[aria-label="Links"] li')].map((li) => li.textContent);
-    expect(chips).toEqual(["trails.dali.app", "#proj-trails", "trails-app"]);
+    expect(rows(container, "Links")).toEqual(["Live sitetrails.dali.app", "#proj-trailsSlack", "trails-appGitHub"]);
+  });
+
+  it("says when partners can open the live site", () => {
+    const note = "Partners can open this link";
+    expect(text(mount().container)).not.toContain(note);
+    expect(text(mount({ project: { ...base.project, deploymentUrlPartnerVisible: true } }).container)).toContain(note);
+  });
+
+  it("folds three or more repositories into one row that opens", () => {
+    const repoUrls = ["a", "b", "c"].map((r) => `https://github.com/dali-lab/${r}`);
+    const { container } = mount({ project: { ...base.project, repoUrls } });
+    expect(rows(container, "Links").slice(2)).toEqual(["Code3 repos"]);
+    click(container.querySelector('ul[aria-label="Links"] button')!);
+    expect(rows(container, "Links").slice(3)).toEqual(["aGitHub", "bGitHub", "cGitHub"]);
+  });
+
+  it("lists key documents under the links", () => {
+    const { container } = mount({
+      keyDocuments: [{ id: "d1", label: "Statement of work", meta: "27W", href: "/documents/d1" }],
+    });
+    expect(rows(container, "Documents")).toEqual(["Statement of work27W"]);
+    expect(container.querySelector('a[href="/documents/d1"]')).not.toBeNull();
   });
 
   it("says No links yet when nothing is filled in for a viewer who cannot edit", () => {
@@ -164,9 +213,22 @@ describe("ProjectOverview", () => {
     expect(document.querySelector('input[name="termId"][value="t27w"]')).not.toBeNull();
   });
 
-  it("hides the principal investigator card from members when none is set", () => {
-    const { container } = mount({ pisByTerm: { t27w: null } });
-    expect(text(container)).not.toContain("Principal investigator");
+  it("lets Core set the principal investigator for a later term, but not a past one", () => {
+    const plannedTerms = [...base.plannedTerms, { id: "t27s", code: "27S", sortKey: 6 }];
+    const { container } = mount({ canEditFinance: true, plannedTerms });
+    click(button(container, "Change")!);
+    click(document.querySelector('[role="dialog"] [aria-label="Term"]')!);
+    const terms = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(terms.map((t) => t.textContent)).toEqual(["27W", "27S"]);
+    click(terms[1]!);
+    expect(document.querySelector('input[name="termId"][value="t27s"]')).not.toBeNull();
+  });
+
+  it("leaves out the principal investigator when none is set, and offers Core Assign", () => {
+    expect(text(mount({ pisByTerm: { t27w: null } }).container)).not.toContain("Principal investigator");
+    const { container } = mount({ pisByTerm: { t27w: null }, canEditFinance: true });
+    expect(text(container)).toContain("Nobody, 27W");
+    expect(button(container, "Assign")).toBeDefined();
   });
 
   it("keeps For Core, the chart string and the activity log away from members", () => {
@@ -202,14 +264,14 @@ describe("ProjectOverview", () => {
     expect(container.querySelector("aside [data-testid=infra]")).not.toBeNull();
   });
 
-  it("shows no Partner card without a linked partner", () => {
-    expect(text(mount().container)).not.toContain("Partner page");
+  it("shows no partner row without a linked partner", () => {
+    expect(text(mount().container)).not.toContain("Partner");
   });
 
   it("shows the partner, its contact and a partner-view link to members", () => {
     const { container } = mount({ project: { ...base.project, partners: [partner] } });
     expect(text(container)).toContain("Green Mountain Parks");
-    expect(text(container)).toContain("Contact: Mary Jackson");
+    expect(text(container)).toContain("Partner contactMary Jackson");
     expect(container.querySelector('a[href="/projects/p1/partner-view"]')).not.toBeNull();
   });
 
@@ -225,15 +287,40 @@ describe("ProjectOverview", () => {
     );
   });
 
-  it("shows the next check-in only when one is scheduled", () => {
-    const withPartner = { ...base.project, partners: [partner] };
-    expect(text(mount({ project: withPartner }).container)).not.toContain("Next check-in");
+  it("shows when each thing on the schedule is, with buttons only on the next meeting", () => {
+    const { container } = mount({ schedule });
+    expect(rows(container, "Schedule")).toEqual([
+      "JAN7Team meetingThursdays, 4:00 PM, Sudikoff 006Join videoOpen notes",
+      "JAN11Partner meetingMon, Jan 11, 2:00 PM",
+      "JAN13Next sprint startsEvery Wednesday",
+    ]);
+  });
+
+  it("keeps the sprint day the same in every time zone", () => {
+    zone.current = "America/Los_Angeles";
+    const { container } = mount({ schedule });
+    zone.current = "UTC";
+    expect(rows(container, "Schedule")[2]).toBe("JAN13Next sprint startsEvery Wednesday");
+    expect(rows(container, "Schedule")[0]).toContain("Thursdays, 8:00 AM");
+  });
+
+  it("shows an empty schedule to the team and leaves it out for everyone else", () => {
+    expect(text(mount({ canEdit: true }).container)).toContain("Nothing scheduled.");
+    expect(text(mount().container)).not.toContain("Schedule");
+  });
+
+  it("lists what's new, or says there is nothing", () => {
+    expect(text(mount().container)).toContain("Nothing new in the last 30 days.");
+    const ada = { id: "u1", name: "Ada Lovelace", photoUrl: null };
     const { container } = mount({
-      project: withPartner,
-      overview: { partnerCheckInAt: "2026-12-09T15:00:00.000Z", renewalDecisionDueAt: null },
+      whatsNew: [
+        { key: "d1", title: "Trail map", detail: "Ada Lovelace added a document", at: new Date().toISOString(), href: "/documents/d1", person: ada },
+        { key: "j", title: "2 people joined the team", detail: "Ada, Alan", at: new Date().toISOString(), href: null, person: null },
+      ],
     });
-    expect(text(container)).toContain("Next check-in");
-    expect(text(container)).toContain("Wed, Dec 9");
+    expect(rows(container, "What's new")[0]).toContain("Trail mapAda Lovelace added a document");
+    expect(rows(container, "What's new")[1]).toContain("2 people joined the team");
+    expect(container.querySelector('a[href="/documents/d1"]')).not.toBeNull();
   });
 
   it("shows the renewal decision date to Core only", () => {
@@ -255,24 +342,28 @@ describe("ProjectOverview", () => {
   it("shows every contact with a way to email them", () => {
     const org = { ...partner.org, contacts: [...partner.org.contacts, { id: "c2", name: "Kay Mills", email: "kay@example.org", displayRole: "Lead" }] };
     const { container } = mount({ project: { ...base.project, partners: [{ ...partner, org }] } });
-    expect(text(container)).toContain("Contact: Mary JacksonKay Mills, Lead");
+    expect(text(container)).toContain("Partner contactsMary JacksonKay MillsLead");
     expect(container.querySelector('a[href="mailto:kay@example.org"]')).not.toBeNull();
   });
 
-  it("lists the project's details, with a dash for what is missing, with the rest one click away", () => {
-    const { container } = mount({ project: { ...base.project, calendarEmail: null, githubTeamSlug: "atlas", teamGroupEmail: "atlas@example.org", termCount: 2 } });
-    expect(text(container)).toContain("Calendar email—");
+  it("lists the project's details, leaving out what isn't set", () => {
+    const { container } = mount({ project: { ...base.project, githubTeamSlug: "atlas", teamGroupEmail: "atlas@example.org" } });
+    expect(text(container)).toContain("Term2 of 2");
     expect(text(container)).toContain("GitHub teamatlas");
-    expect(text(container)).not.toContain("Terms required");
-    click(button(container, "Additional details")!);
-    expect(text(container)).toContain("Terms required2 terms");
+    expect(text(container)).not.toContain("Calendar");
     expect(container.querySelector('a[href="mailto:atlas@example.org"]')).not.toBeNull();
+  });
+
+  it("shows the challenge to the team and Core only", () => {
+    const domainScopeGrid = [{ domainId: "d1", domainName: "Developer", termId: "t27w", termCode: "27W", scope: "Ship offline maps" }];
+    expect(text(mount({ domainScopeGrid }).container)).not.toContain("Challenge");
+    expect(text(mount({ domainScopeGrid, canEdit: true }).container)).toContain("Challenge");
   });
 
   it("lets Core manage partners, linked or not, and nobody else", () => {
     expect(mount().container.querySelector('[aria-label="Manage partners"]')).toBeNull();
-    const { container } = mount({ canManagePartners: true });
-    expect(text(container)).toContain("No partner yet.");
+    const { container } = mount({ canEditFinance: true, canManagePartners: true });
+    expect(text(container)).toContain("No partner yet");
     click(container.querySelector('[aria-label="Manage partners"]')!);
     expect(document.querySelector('[data-testid="partners-section"]')).not.toBeNull();
   });

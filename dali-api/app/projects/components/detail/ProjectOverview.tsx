@@ -1,10 +1,10 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Form, Link, useActionData, useNavigation } from "react-router";
+import { AtSign, Building2, CalendarDays, Github, GraduationCap, Pencil, UserRound, Users } from "lucide-react";
 import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { SectionHeading } from "~/components/SectionHeading";
-import { formatDay, formatDateShort } from "~/lib/display";
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { formatDateShort } from "~/lib/display";
 import { personOption } from "~/components/ui/PersonPicker";
-import { Form, useActionData, useNavigation } from "react-router";
-import { ArrowUpRight, CalendarDays, Figma, Github, Globe, Mail, Pencil, Plus, Slack, Users, type LucideIcon } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { Card } from "~/components/ui/Card";
 import { cn } from "~/lib/cn";
@@ -14,33 +14,21 @@ import { Select } from "~/components/ui/floating";
 import { Markdown } from "~/components/Markdown";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { DetailRow, OS_DETAIL_CARD, OS_DETAIL_ICON } from "~/components/os-page";
 import { ChartStringPanel } from "~/projects/components/ChartStringPanel";
 import { InfraSummaryCard } from "~/components/infra/InfraSummaryCard";
 import { ChallengeSection } from "~/projects/components/detail/ChallengeSection";
 import { DetailsEditOs } from "~/projects/components/detail/DetailsSegments";
 import { PartnersSection } from "~/projects/components/detail/PartnersSection";
 import { type LoaderData } from "~/projects/components/detail/types";
-import { ACTIVITY_LABELS } from "~/projects/components/detail/constants";
-import { ComingUp } from "~/projects/components/detail/overview/ComingUp";
-import { People } from "~/projects/components/detail/overview/People";
-import { SprintPulse } from "~/projects/components/detail/overview/SprintPulse";
-import { OrgAvatar } from "~/partners/components/org/OrgAvatar";
-import { DetailRow, OS_DETAIL_CARD, OS_DETAIL_ICON } from "~/components/os-page";
-import { relativeTime } from "~/lib/relative-time";
-import { buildLinkChips, type ComingUpItem, type LinkChipKind, type SprintPulse as SprintPulseData } from "~/projects/lib/overview";
-
-const CHIP_ICONS: Record<LinkChipKind, LucideIcon> = {
-  deployment: Globe,
-  slack: Slack,
-  repo: Github,
-  figma: Figma,
-};
+import { Links } from "~/projects/components/detail/overview/Links";
+import { Schedule } from "~/projects/components/detail/overview/Schedule";
+import { SECTION } from "~/projects/components/detail/overview/section";
+import { Team } from "~/projects/components/detail/overview/Team";
+import { WhatsNew } from "~/projects/components/detail/overview/WhatsNew";
+import { pickOverviewTeam, termProgress, type ScheduleItem } from "~/projects/lib/overview";
 
 const INLINE_LINK = "text-foreground underline decoration-border underline-offset-2 hover:decoration-current";
-const LINK_ROW = "flex min-h-[36px] items-center gap-2.5 px-4 text-sm text-foreground touch:min-h-[40px]";
-const SECTION = "flex min-w-0 flex-col gap-2 lg:order-none";
-
 function EditButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <Button variant="secondary" size="sm" aria-label={label} onClick={onClick}>
@@ -100,75 +88,38 @@ function About({ project, canEdit }: { project: LoaderData["project"]; canEdit: 
   );
 }
 
-function Links({ project, canEdit, onAdd }: { project: LoaderData["project"]; canEdit: boolean; onAdd: () => void }) {
-  const chips = buildLinkChips(project);
+function CoreRow({ label, detail, action }: { label: string; detail: ReactNode; action?: ReactNode }) {
   return (
-    <section className={cn(SECTION, "order-2")}>
-      <SectionHeading
-        title="Links"
-        actions={
-          canEdit && (
-            <Button variant="secondary" size="sm" onClick={onAdd}>
-              <Plus className="size-icon-sm" aria-hidden />
-              Add link
-            </Button>
-          )
-        }
-      />
-      <Card className="overflow-hidden">
-        {chips.length === 0 ? (
-          <p className="p-4 text-sm text-muted-foreground">No links yet.</p>
-        ) : (
-          <ul className="py-1.5" aria-label="Links">
-            {chips.map((chip) => {
-              const Icon = CHIP_ICONS[chip.kind];
-              const label = (
-                <>
-                  <Icon className="size-icon shrink-0 text-muted-foreground" aria-hidden />
-                  <span className="min-w-0 truncate">{chip.label}</span>
-                </>
-              );
-              return (
-                <li key={chip.key}>
-                  {chip.href ? (
-                    <a
-                      href={chip.href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={cn(LINK_ROW, "group font-medium transition-colors hover:bg-os-hover")}
-                    >
-                      {label}
-                      <ArrowUpRight
-                        className="ml-auto size-icon-sm shrink-0 text-os-muted transition-transform motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5"
-                        aria-hidden
-                      />
-                    </a>
-                  ) : (
-                    <span className={LINK_ROW}>{label}</span>
-                  )}
-                  {chip.kind === "deployment" && project.deploymentUrlPartnerVisible && (
-                    <p className="pb-1.5 pl-[42px] pr-4 text-xs text-muted-foreground">Partners can open this link</p>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
-    </section>
+    <div className="flex items-center justify-between gap-4 p-4">
+      <div className="min-w-0">
+        <div className="text-sm font-medium text-foreground">{label}</div>
+        <div className="text-xs text-muted-foreground">{detail}</div>
+      </div>
+      {action}
+    </div>
   );
 }
 
+type PiTerm = { id: string; code: string; pi: { userId: string; name: string } | null };
+
 function ForCore({
-  projectId,
+  project,
   chartStrings,
   currentTerm,
-  onManage,
+  piTerm,
+  renewalDecisionDueAt,
+  onChartStrings,
+  onPartners,
+  onChangePi,
 }: {
-  projectId: string;
+  project: LoaderData["project"];
   chartStrings: LoaderData["chartStrings"];
   currentTerm: LoaderData["currentTerm"];
-  onManage: () => void;
+  piTerm: PiTerm | null;
+  renewalDecisionDueAt: string | null;
+  onChartStrings: () => void;
+  onPartners: (() => void) | null;
+  onChangePi: () => void;
 }) {
   const current = currentTerm
     ? chartStrings.find((c) => c.isCurrent && c.termId === currentTerm.id)
@@ -176,173 +127,157 @@ function ForCore({
   const earlier = new Set(
     chartStrings.filter((c) => c.termId !== currentTerm?.id).map((c) => c.termId),
   ).size;
-  const detail = [
+  const chartDetail = [
     current?.type,
     currentTerm && (current ? currentTerm.code : `None for ${currentTerm.code}`),
     earlier > 0 && `${earlier} earlier ${earlier === 1 ? "term" : "terms"}`,
   ]
     .filter(Boolean)
     .join(", ");
+  const partners = currentPartners(project).map((p) => p.org.name);
   return (
-    <section className={cn(SECTION, "order-9")}>
+    <section className={cn(SECTION, "order-8")}>
       <SectionHeading
         title="For Core"
         hint="Only Core sees this"
-        link={{ label: "Activity log", to: `/admin/insights/audit-log?targetId=${encodeURIComponent(projectId)}` }}
+        link={{ label: "Activity log", to: `/admin/insights/audit-log?targetId=${encodeURIComponent(project.id)}` }}
       />
-      <Card className="flex items-center justify-between gap-4 p-4">
-        <div className="min-w-0">
-          <div className="text-sm font-medium text-foreground">Payroll chart string</div>
-          {current && <div className="break-all font-mono text-sm text-foreground">{current.normalized}</div>}
-          <div className="text-xs text-muted-foreground">{detail || EMPTY_VALUE}</div>
-        </div>
-        <Button variant="secondary" size="sm" onClick={onManage}>
-          Manage
-        </Button>
-      </Card>
-    </section>
-  );
-}
-
-function Partner({
-  project,
-  overview,
-  isCore,
-  canManage,
-  onManage,
-}: {
-  project: LoaderData["project"];
-  overview: LoaderData["overview"];
-  isCore: boolean;
-  canManage: boolean;
-  onManage: () => void;
-}) {
-  const tz = useUserTimeZone();
-  const partners = project.partners.filter((p) => !p.endedAt);
-  if (partners.length === 0 && !canManage) return null;
-  const facts: Fact[] = [];
-  if (overview.partnerCheckInAt) {
-    facts.push({ label: "Next check-in", value: formatDay(overview.partnerCheckInAt, tz) });
-  }
-  if (isCore && overview.renewalDecisionDueAt) {
-    facts.push({ label: "Renewal", value: `Decision due ${formatDateShort(overview.renewalDecisionDueAt, "UTC")}` });
-  }
-  return (
-    <section className={cn(SECTION, "order-7")}>
-      <SectionHeading
-        title="Partner"
-        link={
-          partners[0] && {
-            label: "Partner page",
-            to: isCore ? `/core/partners/orgs/${partners[0].org.id}` : `/projects/${project.id}/partner-view`,
+      <Card className="divide-y divide-border">
+        <CoreRow
+          label="Payroll chart string"
+          detail={
+            <>
+              {current && <span className="block break-all font-mono text-sm text-foreground">{current.normalized}</span>}
+              {chartDetail || EMPTY_VALUE}
+            </>
           }
-        }
-        actions={
-          canManage && (
-            <Button variant="secondary" size="sm" aria-label="Manage partners" onClick={onManage}>
+          action={
+            <Button variant="secondary" size="sm" aria-label="Manage chart strings" onClick={onChartStrings}>
               Manage
             </Button>
-          )
-        }
-      />
-      <Card className="flex flex-col gap-4 p-4">
-        {partners.length === 0 && <p className="text-sm text-muted-foreground">No partner yet.</p>}
-        {partners.map((p) => (
-          <div key={p.id} className="flex items-center gap-3">
-            <OrgAvatar org={p.org} />
-            <div className="min-w-0">
-              <div className="truncate text-sm font-medium text-foreground">{p.org.name}</div>
-              {p.org.contacts.map((c, i) => (
-                <div key={c.id} className="truncate text-xs text-muted-foreground">
-                  {i === 0 && "Contact: "}
-                  {c.email ? (
-                    <a href={`mailto:${c.email}`} className="hover:text-foreground hover:underline">
-                      {c.name}
-                    </a>
-                  ) : (
-                    c.name
-                  )}
-                  {c.displayRole && `, ${c.displayRole}`}
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-        {facts.length > 0 && <Facts facts={facts} />}
+          }
+        />
+        {onPartners && (
+          <CoreRow
+            label="Partners"
+            detail={partners.join(", ") || "No partner yet"}
+            action={
+              <Button variant="secondary" size="sm" aria-label="Manage partners" onClick={onPartners}>
+                Manage
+              </Button>
+            }
+          />
+        )}
+        {piTerm && (
+          <CoreRow
+            label="Principal investigator"
+            detail={`${piTerm.pi?.name ?? "Nobody"}, ${piTerm.code}`}
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label={`${piTerm.pi ? "Change" : "Assign"} principal investigator`}
+                onClick={onChangePi}
+              >
+                {piTerm.pi ? "Change" : "Assign"}
+              </Button>
+            }
+          />
+        )}
+        {renewalDecisionDueAt && (
+          <CoreRow label="Renewal" detail={`Decision due ${formatDateShort(renewalDecisionDueAt, "UTC")}`} />
+        )}
       </Card>
     </section>
   );
 }
 
-type Fact = { label: string; value: ReactNode };
+function currentPartners(project: LoaderData["project"]) {
+  return project.partners.filter((p) => !p.endedAt);
+}
 
-function Facts({ facts }: { facts: Fact[] }) {
+function Mail({ address, children }: { address: string; children?: ReactNode }) {
   return (
-    <dl className="grid grid-cols-[112px_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
-      {facts.map((f) => (
-        <Fragment key={f.label}>
-          <dt className="text-muted-foreground">{f.label}</dt>
-          <dd className="min-w-0 break-words text-foreground">{f.value || EMPTY_VALUE}</dd>
-        </Fragment>
-      ))}
-    </dl>
+    <a href={`mailto:${address}`} className={cn(INLINE_LINK, "break-words [overflow-wrap:anywhere]")}>
+      {children ?? address}
+    </a>
   );
 }
 
 function ProjectDetails({
   project,
+  pi,
+  term,
+  isCore,
   canEdit,
   onEdit,
 }: {
   project: LoaderData["project"];
+  pi: PiTerm["pi"];
+  term: string;
+  isCore: boolean;
   canEdit: boolean;
   onEdit: () => void;
 }) {
-  const mail = (address: string | null) =>
-    address ? (
-      <a href={`mailto:${address}`} className={cn(INLINE_LINK, "break-all")}>
-        {address}
-      </a>
-    ) : (
-      EMPTY_VALUE
-    );
+  const partners = currentPartners(project);
+  const contacts = partners.flatMap((p) => p.org.contacts);
   return (
-    <section className={cn(SECTION, "order-10")}>
+    <section className={cn(SECTION, "order-7")}>
       <SectionHeading title="Details" actions={canEdit && <EditButton label="Edit project details" onClick={onEdit} />} />
       <div className={OS_DETAIL_CARD}>
-        <DetailRow icon={<Mail className={OS_DETAIL_ICON} />} label="Calendar">
-          {mail(project.calendarEmail)}
+        {partners.length > 0 && (
+          <DetailRow icon={<Building2 className={OS_DETAIL_ICON} />} label="Partner">
+            <span className="flex flex-col items-end gap-1">
+              {partners.map((p) => (
+                <Link
+                  key={p.id}
+                  to={isCore ? `/core/partners/orgs/${p.org.id}` : `/projects/${project.id}/partner-view`}
+                  className={INLINE_LINK}
+                >
+                  {p.org.name}
+                </Link>
+              ))}
+            </span>
+          </DetailRow>
+        )}
+        {contacts.length > 0 && (
+          <DetailRow icon={<UserRound className={OS_DETAIL_ICON} />} label={contacts.length === 1 ? "Partner contact" : "Partner contacts"}>
+            <span className="flex flex-col items-end gap-1">
+              {contacts.map((c) => (
+                <span key={c.id}>
+                  {c.email ? <Mail address={c.email}>{c.name}</Mail> : c.name}
+                  {c.displayRole && <span className="block text-xs text-muted-foreground">{c.displayRole}</span>}
+                </span>
+              ))}
+            </span>
+          </DetailRow>
+        )}
+        {pi && (
+          <DetailRow icon={<GraduationCap className={OS_DETAIL_ICON} />} label="Principal investigator">
+            <Link to={`/members/${pi.userId}`} className={INLINE_LINK}>
+              {pi.name}
+            </Link>
+          </DetailRow>
+        )}
+        <DetailRow icon={<CalendarDays className={OS_DETAIL_ICON} />} label="Term">
+          {term}
         </DetailRow>
-        <DetailRow icon={<Users className={OS_DETAIL_ICON} />} label="Team email">
-          {mail(project.teamGroupEmail)}
-        </DetailRow>
-        <DetailRow icon={<Github className={OS_DETAIL_ICON} />} label="GitHub team">
-          {project.githubTeamSlug || EMPTY_VALUE}
-        </DetailRow>
-        <DetailRow icon={<CalendarDays className={OS_DETAIL_ICON} />} label="Terms required">
-          {project.termCount}
-        </DetailRow>
+        {project.teamGroupEmail && (
+          <DetailRow icon={<Users className={OS_DETAIL_ICON} />} label="Team email">
+            <Mail address={project.teamGroupEmail} />
+          </DetailRow>
+        )}
+        {project.calendarEmail && (
+          <DetailRow icon={<AtSign className={OS_DETAIL_ICON} />} label="Calendar">
+            <Mail address={project.calendarEmail} />
+          </DetailRow>
+        )}
+        {project.githubTeamSlug && (
+          <DetailRow icon={<Github className={OS_DETAIL_ICON} />} label="GitHub team">
+            {project.githubTeamSlug}
+          </DetailRow>
+        )}
       </div>
-    </section>
-  );
-}
-
-function RecentActivity({ activity }: { activity: LoaderData["recentActivity"] }) {
-  return (
-    <section className={cn(SECTION, "order-8")}>
-      <SectionHeading title="Recent activity" />
-      <Card className="p-4">
-        <ul className="flex flex-col gap-2">
-          {activity.map((a) => (
-            <li key={a.id} className="flex items-baseline justify-between gap-4 text-sm text-muted-foreground">
-              <span className="min-w-0">
-                <span className="font-medium text-foreground">{a.actorName}</span> {ACTIVITY_LABELS[a.action] ?? a.action}
-              </span>
-              <span className="shrink-0 text-xs text-os-muted">{relativeTime(a.createdAt)}</span>
-            </li>
-          ))}
-        </ul>
-      </Card>
     </section>
   );
 }
@@ -365,19 +300,19 @@ function useCloseOnSave(onClose: () => void) {
 }
 
 function ChangePiDialog({
-  termId,
-  termCode,
-  pi,
+  terms,
+  pisByTerm,
   coreMembers,
   onClose,
 }: {
-  termId: string;
-  termCode: string;
-  pi: { userId: string; name: string } | null;
+  terms: LoaderData["plannedTerms"];
+  pisByTerm: LoaderData["pisByTerm"];
   coreMembers: LoaderData["coreMembers"];
   onClose: () => void;
 }) {
   const { saving, error, onSubmit } = useCloseOnSave(onClose);
+  const [termId, setTermId] = useState(terms[0]!.id);
+  const pi = pisByTerm[termId] ?? null;
   const options = [
     { value: "", label: "No principal investigator" },
     ...(pi && !coreMembers.some((m) => m.userId === pi.userId) ? [{ value: pi.userId, label: pi.name }] : []),
@@ -386,10 +321,28 @@ function ChangePiDialog({
   return (
     <Modal open onClose={onClose} labelledBy="overview-pi-title" containerClassName={modalCardClass("small")}>
       <Form method="post" className="os-form" onSubmit={onSubmit}>
-        <ModalHeader titleId="overview-pi-title" title={`Principal investigator for ${termCode}`} onClose={onClose} />
+        <ModalHeader
+          titleId="overview-pi-title"
+          title={terms.length > 1 ? "Principal investigator" : `Principal investigator for ${terms[0]!.code}`}
+          onClose={onClose}
+        />
         <input type="hidden" name="intent" value="pi" />
         <input type="hidden" name="termId" value={termId} />
-        <Select name="piUserId" ariaLabel="Principal investigator" defaultValue={pi?.userId ?? ""} options={options} />
+        {terms.length > 1 && (
+          <Select
+            ariaLabel="Term"
+            value={termId}
+            onChange={setTermId}
+            options={terms.map((t) => ({ value: t.id, label: t.code }))}
+          />
+        )}
+        <Select
+          key={termId}
+          name="piUserId"
+          ariaLabel="Principal investigator"
+          defaultValue={pi?.userId ?? ""}
+          options={options}
+        />
         {error && <Notice tone="danger">{error}</Notice>}
         <ModalFooter onCancel={onClose}>
           <Button type="submit" pending={saving}>
@@ -444,9 +397,9 @@ export function ProjectOverview({
   allTermOptions,
   infra,
   overview,
-  pulse,
-  comingUp,
-  recentActivity,
+  keyDocuments,
+  schedule,
+  whatsNew,
   currentUserId,
 }: {
   project: LoaderData["project"];
@@ -464,62 +417,74 @@ export function ProjectOverview({
   allTermOptions: LoaderData["allTermOptions"];
   infra: LoaderData["infra"];
   overview: LoaderData["overview"];
-  pulse: SprintPulseData | null;
-  comingUp: ComingUpItem[];
-  recentActivity: LoaderData["recentActivity"];
+  keyDocuments: LoaderData["keyDocuments"];
+  schedule: ScheduleItem[];
+  whatsNew: LoaderData["whatsNew"];
   currentUserId: string;
 }) {
   const [editingDetails, setEditingDetails] = useState(false);
   const [managingPartners, setManagingPartners] = useState(false);
-  const [piTermId, setPiTermId] = useState<string | null>(null);
+  const [changingPi, setChangingPi] = useState(false);
   const [chartOpen, setChartOpen] = useState(false);
   const viewerDomainIds = teams
     .find((t) => t.code === currentTerm?.code)
     ?.members.filter((m) => m.userId === currentUserId)
     .map((m) => m.domainId);
-  const piTerm = piTermId ? plannedTerms.find((t) => t.id === piTermId) : undefined;
+  const shownCode = pickOverviewTeam(teams, currentTerm).team?.code;
+  const shownTerm =
+    plannedTerms.find((t) => t.id === currentTerm?.id) ?? plannedTerms.find((t) => t.code === shownCode) ?? null;
+  const shownPi: PiTerm | null = shownTerm
+    ? { id: shownTerm.id, code: shownTerm.code, pi: pisByTerm[shownTerm.id] ?? null }
+    : null;
+  const piTerms = shownTerm ? plannedTerms.filter((t) => t.sortKey >= shownTerm.sortKey).sort((a, b) => a.sortKey - b.sortKey) : [];
 
   return (
     <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
       <div className="contents min-w-0 lg:flex lg:flex-col lg:gap-6">
         <About project={project} canEdit={canEdit} />
-        {pulse && (
-          <SprintPulse projectId={project.id} pulse={pulse} userId={currentUserId} className={cn(SECTION, "order-3")} />
+        {canEdit && (
+          <ChallengeSection
+            className={cn(SECTION, "order-2")}
+            currentTerm={currentTerm}
+            plannedTerms={plannedTerms}
+            domainScopeGrid={domainScopeGrid}
+            openDomainIds={viewerDomainIds}
+          />
         )}
-        <ChallengeSection
-          className={cn(SECTION, "order-5")}
-          currentTerm={currentTerm}
-          plannedTerms={plannedTerms}
-          domainScopeGrid={domainScopeGrid}
-          openDomainIds={viewerDomainIds}
-        />
-        <People
-          className={cn(SECTION, "order-6")}
-          teams={teams}
-          currentTerm={currentTerm}
-          plannedTerms={plannedTerms}
-          pisByTerm={pisByTerm}
-          canChangePi={canEditFinance}
-          onChangePi={setPiTermId}
-        />
-        {canEdit && recentActivity.length > 0 && <RecentActivity activity={recentActivity} />}
+        <WhatsNew items={whatsNew} className="order-5" />
+        <Team teams={teams} currentTerm={currentTerm} className="order-6" />
         {canEditFinance && (
-          <ForCore projectId={project.id} chartStrings={chartStrings} currentTerm={currentTerm} onManage={() => setChartOpen(true)} />
+          <ForCore
+            project={project}
+            chartStrings={chartStrings}
+            currentTerm={currentTerm}
+            piTerm={shownPi}
+            renewalDecisionDueAt={overview.renewalDecisionDueAt}
+            onChartStrings={() => setChartOpen(true)}
+            onPartners={canManagePartners ? () => setManagingPartners(true) : null}
+            onChangePi={() => setChangingPi(true)}
+          />
         )}
       </div>
 
       <aside className="contents min-w-0 lg:flex lg:flex-col lg:gap-6">
-        <Links project={project} canEdit={canEdit} onAdd={() => setEditingDetails(true)} />
-        {(canEdit || comingUp.length > 0) && <ComingUp items={comingUp} className={cn(SECTION, "order-4")} />}
-        <Partner
+        <Links
           project={project}
-          overview={overview}
-          isCore={canEditFinance}
-          canManage={canManagePartners}
-          onManage={() => setManagingPartners(true)}
+          documents={keyDocuments}
+          canEdit={canEdit}
+          onAdd={() => setEditingDetails(true)}
+          className="order-3"
         />
-        <ProjectDetails project={project} canEdit={canEdit} onEdit={() => setEditingDetails(true)} />
-        <div className="order-11 empty:hidden lg:order-none">
+        {(canEdit || schedule.length > 0) && <Schedule items={schedule} className="order-4" />}
+        <ProjectDetails
+          project={project}
+          pi={shownPi?.pi ?? null}
+          term={termProgress(plannedTerms, project.termCount, currentTerm)}
+          isCore={canEditFinance}
+          canEdit={canEdit}
+          onEdit={() => setEditingDetails(true)}
+        />
+        <div className="order-9 empty:hidden lg:order-none">
           <InfraSummaryCard projectId={project.id} card={infra.card} setupErrors={infra.setupErrors} />
         </div>
       </aside>
@@ -542,13 +507,12 @@ export function ProjectOverview({
           />
         </Modal>
       )}
-      {piTerm && (
+      {changingPi && piTerms.length > 0 && (
         <ChangePiDialog
-          termId={piTerm.id}
-          termCode={piTerm.code}
-          pi={pisByTerm[piTerm.id] ?? null}
+          terms={piTerms}
+          pisByTerm={pisByTerm}
           coreMembers={coreMembers}
-          onClose={() => setPiTermId(null)}
+          onClose={() => setChangingPi(false)}
         />
       )}
       {chartOpen && (

@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { getPageAccessBulk, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
 import { expandOccurrences, type Occurrence } from "~/calendar/lib/meeting-occurrences";
+import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { pageOpenHref } from "~/drive/lib/page-href";
 import type { Prisma } from "~/generated/prisma/client";
 
@@ -90,10 +91,45 @@ function soonestPerSeries<T extends Series>(meetings: T[], now: Date, windowEnd:
 export const PROJECT_MEETING_LIMIT = 5;
 const PROJECT_WINDOW_DAYS = 28;
 
-export type ProjectMeeting = { id: string; title: string; startsAt: string; endsAt: string; occurrence: string | null };
+export type ProjectMeeting = {
+  key: string;
+  title: string;
+  isPartner: boolean;
+  startsAt: string;
+  endsAt: string;
+  /** Runs on this weekday every week, and this occurrence hasn't been moved. */
+  weekly: boolean;
+  place: string | null;
+  href: string | null;
+  joinUrl: string | null;
+  notesHref: string | null;
+};
 
-/** The next time each of a project's meetings runs. Who may see them is the caller's check. */
-export async function loadProjectMeetings(projectId: string, now = new Date()): Promise<ProjectMeeting[]> {
+const SHARED_TITLES: Partial<Record<string, string>> = { Team: "Team meeting", Partner: "Partner meeting" };
+const VIDEO_PLACES: Partial<Record<string, string>> = { GoogleMeet: "Google Meet", Zoom: "Zoom" };
+const WEB_ADDRESS = /https?:\/\/|www\./i;
+
+function runsWeekly(rule: string | null): boolean {
+  if (!rule || !/FREQ=WEEKLY/i.test(rule)) return false;
+  if (Number(/INTERVAL=(\d+)/i.exec(rule)?.[1] ?? 1) > 1) return false;
+  return !/BYDAY=[^;\s]*,/i.test(rule);
+}
+
+/**
+ * The next time each of a project's meetings runs. The team and the people invited get the meeting
+ * itself. Everyone else gets only when the regular team and partner meetings are.
+ */
+export async function loadProjectMeetings({
+  projectId,
+  viewer,
+  request,
+  now = new Date(),
+}: {
+  projectId: string;
+  viewer: { userId: string; onTeam: boolean };
+  request?: Request;
+  now?: Date;
+}): Promise<ProjectMeeting[]> {
   const windowEnd = new Date(now.getTime() + PROJECT_WINDOW_DAYS * 24 * 60 * 60_000);
   const meetings = await prisma.scheduledMeeting.findMany({
     where: {
@@ -108,6 +144,13 @@ export async function loadProjectMeetings(projectId: string, now = new Date()): 
     select: {
       id: true,
       title: true,
+      meetingType: true,
+      organizerId: true,
+      participantUserIds: true,
+      location: true,
+      meetingUrl: true,
+      videoProvider: true,
+      rooms: { select: { name: true } },
       selectedAt: true,
       durationMinutes: true,
       recurrenceRule: true,
@@ -116,13 +159,56 @@ export async function loadProjectMeetings(projectId: string, now = new Date()): 
       },
     },
   });
-  return soonestPerSeries(meetings, now, windowEnd)
-    .slice(0, PROJECT_MEETING_LIMIT)
-    .map(({ meeting, next }) => ({
-      id: meeting.id,
-      title: meeting.title,
+  type Row = (typeof meetings)[number];
+  const canOpen = (m: Row) =>
+    viewer.onTeam || m.organizerId === viewer.userId || m.participantUserIds.includes(viewer.userId);
+  const sharedTitle = (m: Row) => (m.recurrenceRule && m.meetingType ? SHARED_TITLES[m.meetingType] : undefined);
+
+  const shown = soonestPerSeries(
+    meetings.filter((m) => canOpen(m) || sharedTitle(m)),
+    now,
+    windowEnd,
+  ).slice(0, PROJECT_MEETING_LIMIT);
+
+  const opened = shown.filter(({ meeting }) => canOpen(meeting));
+  const notes = opened.length
+    ? await prisma.page.findMany({
+        where: {
+          archivedAt: null,
+          OR: opened.map(({ meeting, next }) => ({
+            meetingNoteId: meeting.id,
+            meetingOccurrenceStart: next.originalStart,
+          })),
+        },
+        select: { ...NOTEBOOK_SELECT, meetingNoteId: true },
+      })
+    : [];
+  const access = await getPageAccessBulk(viewer.userId, notes, request);
+  const noteOf = new Map(notes.filter((n) => access.get(n.id)?.canView).map((n) => [n.meetingNoteId, n]));
+
+  return shown.map(({ meeting, next }, i) => {
+    const open = canOpen(meeting);
+    const note = open ? noteOf.get(meeting.id) : undefined;
+    const typed = meeting.location?.trim();
+    const place =
+      meeting.rooms.map((r) => r.name).join(", ") ||
+      (typed && !WEB_ADDRESS.test(typed) ? typed : null) ||
+      (meeting.videoProvider ? (VIDEO_PLACES[meeting.videoProvider] ?? null) : null);
+    return {
+      key: open ? meeting.id : `regular-${i}`,
+      title: open ? meeting.title : sharedTitle(meeting)!,
+      isPartner: meeting.meetingType === "Partner",
       startsAt: next.start.toISOString(),
       endsAt: next.end.toISOString(),
-      occurrence: meeting.recurrenceRule ? next.originalStart.toISOString() : null,
-    }));
+      weekly: runsWeekly(meeting.recurrenceRule) && next.start.getTime() === next.originalStart.getTime(),
+      place: open ? place : null,
+      href: !open
+        ? null
+        : meeting.recurrenceRule
+          ? meetingOccurrenceHref(meeting.id, next.originalStart.toISOString())
+          : `/calendar/meeting/${meeting.id}`,
+      joinUrl: open && meeting.meetingUrl && /^https?:\/\//i.test(meeting.meetingUrl) ? meeting.meetingUrl : null,
+      notesHref: note ? pageOpenHref(note.kind, note.id) : null,
+    };
+  });
 }

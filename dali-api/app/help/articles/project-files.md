@@ -44,6 +44,6 @@ What a partner sees:
 
 To check what a partner sees, open the project's page-bar menu and choose **Partner view**. Any lab member can open this preview. See [Projects](/help/articles/projects).
 
-## Who changed what
+## What's new
 
-Core and the project team see a **Recent activity** list on **Project details**. It shows when someone added a file, changed a file's or document's partner sharing, or changed the public write-up.
+**What's new** on the project's **Overview** lists documents, files and meeting notes added in the last 30 days. You only see the ones you can open.

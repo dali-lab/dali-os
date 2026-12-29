@@ -27,20 +27,29 @@ Only Core can create projects. Click **New project** on the hub, then fill in a 
 
 The top of the page shows the project's icon, name, terms and roles. Below it is a row with the tabs on the left and the open tab's own buttons on the right, like **New** on Progress and **Upload** on Drive. On a narrow window those buttons shrink to icons, then fold into a **⋯** menu. The tabs are:
 
+- **Overview**: where a project opens. It says what the project is and has its links, schedule, news, team and details.
 - **Progress**: the Board, List and Timeline of epics, stories, tasks and sprints. See [Project progress, sprints and the board](/help/articles/project-progress) and [Tasks and the project board](/help/articles/tasks).
 - **Drive**: the project's documents and files.
-- **Project details**: the description, this term's challenge, partner organizations, details like the GitHub team, Slack channel, repositories, Figma and deployment, the team for each term, and the principal investigators. Under **Additional details**, **Team email group** shows the project's team address once one exists.
 - **Mentorship**: this term's mentor pairings and their weekly notes. Only visible to lab mentors and Core.
 
-Opening a project from a link to the old Overview or Tasks tabs lands you on **Project details** or **Progress**.
+## Overview
+
+- **About**: what the project is.
+- **Links**: the live site, Slack channel, Figma files and repositories. Below them are the documents the team pinned, the product requirements and the latest statement of work, if you can open them.
+- **Schedule**: the next team meetings, partner meetings and sprint. Everyone in the lab sees which days and times the regular team and partner meetings are. The place, **Join video** and **Open notes** show only to the project team, Core and people invited to the meeting.
+- **What's new**: documents, files and meeting notes added in the last 30 days, and people who joined the team. You only see items you can open.
+- **Team**: this term's team. Click a person to open their profile, or **Past terms** to see earlier teams.
+- **Details**: the partner and its contacts, the principal investigator, how many terms in the project is, and the team email.
+
+The project team and Core also see this term's challenge for each role. Core also sees **For Core**, with the payroll chart string, partners, principal investigator and a link to the activity log.
 
 ## Who can change what
 
 - **Everyone in the lab** can read any project page.
 - **Core, and anyone staffed on the project in any term**, can edit content: rename the project, change its icon, edit the description and details, work with epics, stories and tasks, and manage the project's files. Everyone else sees the same page read-only.
-- **Only Core** can change project scope and settings: status, visibility, recording policy, declared roles, terms, challenges, partner links and principal investigators. Only Core can also change the calendar email, GitHub team, Slack channel and repositories under **Project details**. Everyone else on the project sees those four as text when editing. Repositories are `https://github.com` links in the lab's GitHub organization. Core also reassigns a team member's level from the Team section.
+- **Only Core** can change project scope and settings: status, visibility, recording policy, declared roles, terms, challenges, partner links and principal investigators. Only Core can also change the calendar email, GitHub team, Slack channel and repositories in **Details** on Overview. Everyone else on the project sees those four as text when editing. Repositories are `https://github.com` links in the lab's GitHub organization. Core changes a team member's level on that person's profile.
 
-Core principal investigators are listed per term under **Principal Investigators** on **Project details**.
+Core sets the principal investigator for this term or a later one with **Change** or **Assign** under **For Core** on Overview.
 
 ## Team email group
 
@@ -53,7 +62,7 @@ Core and staffing leads see a gear at the right end of the tab row, which opens 
 - **Status**: Active, Paused or Archived.
 - **Visibility**: a private project is left out of project dropdowns on forms. It is still listed on the hub and in search, and its team still sees it.
 - **Meeting recording**: turn meeting recording off for this project's meetings.
-- Declared roles (domains), the project's terms, and a written challenge for each role in each term. The current term's challenge shows on **Project details**.
+- Declared roles (domains), the project's terms, and a written challenge for each role in each term. The current term's challenge shows on Overview to the project team and Core.
 - **Save as template**: turn the project's structure into a template for new projects.
 - **Danger zone**: **Delete project** asks you to type the project name first. It is blocked while the project still has things attached, and the message lists what.
 

@@ -1,13 +1,14 @@
 import type { ProjectMeeting } from "~/calendar/lib/upcoming-meetings.server";
 import { DAY_MS, utcDayMs } from "~/lib/lab-weeks.shared";
-import { TASK_STATUS_LABELS, isTaskFinished, type TaskCardModel, type TaskStatus } from "~/projects/lib/task-board";
 import { flattenSprints } from "~/projects/progress/sprints";
-import { boardSideHref, isOverdue } from "~/projects/progress/state";
 import type { ProgressBoardData } from "~/projects/progress/types";
 
 export type LinkChipKind = "deployment" | "slack" | "repo" | "figma";
 
-export type LinkChip = { key: string; kind: LinkChipKind; label: string; href: string | null };
+/** Past this many, repositories fold into one row. */
+export const REPOS_SHOWN = 2;
+
+export type LinkChip = { key: string; kind: LinkChipKind; label: string; meta: string; href: string | null };
 
 type LinkSource = {
   deploymentUrl: string | null;
@@ -52,7 +53,8 @@ export function buildLinkChips(project: LinkSource): LinkChip[] {
     chips.push({
       key: "deployment",
       kind: "deployment",
-      label: hostLabel(project.deploymentUrl),
+      label: "Live site",
+      meta: hostLabel(project.deploymentUrl),
       href: project.deploymentUrl,
     });
   }
@@ -61,16 +63,17 @@ export function buildLinkChips(project: LinkSource): LinkChip[] {
       key: "slack",
       kind: "slack",
       label: `#${project.slackChannelName}`,
+      meta: "Slack",
       href: project.slackChannelId
         ? `https://slack.com/app_redirect?channel=${project.slackChannelId}`
         : null,
     });
   }
-  for (const url of project.repoUrls) {
-    chips.push({ key: `repo:${url}`, kind: "repo", label: repoLabel(url), href: url });
-  }
   for (const url of project.figmaUrls) {
-    chips.push({ key: `figma:${url}`, kind: "figma", label: figmaLabel(url), href: url });
+    chips.push({ key: `figma:${url}`, kind: "figma", label: figmaLabel(url), meta: "Figma", href: url });
+  }
+  for (const url of project.repoUrls) {
+    chips.push({ key: `repo:${url}`, kind: "repo", label: repoLabel(url), meta: "GitHub", href: url });
   }
   return chips;
 }
@@ -100,99 +103,141 @@ export function pickOverviewTeam<T extends TeamLike>(
 }
 
 
-const PULSE_ORDER: readonly TaskStatus[] = ["Done", "InReview", "InProgress", "Todo", "Backlog"];
-export const MY_TASKS_SHOWN = 4;
-
-export type PulseTask = { id: string; title: string; status: TaskStatus; dueAt: string | null; overdue: boolean };
-
-export type SprintPulse = {
-  /** Null when no sprint is running or nothing is planned in it, so the counts cover every task. */
-  sprint: { number: number; daysLeft: number } | null;
-  done: number;
-  total: number;
-  counts: { value: TaskStatus; label: string; count: number }[];
-  overdue: number;
-  mine: PulseTask[];
-  mineTotal: number;
-};
-
-export function buildSprintPulse(
-  tasks: readonly TaskCardModel[],
-  progress: Pick<ProgressBoardData, "terms" | "currentSprintStart" | "taskFields" | "todayMs">,
-  userId: string,
-): SprintPulse {
-  const { currentSprintStart: start, taskFields, todayMs } = progress;
-  const planned = tasks.filter((t) => t.status !== "Cancelled");
-  const inSprint = start === null ? [] : planned.filter((t) => taskFields[t.id]?.sprintStartsOn === start);
-  const running = inSprint.length > 0 ? flattenSprints(progress.terms).find((s) => s.startsOn === start) : undefined;
-  const counted = running ? inSprint : planned;
-
-  const mine = tasks
-    .filter((t) => !isTaskFinished(t) && t.assignees.some((a) => a.id === userId))
-    .map((t) => ({ id: t.id, title: t.title, status: t.status, dueAt: t.dueAt, overdue: isOverdue(t, todayMs) }))
-    .sort((a, b) => (a.dueAt ?? "9999").localeCompare(b.dueAt ?? "9999") || a.title.localeCompare(b.title));
-
-  return {
-    sprint: running
-      ? { number: running.number, daysLeft: Math.max(0, Math.round((utcDayMs(running.endsOn) - utcDayMs(todayMs)) / DAY_MS)) }
-      : null,
-    done: counted.filter((t) => t.status === "Done").length,
-    total: counted.length,
-    counts: PULSE_ORDER.map((value) => ({
-      value,
-      label: TASK_STATUS_LABELS[value],
-      count: counted.filter((t) => t.status === value).length,
-    })).filter((c) => c.count > 0),
-    overdue: planned.filter((t) => isOverdue(t, todayMs)).length,
-    mine: mine.slice(0, MY_TASKS_SHOWN),
-    mineTotal: mine.length,
-  };
+/** One entry per person, with every role they have on the team. */
+export function membersByPerson<T extends { userId: string; domain: string; level: string }>(
+  members: readonly T[],
+): (T & { roles: string; isMentor: boolean })[] {
+  const byUser = new Map<string, T[]>();
+  for (const m of members) byUser.set(m.userId, [...(byUser.get(m.userId) ?? []), m]);
+  return [...byUser.values()].map((rows) => ({
+    ...rows[0]!,
+    roles: [...new Set(rows.map((r) => r.domain))].join(", "),
+    isMentor: rows.some((r) => r.level === "P3"),
+  }));
 }
 
-export type ComingUpItem = {
+/** "2 of 3": how far through its terms a project is. */
+export function termProgress(
+  planned: readonly { sortKey: number }[],
+  termCount: number,
+  current: { sortKey: number } | null,
+): string {
+  const total = Math.max(termCount, planned.length);
+  const reached = current ? planned.filter((t) => t.sortKey <= current.sortKey).length : 0;
+  if (reached > 0) return `${reached} of ${total}`;
+  return `${total} ${total === 1 ? "term" : "terms"}, not started`;
+}
+
+export type ScheduleItem = {
   key: string;
-  kind: "meeting" | "epic";
   title: string;
   at: string;
-  endsAt: string | null;
-  to: string;
+  /** Sprint days are calendar days, the same for everyone; meetings are in the reader's time. */
+  allDay: boolean;
+  weekly: boolean;
+  note: string | null;
+  href: string | null;
+  joinUrl: string | null;
+  notesHref: string | null;
 };
 
-export const COMING_UP_SHOWN = 5;
-
-export function buildComingUp({
-  projectId,
+export function buildSchedule({
   meetings,
-  epics,
-  epicStatus,
-  todayMs,
+  partnerCheckInAt,
+  progress,
 }: {
-  projectId: string;
   meetings: readonly ProjectMeeting[];
-  epics: readonly { id: string; title: string; endsAt?: string | null; archived?: boolean }[];
-  epicStatus: ProgressBoardData["rollups"]["epics"];
-  todayMs: number;
-}): ComingUpItem[] {
-  const items: ComingUpItem[] = meetings.map((m) => ({
-    key: `meeting:${m.id}`,
-    kind: "meeting",
+  partnerCheckInAt: string | null;
+  progress: Pick<ProgressBoardData, "terms" | "anchor" | "todayMs"> | null;
+}): ScheduleItem[] {
+  const items: ScheduleItem[] = meetings.map((m) => ({
+    key: m.key,
     title: m.title,
     at: m.startsAt,
-    endsAt: m.endsAt,
-    to: `/calendar/meeting/${m.id}${m.occurrence ? `?occurrence=${encodeURIComponent(m.occurrence)}` : ""}`,
+    allDay: false,
+    weekly: m.weekly,
+    note: m.place,
+    href: m.href,
+    joinUrl: m.joinUrl,
+    notesHref: m.notesHref,
   }));
-  for (const e of epics) {
-    if (e.archived || !e.endsAt || utcDayMs(new Date(e.endsAt).getTime()) < utcDayMs(todayMs)) continue;
-    const status = epicStatus[e.id]?.effective;
-    if (status && isTaskFinished({ status })) continue;
+  const plain = { note: null, href: null, joinUrl: null, notesHref: null };
+  if (partnerCheckInAt && !meetings.some((m) => m.isPartner)) {
+    items.push({ ...plain, key: "partner-check-in", title: "Partner check-in", at: partnerCheckInAt, allDay: false, weekly: false });
+  }
+  const sprint = progress && flattenSprints(progress.terms).find((s) => s.startsOn > utcDayMs(progress.todayMs));
+  if (sprint) {
     items.push({
-      key: `epic:${e.id}`,
-      kind: "epic",
-      title: e.title,
-      at: e.endsAt,
-      endsAt: null,
-      to: boardSideHref(projectId, "Standard", { type: "epic", id: e.id }),
+      ...plain,
+      key: "sprint",
+      title: "Next sprint starts",
+      at: new Date(sprint.startsOn).toISOString(),
+      allDay: true,
+      weekly: progress.anchor !== "Meeting" && sprint.number > 1,
     });
   }
-  return items.sort((a, b) => a.at.localeCompare(b.at)).slice(0, COMING_UP_SHOWN);
+  return items.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+export const NEWS_DAYS = 30;
+export const NEWS_SHOWN = 6;
+
+type NewsPerson = { id: string; name: string; photoUrl: string | null };
+
+export type NewsAdd = { id: string; title: string; href: string; what: string; by: NewsPerson | null; at: string };
+
+export type JoinRow = NewsPerson & { termCode: string; at: string };
+
+export type NewsItem = {
+  key: string;
+  title: string;
+  detail: string;
+  at: string;
+  href: string | null;
+  /** Null when a row is about several people. */
+  person: NewsPerson | null;
+};
+
+export function buildWhatsNew({
+  added,
+  joins,
+  now,
+}: {
+  added: readonly NewsAdd[];
+  joins: readonly JoinRow[];
+  now: Date;
+}): NewsItem[] {
+  const since = new Date(now.getTime() - NEWS_DAYS * DAY_MS).toISOString();
+  const news: NewsItem[] = added.map((a) => ({
+    key: a.id,
+    title: a.title,
+    detail: a.by ? `${a.by.name} added ${a.what}` : `Added ${a.what}`,
+    at: a.at,
+    href: a.href,
+    person: a.by,
+  }));
+
+  const firstJoin = new Map<string, JoinRow>();
+  for (const j of [...joins].sort((a, b) => a.at.localeCompare(b.at))) {
+    if (!firstJoin.has(j.id)) firstJoin.set(j.id, j);
+  }
+  const byDay = new Map<string, JoinRow[]>();
+  for (const j of firstJoin.values()) {
+    if (j.at < since) continue;
+    const day = `${j.termCode}:${j.at.slice(0, 10)}`;
+    byDay.set(day, [...(byDay.get(day) ?? []), j]);
+  }
+  for (const [day, people] of byDay) {
+    const last = people.at(-1)!;
+    const alone = people.length === 1;
+    news.push({
+      key: `join:${day}`,
+      title: alone ? last.name : `${people.length} people joined the team`,
+      detail: alone ? "Joined the team" : people.map((p) => p.name).join(", "),
+      at: last.at,
+      href: alone ? `/members/${last.id}` : null,
+      person: alone ? { id: last.id, name: last.name, photoUrl: last.photoUrl } : null,
+    });
+  }
+  return news.sort((a, b) => b.at.localeCompare(a.at)).slice(0, NEWS_SHOWN);
 }

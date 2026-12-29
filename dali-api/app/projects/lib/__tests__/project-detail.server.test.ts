@@ -64,6 +64,11 @@ vi.mock("~/lib/presence-user.server", () => ({ getPresenceUser: vi.fn().mockReso
 vi.mock("~/lib/ai.server", () => ({ isAiEnabled: vi.fn().mockReturnValue(false) }));
 vi.mock("~/drive/lib/drive-scopes.server", () => ({ loadProjectDriveScope: vi.fn().mockResolvedValue(null) }));
 vi.mock("~/drive/lib/drive.server", () => ({ PROJECT_PAGE_SELECT: {}, PROJECT_FILE_SELECT: {} }));
+vi.mock("~/calendar/lib/upcoming-meetings.server", () => ({ loadProjectMeetings: vi.fn().mockResolvedValue([]) }));
+vi.mock("~/projects/lib/overview.server", () => ({
+  loadKeyDocuments: vi.fn().mockResolvedValue([]),
+  loadWhatsNew: vi.fn().mockResolvedValue([]),
+}));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn() }));
 vi.mock("~/lib/core-members.server", () => ({
   listActiveCoreMembers: vi.fn().mockResolvedValue([]),
@@ -81,6 +86,9 @@ import * as roles from "~/lib/roles";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { loadInfraCard } from "~/lib/infra/infra-page.server";
 import { resolveProjectTeam, teamPeople } from "~/projects/lib/project-team.server";
+import { loadProjectMeetings } from "~/calendar/lib/upcoming-meetings.server";
+import { loadKeyDocuments, loadWhatsNew } from "~/projects/lib/overview.server";
+import { loadProjectDriveScope } from "~/drive/lib/drive-scopes.server";
 import { loadProjectDetail } from "../project-detail.server";
 
 const prisma = prismaMock as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
@@ -135,22 +143,44 @@ describe("loadProjectDetail", () => {
     expect(recordRouteVisit).not.toHaveBeenCalled();
   });
 
-  it("gives a non-member non-Core viewer read-only data with no recent activity", async () => {
+  it("gives a non-member non-Core viewer read-only data", async () => {
     const data = await load();
     expect(data).toMatchObject({
       canEdit: false,
       canViewScope: false,
       canEditScope: false,
-      recentActivity: [],
     });
-    expect(prisma.auditLog.findMany).not.toHaveBeenCalled();
   });
 
-  it("loads recent activity for an editor", async () => {
-    vi.mocked(roles.isProjectMember).mockResolvedValue(true);
-    const data = await load();
-    expect(data).toMatchObject({ canEdit: true });
-    expect(prisma.auditLog.findMany).toHaveBeenCalled();
+  it.each([
+    ["outside the project", false],
+    ["on the team", true],
+  ])("loads the schedule for a viewer %s", async (_who, onTeam) => {
+    vi.mocked(roles.isProjectMember).mockResolvedValue(onTeam);
+    await load();
+    expect(loadProjectMeetings).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: "p1", viewer: { userId: "u1", onTeam } }),
+    );
+  });
+
+  it("builds what's new only from the Drive items this viewer can see", async () => {
+    const items = [{ id: "d1", type: "doc" }];
+    vi.mocked(loadProjectDriveScope).mockResolvedValueOnce({ items } as never);
+    await load();
+    expect(loadWhatsNew).toHaveBeenCalledWith(expect.objectContaining({ items }));
+  });
+
+  it("offers the requirements and the latest statement of work as key documents", async () => {
+    const status = (code: string, sowPageId: string | null) => ({ sowPageId, term: { id: code, code, sortKey: 1 } });
+    prisma.project.findUnique.mockResolvedValue({
+      ...projectRow,
+      prdPageId: "prd",
+      termStatuses: [status("27S", null), status("27W", "sow2"), status("26F", "sow1")],
+    });
+    await load();
+    expect(loadKeyDocuments).toHaveBeenCalledWith(
+      expect.objectContaining({ viewerId: "u1", prdPageId: "prd", sow: { pageId: "sow2", termCode: "27W" } }),
+    );
   });
 
   it("does not return the removed documents fields", async () => {
@@ -317,6 +347,7 @@ describe("loadProjectDetail", () => {
           userId: "u3",
           termId: "t1",
           domainId: "d1",
+          createdAt: new Date("2026-04-01T00:00:00Z"),
           user: { id: "u3", firstName: "Alan", lastName: "Turing", photoUrl: null },
           term: { code: "26S", sortKey: 1 },
           domain: { id: "d1", name: "Dev" },
