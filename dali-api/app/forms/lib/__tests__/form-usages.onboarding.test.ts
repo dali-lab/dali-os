@@ -36,7 +36,7 @@ describe("onboarding profile usage", () => {
     const usages = await formUsages("form-1");
     expect(mockPrisma.onboardingProfileFormBinding.findFirst).toHaveBeenCalledWith({
       where: { formId: "form-1" },
-      select: { id: true },
+      select: { formId: true },
     });
     expect(managingUsage(usages)).toMatchObject({
       kind: "onboarding-profile",

@@ -33,9 +33,9 @@ function Bar() {
   );
 }
 
-async function mount(existing: unknown) {
+async function mount(existing: unknown, forms: { id: string; name: string; audience: string }[] = []) {
   const Page = () => (
-    <ToastProvider><DialogProvider><PageBarSlotProvider><Bar /><BannerEditor data={{ banner: existing, author: "Ada", groups: [], forms: [], recentMedia: [] } as never} /></PageBarSlotProvider></DialogProvider></ToastProvider>
+    <ToastProvider><DialogProvider><PageBarSlotProvider><Bar /><BannerEditor data={{ banner: existing, author: "Ada", groups: [], forms, recentMedia: [] } as never} /></PageBarSlotProvider></DialogProvider></ToastProvider>
   );
   const Stub = createRoutesStub([{ path: "/", Component: Page, action: async ({ request }) => { action(Object.fromEntries(await request.formData())); await hold; return null; } }]);
   const { container } = renderDom(<Stub />);
@@ -65,6 +65,22 @@ it("starts a new banner as a draft with nothing to delete, and keeps it a draft 
   expect(bar.textContent).not.toContain("Delete banner");
   await act(async () => getButton(bar, "Save draft").click());
   expect(saved()).toMatchObject({ published: false });
+});
+
+it("searches a long list of forms, keeping who each one is for", async () => {
+  const forms = Array.from({ length: 9 }, (_, i) => ({ id: `f${i}`, name: `Survey ${i}`, audience: "Members" }));
+  await mount({ ...banner, untilFormId: "f0" }, forms);
+  await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Form"]')!.click());
+  const search = document.querySelector<HTMLInputElement>('[placeholder="Search forms"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "survey 7");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const options = [...document.querySelectorAll<HTMLElement>("[role=option]")];
+  expect(options).toHaveLength(1);
+  expect(options[0].textContent).toMatch(/^Survey 7.+/);
+  await act(async () => options[0].click());
+  expect(document.querySelector('[aria-label="Form"]')!.textContent).toBe("Survey 7");
 });
 
 it("deletes only after asking", async () => {

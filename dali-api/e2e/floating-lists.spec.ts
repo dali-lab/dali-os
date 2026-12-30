@@ -86,7 +86,7 @@ test.describe('a search box in a dropdown stays above the rows it narrows', () =
   });
 
   test('in a field that takes one', async ({ page }) => {
-    await page.goto('/projects/project-dali-os');
+    await page.goto('/projects/project-dali-os?tab=progress');
     await press(page.getByRole('button', { name: /^New task/ }).first());
     await press(page.getByRole('button', { name: 'Part of' }));
     await expectRowsStayUnderSearch(page, 'Search epics and stories');

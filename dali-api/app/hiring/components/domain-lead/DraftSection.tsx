@@ -1,3 +1,4 @@
+import type { BindableForm } from "~/forms/lib/form-picker";
 import { useState } from "react";
 import { cn } from "~/lib/cn";
 import { Form, useNavigation, useSubmit } from "react-router";
@@ -16,7 +17,7 @@ export function DraftSection({ cycle, domainId, linkedChallengeForms, allForms, 
   cycle: DomainCycle;
   domainId: string;
   linkedChallengeForms: LinkedChallengeForm[];
-  allForms: { id: string; name: string }[];
+  allForms: BindableForm[];
   isChallengeReady: boolean;
 }) {
   const { bodyText } = useOsChrome();

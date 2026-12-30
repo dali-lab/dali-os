@@ -14,9 +14,9 @@ const prisma = vi.hoisted(() => ({
   applicationReview: { findMany: vi.fn(), count: vi.fn() },
   cycleInterviewer: { findMany: vi.fn() },
   interviewConfig: { findUnique: vi.fn() },
-  form: { findMany: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma }));
+vi.mock("~/forms/lib/form-binding.server", () => ({ listBindableForms: vi.fn(), claimForm: vi.fn(), withFormLock: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(), activeDomainLeadWhere: vi.fn(async () => ({ termId: "term-now" })) }));
@@ -48,6 +48,7 @@ import { confidentialityBlock, getCycleConfidentialityState } from "~/hiring/lib
 import { buildCriteriaList } from "~/hiring/lib/rubric-criteria";
 import { interviewerCalendars } from "~/hiring/lib/interview-availability.server";
 import { getEngagementSummaries } from "~/hiring/lib/email-engagement.server";
+import { listBindableForms } from "~/forms/lib/form-binding.server";
 import { loader } from "~/hiring/routes/domain-lead";
 
 const ROLES = { isCore: false, isDomainLead: true, isAdmin: false, isInterviewer: false };
@@ -97,7 +98,7 @@ beforeEach(() => {
   prisma.applicationReview.count.mockResolvedValue(2);
   prisma.cycleInterviewer.findMany.mockResolvedValue([{ userId: "i1", user: { id: "i1" } }]);
   prisma.interviewConfig.findUnique.mockResolvedValue({ id: "cfg" });
-  prisma.form.findMany.mockResolvedValue([{ id: "f1", name: "Form" }]);
+  vi.mocked(listBindableForms).mockResolvedValue([{ id: "f1", name: "Form" }] as never);
   vi.mocked(interviewerCalendars).mockResolvedValue(
     new Map([
       ["i1", { hasCalendar: true, available: [{ startTime: new Date(0), endTime: new Date(2 * 3600_000) }] }],
@@ -116,7 +117,7 @@ describe("domain lead loader", () => {
     prisma.domainLeadAssignment.findMany.mockResolvedValue([]);
     expect(await run()).toEqual({ domainData: [], pillRoles: ROLES });
     expect(prisma.applicationCycle.findMany).not.toHaveBeenCalled();
-    expect(prisma.form.findMany).not.toHaveBeenCalled();
+    expect(listBindableForms).not.toHaveBeenCalled();
   });
 
   it("shows each domain once when the lead holds it for several terms", async () => {

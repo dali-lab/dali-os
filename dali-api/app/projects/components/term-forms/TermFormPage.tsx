@@ -1,3 +1,4 @@
+import type { BindableForm } from "~/forms/lib/form-picker";
 import { termSeason, formatDateShort, termCodeLabel } from "~/lib/display";
 import { useTabHref } from "~/hooks/useTabHref";
 import { PageTitle } from "~/components/PageTitle";
@@ -37,9 +38,9 @@ export type TermFormPageData = {
   formMeta: { lastRemindedAt: string | null } | null;
   missing: MissingPerson[];
   /** Project bids only: intent and other bid forms for the term. */
-  bids?: (BidIntentView & { formOptions: { id: string; name: string }[] }) | null;
+  bids?: (BidIntentView & { formOptions: BindableForm[] }) | null;
   reuse: ReuseSource | null;
-  forms: { id: string; name: string; published: boolean }[];
+  forms: BindableForm[];
 };
 
 type DialogName = "open" | "reopen" | "remind" | "other-bid-forms" | null;
