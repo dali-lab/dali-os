@@ -8,7 +8,7 @@ const { logError, prismaMock, listCreds, getCreds, neonMock, flyMock, syncAccess
   logError: vi.fn(),
   prismaMock: {
     infraSnapshot: { create: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn() },
-    infraUsageSample: { upsert: vi.fn() },
+    infraUsageSample: { upsert: vi.fn(), findMany: vi.fn() },
   },
   listCreds: vi.fn(),
   getCreds: vi.fn(),
@@ -92,6 +92,7 @@ beforeEach(() => {
   vwMock.vaultwardenConfigured.mockReturnValue(false);
   syncAccess.mockResolvedValue({ invited: 0, granted: 0, revoked: 0, failed: 0, payload: { grants: {} } });
   prismaMock.infraSnapshot.findMany.mockResolvedValue([]);
+  prismaMock.infraUsageSample.findMany.mockResolvedValue([]);
   appEnv.mockReturnValue("prod");
   neonMock.neonConfigured.mockReturnValue(true);
   neonMock.getNeonInventory.mockImplementation(async (orgId: string) => inventory(orgId));
@@ -311,6 +312,46 @@ describe("runInfraSnapshot Fly", () => {
       expect.objectContaining({ scopeId: "web", metric: "requests", value: 24, at: new Date("2026-10-24T00:00:00Z") }),
       expect.objectContaining({ scopeId: "web", metric: "requests", value: 25, at: new Date("2026-10-25T00:00:00Z") }),
     ]);
+  });
+
+  describe("re-reading a stored day", () => {
+    const yesterday = new Date("2026-10-24T00:00:00Z");
+    const stored = (metric: string, value: number, scopeId = "web") => ({ scopeId, metric, value, at: yesterday });
+    const reads = (values: Record<string, number>) =>
+      flyMock.getFlyDayByApp.mockImplementation(async (_t: string, _o: string, day: Date) =>
+        day.getTime() === yesterday.getTime()
+          ? Object.entries(values).map(([metric, value]) => ({ appName: "web", metric, value }))
+          : [],
+      );
+    const written = () =>
+      upserts().filter((u) => u.create.scopeType === "fly-app-day").map((u) => [u.create.metric, u.create.value]);
+
+    beforeEach(() => listCreds.mockResolvedValue([flyCreds("p1", ["web"])]));
+
+    it.each([
+      ["requests", { requests: 60, machine_hours: 48, p95_ms: 9000 }],
+      ["machine hours", { requests: 100, machine_hours: 20, p95_ms: 9000 }],
+      ["no requests at all", { machine_hours: 48, p95_ms: 9000 }],
+    ])("keeps every stored metric when Fly now returns less: %s", async (_label, values) => {
+      prismaMock.infraUsageSample.findMany.mockResolvedValue([stored("requests", 100), stored("machine_hours", 48)]);
+      reads(values);
+      await runInfraSnapshot(ctx);
+      expect(written()).toEqual([]);
+    });
+
+    it("updates the day when Fly returns as much or more", async () => {
+      prismaMock.infraUsageSample.findMany.mockResolvedValue([stored("requests", 100), stored("machine_hours", 48)]);
+      reads({ requests: 120, machine_hours: 48, p95_ms: 300 });
+      await runInfraSnapshot(ctx);
+      expect(written()).toEqual([["requests", 120], ["machine_hours", 48], ["p95_ms", 300]]);
+    });
+
+    it("only holds back the app that shrank", async () => {
+      prismaMock.infraUsageSample.findMany.mockResolvedValue([stored("requests", 100, "ultrasound")]);
+      reads({ requests: 5 });
+      await runInfraSnapshot(ctx);
+      expect(written()).toEqual([["requests", 5]]);
+    });
   });
 
   it("logs a failed day and keeps the others", async () => {
