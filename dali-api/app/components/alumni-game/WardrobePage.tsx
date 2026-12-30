@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { onboardingExitPath, withNext } from "~/alumni/lib/alumni-onboarding";
+import { withNext } from "~/lib/login-next";
+import { onboardingExitPath } from "~/alumni/lib/alumni-onboarding";
 import type { WardrobeData } from "~/alumni/lib/avatar-wardrobe.server";
 import { usePixelNavigate } from "~/components/pixel-transition/PixelTransition";
 import closeArt from "~/assets/alumni-lab/ui/icon-close-light.png";

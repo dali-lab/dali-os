@@ -20,7 +20,7 @@ beforeEach(async () => {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
-  await act(async () => root.render(<MemoryRouter><PixelLinks /></MemoryRouter>));
+  await act(async () => root.render(<MemoryRouter initialEntries={["/profile"]}><PixelLinks /></MemoryRouter>));
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -28,21 +28,22 @@ afterEach(() => {
 });
 
 describe("PixelLinks", () => {
-  it("links to the closet, the DALI store and the pixel lab, in that order", () => {
+  it("links to the closet, the DALI store and the pixel lab, in that order, with the way back to this page", () => {
     expect([...host.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["My closet", "/alumni/closet"],
-      ["DALI store", "/alumni/welcome"],
-      ["Pixel lab", "/alumni/lab"],
+      ["My closet", "/alumni/closet?next=%2Fprofile"],
+      ["DALI store", "/alumni/welcome?next=%2Fprofile"],
+      ["Pixel lab", "/alumni/lab?next=%2Fprofile"],
     ]);
   });
 
   it("enters the lab with the pixel transition on a plain click only", async () => {
-    await act(async () => link("My closet").click());
-    expect(go).not.toHaveBeenCalled();
     host.addEventListener("click", (e) => e.preventDefault());
     await act(async () => link("Pixel lab").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true })));
     expect(go).not.toHaveBeenCalled();
     await act(async () => link("Pixel lab").click());
-    expect(go).toHaveBeenCalledWith("enter", "/alumni/lab", link("Pixel lab"));
+    expect(go).toHaveBeenCalledWith("enter", "/alumni/lab?next=%2Fprofile", link("Pixel lab"));
+    go.mockClear();
+    await act(async () => link("My closet").click());
+    expect(go).not.toHaveBeenCalled();
   });
 });

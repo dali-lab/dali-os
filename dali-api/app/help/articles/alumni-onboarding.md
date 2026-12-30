@@ -70,7 +70,7 @@ Turn on what you are happy to help with: coffee chats, resume reviews, mentoring
 
 Finishing the form completes the tile wall on the left, shows a profile card with your name, current job and city, and lists places that match your answers: **Opportunities**, alumni near where you are based, **Similar alumni** and **The pixel lab**, a pixel version of the lab that alumni can walk around. Choose **Go to DALI OS** to continue, or **Edit profile** to change anything you entered.
 
-Finishing in the pixel lab ends in the lab. Tim thanks you and sends the same places as message cards in the phone, without the pixel lab. A card opens its page. **keep exploring the lab** closes the phone, and **go to DALI OS** leaves the lab for Home. Opening or leaving the lab plays a short pixel animation, and a plain fade replaces it when the device is set to reduce motion.
+Finishing in the pixel lab ends in the lab. Tim thanks you and sends the same places as message cards in the phone, without the pixel lab. A card opens its page. **keep exploring the lab** closes the phone, and **go to DALI OS** takes you back to the page you came from, or to Home if there was none. Opening or leaving the lab plays a short pixel animation, and a plain fade replaces it when the device is set to reduce motion.
 
 Alumni who have finished the profile open the pixel lab straight from the sidebar. **DALI store** inside the lab changes the avatar.
 

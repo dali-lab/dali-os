@@ -1,8 +1,7 @@
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/alumni.lab";
 import { requireAuth } from "~/lib/auth";
-import { pickSafeLoginNext, redirectToLogin } from "~/lib/login-next";
-import { withNext } from "~/alumni/lib/alumni-onboarding";
+import { pickSafeLoginNext, redirectToLogin, withNext } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { canEnterPixelLab } from "~/lib/pixel-lab-access.server";

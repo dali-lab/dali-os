@@ -106,6 +106,7 @@ export function QuestPhone({
   onProfileChange,
   onClose,
   worthALook = [],
+  exitTo = "/",
   onLeave,
   onRoundChange,
   onAwaitingCodeChange,
@@ -120,6 +121,7 @@ export function QuestPhone({
   onProfileChange: (profile: QuestProfile) => void;
   onClose: () => void;
   worthALook?: WorthALookItem[];
+  exitTo?: string;
   onLeave?: (to: string, from: Element | null) => void;
   onRoundChange?: (round: RolesRound | null) => void;
   onAwaitingCodeChange?: (address: string | null) => void;
@@ -479,7 +481,7 @@ export function QuestPhone({
                   type="button"
                   className="ag-choice"
                   data-primary="true"
-                  onClick={(e) => (onLeave ? onLeave("/", e.currentTarget) : window.location.assign("/"))}
+                  onClick={(e) => (onLeave ? onLeave(exitTo, e.currentTarget) : window.location.assign(exitTo))}
                 >
                   go to DALI OS
                 </button>

@@ -687,7 +687,7 @@ describe("Tim's wrap-up", () => {
   const leaves: { to: string }[] = [];
   let closed = 0;
 
-  function mountDone(onLeave = (to: string) => void leaves.push({ to })) {
+  function mountDone(exitTo?: string) {
     leaves.length = 0;
     closed = 0;
     container = document.createElement("div");
@@ -706,7 +706,8 @@ describe("Tim's wrap-up", () => {
           onProfileChange: () => {},
           onClose: () => void closed++,
           worthALook: items,
-          onLeave,
+          exitTo,
+          onLeave: (to: string) => void leaves.push({ to }),
         }),
       ),
     );
@@ -740,6 +741,12 @@ describe("Tim's wrap-up", () => {
     expect(leaves).toEqual([]);
     await click("go to DALI OS");
     expect(leaves).toEqual([{ to: "/" }]);
+  });
+
+  it("goes back to the page the member came from when there is one", async () => {
+    mountDone("/projects");
+    await click("go to DALI OS");
+    expect(leaves).toEqual([{ to: "/projects" }]);
   });
 
   it("ends the last answer with Tim's thank-you and the Worth a look lead-in", async () => {

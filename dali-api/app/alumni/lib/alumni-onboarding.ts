@@ -51,10 +51,6 @@ export function onboardingExitPath(next: string | null | undefined): string {
   return isSafeLoginNext(next) ? next : "/";
 }
 
-export function withNext(path: string, next: string | null | undefined): string {
-  return next ? `${path}?next=${encodeURIComponent(next)}` : path;
-}
-
 const WALL_EXCLUDED = new Set(["t1", "t3", "t18"]);
 
 export const WALL_TILES: AuthTile[] = AUTH_TILES.filter((t) => !WALL_EXCLUDED.has(t.id));

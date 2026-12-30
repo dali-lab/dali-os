@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { withNext } from "~/lib/login-next";
 import {
   WALL_FILL_ORDER,
   WALL_SIZE,
@@ -21,7 +22,6 @@ import {
   onboardingExitPath,
   screenForStep,
   wallFilledForScreen,
-  withNext,
   withoutStudentAddresses,
   ONBOARDING_SCREENS,
 } from "../alumni-onboarding";
@@ -68,6 +68,10 @@ describe("withNext", () => {
   it("appends an encoded next only when there is one", () => {
     expect(withNext("/alumni/lab", "/a?b=1")).toBe("/alumni/lab?next=%2Fa%3Fb%3D1");
     expect(withNext("/alumni/lab", null)).toBe("/alumni/lab");
+  });
+
+  it("keeps a query the path already has", () => {
+    expect(withNext("/alumni/lab?board=u2", "/a?b=1")).toBe("/alumni/lab?board=u2&next=%2Fa%3Fb%3D1");
   });
 });
 

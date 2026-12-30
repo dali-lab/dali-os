@@ -14,7 +14,7 @@ async function render(props: { memberId: string; hasPixelBoard: boolean; isSelf:
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
-  await act(async () => root.render(createElement(MemoryRouter, null, createElement(PixelBoardLink, props))));
+  await act(async () => root.render(createElement(MemoryRouter, { initialEntries: ["/members/u2?tab=work"] }, createElement(PixelBoardLink, props))));
 }
 
 afterEach(() => {
@@ -23,11 +23,11 @@ afterEach(() => {
 });
 
 describe("PixelBoardLink", () => {
-  it("links to the member's board in the lab", async () => {
+  it("links to the member's board in the lab, with the way back to this page", async () => {
     await render({ memberId: "u2", hasPixelBoard: true, isSelf: false });
     const link = host.querySelector("a")!;
     expect(link.textContent).toBe("Leave a note");
-    expect(link.getAttribute("href")).toBe("/alumni/lab?board=u2");
+    expect(link.getAttribute("href")).toBe("/alumni/lab?board=u2&next=%2Fmembers%2Fu2%3Ftab%3Dwork");
   });
 
   it("hides for members without a pixel self", async () => {

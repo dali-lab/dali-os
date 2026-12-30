@@ -11,7 +11,7 @@ The pixel lab is one of two ways to finish your alumni profile. It takes about 1
 
 Current members, Core and Admin can play too when the lab is open to them: open **Pixel lab** in the **Community** section of the sidebar. You can do everything in the lab, including Tim's quest, which fills in your member profile instead of the alumni one.
 
-**Finish later** in the top corner of the avatar page and **Leave the lab** in the lab both take you to the page you were heading to when you signed in, or to Home if there was none. Until the profile is finished, the **Alumni profile** card on Home opens the lab again where you left off.
+**Finish later** in the top corner of the avatar page and **Leave the lab** in the lab both take you back to the page you came from, or the page you were heading to when you signed in. If there was neither, they take you to Home. Until the profile is finished, the **Alumni profile** card on Home opens the lab again where you left off.
 
 ## Build your avatar
 

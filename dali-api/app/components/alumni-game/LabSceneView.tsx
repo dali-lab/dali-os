@@ -37,7 +37,8 @@ import { ART, AVATAR_ASSETS } from "./assets";
 import backIcon from "~/assets/alumni-lab/ui/icon-back.png";
 import coinArt from "~/assets/alumni-lab/ui/icon-coin.png";
 import { lorieGuideLines, lorieLines } from "./lorie";
-import { onboardingExitPath, withNext, worthALookItems, type WorthALookItem } from "~/alumni/lib/alumni-onboarding";
+import { withNext } from "~/lib/login-next";
+import { onboardingExitPath, worthALookItems, type WorthALookItem } from "~/alumni/lib/alumni-onboarding";
 import { usePixelNavigate } from "~/components/pixel-transition/PixelTransition";
 import { questPercent, type QuestionContext, type QuestProfile } from "~/alumni/lib/quest";
 import { LAB_SERVERS, SERVER_CAPACITY, serverStatus, type LabServerId } from "./servers";
@@ -403,7 +404,7 @@ export function LabSceneView({
       clearTimeout(toastTimer.current);
       toastTimer.current = setTimeout(() => setToast(null), 3200);
     }
-    if (to) navigate(to);
+    if (to) navigate(withNext(to, next));
   }
 
   async function hearGreeting(id: string, name: string) {
@@ -732,6 +733,7 @@ export function LabSceneView({
           onAwaitingCodeChange={setPendingEmailCode}
           onClose={() => setPhoneOpen(false)}
           worthALook={worthItems}
+          exitTo={onboardingExitPath(next)}
           onLeave={(to, from) => pixelNavigate("leave", to, from)}
         />
       ) : null}

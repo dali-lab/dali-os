@@ -253,6 +253,14 @@ describe("talking to Tim and Lorie as a current member or an alum", () => {
     await pick("show me how to earn coins");
     await vi.waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe("/alumni/welcome?tab=earn"));
   });
+
+  it("keeps the way back when Lorie sends the player to the store", async () => {
+    const router = await mount("/projects", { alumni: false, guideDone: false });
+    await act(async () => sceneMock.callbacks!.onNpc("lorie"));
+    await readAll("Lorie");
+    await pick("show me how to earn coins");
+    await vi.waitFor(() => expect(router.state.location.search).toBe("?tab=earn&next=%2Fprojects"));
+  });
 });
 
 describe("Leave the lab", () => {
