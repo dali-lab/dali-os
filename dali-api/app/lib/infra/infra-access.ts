@@ -5,6 +5,8 @@
 import type { ProjectFleet } from "./dashboard.server";
 import type { RosterPerson } from "./vault-scope";
 
+export const flyTeamUrl = (orgSlug: string) => `https://fly.io/dashboard/${encodeURIComponent(orgSlug)}/team`;
+
 export type AccessPerson = { name: string; email: string | null };
 
 const person = (p: RosterPerson): AccessPerson => ({ name: p.name, email: p.email });

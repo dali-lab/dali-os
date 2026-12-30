@@ -89,9 +89,9 @@ describe("NeedsYou", () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     await mountNeeds([
-      item({ id: "a", tag: "Access", title: "Lynn Conway isn't in the trails Fly org", action: { kind: "fly-invite", href: "https://fly.io/dashboard/trails/members", emails: ["lynn@example.edu"] } }),
+      item({ id: "a", tag: "Access", title: "Lynn Conway isn't in the trails Fly org", action: { kind: "fly-invite", href: "https://fly.io/dashboard/trails/team", emails: ["lynn@example.edu"] } }),
     ]);
-    expect(button(/Invite in Fly/)?.getAttribute("href")).toBe("https://fly.io/dashboard/trails/members");
+    expect(button(/Invite in Fly/)?.getAttribute("href")).toBe("https://fly.io/dashboard/trails/team");
     await click(button("Copy email"));
     expect(writeText).toHaveBeenCalledWith("lynn@example.edu");
     expect(text()).toContain("Copied 1 email");

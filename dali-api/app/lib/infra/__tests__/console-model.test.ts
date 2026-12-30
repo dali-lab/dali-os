@@ -192,7 +192,7 @@ describe("Needs you: access", () => {
     const p = trails({ flyOrgSlug: "trails-map", fly: { orgSlug: "trails-map", apps: [], memberEmails: ["ada@example.edu"] } });
     const [item] = buildNeedsYou(input({ projects: [p], rosters: { p1: [ada, lynn] } }));
     expect(item).toMatchObject({ tag: "Access", title: "Lynn Conway isn't in the trails-map Fly org", subtitle: "Trail conditions map", projectId: "p1" });
-    expect(item.action).toEqual({ kind: "fly-invite", href: "https://fly.io/dashboard/trails-map/members", emails: ["lynn@example.edu"] });
+    expect(item.action).toEqual({ kind: "fly-invite", href: "https://fly.io/dashboard/trails-map/team", emails: ["lynn@example.edu"] });
   });
 
   it("says nothing about Fly when the org's members couldn't be read", () => {

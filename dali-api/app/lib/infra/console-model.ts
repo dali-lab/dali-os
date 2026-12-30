@@ -6,7 +6,7 @@
 import type { KnownOrgs, ProjectFleet } from "./dashboard.server";
 import { appHourlyUsd } from "./fly-cost";
 import { buildInfraView, databaseLabel, neonBranchEnv, shortDate } from "./infra-view";
-import { teamAccess } from "./infra-access";
+import { flyTeamUrl, teamAccess } from "./infra-access";
 import { matchProjectToOrg, unlinkedResources } from "./infra-scope";
 import { asleepSince, flyAppHealth, quotaRestart, quotaShare, WATCH, type WatchItem } from "./infra-status";
 import { NEON_RATES } from "./neon-cost";
@@ -235,8 +235,6 @@ export type ConsoleInput = {
   now: Date;
 };
 
-const flyMembersUrl = (org: string) => `https://fly.io/dashboard/${encodeURIComponent(org)}/members`;
-
 function accessItems(input: ConsoleInput): NeedsItem[] {
   const out: NeedsItem[] = [];
   const stale: StalePerson[] = [];
@@ -257,7 +255,7 @@ function accessItems(input: ConsoleInput): NeedsItem[] {
         projectId: p.projectId,
         action: {
           kind: "fly-invite",
-          href: flyMembersUrl(fly.orgSlug),
+          href: flyTeamUrl(fly.orgSlug),
           emails: fly.missing.flatMap((m) => (m.email ? [m.email] : [])),
         },
       });
