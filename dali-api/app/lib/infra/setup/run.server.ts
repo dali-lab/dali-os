@@ -5,6 +5,7 @@ import { logError } from "~/lib/log.server";
 import { currentTerm } from "~/lib/roles";
 import * as fly from "~/lib/infra/fly.server";
 import * as neon from "~/lib/infra/neon.server";
+import { flyTeamUrl } from "~/lib/infra/infra-access";
 import { assertFlyAppMutable, assertNeonProjectMutable } from "~/lib/infra/guard.server";
 import { getFlyWriteTokenForOrg } from "~/lib/infra/project-infra.server";
 import { refreshProjectInfra } from "~/jobs/infra-snapshot.server";
@@ -447,7 +448,7 @@ export async function getRunView(opts: { runId?: string; projectId?: string }): 
     steps: run.steps as Steps,
     resources: run.resources as SetupResource[],
     siteUrl: appName ? siteUrl(appName) : null,
-    flyInvite: orgSlug && (run.steps as Steps).team.status !== "skipped" ? { orgSlug, membersUrl: `https://fly.io/dashboard/${orgSlug}/team`, emails } : null,
+    flyInvite: orgSlug && (run.steps as Steps).team.status !== "skipped" ? { orgSlug, membersUrl: flyTeamUrl(orgSlug), emails } : null,
     executing: isExecuting(run),
   };
 }

@@ -1,6 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import type { AccessPerson, FlyAccess, NeonAccess, TeamAccess, VaultAccess } from "~/lib/infra/infra-access";
+import { flyTeamUrl, type AccessPerson, type FlyAccess, type NeonAccess, type TeamAccess, type VaultAccess } from "~/lib/infra/infra-access";
 import { useCopyEmails } from "./useCopyEmails";
 import { useInfraAction } from "./useInfraAction";
 
@@ -57,7 +57,7 @@ function FlyRow({ a }: { a: FlyAccess }) {
           </Button>
         )}
         {a.missing.length > 0 && (
-          <a href={`https://fly.io/dashboard/${encodeURIComponent(a.orgSlug)}/members`} target="_blank" rel="noreferrer" className={buttonClasses("primary")}>
+          <a href={flyTeamUrl(a.orgSlug)} target="_blank" rel="noreferrer" className={buttonClasses("primary")}>
             Invite in Fly <ExternalLink className="size-icon-sm" aria-hidden />
           </a>
         )}
