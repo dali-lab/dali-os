@@ -55,6 +55,7 @@ export interface WaitlistEntry {
   domainApplicationId: string;
   decisionId: string;
   rank: number;
+  savedRank: number | null;
   waitlistedAt: Date;
   applicant: {
     userId: string;
@@ -92,9 +93,6 @@ export async function listActiveWaitlistEntries(opts?: {
   const candidates = await prisma.domainApplication.findMany({
     where: {
       decisions: { some: { stage: "Released", type: "Waitlisted" } },
-      ...(opts?.cycleId
-        ? { application: { applicationCycleId: opts.cycleId } }
-        : {}),
       ...(opts?.domainId ? { domainId: opts.domainId } : {}),
     },
     include: {
@@ -145,7 +143,8 @@ export async function listActiveWaitlistEntries(opts?: {
     entries.push({
       domainApplicationId: da.id,
       decisionId: latest.id,
-      rank: latest.waitlistRank ?? Number.MAX_SAFE_INTEGER,
+      rank: latest.waitlistRank ?? 0,
+      savedRank: latest.waitlistRank,
       waitlistedAt: latest.createdAt,
       applicant: {
         userId: da.application.user.id,
@@ -171,13 +170,29 @@ export async function listActiveWaitlistEntries(opts?: {
     });
   }
 
+  rankUnranked(entries);
   entries.sort((a, b) => {
     const ad = a.domain.displayName ?? a.domain.name;
     const bd = b.domain.displayName ?? b.domain.name;
     if (ad !== bd) return ad.localeCompare(bd);
     return a.rank - b.rank;
   });
-  return entries;
+  // Filtered last: an unranked spot depends on the domain's whole list.
+  return opts?.cycleId ? entries.filter((e) => e.cycle.id === opts.cycleId) : entries;
+}
+
+function rankUnranked(entries: WaitlistEntry[]): void {
+  const last = new Map<string, number>();
+  for (const e of entries) {
+    last.set(e.domain.id, Math.max(last.get(e.domain.id) ?? 0, e.savedRank ?? 0));
+  }
+  const unranked = entries
+    .filter((e) => e.savedRank === null)
+    .sort((a, b) => a.waitlistedAt.getTime() - b.waitlistedAt.getTime());
+  for (const e of unranked) {
+    e.rank = last.get(e.domain.id)! + 1;
+    last.set(e.domain.id, e.rank);
+  }
 }
 
 // ─── Shared rank shift ───────────────────────────────────────────────────────
@@ -658,7 +673,7 @@ export async function reorderWaitlist(args: {
   await withEvents(async (tx) => {
     for (const [i, id] of order.entries()) {
       const entry = byId.get(id)!;
-      if (entry.rank === i + 1) continue;
+      if (entry.savedRank === i + 1) continue;
       await tx.decision.update({
         where: { id: entry.decisionId },
         data: { waitlistRank: i + 1 },
@@ -670,7 +685,7 @@ export async function reorderWaitlist(args: {
       actor: memberActor(actorId),
       data: { domainId, order },
       auditMetadata: {
-        before: entries.map((e) => ({ domainApplicationId: e.domainApplicationId, rank: e.rank })),
+        before: entries.map((e) => ({ domainApplicationId: e.domainApplicationId, rank: e.savedRank })),
       },
       request,
     });
