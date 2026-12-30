@@ -475,6 +475,7 @@ body:has(.landing) {
 .landing-birthday-avatar {
   position: relative;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   width: 30px;
   height: 30px;
   place-items: center;
