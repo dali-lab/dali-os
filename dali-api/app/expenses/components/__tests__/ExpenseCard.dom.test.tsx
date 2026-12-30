@@ -102,7 +102,7 @@ describe("ExpenseCard as the filer", () => {
 
   it("shows the who was there picker on a team meal", () => {
     const actions = makeActions();
-    mount({ actions, filing: { people: [{ id: "a", name: "Ada Lovelace" }], projects: [] }, expense: view({ teamMeal: true }) });
+    mount({ actions, filing: { people: [{ id: "a", name: "Ada Lovelace", photoUrl: null }], projects: [] }, expense: view({ teamMeal: true }) });
     expect(container.querySelector('[data-multi="Who was there"]')).toBeTruthy();
   });
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v?: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/db.server", () => ({
   prisma: { featureFlag: { findMany: vi.fn() }, user: { findMany: vi.fn() } },
 }));
@@ -78,7 +79,7 @@ describe("admin.feature-flags loader", () => {
     vi.mocked(currentTermMemberWhere).mockResolvedValue({} as never);
     vi.mocked(listFlagsForAdmin).mockResolvedValue([]);
     vi.mocked(prisma.user.findMany).mockResolvedValue([
-      { id: "m1", firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@dali" },
+      { id: "m1", firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@dali", photoUrl: "uploads/ada" },
     ] as never);
   });
 
@@ -89,7 +90,7 @@ describe("admin.feature-flags loader", () => {
     const data = (await loader({ request: new Request("http://x/admin/platform/flags"), params: {}, context: {} } as never)) as any;
     expect(data.updatedAt).toEqual({ "desktop-app": "2026-10-01T12:00:00.000Z" });
     expect(data.viewerIsAdmin).toBe(true);
-    expect(data.members).toEqual([{ id: "m1", name: "Ada Lovelace", email: "ada@dali" }]);
+    expect(data.members).toEqual([{ id: "m1", name: "Ada Lovelace", email: "ada@dali", photoUrl: "signed:uploads/ada" }]);
   });
 
   it("sends non-Core viewers home", async () => {

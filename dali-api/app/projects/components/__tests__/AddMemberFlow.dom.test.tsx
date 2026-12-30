@@ -8,7 +8,7 @@ vi.mock("react-router", () => ({ useRevalidator: () => ({ revalidate: vi.fn() })
 import { AddMemberFlow } from "../AddMemberFlow";
 
 const members = [
-  { userId: "u1", firstName: "Ada", lastName: "Lovelace", email: "ada@example.edu" },
+  { userId: "u1", firstName: "Ada", lastName: "Lovelace", email: "ada@example.edu", photoUrl: "https://img.test/ada.png" },
 ] as never;
 
 function typeInto(input: HTMLInputElement, value: string) {
@@ -26,7 +26,7 @@ describe("AddMemberFlow person search", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
-        json: async () => ({ results: [{ userId: "u2", name: "Grace Hopper", email: "grace@example.edu" }] }),
+        json: async () => ({ results: [{ userId: "u2", name: "Grace Hopper", email: "grace@example.edu", photoUrl: "https://img.test/grace.png" }] }),
       }),
     );
   });
@@ -65,6 +65,10 @@ describe("AddMemberFlow person search", () => {
     expect(options()[0].textContent).toContain("Ada Lovelace");
     expect(options()[0].textContent).toContain("On board");
     expect(options().some((o) => o.textContent?.includes("Grace Hopper"))).toBe(true);
+    expect(options().map((o) => o.querySelector("img")?.getAttribute("src"))).toEqual([
+      expect.stringContaining("ada.png"),
+      expect.stringContaining("grace.png"),
+    ]);
 
     click(options()[0]);
     expect(container.textContent).toContain("Staff on a project");

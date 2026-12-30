@@ -1,3 +1,4 @@
+import { personOption } from "~/components/ui/PersonPicker";
 import { FloatingPortal, autoUpdate, offset, size, useFloating } from "@floating-ui/react";
 import { Z } from "~/components/ui/z";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -65,7 +66,7 @@ export function TaskComposer({
   const kind = boardKindOf(config.projects, projectId);
   const fields = composerFields(kind);
   const team = useMemo(() => options?.members ?? [], [options]);
-  const members = useMemo(() => team.map((p) => ({ id: p.userId, name: p.name, domainId: p.domainId ?? null })), [team]);
+  const members = useMemo(() => team.map((p) => ({ id: p.userId, name: p.name, photoUrl: p.photoUrl ?? null, domainId: p.domainId ?? null })), [team]);
   const viewerId = options?.viewerId ?? "";
   const ownerIds = ownersPicked ?? (members.some((m) => m.id === viewerId) ? [viewerId] : []);
   const firstOwner = members.find((m) => m.id === ownerIds[0]);
@@ -78,9 +79,8 @@ export function TaskComposer({
   const memberOptions = useMemo(
     () =>
       members.map((m) => ({
-        value: m.id,
+        ...personOption(m),
         label: m.id === viewerId ? `${m.name} (you)` : m.name,
-        icon: <Avatar name={m.name} size="xs" />,
       })),
     [members, viewerId],
   );
@@ -246,7 +246,7 @@ export function TaskComposer({
             buttonClassName={cn(PROPERTY_CHIP, "pl-2")} bare
             renderTrigger={() => (
               <>
-                {firstOwner ? <Avatar name={firstOwner.name} size="xs" /> : <User className="size-icon-sm text-muted-foreground" aria-hidden />}
+                {firstOwner ? <Avatar name={firstOwner.name} photoUrl={firstOwner.photoUrl} size="xs" /> : <User className="size-icon-sm text-muted-foreground" aria-hidden />}
                 {ownerLabel(ownerIds, members, viewerId)}
               </>
             )}

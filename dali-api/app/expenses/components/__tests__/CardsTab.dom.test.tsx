@@ -40,7 +40,7 @@ const charge = (over: Partial<ChargeRow> = {}): ChargeRow => ({
 });
 const data = (over: Partial<CardsTabData> = {}): CardsTabData => ({
   cards: [card], selectedCardId: "k1", chargeFilter: "all", charges: [], openCharges: [], candidates: [],
-  holders: [{ id: "h1", name: "Ada Lovelace" }, { id: "h2", name: "Grace Hopper" }], lastBatch: null, members: [], staff: [], groups: [], ...over,
+  holders: [{ id: "h1", name: "Ada Lovelace", photoUrl: "https://img.test/ada.png" }, { id: "h2", name: "Grace Hopper", photoUrl: null }], lastBatch: null, members: [], staff: [], groups: [], ...over,
 });
 
 function mount(tab: CardsTabData, categories: Parameters<typeof CardsTab>[0]["categories"] = []) {
@@ -110,7 +110,7 @@ describe("Cards tab charges", () => {
   });
 
   it("says no holder matches in words only, so the popover stays small", () => {
-    const holders = Array.from({ length: 7 }, (_, i) => ({ id: `h${i}`, name: `Holder ${i}` }));
+    const holders = Array.from({ length: 7 }, (_, i) => ({ id: `h${i}`, name: `Holder ${i}`, photoUrl: null }));
     mount(data({ charges: [charge()], holders }));
     click(buttonIn(container, "Ask for receipt"));
     const search = document.body.querySelector<HTMLInputElement>('input[aria-label="Search card holders"]')!;

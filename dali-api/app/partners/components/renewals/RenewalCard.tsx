@@ -74,7 +74,7 @@ export function RenewalCard({
   /** Continue / Not continuing right on the card; while the card is expanded
    *  the same buttons switch the pending decision. */
   onDecide?: (decision: RenewalColumn) => void;
-  coreMembers?: { userId: string; name: string; photoUrl?: string | null }[];
+  coreMembers?: { userId: string; name: string; photoUrl: string | null }[];
   onPiChange?: (piUserId: string | null) => void;
   /** The decision being edited while the card is expanded. */
   pendingDecision?: RenewalColumn;
@@ -115,7 +115,7 @@ export function RenewalCard({
             options={[
               { value: "", label: "No PI" },
               ...(card.piUserId && !coreMembers.some((m) => m.userId === card.piUserId)
-                ? [{ value: card.piUserId, label: card.piName ?? "Former Core member" }]
+                ? [personOption({ id: card.piUserId, name: card.piName ?? "Former Core member", photoUrl: card.piPhotoUrl })]
                 : []),
               ...coreMembers.map((m) => personOption({ id: m.userId, name: m.name, photoUrl: m.photoUrl })),
             ]}

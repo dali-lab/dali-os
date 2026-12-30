@@ -1,3 +1,4 @@
+import { resolvePhotoUrl } from "~/lib/photo";
 import { prisma } from "~/lib/db.server";
 import { userTextWhere } from "~/lib/person-search";
 import { listVisibleGroupsForUser } from "~/lib/groups.server";
@@ -26,12 +27,18 @@ export async function loadShareOptions(me: string, q: string) {
           },
           orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
           take: 8,
-          select: { id: true, firstName: true, lastName: true },
+          select: { id: true, firstName: true, lastName: true, photoUrl: true },
         }),
     listVisibleGroupsForUser(me),
   ]);
   return {
-    members: members.map((m) => ({ id: m.id, label: `${m.firstName} ${m.lastName}`.trim() })),
+    members: await Promise.all(
+      members.map(async (m) => ({
+        id: m.id,
+        label: `${m.firstName} ${m.lastName}`.trim(),
+        photoUrl: await resolvePhotoUrl(m.photoUrl),
+      })),
+    ),
     groups: groups.map((g) => ({ id: g.id, label: g.name })),
   };
 }

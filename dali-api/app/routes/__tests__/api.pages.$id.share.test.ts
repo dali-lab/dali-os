@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v?: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
@@ -318,7 +319,7 @@ describe("POST /api/pages/:id/share — share-options", () => {
 
   it("searches DALI members by name, excluding the caller, capped at 8", async () => {
     const body = await (await run("share-options", { q: "gra" })).json();
-    expect(body.members).toEqual([{ id: "u2", label: "Grace Hopper" }]);
+    expect(body.members).toEqual([{ id: "u2", label: "Grace Hopper", photoUrl: null }]);
     expect(prisma.user.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         take: 8,

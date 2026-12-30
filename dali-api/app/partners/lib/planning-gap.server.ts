@@ -1,3 +1,4 @@
+import { resolvePhotoUrl } from "~/lib/photo";
 import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
 import { ACTIVE_LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
@@ -28,7 +29,7 @@ export type PlanningProjectInfo = {
   status: string;
   partnerNames: string[];
   plannedTerms: { id: string; code: string; sortKey: number }[];
-  pisByTerm: Record<string, { userId: string; name: string } | null>;
+  pisByTerm: Record<string, PlanningPerson | null>;
   spotsByTerm: Record<string, PlanningSpot[]>;
   note: PlanningNoteView | null;
   // Set when nothing is planned from the picked term on (an undecided
@@ -48,7 +49,7 @@ export type PlanningMaintainingRow = {
 };
 
 export type PlanningSpot = { domainId: string; name: string; slots: number };
-export type PlanningPerson = { userId: string; name: string };
+export type PlanningPerson = { userId: string; name: string; photoUrl: string | null };
 
 export type PlanningApplicationInfo = {
   title: string;
@@ -164,7 +165,7 @@ export async function loadPlanningData(
         projectTerms: {
           select: {
             termId: true,
-            pi: { select: { id: true, firstName: true, lastName: true, daliEmail: true } },
+            pi: { select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true } },
           },
         },
         partners: {
@@ -197,7 +198,7 @@ export async function loadPlanningData(
         iconEmoji: true,
         stage: true,
         summary: true,
-        pi: { select: { id: true, firstName: true, lastName: true, daliEmail: true } },
+        pi: { select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true } },
         domains: { select: { domainId: true, expectedMembers: true } },
         targetTerms: { select: { term: { select: { code: true, sortKey: true } } } },
         partnerOrg: { select: { name: true } },
@@ -222,6 +223,15 @@ export async function loadPlanningData(
   // picked term and later so the PI picker drives the staffing cycle the
   // planner is actually looking at; past-term PI stays visible on the project
   // page itself, not in this planning flow.
+  const rawPhotos = new Map(
+    [...projects.flatMap((p) => p.projectTerms.map((pt) => pt.pi)), ...applications.map((a) => a.pi)].flatMap((pi) =>
+      pi ? [[pi.id, pi.photoUrl] as const] : [],
+    ),
+  );
+  const photos = new Map(
+    await Promise.all([...rawPhotos].map(async ([id, raw]) => [id, await resolvePhotoUrl(raw)] as const)),
+  );
+  const photoOf = (pi: { id: string }) => photos.get(pi.id) ?? null;
   const termById = new Map(allTerms.map((t) => [t.id, t]));
   const projectInfo: Record<string, PlanningProjectInfo> = {};
   const domainName = new Map(domains.map((d) => [d.id, d.displayName]));
@@ -235,7 +245,7 @@ export async function loadPlanningData(
         p.projectTerms.map((pt) => ({ sortKey: sortKeyById.get(pt.termId) ?? Infinity, pi: pt.pi })),
         sortKey,
       );
-      return pi ? { userId: pi.id, name: personName(pi) } : null;
+      return pi ? { userId: pi.id, name: personName(pi), photoUrl: photoOf(pi) } : null;
     };
     const spotsIn = (termId: string): PlanningSpot[] => {
       const totals: Record<string, number> = {};
@@ -326,7 +336,7 @@ export async function loadPlanningData(
           }
         : null,
       summary: a.summary,
-      pi: a.pi ? { userId: a.pi.id, name: personName(a.pi) } : null,
+      pi: a.pi ? { userId: a.pi.id, name: personName(a.pi), photoUrl: photoOf(a.pi) } : null,
       targetTermCodes: [...a.targetTerms].sort((x, y) => x.term.sortKey - y.term.sortKey).map((t) => t.term.code),
       spots: [],
     };

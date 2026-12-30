@@ -222,7 +222,11 @@ export function ActionItemDraftProvider({ rec, children }: { rec: UseMeetingReco
     return () => clearTimeout(timer);
   }, [created]);
 
-  const roster = notes?.roster?.length ? notes.roster : rec.roster;
+  const roster = useMemo(() => {
+    if (!notes?.roster?.length) return rec.roster;
+    const photos = new Map(rec.roster.map((r) => [r.userId, r.photoUrl]));
+    return notes.roster.map((r) => ({ ...r, photoUrl: photos.get(r.userId) ?? null }));
+  }, [notes?.roster, rec.roster]);
 
   const value = useMemo<ActionItemDraft>(
     () => ({

@@ -21,7 +21,7 @@ function rosterDomainsOf(cycle: LeadCycleData["cycle"]) {
 }
 
 function memberOptionsOf(members: CurrentMember[]) {
-  return members.map((m) => ({ id: m.id, name: personName(m, m.daliEmail) }));
+  return members.map((m) => ({ id: m.id, name: personName(m, m.daliEmail), photoUrl: m.photoUrl ?? null }));
 }
 
 function AvailabilityDetail({ interviewer, windowSet }: { interviewer: CycleInterviewer; windowSet: boolean }) {

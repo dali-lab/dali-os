@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v?: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     formSubmission: { findMany: vi.fn() },
@@ -57,11 +58,11 @@ describe("staffing responses access", () => {
 describe("staffing responses search", () => {
   it("lists matching members without a response yet", async () => {
     db.user.findMany.mockResolvedValue([
-      { id: "m1", firstName: "Ada", lastName: "Example", daliEmail: "ada@example.edu", dartmouthEmail: null },
+      { id: "m1", firstName: "Ada", lastName: "Example", daliEmail: "ada@example.edu", dartmouthEmail: null, photoUrl: "uploads/ada" },
       { id: "m2", firstName: "Adam", lastName: "Example", daliEmail: null, dartmouthEmail: null },
     ]);
     const res = await get("cycleId=c1&slot=intent-to-work&q=ad");
-    expect(await res.json()).toEqual({ results: [{ userId: "m1", name: "Ada Example", email: "ada@example.edu" }] });
+    expect(await res.json()).toEqual({ results: [{ userId: "m1", name: "Ada Example", email: "ada@example.edu", photoUrl: "signed:uploads/ada" }] });
     expect(db.formSubmission.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { staffingCycleId: "c1", slot: "intent-to-work", userId: { not: null } } }),
     );

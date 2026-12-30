@@ -1,3 +1,4 @@
+import { personOption } from "~/components/ui/PersonPicker";
 import { useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "~/components/ui/Avatar";
 import { useFetcher } from "react-router";
@@ -20,7 +21,7 @@ import {
   type WarningStage,
 } from "../lib/warnings";
 
-type Person = { id: string; name: string };
+type Person = { id: string; name: string; photoUrl: string | null };
 type ActionResult = { ok: true; message: string } | { ok: false; error: string };
 type CaseFields = Pick<
   WarningCaseInput,
@@ -144,7 +145,7 @@ function WarningCaseCard({ warning, people }: { warning: MemberWarningCase; peop
           <FieldRow label="Investigator">
             <Select
               value={draft.investigatorId}
-              options={[{ value: "", label: "Unassigned" }, ...people.map((p) => ({ value: p.id, label: p.name }))]}
+              options={[{ value: "", label: "Unassigned" }, ...people.map(personOption)]}
               onChange={(v) => save({ investigatorId: v })}
               ariaLabel="Investigator"
               buttonClassName="w-full"

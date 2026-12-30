@@ -1,3 +1,4 @@
+import { resolvePhotoUrl } from "~/lib/photo";
 import type { Route } from "./+types/api.members";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
@@ -42,6 +43,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       firstName: true,
       lastName: true,
       daliEmail: true,
+      photoUrl: true,
       adminMembership: { select: { id: true } },
       coreAssignments: { select: { leadTitle: true } },
       domainLeadAssignmentsAsUser: {
@@ -54,13 +56,14 @@ export async function loader({ request }: Route.LoaderArgs) {
     },
   });
 
-  const members = users.map((u) => {
+  const members = await Promise.all(users.map(async (u) => {
     const isAdminUser = u.adminMembership !== null || isAdminViaEnv(u.id);
     return {
       id: u.id,
       firstName: u.firstName,
       lastName: u.lastName,
       daliEmail: u.daliEmail,
+      photoUrl: await resolvePhotoUrl(u.photoUrl),
       isAdmin: isAdminUser,
       isCore: isAdminUser || u.coreAssignments.length > 0,
       coreTitles: u.coreAssignments
@@ -71,7 +74,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         domain: { id: a.domain.id, name: a.domain.displayName },
       })),
     };
-  });
+  }));
 
   return withCors(request, Response.json(members));
 }

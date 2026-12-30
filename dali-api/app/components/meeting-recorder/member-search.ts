@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { mentionUserCache } from "~/lib/mention-search";
 import { searchWithCache } from "~/lib/search-cache";
 
-export type SearchMember = { id: string; name: string; handle: string };
+export type SearchMember = { id: string; name: string; handle: string; photoUrl: string | null };
 
 const SEARCH_MIN_CHARS = 2;
 const SEARCH_LIMIT = 8;

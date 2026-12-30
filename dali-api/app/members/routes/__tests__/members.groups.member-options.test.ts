@@ -28,7 +28,7 @@ function member(over: Partial<MemberCardData>): MemberCardData {
 
 describe("groupMemberOptions", () => {
   it("offers current members by name, with their email to search on", () => {
-    expect(groupMemberOptions([member({})])).toEqual([
+    expect(groupMemberOptions([member({})])).toMatchObject([
       { value: "u1", label: "Ada Lovelace", description: "ada@example.edu" },
     ]);
   });

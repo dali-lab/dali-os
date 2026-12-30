@@ -1,3 +1,4 @@
+import { personOption } from "~/components/ui/PersonPicker";
 import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { Select } from "~/components/ui/floating";
@@ -13,6 +14,7 @@ export type RosterMember = {
   id: string;
   firstName: string;
   lastName: string;
+  photoUrl: string | null;
   domainId: string;
   level: "P1" | "P2" | "P3";
   // Present when the roster is loaded with a cycleId (see useRoster). Reflects
@@ -217,7 +219,7 @@ export function AddPairForm({
         onChange={setMenteeId}
         options={[
           { value: "", label: "Mentee…" },
-          ...pool.map((m) => ({ value: m.id, label: memberName(m) })),
+          ...pool.map((m) => personOption({ id: m.id, name: memberName(m), photoUrl: m.photoUrl })),
         ]}
         buttonClassName="min-w-[10rem]"
       />
@@ -228,7 +230,7 @@ export function AddPairForm({
         onChange={setMentorId}
         options={[
           { value: "", label: "Mentor…" },
-          ...pool.map((m) => ({ value: m.id, label: `${memberName(m)} · ${m.level}` })),
+          ...pool.map((m) => personOption({ id: m.id, name: memberName(m), photoUrl: m.photoUrl, secondary: m.level })),
         ]}
         buttonClassName="min-w-[10rem]"
       />

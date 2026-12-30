@@ -1,3 +1,4 @@
+import { personOption } from "~/components/ui/PersonPicker";
 import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { useRef, useState } from "react";
 import { Form, useSubmit } from "react-router";
@@ -81,7 +82,7 @@ function DetailsFields({
                 defaultValue={org.primaryContactId ?? ""}
                 options={[
                   { value: "", label: "None" },
-                  ...org.memberships.map((m) => ({ value: m.id, label: memberName(m.contact) })),
+                  ...org.memberships.map((m) => personOption({ id: m.id, name: memberName(m.contact), photoUrl: null })),
                 ]}
               />
             </DetailEditRow>
@@ -123,7 +124,7 @@ function DetailsFields({
             placeholder="None"
             options={[
               { value: "", label: "None" },
-              ...allContacts.map((c) => ({ value: c.id, label: c.name || c.email || c.id })),
+              ...allContacts.map((c) => personOption({ id: c.id, name: c.name || c.email || c.id, photoUrl: null })),
             ]}
             className="flex w-full"
           />

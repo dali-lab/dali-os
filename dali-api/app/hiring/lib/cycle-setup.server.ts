@@ -1,3 +1,4 @@
+import { resolvePhotoUrl } from "~/lib/photo";
 import { prisma } from "~/lib/db.server";
 import { withEvents } from "~/lib/events/emit.server";
 import { addReviewers, removeReviewers } from "~/hiring/lib/cycle-roster.server";
@@ -34,7 +35,7 @@ export async function loadMemberCycleSetup(cycleId: string) {
       include: { user: { select: { firstName: true, lastName: true, daliEmail: true } } },
     }),
     prisma.dALIMember.findMany({
-      include: { user: { select: { firstName: true, lastName: true, daliEmail: true } } },
+      include: { user: { select: { firstName: true, lastName: true, daliEmail: true, photoUrl: true } } },
       orderBy: { createdAt: "asc" },
     }),
   ]);
@@ -50,7 +51,13 @@ export async function loadMemberCycleSetup(cycleId: string) {
         reviewerRows.map((r) => [r.userId, { userId: r.userId, displayName: displayName(r.userId, r.user) }]),
       ).values(),
     ),
-    members: members.map((m) => ({ userId: m.userId, displayName: displayName(m.userId, m.user) })),
+    members: await Promise.all(
+      members.map(async (m) => ({
+        userId: m.userId,
+        displayName: displayName(m.userId, m.user),
+        photoUrl: await resolvePhotoUrl(m.user.photoUrl),
+      })),
+    ),
   };
 }
 

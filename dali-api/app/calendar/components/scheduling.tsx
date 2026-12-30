@@ -465,7 +465,7 @@ export function ParticipantPicker({
                           </span>
                         </>
                       ) : it.kind === "user" ? (
-                        <PersonLabel name={userLabel(it.u)} secondary={it.u.daliEmail} />
+                        <PersonLabel name={userLabel(it.u)} photoUrl={it.u.photoUrl} secondary={it.u.daliEmail} />
                       ) : (
                         <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
                           <Mail className="size-icon-sm shrink-0 text-muted-foreground" />

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v?: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
@@ -81,7 +82,7 @@ describe("loadMemberCycleSetup", () => {
       { userId: "u1", user: { firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@example.edu" } },
       { userId: "u2", user: { firstName: null, lastName: null, daliEmail: "grace@example.edu" } },
     ]);
-    db.dALIMember.findMany.mockResolvedValue([{ userId: "u3", user: { firstName: "Mary", lastName: null, daliEmail: null } }]);
+    db.dALIMember.findMany.mockResolvedValue([{ userId: "u3", user: { firstName: "Mary", lastName: null, daliEmail: null, photoUrl: "uploads/mary" } }]);
 
     const res = await loadMemberCycleSetup("c1");
 
@@ -89,13 +90,13 @@ describe("loadMemberCycleSetup", () => {
       { userId: "u1", displayName: "Ada Lovelace" },
       { userId: "u2", displayName: "grace@example.edu" },
     ]);
-    expect(res.members).toEqual([{ userId: "u3", displayName: "Mary" }]);
+    expect(res.members).toEqual([{ userId: "u3", displayName: "Mary", photoUrl: "signed:uploads/mary" }]);
   });
 
   it("falls back to the user id when a person has no name or email", async () => {
     db.dALIMember.findMany.mockResolvedValue([{ userId: "u9", user: { firstName: null, lastName: null, daliEmail: null } }]);
 
-    expect((await loadMemberCycleSetup("c1")).members).toEqual([{ userId: "u9", displayName: "u9" }]);
+    expect((await loadMemberCycleSetup("c1")).members).toEqual([{ userId: "u9", displayName: "u9", photoUrl: null }]);
   });
 });
 

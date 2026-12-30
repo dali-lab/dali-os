@@ -765,7 +765,7 @@ function DocumentPage() {
       documentName={pageDocName(pageId)}
       scheduledMeetingId={attendance?.meetingId}
       occurrenceStart={attendance?.occurrenceStart}
-      roster={attendance?.panel.rows.map((r) => ({ userId: r.userId, name: r.name }))}
+      roster={attendance?.panel.rows.map((r) => ({ userId: r.userId, name: r.name, photoUrl: r.photoUrl }))}
       canEdit={canEdit}
       isCore={isCore}
       latestRecording={latestRecording}

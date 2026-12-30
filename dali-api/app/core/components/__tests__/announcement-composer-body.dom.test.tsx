@@ -13,7 +13,7 @@ vi.mock("~/components/doc", () => ({
 
 const { Composer } = await import("../AnnouncementsPage");
 
-const data = { members: [{ id: "u1", name: "Grace Hopper", email: null }], groups: [], publishedForms: [], pending: [], sent: [], sentNextCursor: null, matching: 0, total: 0 };
+const data = { members: [{ id: "u1", name: "Grace Hopper", email: null, photoUrl: null }], groups: [], publishedForms: [], pending: [], sent: [], sentNextCursor: null, matching: 0, total: 0 };
 
 function Host() {
   const [open, setOpen] = useState(true);

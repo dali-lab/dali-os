@@ -14,8 +14,8 @@ afterEach(() => {
 });
 
 const candidates = [
-  { id: "u1", name: "Ada Lovelace" },
-  { id: "u2", name: "Grace Hopper" },
+  { id: "u1", name: "Ada Lovelace", photoUrl: "https://img.test/ada.png" },
+  { id: "u2", name: "Grace Hopper", photoUrl: null },
 ];
 
 function mount(initialSelectedIds: string[]) {

@@ -133,7 +133,7 @@ describe("card and statement helpers", () => {
       id: "k1", nickname: "Visa", last4: "1234", ownerId: "o", ownerName: "Grace Hopper",
       holderIds: ["ada", "alum"], holderGroupIds: ["g1", "archived"], defaultCategoryId: null, archived: false,
     };
-    const form = initialCardForm(card, [{ id: "ada", name: "Ada Lovelace" }], [{ id: "g1", name: "Designers", memberCount: 3 }]);
+    const form = initialCardForm(card, [{ id: "ada", name: "Ada Lovelace", photoUrl: null }], [{ id: "g1", name: "Designers", memberCount: 3 }]);
     expect(form).toEqual({ nickname: "Visa", last4: "1234", ownerId: "o", holderIds: ["ada"], holderGroupIds: ["g1"], defaultCategoryId: "" });
     expect(initialCardForm(null, [], [])).toEqual({ nickname: "", last4: "", ownerId: "", holderIds: [], holderGroupIds: [], defaultCategoryId: "" });
   });

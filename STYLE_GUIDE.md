@@ -186,7 +186,7 @@ Mulish for everything. Plus Jakarta Sans is only the `dali.os` wordmark (`font-o
 - The root is 15px, so a spacing step is 3.75px: `h-8` is 30px. Text and
   corners are fixed px.
 - Objects get a card (`chrome.panel`); prose sits on the page (`chrome.sectionShell`).
-- Organizations are rounded squares (`OrgAvatar`), people circles (`Avatar`).
+- Organizations are rounded squares (`OrgAvatar`), people circles (`Avatar`), also in every list you pick people from (`personOption`).
 
 ## 8. Components
 

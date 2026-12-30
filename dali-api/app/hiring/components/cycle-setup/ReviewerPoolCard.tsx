@@ -20,7 +20,7 @@ export function ReviewerPoolCard({
   canResetToDefault,
 }: {
   reviewers: { userId: string; displayName: string }[];
-  members: { userId: string; displayName: string }[];
+  members: { userId: string; displayName: string; photoUrl: string | null }[];
   hasDomains: boolean;
   /** Lab members cycles default the pool to the graduating Core seniors. */
   canResetToDefault: boolean;
@@ -95,7 +95,7 @@ export function ReviewerPoolCard({
                 onChange={(userId) => {
                   if (userId) fetcher.submit({ intent: "add-reviewer-pool", userId }, { method: "post" });
                 }}
-                people={candidates.map((m) => ({ id: m.userId, name: m.displayName }))}
+                people={candidates.map((m) => ({ id: m.userId, name: m.displayName, photoUrl: m.photoUrl }))}
                 className="w-full"
               />
             </div>

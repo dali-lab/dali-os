@@ -87,7 +87,7 @@ export function PropertyRail({
   /** PartnerContract-kind SigningDocuments with a published version — empty when the viewer can't edit. */
   contractDocuments: { id: string; title: string }[];
   /** PI picker options; only the "status" sections read them. */
-  coreMembers?: { userId: string; name: string; photoUrl?: string | null }[];
+  coreMembers?: { userId: string; name: string; photoUrl: string | null }[];
   onChanged: () => void;
   /** Which groups to render: the modal keeps "status" (Status / People /
    *  Terms and team) in its sidebar and mounts "deal" (Contract / Deal terms)

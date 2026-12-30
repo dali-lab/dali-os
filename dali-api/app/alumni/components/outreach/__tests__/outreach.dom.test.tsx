@@ -80,7 +80,7 @@ async function mount(node: ReactNode, extras: OutreachBoardExtras = EXTRAS, load
         element: (
           <ToastProvider>
             <DialogProvider>
-              <OutreachProvider rows={ROWS} extras={extras} currentUserId="u1" owners={[{ id: "u1", name: "Grace Hopper" }]}>
+              <OutreachProvider rows={ROWS} extras={extras} currentUserId="u1" owners={[{ id: "u1", name: "Grace Hopper", photoUrl: null }]}>
                 {node}
               </OutreachProvider>
             </DialogProvider>
@@ -159,7 +159,7 @@ describe("AddAlumDialog", () => {
 
   it("shows no warning for an alum without a decline and posts the add with the owner", async () => {
     await mount(
-      <AddAlumDialog seed={{ storyId: "r1", epicId: "e1" }} fixedAlumIds={["Alan"]} ownerOptions={[{ id: "u1", name: "Grace Hopper" }]} currentUserId="u1" onClose={() => undefined} />,
+      <AddAlumDialog seed={{ storyId: "r1", epicId: "e1" }} fixedAlumIds={["Alan"]} ownerOptions={[{ id: "u1", name: "Grace Hopper", photoUrl: null }]} currentUserId="u1" onClose={() => undefined} />,
     );
     expect(document.body.textContent).not.toContain("Declined");
     await act(async () => byText("button", "Add alum")!.click());
@@ -302,7 +302,7 @@ describe("status menus", () => {
       const history = init?.body && JSON.parse(String(init.body)).intent === "history";
       return { ok: Boolean(history), status: history ? 200 : 400, json: async () => (history ? { statusChanges: [], others: [] } : { error: "This card is archived." }) } as Response;
     }));
-    const withOwner = { ...shell, data: { ...shell.data, members: [{ id: "u1", name: "Grace Hopper" }] } } as unknown as ProgressShellProps;
+    const withOwner = { ...shell, data: { ...shell.data, members: [{ id: "u1", name: "Grace Hopper", photoUrl: null }] } } as unknown as ProgressShellProps;
     await mount(<ProgressProvider value={withOwner}><AlumPanel id="t1" onClose={() => undefined} /></ProgressProvider>);
     await flush();
     const trigger = () => document.querySelector(`button[aria-label="${name}"]`)!;

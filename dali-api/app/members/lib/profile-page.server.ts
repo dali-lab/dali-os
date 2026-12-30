@@ -229,7 +229,7 @@ export type ProfilePageData = {
   allowedLevels: readonly Level[];
   /** Mentorship warnings about this member. Only for Core on someone else's
    *  profile with the warnings flag on; a member never sees their own. */
-  warningCase: { warnings: MemberWarningCase[]; people: { id: string; name: string }[] } | null;
+  warningCase: { warnings: MemberWarningCase[]; people: { id: string; name: string; photoUrl: string | null }[] } | null;
   /** The Mentorship tab: Self, Core (admin) or a lab mentor (public) view.
    *  Null hides the tab (anyone else, or no pairings on record). */
   mentorship: ProfileMentorship | null;

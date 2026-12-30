@@ -44,7 +44,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
   const { finalize, finalizing } = useFinalizeDecisions();
   const currentMembers = useCurrentMembers();
   const members = useMemo(
-    () => currentMembers.map((m) => ({ id: m.id, name: personName(m) ?? m.id })),
+    () => currentMembers.map((m) => ({ id: m.id, name: personName(m) ?? m.id, photoUrl: m.photoUrl ?? null })),
     [currentMembers],
   );
   const [, setSearchParams] = useSearchParams();

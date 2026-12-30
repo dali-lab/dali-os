@@ -70,7 +70,7 @@ export function ActivityTeamsEditor({
   // The search offers only people who are free — someone already paired up has
   // to be taken off their team first, which keeps "who is on two teams?" from
   // ever being a question.
-  const addPeople = unassigned.map((m) => ({ id: m.id, name: m.name }));
+  const addPeople = unassigned;
 
   const addMember = (teamIndex: number, userId: string) => {
     const cleared = removeFromTeams(teams, userId);

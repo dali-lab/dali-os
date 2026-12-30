@@ -120,7 +120,7 @@ export const MIN_TEAM_SIZE = 2;
 export const MAX_TEAM_SIZE = 12;
 
 /** One person the admin teams editor can pair up (an audience member). */
-export type RosterMember = { id: string; name: string };
+export type RosterMember = { id: string; name: string; photoUrl: string | null };
 
 /** A team plus its members, in the shape both the admin editor and the surface read. */
 export type ActivityTeamView = {

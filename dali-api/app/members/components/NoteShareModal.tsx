@@ -21,6 +21,7 @@ import { IconButton } from "~/components/ui/IconButton";
 // relationship between public, shared and listed harder to see, not easier.
 
 type Option = { id: string; label: string };
+type MemberOption = Option & { photoUrl: string | null };
 type Share = { id: string; principalType: string; principalId: string; label: string };
 
 async function post(body: Record<string, string>): Promise<any> {
@@ -45,7 +46,7 @@ export function NoteShareModal({
   const [listing, setListing] = useState(note.labListing);
   const [shares, setShares] = useState<Share[]>([]);
   const [query, setQuery] = useState("");
-  const [members, setMembers] = useState<Option[]>([]);
+  const [members, setMembers] = useState<MemberOption[]>([]);
   const [groups, setGroups] = useState<Option[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -203,6 +204,7 @@ export function NoteShareModal({
           people={members.map((m) => ({
             id: m.id,
             name: m.label,
+            photoUrl: m.photoUrl,
             secondary: alreadyShared.has(`User:${m.id}`) ? "Already shared" : null,
           }))}
           disabled={busy}

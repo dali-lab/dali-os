@@ -2,6 +2,7 @@
 // declares which flags exist; the FeatureFlag row is authoritative for
 // targeting once saved.
 
+import { resolvePhotoUrl } from "~/lib/photo";
 import { FilterBar, filterCountText } from "~/components/FilterBar";
 import { ToggleChip } from "~/components/ui/ToggleChip";
 import { redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
@@ -58,7 +59,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     prisma.user.findMany({
       where: memberWhere,
       orderBy: MEMBER_LIST_ORDER_BY,
-      select: { id: true, firstName: true, lastName: true, daliEmail: true },
+      select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true },
     }),
     isAdmin(auth.user.sub),
   ]);
@@ -69,12 +70,19 @@ export async function loader({ request }: Route.LoaderArgs) {
   return {
     flags,
     updatedAt,
-    members: users.map((u) => ({ id: u.id, name: fullName(u), email: u.daliEmail })),
+    members: await Promise.all(
+      users.map(async (u) => ({
+        id: u.id,
+        name: fullName(u),
+        email: u.daliEmail,
+        photoUrl: await resolvePhotoUrl(u.photoUrl),
+      })),
+    ),
     viewerIsAdmin,
   };
 }
 
-type Member = { id: string; name: string; email: string | null };
+type Member = { id: string; name: string; email: string | null; photoUrl: string | null };
 type Targeting = Pick<AdminFlagView, "enabled" | "everyone" | "roles" | "userIds" | "variant">;
 
 /** Who a flag is on for, in a few words, for the row's pill. */
@@ -175,7 +183,7 @@ function FlagRow({
     () =>
       members
         .filter((m) => !userIds.includes(m.id))
-        .map((m) => ({ id: m.id, name: m.name, secondary: m.email })),
+        .map((m) => ({ id: m.id, name: m.name, photoUrl: m.photoUrl, secondary: m.email })),
     [members, userIds],
   );
 

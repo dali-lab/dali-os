@@ -23,7 +23,7 @@ export type Speakers = Record<SpeakerKey, string>;
  */
 export type TranscriptLine = ServerTranscriptLine & { channel: Channel; end: number };
 
-export type RosterUser = { userId: string; name: string };
+export type RosterUser = { userId: string; name: string; photoUrl?: string | null };
 
 export type StartRecordingResponse = {
   id: string;

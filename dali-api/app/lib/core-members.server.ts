@@ -2,7 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { getCoreAccessTermIds } from "~/lib/roles";
 import { resolvePhotoUrl } from "~/lib/photo";
 
-export type CoreMemberOption = { userId: string; name: string; photoUrl?: string | null };
+export type CoreMemberOption = { userId: string; name: string; photoUrl: string | null };
 
 type PersonNameFields = { firstName: string | null; lastName: string | null; daliEmail: string | null };
 

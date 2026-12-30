@@ -7,6 +7,7 @@ const db = vi.hoisted(() => ({
     project: { findMany: vi.fn() },
   },
 }));
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v?: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/db.server", () => db);
 const accounts = vi.hoisted(() => ({ listServiceAccounts: vi.fn() }));
 vi.mock("~/lib/service-accounts.server", () => accounts);
@@ -68,10 +69,10 @@ describe("loadServiceAccountRows", () => {
 
 describe("loadServiceAccountFormOptions", () => {
   it("offers current members by name and every project", async () => {
-    db.prisma.user.findMany.mockResolvedValue([{ id: "u1", firstName: "Ada", lastName: "Lovelace" }]);
+    db.prisma.user.findMany.mockResolvedValue([{ id: "u1", firstName: "Ada", lastName: "Lovelace", photoUrl: "uploads/ada" }]);
     db.prisma.project.findMany.mockResolvedValue([{ id: "p1", name: "Atlas" }]);
     expect(await loadServiceAccountFormOptions()).toEqual({
-      members: [{ id: "u1", name: "Ada Lovelace" }],
+      members: [{ id: "u1", name: "Ada Lovelace", photoUrl: "signed:uploads/ada" }],
       projects: [{ id: "p1", name: "Atlas" }],
     });
     expect(db.prisma.user.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: ACTIVE_LAB_MEMBER_WHERE }));

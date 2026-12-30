@@ -69,7 +69,7 @@ const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 
 export async function loadMemberWarnings(memberId: string, request: Request): Promise<{
   warnings: MemberWarningCase[];
-  people: { id: string; name: string }[];
+  people: { id: string; name: string; photoUrl: string | null }[];
 }> {
   const [rows, coreMembers, terms] = await Promise.all([
     prisma.mentorshipWarning.findMany({
@@ -99,6 +99,6 @@ export async function loadMemberWarnings(memberId: string, request: Request): Pr
       meeting2On: iso(w.meeting2On),
       meeting2Notes: w.meeting2Notes,
     })),
-    people: coreMembers.map((c) => ({ id: c.userId, name: c.name })),
+    people: coreMembers.map((c) => ({ id: c.userId, name: c.name, photoUrl: c.photoUrl })),
   };
 }

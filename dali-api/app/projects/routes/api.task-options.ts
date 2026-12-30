@@ -1,9 +1,10 @@
+import { resolvePhotoUrl } from "~/lib/photo";
 import type { Route } from "./+types/api.task-options";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { fullName } from "~/lib/display";
-import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
+import { USER_NAME_PHOTO_SELECT } from "~/lib/prisma-shapes";
 import { isCore } from "~/lib/roles";
 import { resolveProjectTeam } from "../lib/project-team.server";
 import { getCoreBoardProject } from "~/projects/lib/core-board.server";
@@ -37,12 +38,19 @@ export async function loader({ request }: Route.LoaderArgs) {
     const users = team.memberIds.size
       ? await prisma.user.findMany({
           where: { id: { in: [...team.memberIds] } },
-          select: USER_NAME_SELECT,
+          select: USER_NAME_PHOTO_SELECT,
         })
       : [];
-    const members = users
-      .map((u) => ({ userId: u.id, name: fullName(u), domainId: team.domainByUserId?.get(u.id) ?? null }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const members = (
+      await Promise.all(
+        users.map(async (u) => ({
+          userId: u.id,
+          name: fullName(u),
+          domainId: team.domainByUserId?.get(u.id) ?? null,
+          photoUrl: await resolvePhotoUrl(u.photoUrl),
+        })),
+      )
+    ).sort((a, b) => a.name.localeCompare(b.name));
     const board = await loadComposerBoardOptions(projectId, team.kind, request);
     return withCors(request, Response.json({ members, viewerId: gate.auth.user.sub, ...board }));
   }

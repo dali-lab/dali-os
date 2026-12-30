@@ -38,7 +38,7 @@ async function mount(w = warning, action?: (args: { request: Request }) => Promi
     { path: "/mentorship/warnings", action: action ?? (async () => ({ ok: true, message: "ok" })) },
     {
       path: "/",
-      Component: () => createElement(ToastProvider, null, createElement(WarningCaseSection, { warnings: [w], people: [{ id: "u1", name: "Ada" }] })),
+      Component: () => createElement(ToastProvider, null, createElement(WarningCaseSection, { warnings: [w], people: [{ id: "u1", name: "Ada", photoUrl: null }] })),
     },
   ]);
   container = document.createElement("div");

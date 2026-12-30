@@ -1,3 +1,4 @@
+import { PersonLabel } from "~/components/ui/PersonPicker";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useState } from "react";
 import { Button } from "~/components/ui/Button";
@@ -75,7 +76,7 @@ function AskPanel({
       )}
       <div role="radiogroup" aria-label="Card holders" className="flex max-h-56 flex-col gap-2 overflow-y-auto">
         {shown.map((h) => (
-          <Radio key={h.id} name={`ask-${charge.id}`} label={h.name} checked={choice === h.id} onChange={() => setChoice(h.id)} />
+          <Radio key={h.id} name={`ask-${charge.id}`} label={<PersonLabel name={h.name} photoUrl={h.photoUrl} />} checked={choice === h.id} onChange={() => setChoice(h.id)} />
         ))}
         {shown.length === 0 && holders.length > 0 && <NoResults compact title="No card holders match" onClear={() => setQuery("")} className="py-3" />}
         <Radio

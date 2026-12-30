@@ -92,7 +92,7 @@ export function CardFormModal({
               ariaLabel="Card holders"
               values={form.holderIds}
               onChange={(holderIds) => setForm({ ...form, holderIds })}
-              people={members.map((p) => ({ id: p.id, name: p.name }))}
+              people={members}
               placeholder="Add people"
             />
           </div>

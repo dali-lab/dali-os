@@ -1,3 +1,4 @@
+import { personOption } from "~/components/ui/PersonPicker";
 import { Notice } from "~/components/ui/Notice";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
@@ -24,7 +25,7 @@ type RosterRow = {
   id: string;
   userId: string;
   domainId: string;
-  user: { firstName: string | null; lastName: string | null };
+  user: { firstName: string | null; lastName: string | null; photoUrl: string | null };
   domain: { name: string };
 };
 
@@ -161,7 +162,13 @@ export function ReplaceCoInterviewer({
                       setCandidateId("");
                     }}
                     ariaLabel="Interviewer to replace"
-                    options={seats.map((s) => ({ value: s.assignmentId, label: s.interviewerName }))}
+                    options={seats.map((s) =>
+                      personOption({
+                        id: s.assignmentId,
+                        name: s.interviewerName,
+                        photoUrl: roster?.find((r) => r.userId === s.interviewerUserId)?.user.photoUrl ?? null,
+                      }),
+                    )}
                   />
                 </div>
               </div>
@@ -175,11 +182,14 @@ export function ReplaceCoInterviewer({
                   ariaLabel="Replacement interviewer"
                   placeholder={roster == null ? "Loading…" : "Pick an interviewer"}
                   disabled={roster == null}
-                  options={candidates.map((c) => ({
-                    value: c.id,
-                    label: candidateName(c),
-                    description: c.domain.name,
-                  }))}
+                  options={candidates.map((c) =>
+                    personOption({
+                      id: c.id,
+                      name: candidateName(c),
+                      photoUrl: c.user.photoUrl,
+                      secondary: c.domain.name,
+                    }),
+                  )}
                 />
               </div>
               {roster != null && candidates.length === 0 && (

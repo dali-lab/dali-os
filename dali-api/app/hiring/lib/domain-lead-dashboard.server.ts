@@ -1,3 +1,4 @@
+import { resolvePhotoUrl } from "~/lib/photo";
 import { delibsQualifier } from "~/hiring/lib/cycle-stages.server";
 import { HIRING_APPLICANT_USER_SELECT, HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { listBindableForms } from "~/forms/lib/form-binding.server";
@@ -265,8 +266,17 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
         // Cycle reviewers for this domain (for the reviewer assignment picker)
         prisma.cycleReviewer.findMany({
           where: { applicationCycleId: cycle.id, domainId: assignment.domainId },
-          include: { user: { select: { id: true, firstName: true, lastName: true, daliEmail: true } } },
-        }),
+          include: {
+            user: { select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true } },
+          },
+        }).then((rows) =>
+          Promise.all(
+            rows.map(async (r) => ({
+              ...r,
+              user: { ...r.user, photoUrl: await resolvePhotoUrl(r.user.photoUrl) },
+            })),
+          ),
+        ),
 
         // Rubrics are not domain-specific, so every version is eligible. The
         // criteria list for the ReviewModal's score labels covers the current

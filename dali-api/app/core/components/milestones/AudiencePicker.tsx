@@ -14,7 +14,7 @@ import {
   type Audience,
 } from "~/core/lib/milestones";
 
-export type Owner = { id: string; name: string; photoUrl?: string | null };
+export type Owner = { id: string; name: string; photoUrl: string | null };
 export type Named = { id: string; name: string };
 
 export const MAX_STACKED = 3;

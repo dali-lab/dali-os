@@ -1,3 +1,4 @@
+import { resolvePhotoUrl } from "~/lib/photo";
 import { redirect, useLoaderData } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
@@ -46,7 +47,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     prisma.user.findMany({
       where: ACTIVE_LAB_MEMBER_WHERE,
       orderBy: MEMBER_LIST_ORDER_BY,
-      select: { id: true, firstName: true, lastName: true, daliEmail: true },
+      select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true },
     }),
     listVisibleGroupsForUser(auth.user.sub),
     listPublishedForms(),
@@ -62,11 +63,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   ]);
 
   return {
-    members: users.map((u) => ({
-      id: u.id,
-      name: fullName(u),
-      email: u.daliEmail,
-    })),
+    members: await Promise.all(
+      users.map(async (u) => ({
+        id: u.id,
+        name: fullName(u),
+        email: u.daliEmail,
+        photoUrl: await resolvePhotoUrl(u.photoUrl),
+      })),
+    ),
     groups: visibleGroups.map((g) => ({
       id: g.id,
       name: g.name,

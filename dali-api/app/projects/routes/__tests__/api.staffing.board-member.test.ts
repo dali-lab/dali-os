@@ -10,6 +10,7 @@ const { prismaMock } = vi.hoisted(() => ({
   },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v?: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   forbidden: vi.fn(() => Response.json({ error: "Forbidden" }, { status: 403 })),
@@ -89,11 +90,12 @@ describe("GET search", () => {
       lastName: "Lovelace",
       daliEmail: `${first.toLowerCase()}@example.edu`,
       dartmouthEmail: null,
+      photoUrl: `uploads/${id}`,
     });
     prismaMock.user.findMany.mockResolvedValue([mk("u-bid", "A"), mk("u-prop", "B"), mk("u-board", "C"), mk("u-ok", "Ada")]);
     const json = await (await search("cycleId=c1&q=lovelace")).json();
     expect(json.results).toHaveLength(1);
-    expect(json.results[0]).toMatchObject({ userId: "u-ok", name: "Ada Lovelace" });
+    expect(json.results[0]).toEqual({ userId: "u-ok", name: "Ada Lovelace", email: "ada@example.edu", photoUrl: "signed:uploads/u-ok" });
     expect(prismaMock.staffingAssignment.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { staffingCycleId: "c1", status: "Proposed" } }),
     );

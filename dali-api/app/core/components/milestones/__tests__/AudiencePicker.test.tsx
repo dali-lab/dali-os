@@ -21,7 +21,7 @@ const trigger = (audience: Audience, chosen: { people?: Owner[]; groups?: { id: 
 
 describe("audience options", () => {
   const base = {
-    people: [{ id: "a", name: "Ada" }],
+    people: [{ id: "a", name: "Ada", photoUrl: null }],
     groups: [{ id: "g", name: "Design" }],
     projects: [{ id: "p", name: "Wiki" }],
   };

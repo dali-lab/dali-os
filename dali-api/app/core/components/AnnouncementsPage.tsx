@@ -49,7 +49,7 @@ export type AnnouncementItem = {
 };
 
 export type AnnouncementsData = {
-  members: { id: string; name: string; email: string | null }[];
+  members: { id: string; name: string; email: string | null; photoUrl: string | null }[];
   groups: { id: string; name: string; systemKey: string | null; memberCount: number }[];
   publishedForms: { id: string; name: string }[];
   pending: AnnouncementItem[];
@@ -467,7 +467,7 @@ export function Composer({
                 placeholder="Add a person"
                 people={data.members
                   .filter((m) => !userIds.includes(m.id))
-                  .map((m) => ({ id: m.id, name: m.name, secondary: m.email }))}
+                  .map((m) => ({ id: m.id, name: m.name, photoUrl: m.photoUrl, secondary: m.email }))}
                 onChange={(id) => id && setUserIds((u) => [...u, id])}
               />
             </div>

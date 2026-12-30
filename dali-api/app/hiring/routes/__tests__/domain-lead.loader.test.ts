@@ -165,6 +165,15 @@ describe("domain lead loader", () => {
     expect(prisma.cycleReviewer.findMany.mock.calls.some((c: any) => JSON.stringify(c[0].include?.user) === JSON.stringify(staff))).toBe(true);
   });
 
+  it("gives the reviewers to pick from a photo that can be shown", async () => {
+    prisma.cycleReviewer.findMany.mockResolvedValue([
+      { id: "cr1", user: { id: "u2", firstName: "Ada", lastName: "Lovelace", daliEmail: null, photoUrl: "https://img.test/ada.png" } },
+      { id: "cr2", user: { id: "u3", firstName: "Bo", lastName: "Baker", daliEmail: null, photoUrl: "pattern:dots" } },
+    ]);
+    const [entry] = (await run()).domainData;
+    expect(entry.cycleReviewersForDomain.map((r: any) => r.user.photoUrl)).toEqual(["https://img.test/ada.png", null]);
+  });
+
   it("passes the request to getUserRoles", async () => {
     await run();
     expect(getUserRoles).toHaveBeenCalledWith("u1", request);

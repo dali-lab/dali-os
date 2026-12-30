@@ -1,3 +1,4 @@
+import { personOption, type PersonOption } from "~/components/ui/PersonPicker";
 import { Fragment, useEffect, useState, type MouseEvent } from "react";
 import { useRevalidator } from "react-router";
 import { Button } from "~/components/ui/Button";
@@ -32,7 +33,7 @@ export type MentorGridEdit = {
   // Reassign candidates for this row — roster mentors in the row's domain. The
   // current mentor is added by the grid itself (it knows the group), so this
   // may safely omit it.
-  mentorOptionsFor: (row: GridMenteeRow) => { value: string; label: string }[];
+  mentorOptionsFor: (row: GridMenteeRow) => PersonOption[];
   onReassign: (row: GridMenteeRow, mentorUserId: string) => void;
   onRemove: (row: GridMenteeRow) => void;
 };
@@ -398,8 +399,8 @@ function MentorGroup({
                             if (v && v !== group.mentor.id) edit.onReassign(row, v);
                           }}
                           options={[
-                            { value: group.mentor.id, label: mentorName },
-                            ...edit.mentorOptionsFor(row).filter((o) => o.value !== group.mentor.id),
+                            personOption({ id: group.mentor.id, name: mentorName, photoUrl: group.mentor.photoUrl }),
+                            ...edit.mentorOptionsFor(row).filter((p) => p.id !== group.mentor.id).map(personOption),
                           ]}
                           buttonClassName="min-w-[9rem]"
                         />

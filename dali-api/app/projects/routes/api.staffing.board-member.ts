@@ -2,6 +2,7 @@ import type { Route } from "./+types/api.staffing.board-member";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { primaryEmail } from "~/lib/display";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { canManageStaffing } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { addStaffingBoardMember, removeStaffingBoardMember } from "../lib/staffing-roster.server";
@@ -76,19 +77,23 @@ export async function loader({ request }: Route.LoaderArgs) {
       lastName: true,
       daliEmail: true,
       dartmouthEmail: true,
+      photoUrl: true,
     },
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     take: 25,
   });
 
-  const results = users
-    .filter((u) => !onBoard.has(u.id))
-    .slice(0, 10)
-    .map((u) => ({
-      userId: u.id,
-      name: `${u.firstName} ${u.lastName}`.trim(),
-      email: primaryEmail(u) ?? null,
-    }));
+  const results = await Promise.all(
+    users
+      .filter((u) => !onBoard.has(u.id))
+      .slice(0, 10)
+      .map(async (u) => ({
+        userId: u.id,
+        name: `${u.firstName} ${u.lastName}`.trim(),
+        email: primaryEmail(u) ?? null,
+        photoUrl: await resolvePhotoUrl(u.photoUrl),
+      })),
+  );
 
   return withCors(request, Response.json({ results }));
 }
