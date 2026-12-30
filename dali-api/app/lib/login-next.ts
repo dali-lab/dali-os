@@ -21,6 +21,10 @@ export function pickSafeLoginNext(
   return isSafeLoginNext(raw) ? raw : null;
 }
 
+export function withNext(path: string, next: string | null | undefined): string {
+  return next ? `${path}${path.includes("?") ? "&" : "?"}next=${encodeURIComponent(next)}` : path;
+}
+
 export function loginLandingUrl(next: string | null): string {
   return next ? `/login?next=${encodeURIComponent(next)}` : "/login";
 }

@@ -442,7 +442,7 @@ describe("Rail Pixel lab link", () => {
 
   it("opens through the pixel transition instead of the shell's tab click", async () => {
     const { seen, onClick } = await clickRow("Pixel lab");
-    expect(seen).toEqual([expect.objectContaining({ kind: "enter", to: "/alumni/lab" })]);
+    expect(seen).toEqual([expect.objectContaining({ kind: "enter", to: "/alumni/lab?next=%2F" })]);
     expect(onClick).not.toHaveBeenCalled();
   });
 

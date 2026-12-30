@@ -174,10 +174,12 @@ describe("pixelEnterProps", () => {
       seen.push((e as CustomEvent).detail);
     };
     window.addEventListener("dali:pixel-transition", take);
+    window.history.replaceState(null, "", "/members?q=ada");
     const el = document.createElement("button");
     const click = pixelEnterProps({ onClick }, PIXEL_LAB_HREF).onClick!;
     click({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, currentTarget: el } as never);
-    expect(seen).toEqual([expect.objectContaining({ kind: "enter", to: "/alumni/lab" })]);
+    expect(seen).toEqual([expect.objectContaining({ kind: "enter", to: "/alumni/lab?next=%2Fmembers%3Fq%3Dada" })]);
+    window.history.replaceState(null, "", "/");
     expect(onClick).not.toHaveBeenCalled();
     click({ button: 0, metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, currentTarget: el } as never);
     expect(onClick).toHaveBeenCalledTimes(1);

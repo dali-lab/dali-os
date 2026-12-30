@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useLocation, useNavigate, useNavigation } from "react-router";
+import { withNext } from "~/lib/login-next";
 import { Z } from "~/components/ui/z";
 import { prefersReducedMotion } from "~/lib/reduced-motion";
 import {
@@ -48,8 +49,9 @@ export function pixelEnterProps<T extends ClickProps>(props: T, href: string): T
     ...props,
     onClick: (e: MouseEvent<HTMLElement>) => {
       const plain = e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
-      const here = typeof window !== "undefined" && window.location.pathname === href;
-      if (plain && !here && requestPixelTransition({ kind: "enter", to: href, origin: originOf(e.currentTarget) })) return;
+      const { pathname, search } = window.location;
+      const to = withNext(href, pathname + search);
+      if (plain && pathname !== href && requestPixelTransition({ kind: "enter", to, origin: originOf(e.currentTarget) })) return;
       props.onClick?.(e);
     },
   };

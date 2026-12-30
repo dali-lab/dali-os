@@ -17,6 +17,7 @@ import { cn } from "~/lib/cn";
 import { BlockTile, BlockWall } from "~/components/alumni-onboarding/Wall";
 import { usePixelNavigate } from "~/components/pixel-transition/PixelTransition";
 import { ContactEmailPicker } from "~/components/contact-email/ContactEmailPicker";
+import { withNext } from "~/lib/login-next";
 import {
   ASK_ME_ABOUT_SUGGESTIONS,
   BIRTHDAY_INVALID_HINT,
@@ -35,7 +36,6 @@ import {
   projectsLine,
   screenForStep,
   wallFilledForScreen,
-  withNext,
   type OnboardingScreen,
   type OnboardingStep,
 } from "~/alumni/lib/alumni-onboarding";

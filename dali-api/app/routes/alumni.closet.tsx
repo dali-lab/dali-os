@@ -1,7 +1,7 @@
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/alumni.closet";
 import { loadWardrobe } from "~/alumni/lib/avatar-wardrobe.server";
-import { withNext } from "~/alumni/lib/alumni-onboarding";
+import { withNext } from "~/lib/login-next";
 import { WardrobePage } from "~/components/alumni-game/WardrobePage";
 
 export const meta: Route.MetaFunction = () => [{ title: "My closet · DALI OS" }];
