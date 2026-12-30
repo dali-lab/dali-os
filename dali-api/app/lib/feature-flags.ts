@@ -50,6 +50,12 @@ export type FeatureFlagDef = {
 
 export const FEATURE_FLAGS = [
   {
+    key: "alumni-home",
+    label: "Alumni home: one page",
+    description:
+      "Gives alumni one Home page with the Baker tower, coming events, latest updates and gallery photos. Currently at DALI leaves their sidebar and opens Home instead. Off, alumni keep the full-page Baker home and Currently at DALI. Ships off.",
+  },
+  {
     key: "mentorship-warnings",
     label: "Mentorship warnings",
     description:

@@ -111,6 +111,8 @@ export type NavArea = {
   description?: string;
   // Whether the area appears in the dropdown at all. Omitted => always.
   gate?: (r: RoleFlags) => boolean;
+  /** Subtrees that belong to the area though none of its sub-tabs opens them. No sub-tab lights there. */
+  claims?: string[];
   subtabs: SubTab[];
 };
 
@@ -668,6 +670,19 @@ const ALUMNI_AREAS: NavArea[] = [
   },
 ];
 
+// With the one-page Home, projects, stories and the gallery open from Home and light no row.
+const ALUMNI_HOME_AREAS: NavArea[] = ALUMNI_AREAS.map((a) => ({
+  ...a,
+  hubPath: "/projects",
+  claims: ["/stories", "/community/gallery"],
+  subtabs: a.subtabs.filter((t) => t.href !== "/currently"),
+}));
+
+export function areaClaimLen(area: NavArea, path: string): number {
+  const p = pathnameOf(path);
+  return Math.max(-1, ...(area.claims ?? []).filter((c) => p === c || p.startsWith(c + "/")).map((c) => c.length));
+}
+
 function ownedLen(pathname: string, t: SubTab): number {
   let best = t.owns && pathname.startsWith(t.owns + "/") ? t.owns.length : -1;
   for (const c of t.claims ?? []) {
@@ -712,7 +727,7 @@ export function areasForViewer(
     }));
   }
   if (!r?.hasAlumniView) return areasFor(flags);
-  return ALUMNI_AREAS;
+  return flags["alumni-home"] ? ALUMNI_HOME_AREAS : ALUMNI_AREAS;
 }
 
 /** Rooms, a tab of Calendar with its own row in the command palette. */
@@ -822,6 +837,10 @@ export function areaForPath(
         bestLen = qLen;
       }
     }
+    if (areaClaimLen(a, p) > bestLen) {
+      best = a;
+      bestLen = areaClaimLen(a, p);
+    }
     const hubMatches = p === a.hubPath || p.startsWith(a.hubPath + "/");
     if (hubMatches && a.hubPath.length > bestLen) {
       best = a;
@@ -891,7 +910,7 @@ export function activeSubtabHref(
       bestLen = qLen;
     }
   }
-  return best;
+  return areaClaimLen(area, p) > bestLen ? undefined : best;
 }
 
 // Is a pinned nav item (e.g. Drive, once regrouped) the owner of the current

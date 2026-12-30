@@ -31,6 +31,7 @@ vi.mock("~/blog/lib/story-cover.server", () => ({
   })),
 }));
 vi.mock("~/blog/lib/blog-post.server", () => ({ BLOG_LISTING_ORDER: [{ publishedAt: "desc" }] }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn(async () => false) }));
 vi.mock("~/community/lib/gallery.server", () => ({ loadGalleryHighlights: vi.fn() }));
 vi.mock("~/projects/lib/showcase-view.server", () => ({ listShowcaseCards: vi.fn() }));
 
@@ -38,6 +39,7 @@ import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { getUserRoles, currentTerm, currentTermMemberWhere } from "~/lib/roles";
 import { loadGalleryHighlights } from "~/community/lib/gallery.server";
 import { listShowcaseCards } from "~/projects/lib/showcase-view.server";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loader } from "~/routes/currently";
 
 const run = () =>
@@ -258,5 +260,18 @@ describe("Currently at DALI loader", () => {
     const data = await run();
     expect(data.stats.hours).toBeNull();
     expect(prisma.timeEntry.aggregate).not.toHaveBeenCalled();
+  });
+});
+
+describe("currently with the one-page alumni home", () => {
+  it("sends alumni Home and leaves members where they are", async () => {
+    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true, isCore: false } as never);
+    const res = await run();
+    expect(res).toBeInstanceOf(Response);
+    expect(res.headers.get("Location")).toBe("/");
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false, isCore: false } as never);
+    expect(await run()).not.toBeInstanceOf(Response);
+    vi.mocked(isFeatureEnabled).mockResolvedValue(false);
   });
 });

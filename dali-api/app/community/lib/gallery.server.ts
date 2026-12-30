@@ -443,14 +443,14 @@ export async function loadSimilarPosts(viewer: GalleryViewer, postId: string) {
 }
 
 /** The newest photos for a highlights surface; hidden posts stay off it for everyone. */
-export async function loadGalleryHighlights(viewer: GalleryViewer, count: number) {
+export async function loadGalleryHighlights(viewer: GalleryViewer, count: number, opts: { display?: boolean } = {}) {
   const rows = await prisma.galleryPost.findMany({
     where: { ...visibleTo(viewer), hiddenAt: null },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: count,
     select: TILE_SELECT,
   });
-  return toTiles(rows, viewer);
+  return toTiles(rows, viewer, opts);
 }
 
 const PEOPLE_LIMIT = 5;

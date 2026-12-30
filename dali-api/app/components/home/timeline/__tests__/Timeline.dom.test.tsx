@@ -29,6 +29,7 @@ const base: TimelineEvent = {
   goingCount: 2,
   classmates: 0,
   viewerGoing: false,
+  attendees: [],
   href: null,
 };
 const term: TimelineTerm = { index: 7, term: "26F", startLabel: "Sep 14", projects: { count: 14, oldProject: null } };
