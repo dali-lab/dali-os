@@ -27,7 +27,7 @@ The page is a set of sections along the side. Which ones appear depends on the c
 
 ## Assign reviewers
 
-In **Reviews**, click **Auto-assign reviewers** to spread applications across your reviewers. It needs a rubric and at least one reviewer. If applications are still coming in, run it again after the close to cover the late ones. You can also assign reviewers per application from the table row actions. Reviewers then see their cards on their own [My work](/hiring) page.
+In **Reviews**, click **Auto-assign reviewers** to spread applications across your reviewers. On Interns cycles, every reviewer in the pool gets every application. It needs a rubric and at least one reviewer. If applications are still coming in, run it again after the close to cover the late ones. You can also assign reviewers per application from the table row actions. Reviewers then see their cards on their own [My work](/hiring) page.
 
 ## Run deliberations
 

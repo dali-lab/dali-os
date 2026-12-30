@@ -39,7 +39,11 @@ Applicants can submit one finished domain and leave another for later. A domain 
 
 ## Staff the cycle
 
-On the **Review** tab, add people under **Reviewers** (or **Reviewer pool** for member cycles) and **Interviewers**. **Review progress** shows submissions per domain. An interview round has its own tab with an **Interview schedule**: slot length, buffer, day hours, start and end dates, booking, reschedule and cancel notice, and rooms. Turn on **Hold these rooms for interviews** to block other bookings during interview hours. **Schedule** lists every interview and pending invite. From it you can resend an invite, let an applicant rebook, change the location, reassign an interviewer or cancel.
+On the **Review** tab, add people under **Reviewers** (or **Reviewer pool** for member cycles) and **Interviewers**. **Review progress** shows submissions per domain.
+
+Click **Assign reviewers** in **Review progress** to give applications their reviewers in every domain at once. It needs the general rubric and at least one reviewer. On Students cycles each application gets two of its domain's reviewers, and cycles with challenges also need each domain's rubric. On Interns and Lab members cycles everyone in the pool gets every application. Run it again after you add reviewers or more applications come in: existing assignments stay as they are.
+
+An interview round has its own tab with an **Interview schedule**: slot length, buffer, day hours, start and end dates, booking, reschedule and cancel notice, and rooms. Turn on **Hold these rooms for interviews** to block other bookings during interview hours. **Schedule** lists every interview and pending invite. From it you can resend an invite, let an applicant rebook, change the location, reassign an interviewer or cancel.
 
 Domain leads run deliberations from their own pages. The delib tab shows each domain's progress.
 
