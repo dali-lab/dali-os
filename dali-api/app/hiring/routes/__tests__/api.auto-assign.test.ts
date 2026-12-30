@@ -5,6 +5,7 @@ vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
 vi.mock("~/lib/roles");
+vi.mock("~/hiring/lib/reviews.server", () => ({ createReviews: vi.fn().mockResolvedValue([]) }));
 vi.mock("~/hiring/lib/confidentiality", () => ({
   requireApiSignedOrForbidden: vi.fn().mockResolvedValue(null),
 }));
@@ -12,6 +13,7 @@ vi.mock("~/hiring/lib/confidentiality", () => ({
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore, isDomainLead } from "~/lib/roles";
+import { createReviews } from "~/hiring/lib/reviews.server";
 import { action } from "~/hiring/routes/api.cycles.$cycleId.domains.$domainId.auto-assign";
 
 const USER_ID = "user-hl";
@@ -34,6 +36,7 @@ beforeEach(() => {
     findUniqueOrThrow: vi.fn().mockResolvedValue({
       id: CYCLE_ID,
       generalRubricVersionId: "rubric-general",
+      applicants: "Students",
     }),
   };
   mockPrisma.domainApplicationCycle = {
@@ -49,7 +52,6 @@ beforeEach(() => {
     ]),
   };
   mockPrisma.domainApplication = { findMany: vi.fn().mockResolvedValue([]) };
-  mockPrisma.applicationReview = { create: vi.fn().mockResolvedValue({}) };
 });
 
 function callAction() {
@@ -92,7 +94,7 @@ describe("auto-assign action — withdrawn applications are skipped", () => {
 
     const res = await callAction();
 
-    expect(mockPrisma.applicationReview.create).not.toHaveBeenCalled();
+    expect(vi.mocked(createReviews).mock.calls[0][0].rows).toEqual([]);
     const body = await (res as Response).json();
     expect(body).toEqual({ assigned: 0 });
   });
@@ -134,6 +136,39 @@ describe("auto-assign action without challenges", () => {
 
     const where = mockPrisma.domainApplication.findMany.mock.calls[0][0].where;
     expect(where.domainId).toBe(DOMAIN_ID);
+  });
+});
+
+describe("auto-assign action: how many reviewers each application gets", () => {
+  const setup = (applicants: string, existing: string[] = []) => {
+    mockPrisma.applicationCycle.findUniqueOrThrow.mockResolvedValue({
+      id: CYCLE_ID,
+      generalRubricVersionId: "rubric-general",
+      applicants,
+    });
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue(["rev-1", "rev-2", "rev-3"].map((id) => ({ id, reviews: [] })));
+    mockPrisma.domainApplication.findMany.mockResolvedValue([
+      { id: "da-1", reviews: existing.map((cycleReviewerId) => ({ cycleReviewerId })) },
+    ]);
+  };
+  const assignedReviewers = () => vi.mocked(createReviews).mock.calls[0][0].rows.map((r) => r.cycleReviewerId);
+
+  it("assigns reviewersPerApplication on a Students cycle", async () => {
+    setup("Students");
+    expect(await ((await callAction()) as Response).json()).toEqual({ assigned: 2 });
+    expect(assignedReviewers()).toEqual(["rev-1", "rev-2"]);
+  });
+
+  it.each(["Interns", "LabMembers"])("assigns the whole pool on a %s cycle", async (applicants) => {
+    setup(applicants);
+    expect(await ((await callAction()) as Response).json()).toEqual({ assigned: 3 });
+    expect(assignedReviewers()).toEqual(["rev-1", "rev-2", "rev-3"]);
+  });
+
+  it("keeps existing assignments and adds only the pool members still missing", async () => {
+    setup("Interns", ["rev-1", "rev-3"]);
+    expect(await ((await callAction()) as Response).json()).toEqual({ assigned: 1 });
+    expect(assignedReviewers()).toEqual(["rev-2"]);
   });
 });
 
