@@ -59,7 +59,14 @@ function RecentCard({ item, onOpen }: { item: HomeItem; onOpen: (href: string) =
       cover={<RecentPreview item={item} />}
       coverStyle={{ borderBottom: "1px solid var(--color-border)" }}
       title={item.title || "Untitled"}
-      facts={`${item.spaceLabel}, ${recentMeta(item)}`}
+      facts={
+        <span className="flex">
+          <span className="truncate" title={item.spaceLabel}>
+            {item.spaceLabel},
+          </span>
+          <span className="shrink-0 whitespace-pre"> {recentMeta(item)}</span>
+        </span>
+      }
     />
   );
 }

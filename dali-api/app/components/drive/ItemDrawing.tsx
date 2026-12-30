@@ -46,7 +46,7 @@ export function extensionLabel(title: string): string {
   return ext && ext.length <= 4 ? ext : "FILE";
 }
 
-const SHEET = "flex h-[100px] w-32 shrink-0 flex-col rounded-t-md bg-popover px-3 py-3.5";
+const SHEET = "flex w-32 shrink-0 flex-col rounded-t-md bg-popover px-3 py-3.5";
 const LINE = "h-1 rounded-sm bg-muted";
 const BADGE = "rounded-[3px] px-1 text-[9px] font-extrabold leading-3 tracking-[0.06em]";
 const LIFTED = "shadow-[0_1px_2px_var(--color-os-shadow)]";
@@ -126,10 +126,10 @@ function TextSheet() {
 
 function GridSheet() {
   return (
-    <div className="flex h-[100px] w-32 shrink-0 flex-col rounded-t-md bg-popover px-2.5 pt-3">
-      <span className="h-3 rounded-t-sm bg-[var(--os-role-green-fill)]" />
-      {[0, 1, 2, 3, 4].map((row) => (
-        <div key={row} className={cn("flex h-3", row < 4 && "border-b border-border")}>
+    <div className="flex w-32 shrink-0 flex-col overflow-hidden rounded-t-md bg-popover px-2.5 pt-3">
+      <span className="h-3 shrink-0 rounded-t-sm bg-[var(--os-role-green-fill)]" />
+      {Array.from({ length: 10 }, (_, row) => (
+        <div key={row} className="flex h-3 shrink-0 border-b border-border">
           <span className="w-[30px] border-r border-border" />
         </div>
       ))}

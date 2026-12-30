@@ -1,6 +1,6 @@
 import { blockOwnText } from "~/components/doc/schema/configs";
 import type { RenderSlide } from "~/components/slides/deck/snapshot";
-import { previewBlocks } from "~/drive/lib/note-preview";
+import { clipAtWord, previewBlocks } from "~/drive/lib/note-preview";
 
 export type PreviewLine = {
   kind: "heading" | "text" | "bullet" | "number" | "check" | "quote";
@@ -15,6 +15,7 @@ export type PreviewQuestion = { label: string; options?: string[] };
 /** What a Drive card draws of an item's own content. */
 export type CardPreview =
   | { type: "text"; lines: PreviewLine[]; tabs?: string[] }
+  | { type: "table"; rows: string[][] }
   | { type: "form"; questions: PreviewQuestion[] }
   | { type: "slide"; themeId: string; slide: RenderSlide };
 
@@ -32,10 +33,12 @@ const KINDS: Record<string, PreviewLine["kind"]> = {
 
 type Block = { type?: string; props?: Record<string, unknown>; content?: unknown; children?: unknown[] };
 
-export const clip = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, MAX_CHARS);
+export const clip = (text: string) => clipAtWord(text, MAX_CHARS);
 
-/** The start of a document, as the lines a small card draws. */
-export function previewLines(blocks: readonly Block[]): PreviewLine[] {
+const sameText = (a: string, b: string) => clip(a).toLowerCase() === clip(b).toLowerCase();
+
+/** The start of a document, as the lines a small card draws, without an opening heading that repeats the card's `title`. */
+export function previewLines(blocks: readonly Block[], title = ""): PreviewLine[] {
   const lines: PreviewLine[] = [];
   const walk = (siblings: readonly Block[], depth: number) => {
     let number = 0;
@@ -56,5 +59,6 @@ export function previewLines(blocks: readonly Block[]): PreviewLine[] {
     }
   };
   walk(previewBlocks(blocks), 0);
-  return lines.slice(0, MAX_LINES);
+  const repeatsTitle = lines[0]?.kind === "heading" && sameText(lines[0].text, title);
+  return lines.slice(repeatsTitle ? 1 : 0, MAX_LINES);
 }

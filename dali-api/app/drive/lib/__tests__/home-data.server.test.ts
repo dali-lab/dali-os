@@ -16,7 +16,7 @@ vi.mock("~/lib/pageAccess.server", () => ({ PAGE_ACCESS_SELECT: { id: true }, ge
 vi.mock("~/lib/fileAccess.server", () => ({ filterViewableFiles: vi.fn() }));
 vi.mock("~/calendar/lib/upcoming-meetings-list.server", () => ({ listUpcomingMeetings: vi.fn() }));
 vi.mock("~/lib/doc-search.server", () => ({ searchPageContent: vi.fn() }));
-vi.mock("~/drive/lib/card-preview.server", () => ({ loadCardPreview: vi.fn() }));
+vi.mock("~/drive/lib/card-preview.server", () => ({ loadCardPreview: vi.fn(), loadFilePreview: vi.fn() }));
 vi.mock("~/drive/lib/drive.server", () => ({ DRIVE_PAGE_KINDS: ["Folder", "FreeForm", "Whiteboard", "Slides", "Form"] }));
 vi.mock("~/drive/lib/drive-search.server", () => ({ searchDriveTitles: vi.fn() }));
 
@@ -25,7 +25,7 @@ import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
 import { listUpcomingMeetings } from "~/calendar/lib/upcoming-meetings-list.server";
 import { searchPageContent } from "~/lib/doc-search.server";
-import { loadCardPreview } from "~/drive/lib/card-preview.server";
+import { loadCardPreview, loadFilePreview } from "~/drive/lib/card-preview.server";
 import { searchDriveTitles } from "~/drive/lib/drive-search.server";
 import { NO_HOME_FILTERS } from "../space-ui";
 import { loadHome, searchHome } from "../home-data.server";
@@ -67,6 +67,7 @@ beforeEach(() => {
   db.educationOffering.findMany.mockResolvedValue([]);
   db.user.findMany.mockResolvedValue([]);
   vi.mocked(loadCardPreview).mockResolvedValue(null);
+  vi.mocked(loadFilePreview).mockResolvedValue(null);
 });
 
 describe("Home: next meetings", () => {
@@ -130,6 +131,18 @@ describe("Home: recent", () => {
     vi.mocked(loadCardPreview).mockImplementation(async (_u, p) => (p.id === "doc" ? preview : null));
     const { recents } = await loadHome("u1", request, NOW);
     expect(Object.fromEntries(recents.map((r) => [r.id, r.preview]))).toEqual({ doc: preview, blank: undefined });
+  });
+
+  it("shows a file's own content only when the viewer can open it", async () => {
+    const file = (id: string) => ({ id, title: `${id}.csv`, updatedAt: hoursAgo(1), projectId: null, workspaceType: "Lab", workspaceId: null, currentVersion: { s3Key: `uploads/${id}`, fileName: `${id}.csv`, contentType: "text/csv" } });
+    db.projectFile.findMany.mockResolvedValue([file("open"), file("locked")]);
+    vi.mocked(filterViewableFiles).mockImplementation(async (_u, files) => files.filter((f) => (f as unknown as { id: string }).id !== "locked"));
+    const preview = { type: "table" as const, rows: [["Name"]] };
+    vi.mocked(loadFilePreview).mockResolvedValue(preview);
+    const { recents } = await loadHome("u1", request, NOW);
+    expect(recents).toMatchObject([{ id: "open", preview }]);
+    expect(vi.mocked(loadFilePreview).mock.calls.map(([f]) => f.id)).toEqual(["open"]);
+    expect(JSON.stringify(recents)).not.toContain("uploads/");
   });
 
   it("asks only about pages the viewer can open, and says which they can edit", async () => {

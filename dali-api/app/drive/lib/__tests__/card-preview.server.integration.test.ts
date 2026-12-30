@@ -18,7 +18,7 @@ async function store(name: string, build: (doc: Y.Doc) => void) {
   await prisma.collabDocument.create({ data: { name, state: Y.encodeStateAsUpdate(doc) as Uint8Array<ArrayBuffer> } });
 }
 const write = (pageId: string, text: string) => store(pageDocName(pageId), (doc) => blocksToFragment(plainTextToBlocks(text), doc.getXmlFragment(BLOCKNOTE_FRAGMENT)));
-const load = (page: { id: string; kind: string; contentDocId: string | null }, canEdit = true, userId = me) => loadCardPreview(userId, { ...page, canEdit }, request);
+const load = (page: { id: string; kind: string; title: string; contentDocId: string | null }, canEdit = true, userId = me) => loadCardPreview(userId, { ...page, canEdit }, request);
 
 beforeEach(async () => {
   me = (await makeUser("Ada", "L")).id;
@@ -32,6 +32,13 @@ describe("loadCardPreview", () => {
     expect(await load(page)).toBeNull();
     await write(page.id, "Goals\nShip the map");
     expect(await load(page)).toEqual({ type: "text", lines: [{ kind: "text", text: "Goals" }, { kind: "text", text: "Ship the map" }] });
+  });
+
+  it("leaves out a document's opening heading when it is the card's title", async () => {
+    const page = await makePage(me, { title: "Plan" });
+    const heading = { type: "heading", props: { level: 1 }, content: "Plan" };
+    await store(pageDocName(page.id), (doc) => blocksToFragment([heading, ...plainTextToBlocks("Goals")] as never, doc.getXmlFragment(BLOCKNOTE_FRAGMENT)));
+    expect(await load(page)).toEqual({ type: "text", lines: [{ kind: "text", text: "Goals" }] });
   });
 
   it("reads a document stored under its own room name", async () => {

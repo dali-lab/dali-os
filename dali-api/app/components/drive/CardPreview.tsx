@@ -7,9 +7,9 @@ const FirstSlide = lazy(() => import("./FirstSlide"));
 const INDENT = ["", "ml-3", "ml-6"];
 
 /** A page in miniature. It fills the card, and fades out where it runs past the end. */
-function MiniPage({ children }: { children: ReactNode }) {
+function MiniPage({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
-    <div data-testid="card-preview" aria-hidden className="h-full bg-card px-4 pt-3.5">
+    <div data-testid="card-preview" aria-hidden className={cn("h-full bg-card pl-4 pt-3.5", !wide && "pr-4")}>
       <div className="flex h-full flex-col gap-[3px] overflow-hidden text-[9.5px] leading-[1.45] text-foreground [mask-image:linear-gradient(to_bottom,black_72%,transparent)] [overflow-wrap:anywhere]">
         {children}
       </div>
@@ -64,13 +64,34 @@ function FormQuestion({ question }: { question: PreviewQuestion }) {
   );
 }
 
-/** An item's own content at card size: the start of a document or note, a form's first questions, or the first slide. */
+function TableStart({ rows }: { rows: string[][] }) {
+  return (
+    <div className="grid w-max min-w-full shrink-0 border-l border-t border-border tabular-nums" style={{ gridTemplateColumns: `repeat(${rows[0].length}, auto)` }}>
+      {rows.flatMap((row, r) =>
+        row.map((cell, c) => (
+          <span key={`${r}-${c}`} className={cn("h-[18px] border-b border-r border-border px-1.5 leading-[17px]", r === 0 && "bg-muted font-semibold")}>
+            <span className="block max-w-24 truncate">{cell}</span>
+          </span>
+        )),
+      )}
+    </div>
+  );
+}
+
+/** An item's own content at card size: the start of a document, note or CSV, a form's first questions, or the first slide. */
 export function CardPreview({ pageId, preview }: { pageId: string; preview: Preview }) {
   if (preview.type === "slide") {
     return (
       <Suspense fallback={null}>
         <FirstSlide pageId={pageId} themeId={preview.themeId} slide={preview.slide} />
       </Suspense>
+    );
+  }
+  if (preview.type === "table") {
+    return (
+      <MiniPage wide>
+        <TableStart rows={preview.rows} />
+      </MiniPage>
     );
   }
   if (preview.type === "form") {
