@@ -217,8 +217,9 @@ export function useDriveHubMoves({
 
   const moveDestinationsFor = useCallback(
     (item: DriveItem): DriveTreeScope[] => {
-      const home = driveScopes.find((s) => !isVirtualSpace(s.id) && s.items.some((i) => i.id === item.id));
-      return driveScopes.filter((s) => {
+      const scopes = scopesNow();
+      const home = scopes.find((s) => !isVirtualSpace(s.id) && s.items.some((i) => i.id === item.id));
+      return scopes.filter((s) => {
         if (isVirtualSpace(s.id)) return false;
         if (s.id === "mine" && home?.id !== "mine") return false;
         if (s.id === ALL_PROJECTS_SPACE_KEY && s.loaded === false) return false;
@@ -236,7 +237,7 @@ export function useDriveHubMoves({
         return true;
       });
     },
-    [driveScopes],
+    [scopesNow],
   );
 
   // One item to a drive and folder, with no confirm and no reporting: the
@@ -314,7 +315,8 @@ export function useDriveHubMoves({
   // the picker's driveId, so we return it verbatim.
   const pickMoveDestination = useCallback(
     async (item: DriveItem, sourceScopeId: string, heading: string, copy = false): Promise<{ scopeId: string; folderId: string | null } | null> => {
-      const candidates = copy ? driveScopes.filter((s) => !isVirtualSpace(s.id)) : moveDestinationsFor(item);
+      const now = scopesNow();
+      const candidates = copy ? now.filter((s) => !isVirtualSpace(s.id)) : moveDestinationsFor(item);
       if (candidates.length === 0) {
         toast.error(copy ? "There's nowhere to copy this" : "There's nowhere else to move this");
         return null;
@@ -324,10 +326,10 @@ export function useDriveHubMoves({
       const scopes = candidates.map((s) => filled.get(s.id) ?? s);
       const banned =
         item.type === "folder" && !copy
-          ? folderDescendants(driveScopes.find((s) => s.id === sourceScopeId)?.items ?? [], item.id)
+          ? folderDescendants(now.find((s) => s.id === sourceScopeId)?.items ?? [], item.id)
           : undefined;
       const { drives, folders } = onlyEditable(buildPickerRows(scopes), scopes);
-      const sourceRoot = driveScopes.find((s) => s.id === sourceScopeId)?.rootFolderId ?? null;
+      const sourceRoot = now.find((s) => s.id === sourceScopeId)?.rootFolderId ?? null;
       const currentFolder = (item.parentFolderId ?? null) === sourceRoot ? null : (item.parentFolderId ?? null);
       const currentDest: Destination = { driveId: sourceScopeId, folderId: currentFolder };
       return new Promise((resolve) => {
@@ -344,7 +346,7 @@ export function useDriveHubMoves({
         dest ? { scopeId: (dest as Destination).driveId, folderId: (dest as Destination).folderId } : null,
       );
     },
-    [driveScopes, moveDestinationsFor, ensureScopes, toast],
+    [scopesNow, moveDestinationsFor, ensureScopes, toast],
   );
 
   const requestMoveCrossDrive = useCallback(

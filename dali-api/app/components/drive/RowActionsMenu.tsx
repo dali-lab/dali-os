@@ -10,7 +10,7 @@
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
 import { type ReactNode } from "react";
-import { Copy, Handshake, MoreHorizontal, Pencil, Trash2, Download, FolderInput, Star, FolderOpen, Share2, SlidersHorizontal } from "lucide-react";
+import { Copy, Handshake, MoreHorizontal, Pencil, Trash2, Download, FolderInput, FolderSearch, Star, FolderOpen, Share2, SlidersHorizontal } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { Menu, Tooltip } from "~/components/ui/floating";
 import { iconButtonClass } from "~/components/ui/IconButton";
@@ -89,6 +89,11 @@ export function itemMenuItems(
           Share…
         </Menu.Item>
       )}
+      {actions.onShowInDrive && item.type !== "folder" && (
+        <Menu.Item icon={<FolderSearch className="size-icon-sm" />} onSelect={() => actions.onShowInDrive!(item)}>
+          Show in Drive
+        </Menu.Item>
+      )}
       {canTogglePartner && (
         <Menu.Item
           icon={<Handshake className={`size-icon-sm ${itemPartnerVisible ? "text-accent-teal" : ""}`} />}
@@ -143,16 +148,19 @@ export function RowActionsMenu({
   onOpen,
   onToggleFavorite,
   onTogglePartnerVisible,
+  card = false,
 }: {
   item: DriveItem;
   actions: RowActions;
   onOpen: () => void;
   onToggleFavorite?: (item: DriveItem) => void;
   onTogglePartnerVisible?: (item: DriveItem, next: boolean) => void;
+  /** On a picture card: always shown, 32px, with no button beside it. */
+  card?: boolean;
 }) {
   return (
     <>
-    <OpenBesideButton item={item} />
+    {!card && <OpenBesideButton item={item} />}
     <Menu
       align="right"
       ariaLabel="Item actions"
@@ -163,7 +171,7 @@ export function RowActionsMenu({
           data-testid={`drive-item-actions-${item.id}`}
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
-          className={iconButtonClass("sm", ROW_ACTION_REVEAL)}
+          className={card ? iconButtonClass("md") : iconButtonClass("sm", ROW_ACTION_REVEAL)}
         >
           <MoreHorizontal className="size-icon" />
         </button>

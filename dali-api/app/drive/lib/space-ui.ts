@@ -1,3 +1,4 @@
+import type { DriveItemCan } from "~/drive/lib/item-can";
 import type { CardPreview } from "~/drive/lib/card-preview";
 import { formatTimeOnly } from "~/lib/display";
 import { firstLetter } from "~/lib/first-letter";
@@ -174,6 +175,16 @@ export type HomeItem = {
   notebook?: boolean;
   /** Its own content, for its card. */
   preview?: CardPreview;
+  /** What its menu needs. */
+  place?: HomePlace;
+};
+export type HomePlace = {
+  /** The Drive space that lists it. */
+  scope: "mine" | "lab" | "core" | "projects" | "education" | "shared";
+  /** The folder it sits in there; a project or course is its own top folder. */
+  parentFolderId: string | null;
+  can: DriveItemCan;
+  favorited: boolean;
 };
 export type HomeActivity = "edited" | "opened" | "added";
 export type HomeSearchRow = HomeItem & { spaceKey: string; ownerId: string | null; ownerName: string | null; snippet: string };

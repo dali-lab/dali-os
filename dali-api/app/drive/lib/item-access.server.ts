@@ -44,15 +44,17 @@ export async function pageCapabilities(
   userId: string,
   page: CapabilityPage,
   request?: Request,
-  opts: { withShare?: boolean; includeArchived?: boolean } = {},
+  opts: { withShare?: boolean; includeArchived?: boolean; access?: PageAccessResult } = {},
 ): Promise<ItemCapabilities> {
   if (page.workspaceType === "Member" && page.workspaceId === userId) {
     return { view: true, edit: true, organize: true, delete: true, share: true };
   }
-  const access = await getPageAccess(userId, page.id, request, {
-    withSources: true,
-    includeArchived: opts.includeArchived,
-  });
+  const access =
+    opts.access ??
+    (await getPageAccess(userId, page.id, request, {
+      withSources: true,
+      includeArchived: opts.includeArchived,
+    }));
   const isLab = page.workspaceType === "Lab" || page.workspaceType === "Core";
   const readOnlySpace = await isReadOnlySpace(userId, page.workspaceType, page.workspaceId, request).then(async (ended) =>
     ended ? !(await getUserRoles(userId, request)).isCore : false,
@@ -64,6 +66,7 @@ export async function pageCapabilities(
           { id: page.id, workspaceType: page.workspaceType, workspaceId: page.workspaceId, createdById: page.createdById ?? null },
           userId,
           access,
+          request,
         )
       : false,
     readOnlySpace ? false : projectEditorUpgrade(userId, page, access, request),

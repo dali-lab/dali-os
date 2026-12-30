@@ -59,13 +59,14 @@ export function DriveFilters<T extends DriveTypeFilter>({
   showCount?: boolean;
 }) {
   const typeLabels = useMemo(() => new Map(typeOptions.map((o) => [o.value as string, o.label])), [typeOptions]);
+  const typeIcons = useMemo(() => new Map(typeOptions.map((o) => [o.value as string, o.icon])), [typeOptions]);
   const tagLabels = useMemo(() => new Map(tags.map((t) => [t.id, t.label])), [tags]);
   const columns = useMemo<FilterColumn[]>(
     () => [
-      { key: "type", label: "Type", icon: Layers, order: typeOptions.map((o) => o.value), optionLabel: (v) => typeLabels.get(v) ?? v },
+      { key: "type", label: "Type", icon: Layers, order: typeOptions.map((o) => o.value), optionLabel: (v) => typeLabels.get(v) ?? v, optionIcon: (v) => typeIcons.get(v) },
       ...(tags.length > 0 ? [{ key: "tag", label: "Tags", icon: TagIcon, order: tags.map((t) => t.id), optionLabel: (v: string) => tagLabels.get(v) ?? v }] : []),
     ],
-    [typeOptions, typeLabels, tags.length, tagLabels],
+    [typeOptions, typeLabels, typeIcons, tags.length, tagLabels],
   );
   const rows = useMemo(
     () =>

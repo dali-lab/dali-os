@@ -14,6 +14,7 @@ vi.mock("~/lib/db.server", () => ({
 }));
 vi.mock("~/lib/pageAccess.server", () => ({ PAGE_ACCESS_SELECT: { id: true }, getPageAccessBulk: vi.fn() }));
 vi.mock("~/lib/fileAccess.server", () => ({ filterViewableFiles: vi.fn() }));
+vi.mock("~/drive/lib/home-places.server", () => ({ withPlaces: vi.fn() }));
 vi.mock("~/calendar/lib/upcoming-meetings-list.server", () => ({ listUpcomingMeetings: vi.fn() }));
 vi.mock("~/lib/doc-search.server", () => ({ searchPageContent: vi.fn() }));
 vi.mock("~/drive/lib/card-preview.server", () => ({ loadCardPreview: vi.fn(), loadFilePreview: vi.fn() }));
@@ -28,6 +29,7 @@ import { searchPageContent } from "~/lib/doc-search.server";
 import { loadCardPreview, loadFilePreview } from "~/drive/lib/card-preview.server";
 import { searchDriveTitles } from "~/drive/lib/drive-search.server";
 import { NO_HOME_FILTERS } from "../space-ui";
+import { withPlaces } from "~/drive/lib/home-places.server";
 import { loadHome, searchHome } from "../home-data.server";
 
 const db = prisma as any;
@@ -68,6 +70,7 @@ beforeEach(() => {
   db.user.findMany.mockResolvedValue([]);
   vi.mocked(loadCardPreview).mockResolvedValue(null);
   vi.mocked(loadFilePreview).mockResolvedValue(null);
+  vi.mocked(withPlaces).mockImplementation(async (_u, items) => items);
 });
 
 describe("Home: next meetings", () => {
@@ -155,13 +158,13 @@ describe("Home: recent", () => {
     expect(Object.fromEntries(asked)).toEqual({ mine: true, shared: false });
   });
 
-  it("reads content for the four cards shown and no more", async () => {
-    edited(...["a", "b", "c", "d", "e", "f"].map((id, i) => page(id, { updatedAt: hoursAgo(i + 1) })));
+  it("reads content for the eight cards shown and no more", async () => {
+    edited(...["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"].map((id, i) => page(id, { updatedAt: hoursAgo(i + 1) })));
     await loadHome("u1", request, NOW);
-    expect(vi.mocked(loadCardPreview).mock.calls.map(([, p]) => p.id)).toEqual(["a", "b", "c", "d"]);
+    expect(vi.mocked(loadCardPreview).mock.calls.map(([, p]) => p.id)).toEqual(["a", "b", "c", "d", "e", "f", "g", "h"]);
   });
 
-  it("merges pages the viewer opened and edited, newest first, once each, four at most", async () => {
+  it("merges pages the viewer opened and edited, newest first, once each", async () => {
     db.userFavorite.findMany.mockImplementation(async ({ where }: any) =>
       where.visitedAt
         ? [
@@ -177,7 +180,7 @@ describe("Home: recent", () => {
         : [],
     );
     const { recents } = await loadHome("u1", request, NOW);
-    expect(recents.map((r) => r.id)).toEqual(["a", "c", "b", "d"]);
+    expect(recents.map((r) => r.id)).toEqual(["a", "c", "b", "d", "e"]);
     expect(recents[0]).toMatchObject({ spaceLabel: "Bike Share", kind: "doc", href: "/documents/a" });
     expect(db.page.findMany.mock.calls.find((c: any) => c[0].where.lastEditedById)[0].where.lastEditedById).toBe("u1");
   });
@@ -329,6 +332,12 @@ describe("searchHome", () => {
     vi.mocked(getPageAccessBulk).mockResolvedValue(new Map([["a", { canView: false } as never], ["b", { canView: true } as never]]));
     vi.mocked(filterViewableFiles).mockResolvedValue([]);
     expect((await run()).map((r) => r.id)).toEqual(["b"]);
+  });
+
+  it("carries the emoji and says which rows are notebooks", async () => {
+    found();
+    db.page.findMany.mockResolvedValue([{ ...page("a", { kind: "Notebook", iconEmoji: "📓" }), createdById: "u1" }]);
+    expect((await run())[0]).toMatchObject({ id: "a", iconEmoji: "📓", notebook: true });
   });
 
   it("returns nothing when nothing matches", async () => {

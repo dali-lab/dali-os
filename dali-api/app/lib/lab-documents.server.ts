@@ -27,8 +27,9 @@ export type LabDocAccess = {
 export async function labDocAccess(
   page: { id: string; createdById?: string | null },
   userId: string,
+  request?: Request,
 ): Promise<LabDocAccess> {
-  const [member, core] = await Promise.all([isLabMember(userId), isCore(userId)]);
+  const [member, core] = await Promise.all([isLabMember(userId, request), isCore(userId, request)]);
   return { canManageAccess: core || (member && page.createdById === userId) };
 }
 

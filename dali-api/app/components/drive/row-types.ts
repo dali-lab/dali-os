@@ -38,6 +38,8 @@ export type RowActions = {
   onDownload?: (item: DriveItem) => void;
   /** Open the in-place Share dialog for a page-backed item (doc, folder, or form). */
   onShare?: (item: DriveItem) => void;
+  /** Go to where the item is listed, for a place that shows it away from its folder. */
+  onShowInDrive?: (item: DriveItem) => void;
   /** Apply a tag to the Drive's tag filter (clicking a tag dot). */
   onTagClick?: (tagId: string) => void;
   /** Rename, Move and Delete are left off the item menu (the Shared with me space). */

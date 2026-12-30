@@ -18,6 +18,7 @@ import {
   canViewFile,
   canEditFile,
   canManageFileSharing,
+  fileCapabilitiesBulk,
   filterViewableFiles,
 } from "../fileAccess.server";
 
@@ -332,5 +333,35 @@ describe("Core and Admin always have full access to files, except in My Drive", 
     vi.mocked(isLabMember).mockResolvedValue(true);
     vi.mocked(getPageAccess).mockResolvedValue({ ...denied, limited: true } as never);
     expect(await canViewFile("labber", inFolder({ linkAccess: "LabMembers" }))).toBe(false);
+  });
+});
+
+describe("fileCapabilitiesBulk", () => {
+  it("answers each file as canEditFile and canManageFileSharing do", async () => {
+    vi.mocked(getPageAccess).mockImplementation(async (_u, folder) => (folder === "open-folder" ? full : folder === "core-folder" ? viewOnly : denied));
+    vi.mocked(sharePermissionForFile).mockImplementation(async (id) => (id === "granted" ? "FullAccess" : id === "edit" ? "Edit" : null));
+    const files = [
+      inFolder({ id: "open", folderPageId: "open-folder" }),
+      inFolder({ id: "plain" }),
+      inFolder({ id: "edit" }),
+      inFolder({ id: "granted" }),
+      myDrive({ id: "own", workspaceId: "me" }),
+    ];
+    const bulk = await fileCapabilitiesBulk("me", files);
+    for (const f of files) {
+      expect(bulk.get(f.id), f.id).toEqual({ edit: await canEditFile("me", f), share: await canManageFileSharing("me", f) });
+    }
+    expect(bulk.get("open")).toEqual({ edit: true, share: true });
+    expect(bulk.get("plain")).toEqual({ edit: false, share: false });
+    expect(bulk.get("own")).toEqual({ edit: true, share: true });
+  });
+
+  it("asks no more about a folder of three files than about one", async () => {
+    vi.mocked(getPageAccess).mockResolvedValue(full);
+    await fileCapabilitiesBulk("me", [inFolder({ id: "a" })]);
+    const forOne = vi.mocked(getPageAccess).mock.calls.length;
+    vi.mocked(getPageAccess).mockClear();
+    await fileCapabilitiesBulk("me", [inFolder({ id: "a" }), inFolder({ id: "b" }), inFolder({ id: "c" })]);
+    expect(getPageAccess).toHaveBeenCalledTimes(forOne);
   });
 });

@@ -282,7 +282,7 @@ describe("canManageSharing — who may change a page's sharing", () => {
   it("Lab: allows whoever labDocAccess lets manage access, and asks with the page's creator", async () => {
     vi.mocked(labDocAccess).mockResolvedValue({ canManageAccess: true } as never);
     expect(await canManageSharing(page({}), "u1")).toBe(true);
-    expect(labDocAccess).toHaveBeenCalledWith({ id: "p1", createdById: "creator" }, "u1");
+    expect(labDocAccess).toHaveBeenCalledWith({ id: "p1", createdById: "creator" }, "u1", undefined);
   });
 
   it("Lab: refuses someone labDocAccess does not allow", async () => {
@@ -312,7 +312,7 @@ describe("canManageSharing — who may change a page's sharing", () => {
     vi.mocked(isCore).mockResolvedValue(false);
     vi.mocked(isProjectMember).mockResolvedValue(true);
     expect(await canManageSharing(p, "u1")).toBe(true);
-    expect(isProjectMember).toHaveBeenCalledWith("u1", "proj");
+    expect(isProjectMember).toHaveBeenCalledWith("u1", "proj", undefined);
   });
 
   it("Project doc with no project id is not manageable by role", async () => {
@@ -338,7 +338,7 @@ describe("canManageSharing — who may change a page's sharing", () => {
   it("a FullAccess grantee may re-share in any workspace", async () => {
     vi.mocked(sharePermissionFor).mockResolvedValue("FullAccess" as never);
     expect(await canManageSharing(page({}), "u1")).toBe(true);
-    expect(sharePermissionFor).toHaveBeenCalledWith("p1", "u1");
+    expect(sharePermissionFor).toHaveBeenCalledWith("p1", "u1", undefined);
   });
 
   it("an Edit grantee may not re-share", async () => {

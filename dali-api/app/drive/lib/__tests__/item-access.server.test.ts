@@ -66,7 +66,13 @@ describe("pageCapabilities", () => {
       { id: "p1", workspaceType: "Lab", workspaceId: null, createdById: "author" },
       "u1",
       editor,
+      undefined,
     );
+  });
+
+  it("uses access already in hand instead of walking it again", async () => {
+    expect(await pageCapabilities("u1", lab, undefined, { access: viewer })).toMatchObject({ view: true, edit: false });
+    expect(m.getPageAccess).not.toHaveBeenCalled();
   });
 
   it("does not check manage-sharing for someone who cannot view", async () => {

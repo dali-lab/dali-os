@@ -10,16 +10,7 @@ import { SpacesLayoutContext } from "~/components/drive/spaces/spaces-layout";
 import type { DriveToolbar } from "~/components/drive/DriveBrowser";
 import { useOpenBeside } from "~/components/side-panel/use-side-panel";
 import { useNavigate, useRevalidator } from "react-router";
-import {
-  ChevronDown,
-  ClipboardList,
-  FileText,
-  Paperclip,
-  Plus,
-  NotebookPen,
-  Presentation,
-  Shapes,
-} from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import type { DriveTypeFilter } from "~/components/drive/type-filter";
 import { setPageFavorite } from "~/components/favorites-live";
 import { cn } from "~/lib/cn";
@@ -27,6 +18,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { Toggle } from "~/components/ui/Toggle";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import type { DriveItem } from "~/drive/lib/drive.server";
+import { driveTypeIcon } from "~/components/drive/filter-icons";
 import { DriveFilters, type TypeOption } from "~/components/drive/DriveFilters";
 import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import { NewMenu } from "~/components/drive/NewMenu";
@@ -49,12 +41,12 @@ import { useToast } from "~/components/ui/toast";
 type ProjectDriveTypeFilter = Extract<DriveTypeFilter, "all" | "doc" | "notebook" | "whiteboard" | "slides" | "file" | "form">;
 const PROJECT_TYPE_FILTERS: { value: ProjectDriveTypeFilter; label: string; icon?: ReactNode }[] = [
   { value: "all", label: "All types" },
-  { value: "doc", label: "Documents", icon: <FileText className="size-icon-sm" /> },
-  { value: "notebook", label: "Notebooks", icon: <NotebookPen className="size-icon-sm" /> },
-  { value: "whiteboard", label: "Whiteboards", icon: <Shapes className="size-icon-sm" /> },
-  { value: "slides", label: "Slide decks", icon: <Presentation className="size-icon-sm" /> },
-  { value: "file", label: "Files", icon: <Paperclip className="size-icon-sm" /> },
-  { value: "form", label: "Forms", icon: <ClipboardList className="size-icon-sm" /> },
+  { value: "doc", label: "Documents", icon: driveTypeIcon("doc") },
+  { value: "notebook", label: "Notebooks", icon: driveTypeIcon("notebook") },
+  { value: "whiteboard", label: "Whiteboards", icon: driveTypeIcon("whiteboard") },
+  { value: "slides", label: "Slide decks", icon: driveTypeIcon("slides") },
+  { value: "file", label: "Files", icon: driveTypeIcon("file") },
+  { value: "form", label: "Forms", icon: driveTypeIcon("form") },
 ];
 // Ids of a folder plus everything under it — a folder can't be moved into its
 // own subtree, so these are disabled in the move picker.

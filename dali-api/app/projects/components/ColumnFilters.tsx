@@ -32,6 +32,8 @@ export type FilterColumn = {
   order?: readonly string[];
   // Display text for an option; the value itself is what rows are matched on.
   optionLabel?: (value: string) => string;
+  /** A picture for an option, where the thing it names has one elsewhere. */
+  optionIcon?: (value: string) => ReactNode;
   // Values an old link may still carry, by what they are called now.
   renamed?: Readonly<Record<string, string>>;
   // Leave off the per-option row counts when the values scope the data (a term) rather than tag rows.
@@ -181,6 +183,7 @@ function valueOptions(
   return options.map((opt) => ({
     value: opt,
     label: labelOf(opt),
+    icon: column.optionIcon?.(opt),
     trailing: column.hideCounts ? undefined : (
       <span className="ml-auto pl-2 text-xs tabular-nums text-os-muted">{countFor(column.key, opt)}</span>
     ),

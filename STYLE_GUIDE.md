@@ -100,8 +100,8 @@ clearable filter drawn as tabs, a tab bar built in a page.
   statuses, like roles, and those have no dot.
 - The count comes from `filterCountText`: "4 of 18 applications" when filtered.
   The info icon follows it. Search boxes say "Search" and what they search.
-- Build filters with `choiceFilter` (one value), `listFilter` (several) or
-  `dateRangeFilter`. Use `ColumnFilters` when the choices come from the rows.
+- Build filters with `choiceFilter`, `listFilter` (several values) or `dateRangeFilter`, or
+  `ColumnFilters` when the choices come from the rows. Types, kinds, spaces and drives show their icons.
 - Clear removes the filters and the search, but not a filter marked `scope`.
 - Filters live in the URL: `useSearchParamChoice`, `useSearchParamState` or
   `useColumnFilters({ inUrl: true })`. Pass `resets: "page"` on a paged list,

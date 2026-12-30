@@ -24,19 +24,22 @@ import {
   type HomeSearchFilters,
   type SpaceLink,
 } from "~/drive/lib/space-ui";
+import type { SelectOption } from "~/components/ui/floating";
+import { driveSpaceIcon, driveTypeIcon } from "~/components/drive/filter-icons";
 import { homeItemIcon } from "~/components/drive/item-icons";
 import { RecentPreview } from "./RecentPreview";
 import { SpaceTile } from "./SpaceTile";
 import { OwnerPicker, useOwnerName } from "./OwnerFilter";
-import { useFetchedJson } from "./use-fetched-json";
+import { useHomeItemMenu } from "./home-menu";
+import { useVersionedJson } from "./use-fetched-json";
 
 const TYPE_OPTIONS = [
-  { value: "doc", label: "Documents" },
-  { value: "whiteboard", label: "Whiteboards" },
-  { value: "slides", label: "Slide decks" },
-  { value: "file", label: "Files" },
-  { value: "form", label: "Forms" },
-  { value: "folder", label: "Folders" },
+  { value: "doc", label: "Documents", icon: driveTypeIcon("doc") },
+  { value: "whiteboard", label: "Whiteboards", icon: driveTypeIcon("whiteboard") },
+  { value: "slides", label: "Slide decks", icon: driveTypeIcon("slides") },
+  { value: "file", label: "Files", icon: driveTypeIcon("file") },
+  { value: "form", label: "Forms", icon: driveTypeIcon("form") },
+  { value: "folder", label: "Folders", icon: driveTypeIcon("folder") },
 ];
 const MODIFIED_OPTIONS = [
   { value: "week", label: "Past 7 days" },
@@ -52,7 +55,8 @@ export function recentMeta(item: HomeItem): string {
 }
 
 function RecentCard({ item, onOpen }: { item: HomeItem; onOpen: (href: string) => void }) {
-  return (
+  const { button, wrap } = useHomeItemMenu(item, onOpen, { card: true });
+  return wrap(
     <CoverCard
       data-testid={`home-recent-${item.id}`}
       onOpen={() => onOpen(item.href)}
@@ -67,14 +71,18 @@ function RecentCard({ item, onOpen }: { item: HomeItem; onOpen: (href: string) =
           <span className="shrink-0 whitespace-pre"> {recentMeta(item)}</span>
         </span>
       }
-    />
+      menu={button}
+    />,
   );
 }
 
+/** Two rows of four; a phone's single column stops at four. */
+const RECENT_GRID = "grid gap-3 sm:grid-cols-2 lg:grid-cols-4 max-sm:[&>*:nth-child(n+5)]:hidden";
+
 function RecentSkeletons() {
   return (
-    <div role="status" aria-label="Loading Home" data-testid="home-loading" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {[0, 1, 2, 3].map((i) => (
+    <div role="status" aria-label="Loading Home" data-testid="home-loading" className={RECENT_GRID}>
+      {Array.from({ length: 8 }, (_, i) => (
         <div key={i} className="overflow-hidden rounded-os-card border border-border bg-card">
           <Skeleton className="h-[156px] rounded-none max-md:h-[120px]" />
           <div className="flex h-[78px] flex-col gap-2.5 p-4">
@@ -139,27 +147,48 @@ function useDebounced(value: string, ms: number) {
   return debounced;
 }
 
+/** A row that opens the item, with its icon first and its ⋯ last. */
+function MenuRow({ item, onOpen, testid, children }: { item: HomeItem; onOpen: (href: string) => void; testid: string; children: ReactNode }) {
+  const { button, wrap } = useHomeItemMenu(item, onOpen);
+  return wrap(
+    <li className="group flex items-center hover:bg-os-hover">
+      <button
+        type="button"
+        data-testid={testid}
+        onClick={() => onOpen(item.href)}
+        className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 px-4 py-2 text-left text-sm"
+      >
+        <span aria-hidden data-testid="home-row-icon" className="inline-flex shrink-0">
+          {homeItemIcon(item)}
+        </span>
+        {children}
+      </button>
+      {button && <span className="flex shrink-0 items-center pr-2">{button}</span>}
+    </li>,
+  );
+}
+
 function SearchResults({ rows, onOpen, onClear }: { rows: HomeSearchRow[]; onOpen: (href: string) => void; onClear: () => void }) {
   if (rows.length === 0) return <NoResults title="Nothing in Drive matches" onClear={onClear} />;
   return (
     <ul data-testid="home-search-results" className={`${ROWS_CLASS} divide-y divide-border`}>
       {rows.map((r) => (
-        <li key={r.id}>
-          <button type="button" onClick={() => onOpen(r.href)} className="flex w-full flex-col gap-0.5 px-4 py-2 text-left hover:bg-os-hover">
-            <span className="truncate text-sm font-medium text-foreground">{r.title || "Untitled"}</span>
+        <MenuRow key={r.id} item={r} onOpen={onOpen} testid={`home-result-${r.id}`}>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="truncate font-medium text-foreground">{r.title || "Untitled"}</span>
             <span className="truncate text-xs text-muted-foreground">
               {r.spaceLabel}
               {r.ownerName ? `, ${r.ownerName}` : ""}, edited {relativeTime(r.at)}
             </span>
             {r.snippet && <span className="truncate text-xs text-muted-foreground">{r.snippet}</span>}
-          </button>
-        </li>
+          </span>
+        </MenuRow>
       ))}
     </ul>
   );
 }
 
-function SearchSection({ spaces, onOpen, actions }: { spaces: SpaceLink[]; onOpen: (href: string) => void; actions?: ReactNode }) {
+function SearchSection({ spaces, onOpen, actions, version, hidden }: { spaces: SpaceLink[]; onOpen: (href: string) => void; actions?: ReactNode; version: number; hidden: ReadonlySet<string> }) {
   const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const [type, setType] = useSearchParamState("f.type");
   const [space, setSpace] = useSearchParamState("f.space");
@@ -182,14 +211,14 @@ function SearchSection({ spaces, onOpen, actions }: { spaces: SpaceLink[]; onOpe
   const typed = useDebounced(query.trim(), 300);
   const q = typed.length < HOME_MIN_QUERY ? "" : typed;
   const url = useMemo(() => (q || hasHomeFilter(filters) ? `/api/drive/home-search?${new URLSearchParams({ q, ...filters })}` : null), [q, filters]);
-  const results = useFetchedJson<{ rows: HomeSearchRow[] }>(url);
+  const results = useVersionedJson<{ rows: HomeSearchRow[] }>(url, version).fetched;
   const spaceOptions = [
-    { value: "mine", label: "My Drive" },
-    { value: "lab", label: "Lab" },
-    ...spaces.map((s) => ({ value: s.id, label: s.name })),
+    { value: "mine", label: "My Drive", icon: driveSpaceIcon("mine") },
+    { value: "lab", label: "Lab", icon: driveSpaceIcon("lab") },
+    ...spaces.map((s) => ({ value: s.id, label: s.name, icon: <SpaceTile id={s.id} name={s.name} iconEmoji={s.iconEmoji} /> })),
   ];
   const ownerName = useOwnerName(owner);
-  const column = (key: keyof HomeSearchFilters, label: string, icon: LucideIcon, options: { value: string; label: string }[]) =>
+  const column = (key: keyof HomeSearchFilters, label: string, icon: LucideIcon, options: SelectOption<string>[]) =>
     choiceFilter({
       key,
       label,
@@ -220,21 +249,47 @@ function SearchSection({ spaces, onOpen, actions }: { spaces: SpaceLink[]; onOpe
           end={actions}
         />
       </div>
-      {url && results.status === "ready" && <SearchResults rows={results.data.rows} onOpen={onOpen} onClear={clear} />}
+      {url && results.status === "ready" && <SearchResults rows={results.data.rows.filter((r) => !hidden.has(r.id))} onOpen={onOpen} onClear={clear} />}
       {url && results.status === "loading" && <SkeletonRows rows={4} label="Searching" />}
       {url && results.status === "error" && <p className="text-sm text-muted-foreground">Couldn't search Drive. Try again.</p>}
     </div>
   );
 }
 
+const NONE_HIDDEN: ReadonlySet<string> = new Set();
+
 /** Drive's landing page: search, your next meetings and their docs, what you opened or edited last, and your favorites. */
-export function HomePanel({ spaces, onOpen, actions }: { spaces: SpaceLink[]; onOpen: (href: string) => void; actions?: ReactNode }) {
-  const home = useFetchedJson<HomeData>("/api/drive/home");
-  const data = home.status === "ready" ? home.data : null;
+export function HomePanel({
+  spaces,
+  onOpen,
+  actions,
+  version = 0,
+  hidden = NONE_HIDDEN,
+  onRefreshing,
+}: {
+  spaces: SpaceLink[];
+  onOpen: (href: string) => void;
+  actions?: ReactNode;
+  /** Goes up after a change, to load everything again. */
+  version?: number;
+  /** Items being moved or deleted, already gone from the page. */
+  hidden?: ReadonlySet<string>;
+  onRefreshing?: (refreshing: boolean) => void;
+}) {
+  const { fetched: home, refreshing } = useVersionedJson<HomeData>("/api/drive/home", version);
+  useEffect(() => {
+    onRefreshing?.(refreshing);
+    return () => onRefreshing?.(false);
+  }, [refreshing, onRefreshing]);
+  const data = useMemo(() => {
+    if (home.status !== "ready") return null;
+    const shown = (items: HomeItem[]) => items.filter((i) => !hidden.has(i.id));
+    return { ...home.data, recents: shown(home.data.recents), starred: shown(home.data.starred) };
+  }, [home, hidden]);
   return (
     <div data-testid="drive-home" className="flex min-w-0 flex-1 flex-col gap-6">
       <PageTitle hidden>Home</PageTitle>
-      <SearchSection spaces={spaces} onOpen={onOpen} actions={actions} />
+      <SearchSection spaces={spaces} onOpen={onOpen} actions={actions} version={version} hidden={hidden} />
       {home.status === "error" && <p className="text-sm text-muted-foreground">Couldn't load Home.</p>}
       {home.status === "loading" && <RecentSkeletons />}
       {data && data.meetings.length > 0 && (
@@ -253,7 +308,7 @@ export function HomePanel({ spaces, onOpen, actions }: { spaces: SpaceLink[]; on
               Documents and files you open or edit show up here.
             </EmptyState>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className={RECENT_GRID}>
               {data.recents.map((item) => (
                 <RecentCard key={item.id} item={item} onOpen={onOpen} />
               ))}
@@ -270,22 +325,12 @@ export function HomePanel({ spaces, onOpen, actions }: { spaces: SpaceLink[]; on
           ) : (
             <ul className={`${ROWS_CLASS} divide-y divide-border`}>
               {data.starred.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    data-testid={`home-favorite-${item.id}`}
-                    onClick={() => onOpen(item.href)}
-                    className="flex min-h-[44px] w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-os-hover"
-                  >
-                    <span aria-hidden data-testid="home-favorite-icon" className="inline-flex shrink-0">
-                      {homeItemIcon(item)}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-foreground">{item.title || "Untitled"}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {item.spaceLabel}, {relativeTime(item.at)}
-                    </span>
-                  </button>
-                </li>
+                <MenuRow key={item.id} item={item} onOpen={onOpen} testid={`home-favorite-${item.id}`}>
+                  <span className="min-w-0 flex-1 truncate text-foreground">{item.title || "Untitled"}</span>
+                  <span className="max-w-2/5 shrink-0 truncate text-xs text-muted-foreground">
+                    {item.spaceLabel}, {relativeTime(item.at)}
+                  </span>
+                </MenuRow>
               ))}
             </ul>
           )}

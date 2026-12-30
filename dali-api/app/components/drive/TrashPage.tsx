@@ -4,6 +4,7 @@ import { restoredToast } from "~/components/drive/action-toast";
 import { locateFolder, type LocatableScope } from "~/components/drive/location";
 import { LocationLink } from "~/components/drive/LocationLink";
 import { itemCount } from "~/components/drive/move-batch";
+import { driveSpaceIcon } from "~/components/drive/filter-icons";
 import { driveErrorFrom } from "~/components/drive/move-item";
 import { restoreFromTrashRequest } from "~/components/drive/trash-batch";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
@@ -42,14 +43,14 @@ export type TrashItem = {
 
 const ALL_DRIVES = "all";
 
-export function trashDriveOptions(scopes: Array<{ id: string }>): Array<{ value: string; label: string }> {
+export function trashDriveOptions(scopes: Array<{ id: string }>): Array<{ value: "mine" | "lab" | "core" | "projects" | "education"; label: string }> {
   const has = (test: (id: string) => boolean) => scopes.some((s) => test(s.id));
   return [
-    ...(has((id) => id === "mine") ? [{ value: "mine", label: "My Drive" }] : []),
-    ...(has((id) => id === "lab" || id === "mentorship") ? [{ value: "lab", label: "Lab" }] : []),
-    ...(has((id) => id === "core") ? [{ value: "core", label: "Core" }] : []),
-    ...(has((id) => id === "projects" || id === "projects-all") ? [{ value: "projects", label: "Projects" }] : []),
-    ...(has((id) => id === "education") ? [{ value: "education", label: "Education" }] : []),
+    ...(has((id) => id === "mine") ? [{ value: "mine" as const, label: "My Drive" }] : []),
+    ...(has((id) => id === "lab" || id === "mentorship") ? [{ value: "lab" as const, label: "Lab" }] : []),
+    ...(has((id) => id === "core") ? [{ value: "core" as const, label: "Core" }] : []),
+    ...(has((id) => id === "projects" || id === "projects-all") ? [{ value: "projects" as const, label: "Projects" }] : []),
+    ...(has((id) => id === "education") ? [{ value: "education" as const, label: "Education" }] : []),
   ];
 }
 
@@ -213,7 +214,7 @@ export function TrashPage({
               label: "Drive",
               icon: HardDrive,
               value: drive === ALL_DRIVES ? null : drive,
-              options: driveOptions,
+              options: driveOptions.map((o) => ({ ...o, icon: driveSpaceIcon(o.value) })),
               onChange: (next) => setDrive(next ?? ""),
             }),
           ]}
