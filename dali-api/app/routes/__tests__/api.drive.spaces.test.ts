@@ -54,8 +54,9 @@ describe("GET /api/drive/past", () => {
 describe("GET /api/drive/home", () => {
   it("returns Home for the signed-in viewer only", async () => {
     vi.mocked(loadHome).mockResolvedValue({ meetings: [], recents: [], starred: [] });
-    await get(homeLoader, "/?userId=someone-else");
+    const res = await get(homeLoader, "/?userId=someone-else");
     expect(vi.mocked(loadHome).mock.calls[0][0]).toBe("u1");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
   });
 });
 

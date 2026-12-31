@@ -2,7 +2,10 @@ import { Server } from "@hocuspocus/server";
 import { Redis as HocuspocusRedis } from "@hocuspocus/extension-redis";
 import IORedis from "ioredis";
 import { verifyCollabToken } from "./auth";
-import { loadDocument, maybeSnapshot, storeDocument } from "./persistence";
+import { aiEditOpen, closeAiEdit, handleAiEdit } from "./ai-edits.server";
+import { drainAuthors, recordAuthor, recordAuthors } from "./pending-authors.server";
+import { loadDocument, maybeSnapshot, storeDocument, type StoredDocState } from "./persistence";
+import { parseAiEditMessage, type VersionSource } from "./version-sources";
 import { isPresenceRoom } from "./roomName";
 import { createSaveQueue } from "./save-queue";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
@@ -20,26 +23,28 @@ const live = globalThis as { __daliCollabServer?: Server };
 let connectionCount = 0;
 const userConnectionCounts = new Map<string, number>();
 
-// userIds that have edited each doc since the last snapshot was written.
-// Drained in onStoreDocument / onDisconnect so version rows record only the
-// authors who contributed to that snapshot's window.
-const pendingAuthors = new Map<string, Set<string>>();
+type DocContext = { authorId?: string; source?: VersionSource } | undefined;
 
-function recordAuthor(documentName: string, userId: string | undefined) {
-  if (!userId) return;
-  let set = pendingAuthors.get(documentName);
-  if (!set) {
-    set = new Set();
-    pendingAuthors.set(documentName, set);
+async function afterStore(documentName: string, document: any, stored: StoredDocState, context: DocContext) {
+  const authors = drainAuthors(documentName);
+  const writer = context?.source ? context.authorId : undefined;
+  void notifyCollabDocMentions(documentName, document, writer ? [...new Set([...authors, writer])] : authors).catch((err) =>
+    console.error(`[collab:server] mention notify failed doc=${documentName}`, err),
+  );
+  void reconcilePageLinks(documentName, document).catch((err) =>
+    console.error(`[collab:server] page-link reconcile failed doc=${documentName}`, err),
+  );
+  // A write with a source saves its own version, and an open AI edit saves one when it ends.
+  if (context?.source || aiEditOpen(documentName)) {
+    recordAuthors(documentName, authors);
+    return;
   }
-  set.add(userId);
-}
-
-function drainAuthors(documentName: string): string[] {
-  const set = pendingAuthors.get(documentName);
-  if (!set) return [];
-  pendingAuthors.delete(documentName);
-  return Array.from(set);
+  try {
+    if (!(await maybeSnapshot(documentName, stored, authors))) recordAuthors(documentName, authors);
+  } catch (err) {
+    console.error(`[collab:server] snapshot failed doc=${documentName}`, err);
+    recordAuthors(documentName, authors);
+  }
 }
 
 export function startCollabServer() {
@@ -143,25 +148,16 @@ export function startCollabServer() {
 
     async onStoreDocument({ documentName, document, context }: { documentName: string; document: any; context?: any }) {
       console.log(`[collab:server] onStoreDocument doc=${documentName}`);
-      recordAuthor(documentName, context?.authorId);
+      if (!context?.source) recordAuthor(documentName, context?.authorId);
       const stored = await storeDocument(documentName, document);
-      if (!stored) return;
-      const authors = drainAuthors(documentName);
-      // Notify anyone newly @-mentioned in the body (best-effort, deduped).
-      void notifyCollabDocMentions(documentName, document, authors).catch((err) =>
-        console.error(`[collab:server] mention notify failed doc=${documentName}`, err),
-      );
-      // Reconcile the backlink index for page mentions (best-effort).
-      void reconcilePageLinks(documentName, document).catch((err) =>
-        console.error(`[collab:server] page-link reconcile failed doc=${documentName}`, err),
-      );
-      try {
-        const wrote = await maybeSnapshot(documentName, stored, authors);
-        if (!wrote) for (const a of authors) recordAuthor(documentName, a);
-      } catch (err) {
-        console.error(`[collab:server] snapshot failed doc=${documentName}`, err);
-        for (const a of authors) recordAuthor(documentName, a);
-      }
+      if (stored) await afterStore(documentName, document, stored, context);
+    },
+
+    async onStateless({ documentName, document, connection, payload }: { documentName: string; document: any; connection: any; payload: string }) {
+      const userId = connection.context?.user?.sub;
+      const message = parseAiEditMessage(payload);
+      if (!message || !userId || connection.readOnly) return;
+      await handleAiEdit(documentName, document, userId, message);
     },
 
     async onDisconnect({ documentName, document, context }: { documentName: string; document: any; context: any }) {
@@ -173,29 +169,20 @@ export function startCollabServer() {
         else userConnectionCounts.set(userId, prev - 1);
       }
       console.log(`[collab:server] onDisconnect doc=${documentName} (connections: ${connectionCount})`);
-      recordAuthor(documentName, context?.authorId);
+      if (userId) closeAiEdit(documentName, userId);
+      if (!context?.source) recordAuthor(documentName, context?.authorId);
       // Hocuspocus doesn't catch a rejection here, so one would end the process.
       const stored = await storeDocument(documentName, document).catch((err) => {
         console.error(`[collab:server] store on disconnect failed doc=${documentName}`, err);
         return null;
       });
-      if (!stored) return;
-      const authors = drainAuthors(documentName);
-      void notifyCollabDocMentions(documentName, document, authors).catch((err) =>
-        console.error(`[collab:server] mention notify failed doc=${documentName}`, err),
-      );
-      void reconcilePageLinks(documentName, document).catch((err) =>
-        console.error(`[collab:server] page-link reconcile failed doc=${documentName}`, err),
-      );
-      try {
-        const wrote = await maybeSnapshot(documentName, stored, authors);
-        if (!wrote) for (const a of authors) recordAuthor(documentName, a);
-      } catch (err) {
-        console.error(`[collab:server] snapshot failed doc=${documentName}`, err);
-        for (const a of authors) recordAuthor(documentName, a);
-      }
+      if (stored) await afterStore(documentName, document, stored, context);
     },
-  }, { maxPayload: WS_MAX_PAYLOAD_BYTES });
+  }, {
+    maxPayload: WS_MAX_PAYLOAD_BYTES,
+    // One message at a time, so an AI edit's "start" is read before the change sent right after it.
+    allowSynchronousEvents: false,
+  });
 
   server.hocuspocus.debouncer = createSaveQueue();
   attachAgentPresence(server.hocuspocus);

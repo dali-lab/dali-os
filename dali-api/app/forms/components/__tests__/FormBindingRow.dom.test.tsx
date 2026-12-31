@@ -4,13 +4,14 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
+import { bindableForm } from "~/forms/lib/__tests__/bindable-form-fixture";
 import { FormBindingRow } from "../FormBindingRow";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const FORMS = [
-  { id: "f1", name: "Intake", published: true },
-  { id: "f2", name: "Survey", published: false },
+  bindableForm({ id: "f1", name: "Intake" }),
+  bindableForm({ id: "f2", name: "Survey", published: false }),
 ];
 
 let container: HTMLDivElement;
@@ -72,17 +73,53 @@ async function pick(label: string) {
 }
 
 describe("FormBindingRow", () => {
-  it("labels unpublished forms one way and sends the hidden fields with the pick", async () => {
+  it("shows where a form is used under its name and sends the hidden fields with the pick", async () => {
     render();
-    await pick("Survey (unpublished)");
+    await pick("SurveyUsed by Fall 2026 Hiring · Unpublished");
     await act(async () => button("Use form").click());
     expect(posted).toEqual([{ intent: "bind", scope: "a", formId: "f2" }]);
+  });
+
+  it("has no search box for a short list", () => {
+    render();
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="Profile form"]')!.click());
+    expect(document.querySelector('[placeholder="Search forms"]')).toBeNull();
+  });
+
+  it("searches a long list by name and sends the match", async () => {
+    render({
+      forms: [
+        ...Array.from({ length: 9 }, (_, i) => bindableForm({ id: `n${i}`, name: `Challenge ${i}` })),
+        bindableForm({ id: "m", name: "Mentor check-in", usedBy: ["26F Design mentor form"] }),
+      ],
+    });
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="Profile form"]')!.click());
+    const search = document.querySelector<HTMLInputElement>('[placeholder="Search forms"]')!;
+    const type = (text: string) =>
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, text);
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+    type("zzz");
+    expect(options()).toHaveLength(0);
+    expect(document.body.textContent).toContain("No forms match");
+    type("mentor");
+    expect(options().map((o) => o.textContent)).toEqual(["Mentor check-inUsed by 26F Design mentor form"]);
+    await act(async () => options()[0].click());
+    await act(async () => button("Use form").click());
+    expect(posted).toEqual([{ intent: "bind", scope: "a", formId: "m" }]);
+  });
+
+  it("says when the bound form is unpublished", () => {
+    render({ binding: { formId: "f2", published: false, hasVersion: true } });
+    expect(document.body.textContent).toContain("This form is unpublished.");
   });
 
   it("asks before moving a form used elsewhere, then resends with the acknowledgement", async () => {
     respond = (data) => (data.allowMove ? { ok: true } : { error: "This form is already used by 27W Project Bids.", needsMove: true });
     render();
-    await pick("Intake");
+    await pick("IntakeUsed by Fall 2026 Hiring");
     await act(async () => button("Use form").click());
     await settle();
     expect(document.body.textContent).toContain("This form is already used by 27W Project Bids.");
@@ -97,7 +134,7 @@ describe("FormBindingRow", () => {
       binding: { formId: "f1", published: true, hasVersion: true },
       changeConfirm: { title: "Change the form?", description: "58 members already responded." },
     });
-    await pick("Survey (unpublished)");
+    await pick("SurveyUsed by Fall 2026 Hiring · Unpublished");
     await act(async () => button("Change").click());
     await settle();
     expect(document.body.textContent).toContain("58 members already responded.");
@@ -105,6 +142,14 @@ describe("FormBindingRow", () => {
     await act(async () => button("Use this form").click());
     await settle();
     expect(posted).toEqual([{ intent: "bind", scope: "a", formId: "f2" }]);
+  });
+
+  it("keeps Open form, Change and Remove together, apart from the picker", () => {
+    render({ binding: { formId: "f1", published: true, hasVersion: true } });
+    const actions = button("Change").parentElement!;
+    expect(actions.contains(button("Remove"))).toBe(true);
+    expect(actions.querySelector('a[href="/forms/edit/f1"]')).not.toBeNull();
+    expect(actions.querySelector('[aria-label="Profile form"]')).toBeNull();
   });
 
   it("has no Remove button when the caller gives no clear intent", () => {
@@ -116,7 +161,7 @@ describe("FormBindingRow", () => {
   it("shows a plain error for any other refusal", async () => {
     respond = () => ({ error: "That form no longer exists." });
     render();
-    await pick("Intake");
+    await pick("IntakeUsed by Fall 2026 Hiring");
     await act(async () => button("Use form").click());
     await settle();
     expect(document.body.textContent).toContain("That form no longer exists.");

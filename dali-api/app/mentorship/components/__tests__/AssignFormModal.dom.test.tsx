@@ -4,6 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { ToastProvider } from "~/components/ui/toast";
+import { bindableForm } from "~/forms/lib/__tests__/bindable-form-fixture";
 import { AssignFormModal } from "../AssignFormModal";
 import type { FormAssignment } from "../../lib/form-assignments";
 
@@ -33,7 +34,7 @@ async function mount(props: { pairCount?: number; assignments?: FormAssignment[]
             open: true,
             onClose: vi.fn(),
             termId: "t1",
-            forms: [{ id: "f1", name: "Midterm" }],
+            forms: [bindableForm({ id: "f1", name: "Midterm" })],
             weeks: [1, 2, 3, 4, 5],
             defaultWeek: 4,
             pairCount: props.pairCount ?? 12,
@@ -68,6 +69,17 @@ describe("AssignFormModal", () => {
   it("keeps Assign form disabled until a form is chosen", async () => {
     await mount();
     expect(submit()!.disabled).toBe(true);
+  });
+
+  it("says where each form is used and assigns the pick", async () => {
+    const seen = await mount();
+    expect(document.querySelector('[aria-label="Form"]')!.textContent).toBe("Choose a form");
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="Form"]')!.click());
+    const option = document.querySelector<HTMLElement>('[role="option"]')!;
+    expect(option.textContent).toBe("MidtermUsed by Fall 2026 Hiring");
+    await act(async () => option.click());
+    await act(async () => submit()!.click());
+    expect(seen).toEqual([{ intent: "assign-form", termId: "t1", formId: "f1", week: "4" }]);
   });
 
   it("disables assigning when the term has no pairs", async () => {

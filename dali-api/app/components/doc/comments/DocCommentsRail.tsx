@@ -24,7 +24,7 @@ import {
 import { MessageSquare } from "lucide-react";
 import { CommentsExtension } from "@blocknote/core/comments";
 import type { ThreadData } from "@blocknote/core/comments";
-import { useThreads } from "@blocknote/react";
+import { useThreads } from "@blocknote/react/comments";
 import { useBlockNoteEditor } from "@blocknote/react";
 import { useExtension, useExtensionState } from "@blocknote/react";
 import { DaliThread } from "./DaliThread";
@@ -249,7 +249,7 @@ export function DocCommentsRail({
       const el = e.target instanceof Element ? e.target : null;
       if (
         el?.closest(
-          ".dali-doc-rail__card, .bn-thread-mark, .bn-action-toolbar, [data-floating-ui-portal], [data-radix-popper-content-wrapper], [data-slot='dropdown-menu-content'], [data-slot='popover-content']",
+          ".dali-doc-rail__card, .bn-thread-mark, .bn-action-toolbar, [data-floating-ui-portal], [data-base-ui-portal], [data-slot='dropdown-menu-content'], [data-slot='popover-content']",
         )
       ) return;
       deselect();
@@ -397,7 +397,7 @@ function RailCard({
       if (cardRef.current?.contains(related)) return;
       if (
         related.closest(
-          ".bn-action-toolbar, [data-floating-ui-portal], [data-radix-popper-content-wrapper], [data-slot='dropdown-menu-content'], [data-slot='popover-content']",
+          ".bn-action-toolbar, [data-floating-ui-portal], [data-base-ui-portal], [data-slot='dropdown-menu-content'], [data-slot='popover-content']",
         )
       ) return;
       onDeselect();

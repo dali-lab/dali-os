@@ -196,7 +196,7 @@ describe("manage_blog_post", () => {
       visibility: "Public",
       authorId: "me",
     });
-    expect(replaceCollabDocContent).toHaveBeenCalledWith("blogPost:new:body", BLOCKS, "me");
+    expect(replaceCollabDocContent).toHaveBeenCalledWith("blogPost:new:body", BLOCKS, "me", "agent");
     expect(markdownToBlocks).toHaveBeenCalledWith("Hi", { inlineRefs: true });
     expect(res).toEqual({ id: "new", status: "draft" });
   });
@@ -212,6 +212,7 @@ describe("manage_blog_post", () => {
       "blogPost:new:body",
       [expect.objectContaining({ content: [{ type: "text", text: "@Ghost", styles: {} }] })],
       "me",
+      "agent",
     );
     expect(res).toEqual({
       id: "new",
@@ -248,7 +249,7 @@ describe("manage_blog_post", () => {
     found();
     await runManageBlogPost("me", { action: "update", postId: "p1", title: "New", markdown: "Hi" });
     expect(updateBlogPostDetails).toHaveBeenCalledWith("p1", { title: "New" }, "me");
-    expect(replaceCollabDocContent).toHaveBeenCalledWith("blogPost:p1:body", BLOCKS, "me");
+    expect(replaceCollabDocContent).toHaveBeenCalledWith("blogPost:p1:body", BLOCKS, "me", "agent");
   });
 
   it("an author can't change the audience once the post has left draft, an Admin can", async () => {

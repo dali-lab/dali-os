@@ -9,6 +9,9 @@ const m = vi.hoisted(() => ({
   loadDocument: vi.fn(),
   storeDocument: vi.fn(),
   maybeSnapshot: vi.fn(),
+  saveVersion: vi.fn(),
+  saveEditorsWork: vi.fn(),
+  saveSourcedVersion: vi.fn(),
   authorizeCollabDoc: vi.fn(),
   notifyCollabDocMentions: vi.fn(),
   reconcilePageLinks: vi.fn(),
@@ -45,6 +48,10 @@ vi.mock("../persistence", () => ({
   loadDocument: m.loadDocument,
   storeDocument: m.storeDocument,
   maybeSnapshot: m.maybeSnapshot,
+  captureDoc: (_name: string, doc: unknown) => doc,
+  saveVersion: m.saveVersion,
+  saveEditorsWork: m.saveEditorsWork,
+  saveSourcedVersion: m.saveSourcedVersion,
 }));
 vi.mock("~/lib/auth", () => ({ impersonationAllowsWrites: m.impersonationAllowsWrites }));
 vi.mock("~/lib/collabAuth.server", () => ({ authorizeCollabDoc: m.authorizeCollabDoc }));
@@ -84,6 +91,9 @@ beforeEach(() => {
   m.authorizeCollabDoc.mockResolvedValue({ allowed: true, readOnly: false });
   m.storeDocument.mockResolvedValue({ state: new Uint8Array(), plainText: "x" });
   m.maybeSnapshot.mockResolvedValue(true);
+  m.saveVersion.mockResolvedValue(undefined);
+  m.saveEditorsWork.mockResolvedValue(undefined);
+  m.saveSourcedVersion.mockResolvedValue(undefined);
   m.notifyCollabDocMentions.mockResolvedValue(undefined);
   m.reconcilePageLinks.mockResolvedValue(undefined);
   vi.spyOn(console, "log").mockImplementation(() => {});
@@ -123,7 +133,7 @@ describe("startCollabServer", () => {
     const a = await boot();
     expect(a.config.port).toBe(3002);
     expect(a.config.debounce).toBe(2000);
-    expect(a.wsOptions).toEqual({ maxPayload: 4_194_304 });
+    expect(a.wsOptions).toEqual({ maxPayload: 4_194_304, allowSynchronousEvents: false });
 
     process.env.COLLAB_PORT = "4555";
     const b = await boot();
@@ -432,5 +442,94 @@ describe("onChange author tracking", () => {
     await config.onChange({ documentName: "doc:b:body", context: { user: { sub: "grace" } } });
     await config.onStoreDocument({ documentName: "doc:a:body", document: {} });
     expect(m.maybeSnapshot.mock.calls[0][2]).toEqual(["ada"]);
+  });
+});
+
+describe("writes that save their own version", () => {
+  const DOC = "doc:p1:body";
+
+  it("skips the automatic version, tells mentions who wrote, and keeps other people's edits for later", async () => {
+    const { config } = await boot();
+    await config.onChange({ documentName: DOC, context: { user: { sub: "grace" } } });
+    await config.onStoreDocument({ documentName: DOC, document: {}, context: { authorId: "ada", source: "agent" } });
+    expect(m.maybeSnapshot).not.toHaveBeenCalled();
+    expect(m.notifyCollabDocMentions).toHaveBeenCalledWith(DOC, {}, ["grace", "ada"]);
+    await config.onStoreDocument({ documentName: DOC, document: {} });
+    expect(m.maybeSnapshot).toHaveBeenCalledExactlyOnceWith(DOC, expect.anything(), ["grace"]);
+  });
+});
+
+describe("AI edits from the browser", () => {
+  const DOC = "doc:p1:body";
+  const send = (config: Hooks, step: string, over: { source?: string; readOnly?: boolean; sub?: string; document?: object } = {}) =>
+    config.onStateless({
+      documentName: DOC,
+      document: over.document ?? {},
+      connection: { readOnly: over.readOnly ?? false, context: { user: { sub: over.sub ?? "ada" } } },
+      payload: JSON.stringify({ type: "ai-edit", step, source: over.source ?? "ask-ai" }),
+    });
+  const edit = (config: Hooks, sub: string) => config.onChange({ documentName: DOC, context: { user: { sub } } });
+  const store = (config: Hooks) => config.onStoreDocument({ documentName: DOC, document: {} });
+
+  it("saves typed work at the start and the AI's result at the end, credited apart", async () => {
+    const { config } = await boot();
+    await send(config, "start");
+    expect(m.saveEditorsWork).toHaveBeenCalledWith(DOC, {});
+    await edit(config, "ada");
+    await edit(config, "grace");
+    await store(config);
+    expect(m.maybeSnapshot).not.toHaveBeenCalled();
+
+    const after = { after: true };
+    await send(config, "done", { document: after });
+    expect(m.saveSourcedVersion).toHaveBeenCalledExactlyOnceWith(DOC, after, "ada", "ask-ai");
+    await store(config);
+    expect(m.maybeSnapshot).toHaveBeenCalledExactlyOnceWith(DOC, expect.anything(), ["grace"]);
+  });
+
+  it("labels the version before Enhance, and saves the result only after it", async () => {
+    let finish!: () => void;
+    m.saveVersion.mockReturnValue(new Promise<void>((r) => (finish = r)));
+    const { config } = await boot();
+    const start = send(config, "start", { source: "enhance" });
+    const done = send(config, "done", { source: "enhance" });
+    await flush();
+    expect(m.saveVersion).toHaveBeenCalledWith(DOC, {}, "Before enhance");
+    expect(m.saveSourcedVersion).not.toHaveBeenCalled();
+    finish();
+    await Promise.all([start, done]);
+    expect(m.saveSourcedVersion).toHaveBeenCalledWith(DOC, {}, "ada", "enhance");
+  });
+
+  it("still saves the result when saving the earlier version failed", async () => {
+    m.saveVersion.mockRejectedValue(new Error("db down"));
+    const { config } = await boot();
+    await Promise.all([send(config, "start", { source: "enhance" }), send(config, "done", { source: "enhance" })]);
+    expect(m.saveSourcedVersion).toHaveBeenCalledOnce();
+  });
+
+  it.each(["cancel", "disconnect", "ten minutes"])("goes back to automatic versions after %s", async (how) => {
+    const { config } = await boot();
+    await send(config, "start");
+    await store(config);
+    expect(m.maybeSnapshot).not.toHaveBeenCalled();
+    if (how === "cancel") await send(config, "cancel");
+    if (how === "disconnect") await config.onDisconnect({ documentName: DOC, document: {}, context: { user: { sub: "ada" } } });
+    if (how === "ten minutes") vi.spyOn(Date, "now").mockReturnValue(Date.now() + 10 * 60_000 + 1);
+    m.maybeSnapshot.mockClear();
+    await store(config);
+    expect(m.maybeSnapshot).toHaveBeenCalledOnce();
+    expect(m.saveSourcedVersion).not.toHaveBeenCalled();
+  });
+
+  it("ignores viewers, signed-out sockets and messages it doesn't know", async () => {
+    const { config } = await boot();
+    await send(config, "start", { readOnly: true });
+    await send(config, "done", { readOnly: true });
+    await send(config, "done", { sub: "" });
+    await send(config, "done", { source: "restore" });
+    await config.onStateless({ documentName: DOC, document: {}, connection: { context: { user: { sub: "ada" } } }, payload: "not json" });
+    expect(m.saveEditorsWork).not.toHaveBeenCalled();
+    expect(m.saveSourcedVersion).not.toHaveBeenCalled();
   });
 });

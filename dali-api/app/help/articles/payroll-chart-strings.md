@@ -7,7 +7,7 @@ keywords: [chart string, payroll, PTAEO, GL, grant, award, RAPPORT, OSP, ledger,
 questions: ["How do I add a chart string for next term?","What does Turned off mean on a chart string?","Why does a grant say payroll isn't accepted?"]
 ---
 
-Each project has a payroll chart string for each term, in **Payroll chart strings** on the project's Overview. Only Core can see and change them. A project with no string for a term charges the lab GL. Every string is checked against Dartmouth's ledger when it is saved and again each day.
+Each project has a payroll chart string for each term, under **For Core** on the project's Overview. Only Core can see and change them. A project with no string for a term charges the lab GL. Every string is checked against Dartmouth's ledger when it is saved and again each day.
 
 ## Add a chart string
 

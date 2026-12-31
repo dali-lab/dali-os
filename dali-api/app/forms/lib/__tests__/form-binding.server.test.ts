@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/forms/lib/form-usages.server", () => ({
   formUsages: vi.fn(),
+  formPlaces: vi.fn(),
   isActiveExclusiveUsage: (u: { kind: string; ended?: boolean }) =>
     u.kind !== "notification" && u.kind !== "banner" && !u.ended,
   usageNames: (us: { label: string }[]) => us.map((u) => u.label).join(", "),
@@ -16,7 +17,7 @@ vi.mock("~/hiring/lib/domain-windows.server", () => ({ canEditDomainSetup: vi.fn
 vi.mock("~/hiring/lib/cycle-update.server", () => ({ updateCycle: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { formUsages } from "~/forms/lib/form-usages.server";
+import { formPlaces, formUsages } from "~/forms/lib/form-usages.server";
 import { clearSlotBinding } from "~/projects/lib/form-slots";
 import { clearOnboardingFormBinding } from "~/members/lib/onboarding-form.server";
 import { setTermForm } from "~/mentorship/lib/term-forms.server";
@@ -26,9 +27,9 @@ import { canEditDomainSetup } from "~/hiring/lib/domain-windows.server";
 import { updateCycle } from "~/hiring/lib/cycle-update.server";
 import {
   assertBindableForm,
-  bindableFormLabel,
   claimForm,
   listBindableForms,
+  listPublishedForms,
   releaseRefusal,
   releaseUsage,
   withFormLock,
@@ -51,19 +52,39 @@ beforeEach(() => {
 });
 
 describe("listBindableForms", () => {
-  it("hides trashed forms and forms with no saved version", async () => {
-    mockPrisma.form.findMany.mockResolvedValue([{ id: "f1", name: "A", published: true }]);
-    expect(await listBindableForms()).toEqual([{ id: "f1", name: "A", published: true }]);
-    expect(mockPrisma.form.findMany).toHaveBeenCalledWith({
-      where: { archivedAt: null, versions: { some: {} } },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, published: true },
-    });
+  it("lists live forms newest first, with where each is used and a question count for unused ones", async () => {
+    const createdAt = new Date("2026-04-30T12:00:00Z");
+    mockPrisma.form.findMany.mockResolvedValue([
+      { id: "f1", name: "A", published: true, createdAt },
+      { id: "f2", name: "A", published: false, createdAt },
+    ]);
+    vi.mocked(formPlaces).mockResolvedValue(
+      new Map([
+        ["f1", { usedBy: ["Fall 2026 Hiring"], lastUsedBy: [] }],
+        ["f2", { usedBy: [], lastUsedBy: [] }],
+      ]),
+    );
+    mockPrisma.formVersion.findMany.mockResolvedValue([
+      { formId: "f2", questions: [{ type: "info" }, { type: "text" }, { type: "pageBreak" }, { type: "textarea" }] },
+    ]);
+    expect(await listBindableForms()).toEqual([
+      { id: "f1", name: "A", published: true, createdAt, usedBy: ["Fall 2026 Hiring"], lastUsedBy: [], questionCount: null },
+      { id: "f2", name: "A", published: false, createdAt, usedBy: [], lastUsedBy: [], questionCount: 2 },
+    ]);
+    expect(mockPrisma.form.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { archivedAt: null, versions: { some: {} } }, orderBy: { createdAt: "desc" } }),
+    );
+    expect(mockPrisma.formVersion.findMany.mock.calls[0][0].where).toEqual({ formId: { in: ["f2"] } });
   });
+});
 
-  it("labels unpublished forms one way", () => {
-    expect(bindableFormLabel({ name: "A", published: true })).toBe("A");
-    expect(bindableFormLabel({ name: "A", published: false })).toBe("A (unpublished)");
+describe("listPublishedForms", () => {
+  it("leaves out unpublished and trashed forms and puts the newest first", async () => {
+    mockPrisma.form.findMany.mockResolvedValue([]);
+    await listPublishedForms();
+    expect(mockPrisma.form.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { published: true, archivedAt: null }, orderBy: { createdAt: "desc" } }),
+    );
   });
 });
 

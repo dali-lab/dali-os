@@ -7,12 +7,14 @@ vi.mock("~/lib/auth", () => ({
 vi.mock("~/lib/roles", () => ({ isAdmin: vi.fn(), isCore: vi.fn(), isLabMember: vi.fn(), currentTerm: vi.fn() }));
 vi.mock("~/admin/lib/domains.server", () => ({ createDomain: vi.fn(), deleteDomain: vi.fn() }));
 vi.mock("~/admin/lib/domain-leads.server", () => ({ addDomainLead: vi.fn(), removeDomainLead: vi.fn() }));
-vi.mock("~/admin/lib/eligibility.server", () => ({ applyEligibilityWithNotify: vi.fn(), removeEligibility: vi.fn() }));
+vi.mock("~/admin/lib/eligibility.server", () => ({ applyEligibilityWithNotify: vi.fn(),
+  isLeveledDomain: vi.fn(),
+  NOT_A_LEVELED_DOMAIN: "That domain doesn't have levels.", removeEligibility: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
 import { isAdmin, isCore, isLabMember, currentTerm } from "~/lib/roles";
 import { addDomainLead, removeDomainLead } from "~/admin/lib/domain-leads.server";
-import { applyEligibilityWithNotify } from "~/admin/lib/eligibility.server";
+import { isLeveledDomain, applyEligibilityWithNotify } from "~/admin/lib/eligibility.server";
 import { action } from "~/admin/routes/admin.domains";
 
 function run(fields: Record<string, string>) {
@@ -27,6 +29,7 @@ function run(fields: Record<string, string>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(isLeveledDomain).mockResolvedValue(true);
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "me" } } as never);
   vi.mocked(isCore).mockResolvedValue(true);
   vi.mocked(isAdmin).mockResolvedValue(false);
@@ -59,6 +62,12 @@ describe("admin.domains action: domain leads", () => {
     vi.mocked(isLabMember).mockResolvedValue(false);
     expect((await run({ intent: "add-domain-lead", userId: "outsider", domainId: "d1" }))!.status).toBe(400);
     expect(addDomainLead).not.toHaveBeenCalled();
+  });
+
+  it.each(["add-eligibility", "set-eligibility-level"])("refuses %s on a system domain like Core", async (intent) => {
+    vi.mocked(isLeveledDomain).mockResolvedValue(false);
+    expect((await run({ intent, userId: "u1", domainId: "domain_core_system", level: "P3" }))!.status).toBe(400);
+    expect(applyEligibilityWithNotify).not.toHaveBeenCalled();
   });
 
   it("still lets Core set a domain level", async () => {

@@ -21,6 +21,7 @@ import { cn } from "~/lib/cn";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { fieldTriggerClass } from "../field-styles";
 import { usePanelClass } from "./os-styles";
+import { PANEL_ROWS_CLASS, SEARCH_PANEL_CLASS } from "./styles";
 import { matchesQuery } from "./search";
 
 // The app's single-select value picker, built on @floating-ui/react. Replaces
@@ -332,7 +333,7 @@ export function Select<T extends string = string>({
               <div
                 ref={refs.setFloating}
                 style={floatingStyles}
-                className={cn(panelClass, "flex max-w-[22rem] flex-col pt-0")}
+                className={SEARCH_PANEL_CLASS}
                 {...getFloatingProps()}
               >
                 <SearchableList
@@ -445,7 +446,7 @@ function SearchableList<T extends string>({
 
   return (
     <>
-      <div className="sticky top-0 z-10 bg-os-raised pb-1.5 pt-1.5">
+      <div className="shrink-0 pb-1.5">
         <SearchInput
           size="sm"
           autoFocus
@@ -474,7 +475,7 @@ function SearchableList<T extends string>({
           }}
         />
       </div>
-      <ul id={listId} role="listbox" aria-label={ariaLabel}>
+      <ul id={listId} role="listbox" aria-label={ariaLabel} tabIndex={-1} className={PANEL_ROWS_CLASS}>
         {shown.length === 0 ? (
           <li className="px-3 py-2 text-sm text-muted-foreground">{noMatchesLabel}</li>
         ) : (

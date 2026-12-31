@@ -36,7 +36,7 @@ test.afterAll(async () => {
 });
 
 async function openProject(page: Page) {
-  await page.goto(URL, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${URL}?tab=progress`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-testid="board-column"]').first()).toBeVisible();
   // networkidle never settles on this page (live streams), so wait for React to
   // attach to the board instead: clicking before that submits plain HTML forms.

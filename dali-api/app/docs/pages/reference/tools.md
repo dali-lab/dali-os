@@ -1672,7 +1672,7 @@ List per-member CE credit compliance for a term. Returns every lab member on tha
 
 ### `list_collab_versions`
 
-List version history snapshots for a collaborative document. Access is gated by the doc's own permission model. Returns versions newest-first with a short plain-text preview. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
+List version history snapshots for a collaborative document. Access is gated by the doc's own permission model. Returns versions newest-first with a short plain-text preview, any name, the authors, and sources: ask-ai, enhance, agent or restore when the changes were not typed. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -4053,7 +4053,7 @@ Move a file or form to a different folder in the Drive. The item takes the drive
 
 ### `name_collab_version`
 
-Set or clear a human-readable label on a collab document version snapshot (e.g. 'Before Q3 review'). An empty string clears the label. Requires at least view access on the document.
+Set or clear a human-readable label on a collab document version snapshot (e.g. 'Before Q3 review'). An empty string clears the label. Requires edit access on the document.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -4307,7 +4307,7 @@ Accept or decline a partner's meeting request (Core only). Accept schedules a re
 
 ### `restore_collab_version`
 
-Restore a collaborative document to a previous version snapshot. Reuses the server-side collab pipeline (restoreVersion) so the Y.Doc clone rule is respected and open editors receive the change via websocket. Requires edit access on the document.
+Restore a collaborative document to a previous version snapshot. Reuses the server-side collab pipeline (restoreVersion) so the Y.Doc clone rule is respected and open editors receive the change via websocket. The current content is saved as a version first. Requires edit access on the document.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -4734,7 +4734,7 @@ Edit your own profile fields. All fields are optional; provide only those you wa
 
 ### `update_project`
 
-Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, description, imageUrl, isPrivate, calendarEmail, repoUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status, isPrivate, calendarEmail, repoUrls, githubTeamSlug and slackChannelName are Core only. Pairs with `get_project (include settings)` which reads these same fields.
+Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, summary, description, imageUrl, isPrivate, calendarEmail, repoUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status, isPrivate, calendarEmail, repoUrls, githubTeamSlug and slackChannelName are Core only. Pairs with `get_project (include settings)` which reads these same fields.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -4746,7 +4746,7 @@ Edit a project's settings. Writable fields: name, status (Active/Paused/Archived
 | `calendarEmail` | string | No | Google Calendar email for the project. Core only. Pass an empty string to clear. |
 | `deploymentUrl` | string | No | Live deployment URL. Pass an empty string to clear. |
 | `deploymentUrlPartnerVisible` | boolean | No | When true, partners linked to the project can open the deployment URL from the partner portal. |
-| `description` | string | No | Short plain-text description. Pass an empty string to clear. |
+| `description` | string | No | The About section on the project's Overview, as Markdown. Replaces what is there. Partners see it too. Pass an empty string to clear. |
 | `githubTeamSlug` | string | No | GitHub team slug (will be normalised to lowercase-hyphenated). Core only. Pass an empty string to clear. |
 | `iconEmoji` | string | No | Single emoji icon. Pass an empty string to clear. |
 | `imageUrl` | string | No | Banner image URL. Pass an empty string to clear. |
@@ -4756,6 +4756,7 @@ Edit a project's settings. Writable fields: name, status (Active/Paused/Archived
 | `repoUrls` | string[] | No | GitHub repo links, https://github.com/&lt;org&gt;/&lt;repo&gt;, in the lab's GitHub organization (one per entry). Core only. Replaces the full list. |
 | `slackChannelName` | string | No | Slack channel name (will be normalised to Slack rules). Core only. Pass an empty string to clear. |
 | `status` | enum | No | Project lifecycle status. One of `"Active"`, `"Paused"`, `"Archived"`. |
+| `summary` | string | No | One line shown under the project's name, up to 140 characters. Pass an empty string to clear. |
 | `termCount` | integer | No | Planned number of terms for this project. Minimum 1. |
 
 ### `update_project_showcase`

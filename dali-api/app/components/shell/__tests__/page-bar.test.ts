@@ -7,6 +7,14 @@ import { starLabels } from "~/components/shell/PageBar";
 const labels = (crumbs: { label: string }[]) => crumbs.map((c) => c.label);
 
 describe("pageBarCrumbs", () => {
+  it("files the gallery and stories under Lab, not Map, on the one-page alumni home", () => {
+    const viewer = { flags: { "alumni-home": true }, roles: { hasAlumniView: true, isNewMember: false } };
+    for (const [path, title] of [["/community/gallery", "Gallery"], ["/stories", "Stories"], ["/projects", "Projects"]]) {
+      const crumbs = pageBarCrumbs({ path, trail: [{ label: title }], title, ...viewer });
+      expect(crumbs).toEqual([{ label: "Lab", to: "/projects" }, { label: title, to: undefined }]);
+    }
+  });
+
   it("leads with the area the page belongs to", () => {
     expect(
       labels(

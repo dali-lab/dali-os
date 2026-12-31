@@ -237,7 +237,7 @@ export async function runManageBlogPost(callerId: string, input: ManageInput) {
 
   if (input.action === "create") {
     const created = await createBlogPost({ ...details, title: details.title!, authorId: callerId });
-    if (blocks) await replaceCollabDocContent(blogPostRoomName(created.id), blocks, callerId);
+    if (blocks) await replaceCollabDocContent(blogPostRoomName(created.id), blocks, callerId, "agent");
     return { id: created.id, status: "draft" as const, ...warnings };
   }
 
@@ -254,7 +254,7 @@ export async function runManageBlogPost(callerId: string, input: ManageInput) {
       if (Object.keys(details).length > 0) {
         await updateBlogPostDetails(post.id, details, callerId);
       }
-      if (blocks) await replaceCollabDocContent(blogPostRoomName(post.id), blocks, callerId);
+      if (blocks) await replaceCollabDocContent(blogPostRoomName(post.id), blocks, callerId, "agent");
       return { id: post.id, status: blogStatus(post), ...warnings };
     }
     case "publish":

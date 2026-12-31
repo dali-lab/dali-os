@@ -79,9 +79,11 @@ describe("FilePreview", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("offers a download for a type it can't show", async () => {
+  it("shows the drawing and a download for a type it can't show", async () => {
     await show("deck.pptx");
-    expect(q("a[href='/download']")?.textContent).toContain("Download to view");
+    expect(q("a[href='/download']")?.textContent).toBe("Download");
+    expect(container.textContent).not.toMatch(/no .*preview/i);
+    expect(q("[data-testid='drawn-preview']")?.textContent).toContain("PPTX");
   });
 
   it("goes fullscreen only where allowed", async () => {

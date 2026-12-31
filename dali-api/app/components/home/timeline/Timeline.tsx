@@ -1,8 +1,7 @@
-import { useEffect, type CSSProperties } from "react";
-import { Link, useFetcher } from "react-router";
+import type { CSSProperties } from "react";
+import { Link } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
-import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { areaInk, areaTint } from "~/lib/nav-areas";
 import { eventDateBlock } from "~/members/lib/community-view";
@@ -17,6 +16,7 @@ import {
   type TimelineTerm,
   type WeekState,
 } from "./term-timeline";
+import { useEventRsvp } from "./use-event-rsvp";
 
 const BEVEL = "shadow-[inset_-3px_-3px_0_color-mix(in_srgb,var(--color-os-shadow)_25%,transparent)]";
 const COLUMN = "px-4 py-3";
@@ -113,11 +113,7 @@ function EventRow({ event, tz }: { event: TimelineEvent; tz: string }) {
 }
 
 function EventAction({ event }: { event: TimelineEvent }) {
-  const fetcher = useFetcher<{ ok: boolean; error?: string }>();
-  const toast = useToast();
-  useEffect(() => {
-    if (fetcher.data?.ok === false) toast.error(fetcher.data.error ?? "Couldn't save your RSVP.");
-  }, [fetcher.data, toast]);
+  const { going, saving, rsvp } = useEventRsvp(event);
 
   if (event.href) {
     return (
@@ -126,8 +122,6 @@ function EventAction({ event }: { event: TimelineEvent }) {
       </Link>
     );
   }
-  const pending = fetcher.formData?.get("going");
-  const going = pending != null ? pending === "true" : event.viewerGoing;
   if (going) {
     return (
       <span className="rounded-full bg-[var(--os-role-teal-fill)] px-2.5 py-1 text-xs font-bold text-[var(--os-role-teal-ink)]">
@@ -136,13 +130,7 @@ function EventAction({ event }: { event: TimelineEvent }) {
     );
   }
   return (
-    <Button
-      variant="ghost"
-      disabled={fetcher.state !== "idle"}
-      onClick={() =>
-        fetcher.submit({ intent: "rsvp", eventId: event.id, going: "true" }, { method: "post", action: "/community" })
-      }
-    >
+    <Button variant="ghost" disabled={saving} onClick={rsvp}>
       RSVP
     </Button>
   );

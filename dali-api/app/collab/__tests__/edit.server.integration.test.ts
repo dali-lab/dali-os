@@ -1,3 +1,4 @@
+import { recordAuthor } from "~/collab/pending-authors.server";
 import { beforeEach, describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { prisma } from "~/lib/db.server";
@@ -40,6 +41,7 @@ beforeEach(async () => {
 
 describe("applyDocOps without a collab server", () => {
   it("edits the stored doc, keeps comments elsewhere and saves the pre-edit version", async () => {
+    recordAuthor(NAME, "u-grace");
     const result = await applyDocOps(
       NAME,
       [
@@ -64,7 +66,8 @@ describe("applyDocOps without a collab server", () => {
 
     const versions = await prisma.collabDocumentVersion.findMany({ where: { name: NAME } });
     const undo = versions.find((v) => v.label === "Before agent edit");
-    expect(undo?.authorIds).toEqual(["u-ada"]);
+    expect(undo).toMatchObject({ authorIds: ["u-grace"], sources: [] });
+    expect(versions.find((v) => v.id !== undo!.id)).toMatchObject({ authorIds: ["u-ada"], sources: ["agent"], label: null });
     expect(decode(new Uint8Array(undo!.state)).map((b) => b.id)).toEqual(["keep", "edit", "gone"]);
     expect(undo!.plainText).toContain("remove me");
   });

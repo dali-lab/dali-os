@@ -15,8 +15,6 @@ import {
   FormattingToolbar,
   useBlockNoteEditor,
   useComponentsContext,
-  AddCommentButton,
-  AddTiptapCommentButton,
   BasicTextStyleButton,
   BlockTypeSelect,
   ColorStyleButton,
@@ -24,7 +22,6 @@ import {
   FileCaptionButton,
   FileDeleteButton,
   FileDownloadButton,
-  FilePreviewButton,
   FileRenameButton,
   FileReplaceButton,
   NestBlockButton,
@@ -32,6 +29,7 @@ import {
   TextAlignButton,
   UnnestBlockButton,
 } from "@blocknote/react";
+import { AddCommentButton } from "@blocknote/react/comments";
 import { useToast } from "~/components/ui/toast";
 import type { DocEditorInstance } from "../schema/build";
 import type { AiBarConfig } from "./AiBar";
@@ -146,11 +144,11 @@ function TouchBlockActions({ editor }: { editor: DocEditorInstance }) {
  *
  * Default toolbar items (from getFormattingToolbarItems / FormattingToolbar.tsx):
  *   BlockTypeSelect, TableCellMergeButton, FileCaptionButton, FileReplaceButton,
- *   FileRenameButton, FileDeleteButton, FileDownloadButton, FilePreviewButton,
+ *   FileRenameButton, FileDeleteButton, FileDownloadButton,
  *   BasicTextStyleButton×4 (bold/italic/underline/strike),
  *   TextAlignButton×3 (left/center/right), ColorStyleButton,
  *   NestBlockButton, UnnestBlockButton, CreateLinkButton,
- *   AddCommentButton, AddTiptapCommentButton.
+ *   AddCommentButton.
  *
  * Each component internally gates its own visibility (e.g. FileCaptionButton
  * only shows for file blocks), so rendering all is correct per BlockNote docs.
@@ -171,7 +169,6 @@ export function AiFormattingToolbar(props: AiFormattingToolbarProps) {
       <FileRenameButton key="fileRenameButton" />
       <FileDeleteButton key="fileDeleteButton" />
       <FileDownloadButton key="fileDownloadButton" />
-      <FilePreviewButton key="filePreviewButton" />
       <BasicTextStyleButton basicTextStyle="bold" key="boldStyleButton" />
       <BasicTextStyleButton basicTextStyle="italic" key="italicStyleButton" />
       <BasicTextStyleButton basicTextStyle="underline" key="underlineStyleButton" />
@@ -184,7 +181,6 @@ export function AiFormattingToolbar(props: AiFormattingToolbarProps) {
       <UnnestBlockButton key="unnestBlockButton" />
       <CreateLinkButton key="createLinkButton" />
       <AddCommentButton key="addCommentButton" />
-      <AddTiptapCommentButton key="addTiptapCommentButton" />
       {props.BlockNoteAiButton && <props.BlockNoteAiButton key="blockNoteAiButton" />}
       {showAi && (
         <AiToolbarButton

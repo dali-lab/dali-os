@@ -16,6 +16,9 @@ import { mapPmDocToBlocks } from "./legacy/pm-to-blocknote";
 import { getStructuredData, stateToBlocks, ydocToBlocks } from "./read";
 import { readDeck } from "./read-deck.server";
 import { restoreDeck } from "./deck-write.server";
+import { drainAuthors, hasPendingAuthors, recordAuthors } from "./pending-authors.server";
+import { BEFORE_RESTORE_LABEL } from "./version-labels";
+import type { VersionSource } from "./version-sources";
 
 const SNAPSHOT_MIN_INTERVAL_MS = 30_000;
 
@@ -352,15 +355,7 @@ export async function storeDocument(
   return { state, plainText };
 }
 
-/**
- * Conditionally append a CollabDocumentVersion snapshot. No-op for presence
- * rooms, and throttled so consecutive `onStoreDocument` ticks (which fire
- * every 2s during active editing) don't all create rows. Called from
- * onStoreDocument and onDisconnect after the live state has been persisted.
- *
- * Idle docs produce no snapshots: Hocuspocus only fires onStoreDocument when
- * there are pending Y updates, so silence on the doc means silence here.
- */
+/** Saves an automatic version, at most one every 30s and only when the document changed. Returns whether it saved one. */
 export async function maybeSnapshot(
   name: string,
   stored: StoredDocState,
@@ -380,11 +375,10 @@ export async function maybeSnapshot(
     const latest = await tx.collabDocumentVersion.findFirst({
       where: { name },
       orderBy: { createdAt: "desc" },
-      select: { createdAt: true },
+      select: { createdAt: true, state: true },
     });
-    if (latest && Date.now() - latest.createdAt.getTime() < SNAPSHOT_MIN_INTERVAL_MS) {
-      return false;
-    }
+    if (latest && Date.now() - latest.createdAt.getTime() < SNAPSHOT_MIN_INTERVAL_MS) return false;
+    if (latest && Buffer.compare(latest.state, stored.state) === 0) return false;
 
     await tx.collabDocumentVersion.create({
       data: {
@@ -398,18 +392,12 @@ export async function maybeSnapshot(
   });
 }
 
-/**
- * Forces an immediate, labeled CollabDocumentVersion snapshot of the live
- * doc, bypassing maybeSnapshot's 30s throttle — for "Before enhance" (specs/
- * meeting-notes-model.md §2), where the snapshot has to be of *this instant*,
- * not whenever the next autosave tick happens to land.
- */
-export async function forceSnapshot(
-  server: HocuspocusServer,
-  name: string,
-  label: string,
-  authorIds: string[],
-): Promise<void> {
+export function captureDoc(name: string, doc: Y.Doc): StoredDocState {
+  return { state: Y.encodeStateAsUpdate(doc) as Uint8Array<ArrayBuffer>, plainText: roomPlainText(name, doc) };
+}
+
+/** Saves a labeled version of the live doc right now, without maybeSnapshot's 30s limit. */
+export async function forceSnapshot(server: HocuspocusServer, name: string, label: string): Promise<void> {
   if (isPresenceRoom(name)) {
     throw new Error("Cannot snapshot a presence room");
   }
@@ -418,22 +406,67 @@ export async function forceSnapshot(
   try {
     const doc = conn.document;
     if (!doc) throw new Error("Document not found for this name");
-    await saveVersion(name, doc, label, authorIds);
+    await saveVersion(name, doc, label);
   } finally {
     await conn.disconnect();
   }
 }
 
-export async function saveVersion(
+/** Credits the people whose edits aren't in a version yet, or the last version's authors when there are none. */
+export async function saveVersion(name: string, doc: Y.Doc, label: string | null): Promise<void> {
+  const stored = captureDoc(name, doc);
+  const editors = drainAuthors(name);
+  try {
+    const authorIds = editors.length > 0 ? editors : await latestAuthors(name);
+    await prisma.collabDocumentVersion.create({ data: { name, ...stored, authorIds, label } });
+  } catch (err) {
+    recordAuthors(name, editors);
+    throw err;
+  }
+}
+
+async function latestAuthors(name: string): Promise<string[]> {
+  const latest = await prisma.collabDocumentVersion.findFirst({
+    where: { name },
+    orderBy: { createdAt: "desc" },
+    select: { authorIds: true },
+  });
+  return latest?.authorIds ?? [];
+}
+
+/** Gives edits people made since the last version a version of their own, before an AI or agent changes the doc. */
+export async function saveEditorsWork(name: string, doc: Y.Doc): Promise<void> {
+  if (hasPendingAuthors(name)) await saveVersion(name, doc, null);
+}
+
+/**
+ * Saves the result of an AI edit, agent edit or restore. A run of edits from the same person and
+ * source within 30s keeps updating one version.
+ */
+export async function saveSourcedVersion(
   name: string,
-  doc: Y.Doc,
-  label: string,
-  authorIds: string[],
+  stored: StoredDocState,
+  authorId: string,
+  source: VersionSource,
 ): Promise<void> {
-  const state = Y.encodeStateAsUpdate(doc) as Uint8Array<ArrayBuffer>;
-  const plainText = roomPlainText(name, doc);
-  await prisma.collabDocumentVersion.create({
-    data: { name, state, plainText, authorIds, label },
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${name}))`;
+    const latest = await tx.collabDocumentVersion.findFirst({
+      where: { name },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, createdAt: true, label: true, authorIds: true, sources: true },
+    });
+    const sameRun =
+      latest &&
+      latest.label === null &&
+      Date.now() - latest.createdAt.getTime() < SNAPSHOT_MIN_INTERVAL_MS &&
+      latest.authorIds.join() === authorId &&
+      latest.sources.join() === source;
+    if (sameRun) {
+      await tx.collabDocumentVersion.update({ where: { id: latest.id }, data: stored });
+    } else {
+      await tx.collabDocumentVersion.create({ data: { name, ...stored, authorIds: [authorId], sources: [source] } });
+    }
   });
 }
 
@@ -445,12 +478,13 @@ export async function saveVersion(
  *
  * The snapshot is decoded to blocks (mapping legacy pre-migration snapshots
  * through the PM→blocks converter) and written into the "blocknote" fragment,
- * so version history spans the migration boundary.
+ * so version history spans the migration boundary. What it replaces is saved first.
  */
 export async function restoreVersion(
   server: HocuspocusServer,
   name: string,
   versionId: string,
+  actorId: string,
 ): Promise<void> {
   if (isPresenceRoom(name)) {
     throw new Error("Cannot restore a presence room");
@@ -463,25 +497,20 @@ export async function restoreVersion(
     throw new Error("Version not found for this document");
   }
 
-  if (isSlidesRoom(name)) {
-    const conn = await server.hocuspocus.openDirectConnection(name);
-    try {
-      await conn.transact((doc) => {
-        restoreDeck(doc, new Uint8Array(version.state));
-      });
-    } finally {
-      await conn.disconnect();
-    }
-    return;
-  }
+  const snapshot = new Uint8Array(version.state);
+  const blocks = isSlidesRoom(name) ? null : stateToBlocks(snapshot).blocks;
 
-  const { blocks } = stateToBlocks(new Uint8Array(version.state));
-
-  const conn = await server.hocuspocus.openDirectConnection(name);
+  const conn = await server.hocuspocus.openDirectConnection(name, { authorId: actorId, source: "restore" });
   try {
+    if (!conn.document) throw new Error("Document not found for this name");
+    await saveVersion(name, conn.document, BEFORE_RESTORE_LABEL);
+    let restored: StoredDocState | undefined;
     await conn.transact((doc) => {
-      blocksToFragment(blocks, doc.getXmlFragment(BLOCKNOTE_FRAGMENT));
+      if (blocks) blocksToFragment(blocks, doc.getXmlFragment(BLOCKNOTE_FRAGMENT));
+      else restoreDeck(doc, snapshot);
+      restored = captureDoc(name, doc);
     });
+    if (restored) await saveSourcedVersion(name, restored, actorId, "restore");
   } finally {
     await conn.disconnect();
   }

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
-vi.mock("~/admin/lib/eligibility.server", () => ({ applyEligibilityWithNotify: vi.fn() }));
+vi.mock("~/admin/lib/eligibility.server", () => ({ applyEligibilityWithNotify: vi.fn(), NOT_A_LEVELED_DOMAIN: "That domain doesn't have levels." }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn(),
@@ -191,6 +191,12 @@ describe("setDomainEligibility", () => {
     await setDomainEligibility(args);
     expect(db.staffingAssignment.findMany).not.toHaveBeenCalled();
     expect(publishCycleChange).not.toHaveBeenCalled();
+  });
+
+  it("refuses a system domain like Core", async () => {
+    db.domain.findUnique.mockResolvedValue({ id: "domain_core_system", name: "Core", displayName: "Core", isSystem: true } as never);
+    await expect(setDomainEligibility(args)).rejects.toMatchObject({ status: 400 });
+    expect(applyEligibilityWithNotify).not.toHaveBeenCalled();
   });
 
   it("with a cycle rewrites only affected projects and publishes", async () => {

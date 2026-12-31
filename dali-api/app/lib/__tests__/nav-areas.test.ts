@@ -552,6 +552,20 @@ describe("alumni nav", () => {
     }
   });
 
+  it("drops Currently at DALI for the one-page Home, keeping its pages in Lab with no row lit", () => {
+    const flags = { ...COMMUNITY, "alumni-home": true };
+    const lab = visibleAreas(ALUM, flags)[0];
+    expect(visibleSubtabs(lab, ALUM).map((t) => t.href)).toEqual(["/alumni/lab", "/community", "/community/opportunities"]);
+    for (const path of ["/projects", "/projects/p1", "/stories/s1", "/community/gallery", "/community/gallery/g1"]) {
+      const area = areaForPath(path, flags, ALUM);
+      expect(area?.key).toBe("projects");
+      expect(activeSubtabHref(area!, path)).toBeUndefined();
+    }
+    expect(activeSubtabHref(lab, "/community")).toBe("/community");
+    expect(areaForPath("/", flags, ALUM)).toBeUndefined();
+    expect(visibleAreas(NOBODY, flags)).toEqual(visibleAreas(NOBODY, COMMUNITY));
+  });
+
   it("keeps the gallery off Map for alumni and under Community for members", () => {
     const lab = areaForPath("/community/gallery/g1", COMMUNITY, ALUM)!;
     expect(activeSubtabHref(lab, "/community/gallery/g1")).not.toBe("/community");

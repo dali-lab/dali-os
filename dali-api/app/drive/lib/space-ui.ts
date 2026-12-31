@@ -1,3 +1,4 @@
+import type { CardPreview } from "~/drive/lib/card-preview";
 import { formatTimeOnly } from "~/lib/display";
 import { firstLetter } from "~/lib/first-letter";
 import { formatInTimeZone, ymdFromDate } from "~/lib/timezone";
@@ -171,6 +172,8 @@ export type HomeItem = {
   activity?: HomeActivity;
   responses?: number;
   notebook?: boolean;
+  /** Its own content, for its card. */
+  preview?: CardPreview;
 };
 export type HomeActivity = "edited" | "opened" | "added";
 export type HomeSearchRow = HomeItem & { spaceKey: string; ownerId: string | null; ownerName: string | null; snippet: string };

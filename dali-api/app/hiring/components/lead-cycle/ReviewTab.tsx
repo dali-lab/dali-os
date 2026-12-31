@@ -1,6 +1,7 @@
 import { NavSection } from "~/components/SectionNav";
 import { ReviewerPoolCard } from "~/hiring/components/cycle-setup/ReviewerPoolCard";
 import { DomainRosterCard } from "~/hiring/components/cycle-setup/DomainRosterCard";
+import { AssignReviewersButton } from "~/hiring/components/lead-cycle/AssignReviewersButton";
 import { DomainStatusList } from "~/hiring/components/cycle-setup/DomainStatusList";
 import { Pill } from "~/components/ui/Pill";
 import type { CurrentMember } from "~/hiring/lib/current-members";
@@ -83,6 +84,7 @@ export function InterviewersSection({
 
 export function ReviewTab({
   data,
+  cycleStatus,
   members,
   reviewers,
   interviewers,
@@ -93,8 +95,10 @@ export function ReviewTab({
   onRemoveReviewer,
   onAddInterviewer,
   onRemoveInterviewer,
+  onReviewersAssigned,
 }: {
   data: LeadCycleData;
+  cycleStatus: string;
   members: CurrentMember[];
   reviewers: CycleReviewer[];
   interviewers: CycleInterviewer[];
@@ -105,6 +109,7 @@ export function ReviewTab({
   onRemoveReviewer: (reviewerId: string) => void;
   onAddInterviewer: (userId: string, domainId: string) => void;
   onRemoveInterviewer: (interviewerId: string) => void;
+  onReviewersAssigned: () => void;
 }) {
   const { cycle, memberSetup } = data;
   const isMemberCycle = memberSetup !== null;
@@ -154,6 +159,16 @@ export function ReviewTab({
       <NavSection id="review-progress" title="Review progress">
         <DomainStatusList
           title="Review progress"
+          action={
+            <AssignReviewersButton
+              cycleId={cycle.id}
+              cycleStatus={cycleStatus}
+              domains={rosterDomainsOf(cycle)}
+              hasRubric={!!cycle.generalRubricVersionId}
+              hasReviewers={(memberSetup?.reviewerPool ?? reviewers).length > 0}
+              onAssigned={onReviewersAssigned}
+            />
+          }
           rows={cycle.domains.map((d) => {
             const r = data.phaseStatusByDomain?.[d.domainId]?.reviews ?? { assigned: 0, submitted: 0 };
             return {

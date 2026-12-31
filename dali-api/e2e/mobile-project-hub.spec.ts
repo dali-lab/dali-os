@@ -1,7 +1,7 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { assertNoHorizontalOverflow } from './helpers';
-import { expectInViewport, expectTouchTarget } from './mobile.helpers';
+import { expectInViewport, expectTouchTarget, hydrated } from './mobile.helpers';
 
 const ADMIN = 'admin@dali.dartmouth.edu';
 const PROJECT = '/projects/project-dali-os';
@@ -9,13 +9,6 @@ const EMPTY_PROJECT = '/projects/project-hood-vr';
 
 test.use({ timezoneId: 'UTC' });
 test.setTimeout(120_000);
-
-async function hydrated(locator: Locator) {
-  await expect(locator).toBeVisible({ timeout: 90_000 });
-  await expect
-    .poll(() => locator.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))), { timeout: 90_000 })
-    .toBe(true);
-}
 
 async function openHub(page: Page, query = '', project = PROJECT) {
   await page.goto(`${project}${query}`, { waitUntil: 'domcontentloaded' });
@@ -82,7 +75,7 @@ test.describe('project hub on phones @mobile', () => {
   });
 
   test('section tabs and the area and layout switches are big enough to tap', async ({ page }) => {
-    const tabs = await openHub(page);
+    const tabs = await openHub(page, '?tab=progress');
     await expectTouchTarget(tabs.getByRole('link', { name: 'Progress' }), 40, 'Progress tab');
     for (const [group, names] of [['Progress area', ['Tasks', 'Plan']], ['Layout', ['Board', 'List']]] as const) {
       const radios = page.getByRole('radiogroup', { name: group });
@@ -115,7 +108,7 @@ test.describe('project hub on phones @mobile', () => {
   });
 
   test('empty board columns stay short and the page, not each column, scrolls', async ({ page }) => {
-    await openHub(page, '', EMPTY_PROJECT);
+    await openHub(page, '?tab=progress', EMPTY_PROJECT);
     await pickView(page, 'Board');
     const columns = page.getByTestId('board-column');
     const count = await columns.count();
@@ -131,7 +124,7 @@ test.describe('project hub on phones @mobile', () => {
   });
 
   test('the collapsed backlog is one full-width row you can tap to open', async ({ page }) => {
-    await openHub(page);
+    await openHub(page, '?tab=progress');
     await pickView(page, 'Board');
     const row = page.getByTestId('backlog-count').locator('xpath=ancestor::button[1]');
     await hydrated(row);
@@ -143,7 +136,7 @@ test.describe('project hub on phones @mobile', () => {
   });
 
   test('the list view keeps its empty message on screen', async ({ page }) => {
-    await openHub(page, '', EMPTY_PROJECT);
+    await openHub(page, '?tab=progress', EMPTY_PROJECT);
     await pickView(page, 'List');
     const empty = page.getByTestId('list-empty');
     await expect(empty).toBeVisible();
@@ -152,7 +145,7 @@ test.describe('project hub on phones @mobile', () => {
   });
 
   test('the timeline scrolls its weeks sideways with every week number whole', async ({ page }) => {
-    await openHub(page);
+    await openHub(page, '?tab=progress');
     await pickView(page, 'Timeline');
     const scroller = page.locator('[data-timeline-scroll]');
     await expect(scroller).toBeVisible({ timeout: 30_000 });
@@ -169,7 +162,7 @@ test.describe('project hub on phones @mobile', () => {
   });
 
   test('keyboard shortcut hints stay hidden on a touch screen', async ({ page }) => {
-    await openHub(page);
+    await openHub(page, '?tab=progress');
     const newTask = page.getByRole('button', { name: /^New task/ }).first();
     await hydrated(newTask);
     await expect(newTask.locator('kbd')).toBeHidden();
@@ -184,7 +177,7 @@ test.describe('project hub on phones @mobile', () => {
 
   test('the sprint label and New task stay on one line at 320px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 720 });
-    await openHub(page);
+    await openHub(page, '?tab=progress');
     await pickView(page, 'Board');
     const sprint = page.getByRole('group', { name: 'Sprint' }).getByRole('button', { name: /Sprint|No sprints|All sprints/ });
     const newTask = page.getByRole('button', { name: /^New task/ }).first();
@@ -196,12 +189,13 @@ test.describe('project hub on phones @mobile', () => {
     await assertNoHorizontalOverflow(page, { label: '320px hub' });
   });
 
-  test('details links are big enough to tap', async ({ page }) => {
-    await openHub(page, '?tab=details');
-    const link = page.getByRole('button', { name: '+ Link organization' });
-    await hydrated(link);
-    await expectTouchTarget(link, 40, 'Link organization');
-    await expectTouchTarget(page.getByRole('button', { name: /Organizations \(/ }), 40, 'Organizations');
+  test('overview buttons and links are big enough to tap', async ({ page }) => {
+    await openHub(page);
+    const add = page.getByRole('button', { name: 'Add link' });
+    await hydrated(add);
+    await expectTouchTarget(add, 40, 'Add link');
+    await expectTouchTarget(page.getByRole('button', { name: 'Manage partners' }), 40, 'Manage partners');
+    await assertNoHorizontalOverflow(page, { label: 'overview' });
   });
 
   test('the projects list filter pill is tap-sized and cards are shorter', async ({ page }) => {

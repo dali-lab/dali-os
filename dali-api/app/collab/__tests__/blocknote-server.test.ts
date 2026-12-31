@@ -87,10 +87,27 @@ const x = 1;
     ];
     const markdown = await blocksToMarkdown(blocks);
     expect(markdown).toContain("@kiran");
-    expect(markdown).toContain("__________");
+    expect(markdown).toContain("\\_".repeat(10));
     expect(markdown).toContain("26S");
     // No HTML junk leaks into the markdown.
     expect(markdown).not.toContain("<span");
+  });
+});
+
+describe("browser globals", () => {
+  const globals = () => [typeof globalThis.window, typeof globalThis.document];
+  const toggle = [{ ...para([{ type: "text", text: "x", styles: {} }]), type: "toggleListItem" }] as DocBlock[];
+
+  it("are gone after every conversion, so pages still render as on a server", async () => {
+    expect(await blocksToFullHtml(toggle)).toContain("x");
+    expect(globals()).toEqual(["undefined", "undefined"]);
+    await Promise.all([blocksToHtml(toggle), blocksToMarkdown(toggle), markdownToBlocks("# Hi")]);
+    expect(globals()).toEqual(["undefined", "undefined"]);
+  });
+
+  it("are gone after a conversion fails", async () => {
+    await expect(blocksToHtml([{ ...toggle[0], type: "nope" }] as never)).rejects.toThrow();
+    expect(globals()).toEqual(["undefined", "undefined"]);
   });
 });
 
@@ -189,12 +206,11 @@ describe("hosted video links", () => {
     expect(html).toMatch(/<figure[^>]*>.*<video.*<figcaption[^>]*>Demo<\/figcaption>/s);
   });
 
-  it("exports a link when the video preview is off", async () => {
+  it("exports the video when it was stored with its preview off", async () => {
     const html = await blocksToHtml([
       media("video", { url: "https://cdn.example.com/a.mp4", name: "a.mp4", showPreview: false }),
     ]);
-    expect(html).toContain('href="https://cdn.example.com/a.mp4"');
-    expect(html).not.toContain("<video");
+    expect(html).toContain('<video src="https://cdn.example.com/a.mp4"');
   });
 
   it("leaves real images alone", async () => {
@@ -702,7 +718,6 @@ describe("unsafe links in saved HTML", () => {
   const kinds: [string, DocBlock["type"], Record<string, unknown>][] = [
     ["file", "file" as DocBlock["type"], { name: "Syllabus.pdf" }],
     ["embed", "embed" as DocBlock["type"], { title: "Syllabus" }],
-    ["video without a preview", "video" as DocBlock["type"], { name: "Demo", showPreview: false }],
     ["video", "video" as DocBlock["type"], {}],
     ["image", "image" as DocBlock["type"], {}],
   ];
@@ -716,11 +731,11 @@ describe("unsafe links in saved HTML", () => {
     }
   });
 
-  it.each(kinds.slice(0, 3))("drops a data: page from a %s link", async (_name, type, props) => {
+  it.each(kinds.slice(0, 2))("drops a data: page from a %s link", async (_name, type, props) => {
     expect(await blocksToHtml([block(type, { ...props, url: "data:text/html,<script>alert(1)</script>" })])).not.toMatch(/ href="/);
   });
 
-  it.each(kinds.slice(0, 3))("keeps web and in-app addresses on a %s link", async (_name, type, props) => {
+  it.each(kinds.slice(0, 2))("keeps web and in-app addresses on a %s link", async (_name, type, props) => {
     expect(await blocksToHtml([block(type, { ...props, url: "https://example.com/a?x=1&y=2" })])).toContain('href="https://example.com/a?x=1&amp;y=2"');
     expect(await blocksToHtml([block(type, { ...props, url: "/api/upload/raw?key=a" })])).toContain('href="/api/upload/raw?key=a"');
   });

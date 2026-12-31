@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
-import { Select } from "~/components/ui/floating";
+import { FormSelect } from "~/forms/components/FormSelect";
+import type { BindableForm } from "~/forms/lib/form-picker";
 import { Button } from "~/components/ui/Button";
 import { Toggle } from "~/components/ui/Toggle";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
@@ -8,7 +9,6 @@ import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 type ActionResult = { ok?: boolean; error?: string; needsMove?: boolean };
 
 export type BoundForm = { formId: string; published: boolean; hasVersion: boolean };
-export type BindableForm = { id: string; name: string; published: boolean };
 
 export function useOnSaved(fetcher: { state: string; data?: ActionResult }, onSaved?: () => void) {
   const [wasBusy, setWasBusy] = useState(false);
@@ -19,13 +19,6 @@ export function useOnSaved(fetcher: { state: string; data?: ActionResult }, onSa
       if (!fetcher.data?.error) onSaved?.();
     }
   }, [fetcher.state, fetcher.data, wasBusy, onSaved]);
-}
-
-export function bindableFormOptions(forms: BindableForm[]) {
-  return forms.map((f) => ({
-    value: f.id,
-    label: `${f.name}${f.published ? "" : " (unpublished)"}`,
-  }));
 }
 
 export function FormBindingRow({
@@ -65,6 +58,7 @@ export function FormBindingRow({
   locked?: string;
   onSaved?: () => void;
 }) {
+  const bindFormId = useId();
   const confirmSubmit = useConfirmSubmit();
   const { confirm } = useDialog();
   const bind = useFetcher<ActionResult>();
@@ -120,9 +114,10 @@ export function FormBindingRow({
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <bind.Form
+            id={bindFormId}
             method="post"
             action={action}
-            className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
+            className="min-w-0 flex-[1_1_220px]"
             onSubmit={(e) => {
               const id = new FormData(e.currentTarget).get("formId");
               tried.current = typeof id === "string" ? id : null;
@@ -135,53 +130,45 @@ export function FormBindingRow({
             {hidden.map(([name, value]) => (
               <input key={name} type="hidden" name={name} value={value} />
             ))}
-            <div className="min-w-0 flex-[1_1_220px]">
-              <Select
-                name="formId"
-                defaultValue={binding?.formId ?? ""}
-                placeholder="Choose a form"
-                emptyLabel="No forms yet"
-                ariaLabel={title}
-                options={bindableFormOptions(forms)}
-                buttonClassName="w-full"
-              />
-            </div>
+            <FormSelect name="formId" defaultValue={binding?.formId ?? ""} ariaLabel={title} forms={forms} />
+          </bind.Form>
+          <div className="flex flex-wrap items-center gap-2">
             {openForm}
-            <Button type="submit" variant="secondary" pending={bind.state !== "idle"}>
+            <Button type="submit" form={bindFormId} variant="secondary" pending={bind.state !== "idle"}>
               {binding ? "Change" : "Use form"}
             </Button>
-          </bind.Form>
-          {create && !binding && (
-            <make.Form method="post" action={action}>
-              <input type="hidden" name="intent" value={create.intent} />
-              {hidden.map(([name, value]) => (
-                <input key={name} type="hidden" name={name} value={value} />
-              ))}
-              <Button type="submit" variant="secondary" pending={make.state !== "idle"}>
-                {create.label}
-              </Button>
-            </make.Form>
-          )}
-          {binding && clearIntent && (
-            <clear.Form
-              method="post"
-              action={action}
-              onSubmit={confirmSubmit({
-                title: `Remove the ${title.toLowerCase()}?`,
-                description: removeDescription ?? "",
-                confirmLabel: "Remove",
-                tone: "destructive",
-              })}
-            >
-              <input type="hidden" name="intent" value={clearIntent} />
-              {hidden.map(([name, value]) => (
-                <input key={name} type="hidden" name={name} value={value} />
-              ))}
-              <Button type="submit" variant="secondary" pending={clear.state !== "idle"}>
-                Remove
-              </Button>
-            </clear.Form>
-          )}
+            {create && !binding && (
+              <make.Form method="post" action={action}>
+                <input type="hidden" name="intent" value={create.intent} />
+                {hidden.map(([name, value]) => (
+                  <input key={name} type="hidden" name={name} value={value} />
+                ))}
+                <Button type="submit" variant="secondary" pending={make.state !== "idle"}>
+                  {create.label}
+                </Button>
+              </make.Form>
+            )}
+            {binding && clearIntent && (
+              <clear.Form
+                method="post"
+                action={action}
+                onSubmit={confirmSubmit({
+                  title: `Remove the ${title.toLowerCase()}?`,
+                  description: removeDescription ?? "",
+                  confirmLabel: "Remove",
+                  tone: "destructive",
+                })}
+              >
+                <input type="hidden" name="intent" value={clearIntent} />
+                {hidden.map(([name, value]) => (
+                  <input key={name} type="hidden" name={name} value={value} />
+                ))}
+                <Button type="submit" variant="secondary" pending={clear.state !== "idle"}>
+                  Remove
+                </Button>
+              </clear.Form>
+            )}
+          </div>
         </div>
       )}
       {publishSlot && binding?.hasVersion && (
@@ -200,8 +187,8 @@ export function FormBindingRow({
         />
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {binding && !publishSlot && !binding.published && unpublishedNote && (
-        <p className="text-sm text-os-amber">{unpublishedNote}</p>
+      {binding && !publishSlot && !binding.published && (
+        <p className="text-sm text-os-amber">{unpublishedNote ?? "This form is unpublished."}</p>
       )}
       {binding && !binding.hasVersion && (
         <p className="text-sm text-os-amber">

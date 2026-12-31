@@ -29,7 +29,7 @@ const hasUrl = (text: string) => /https?:\/\/|www\./i.test(text);
 
 /** The first line of a description that isn't a link, so a video call's address never reaches the channel. */
 const firstLine = (text: string | null) =>
-  text?.split("\n").map((line) => line.trim()).find((line) => line && !hasUrl(line)) ?? null;
+  text?.split("\n").map((line) => line.trim().replace(/^#{1,6}\s+/, "")).find((line) => line && !hasUrl(line)) ?? null;
 
 function nameList(names: string[], total: number): string | null {
   const shown = names.slice(0, MAX_NAMES);
@@ -194,10 +194,10 @@ const canReadBoard = async (userId: string, kind: Parameters<typeof canReadBoard
 async function projectCard(id: string, { posterId }: Place): Promise<LinkCard | null> {
   const project = await prisma.project.findUnique({
     where: { id },
-    select: { name: true, kind: true, description: true },
+    select: { name: true, kind: true, summary: true, description: true },
   });
   if (!project || !(await canReadBoard(posterId, project.kind))) return null;
-  return { kind: "Project", title: project.name, lines: [[firstLine(project.description)]] };
+  return { kind: "Project", title: project.name, lines: [[firstLine(project.summary) ?? firstLine(project.description)]] };
 }
 
 async function taskCard(id: string, { posterId }: Place): Promise<LinkCard | null> {

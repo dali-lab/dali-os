@@ -3,7 +3,7 @@ import { prisma } from "~/lib/db.server";
 import { requireCore } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { deleteProject } from "~/projects/lib/project-delete.server";
-import { pageDocName } from "~/collab/roomName";
+import { pageDocName, projectAboutRoomName } from "~/collab/roomName";
 
 // DELETE /api/projects/:id — permanently delete a project. Admin/Core only.
 //
@@ -147,7 +147,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     projectId,
     name: project.name,
     excludedPageIds,
-    docNames,
+    docNames: [...docNames, projectAboutRoomName(projectId)],
     actorId: gate.auth.user.sub,
     request,
   });

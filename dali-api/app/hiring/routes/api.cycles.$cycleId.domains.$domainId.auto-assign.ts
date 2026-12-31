@@ -5,6 +5,7 @@ import { logAuditEvent } from "~/lib/audit";
 import { createReviews } from "~/hiring/lib/reviews.server";
 import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
+import { isMemberApplicants } from "~/hiring/lib/applicant-groups";
 import { inReviewDomainApplicationFilter } from "~/hiring/lib/application-pipeline-filter";
 import { inReviewWhere } from "~/hiring/lib/application-pipeline.server";
 
@@ -56,8 +57,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json({ error: "A domain rubric must be set before assigning reviewers to applications" }, { status: 400 });
   }
 
-  const targetCount = domainCycle.reviewersPerApplication;
-
   const reviewers = await prisma.cycleReviewer.findMany({
     where: { applicationCycleId: cycleId!, domainId: domainId! },
     include: { reviews: { select: { id: true } } },
@@ -66,6 +65,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (reviewers.length === 0) {
     return Response.json({ error: "No reviewers assigned to this domain" }, { status: 400 });
   }
+
+  const targetCount = isMemberApplicants(cycle.applicants) ? reviewers.length : domainCycle.reviewersPerApplication;
 
   // DomainApplication.domainId is denormalized (set for both Standard and
   // Fellowship rows). On Standard cycles it's backfilled from

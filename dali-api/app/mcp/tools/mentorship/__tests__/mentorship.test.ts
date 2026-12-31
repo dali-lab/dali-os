@@ -664,6 +664,7 @@ describe("manage_mentor_note_template", () => {
       `mentorNoteTemplate:${TEMPLATE_ID}:body`,
       [{ type: "paragraph" }],
       ME,
+      "agent",
     );
     // Mirrored into the seed column so new notes pick it up.
     expect(mockPrisma.mentorNoteTemplate.update).toHaveBeenCalledWith(

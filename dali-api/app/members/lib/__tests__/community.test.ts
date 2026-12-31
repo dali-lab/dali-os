@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { peopleFiltersFromSearch, HANOVER, NO_PEOPLE_FILTERS, activityBucket, filterByBounds, filterEvents, filterPeople, groupByPlace, hasPeopleFilters, haversineKm, locatePerson, minZoomToFill, clusterPlaces, edgePosition, mergeEdgePins, placesWithin, suggestPeople, suggestPlaces, type EdgeView, placesLabel, sortPeople, whyLine, type CommunityAlum, type CommunityPerson, type CommunityViewer } from "../community";
+import { peopleFiltersFromSearch, HANOVER, NO_PEOPLE_FILTERS, activityBucket, filterByBounds, filterEvents, filterPeople, groupByPlace, hasPeopleFilters, haversineKm, locatePerson, minZoomToFill, clusterPlaces, clearOfControls, edgePosition, mergeEdgePins, placesWithin, suggestPeople, suggestPlaces, type EdgeView, placesLabel, sortPeople, peopleSortOptions, type PeopleSort, isNearViewer, type CommunityAlum, type CommunityPerson } from "../community";
 
 const alum = (id: string, location: string, lat: number, lng: number): CommunityAlum => ({
   id,
@@ -56,6 +56,8 @@ const person = (id: string, over: Partial<CommunityPerson> = {}): CommunityPerso
   activity: null,
   roles: [],
   projects: [],
+  rank: 0,
+  reason: null,
   ...over,
 });
 
@@ -190,34 +192,54 @@ describe("filterPeople", () => {
   });
 });
 
-describe("whyLine and sortPeople", () => {
-  const viewer: CommunityViewer = { classYear: 2020, projectIds: ["p1"], lat: HANOVER.lat, lng: HANOVER.lng };
-  const atlas = [{ id: "p1", name: "Atlas", term: "20F" }];
+describe("isNearViewer", () => {
+  it("is within 50 km, and false when either place is missing", () => {
+    const boston = { lat: 42.36, lng: -71.06 };
+    expect(isNearViewer({ lat: 42.37, lng: -71.11 }, boston)).toBe(true);
+    expect(isNearViewer(HANOVER, boston)).toBe(false);
+    expect(isNearViewer({ lat: null, lng: null }, boston)).toBe(false);
+    expect(isNearViewer(boston, { lat: null, lng: null })).toBe(false);
+  });
+});
 
-  it("names a shared project with its term", () => {
-    expect(whyLine(person("a", { projects: atlas }), viewer)).toBe("Also on Atlas, 20F");
+describe("sortPeople", () => {
+  const viewer = { classYear: 2020, lat: HANOVER.lat, lng: HANOVER.lng };
+  const list = [
+    person("zed", { rank: 0, classYear: 2015, lat: 48.85, lng: 2.35 }),
+    person("amy", { rank: 1, classYear: null }),
+    person("bo", { rank: 2, classYear: 2021, lat: 42.36, lng: -71.06 }),
+    person("cy", { rank: 3, classYear: 2020 }),
+    person("di", { rank: 4, classYear: 2019, lat: 42.36, lng: -71.06 }),
+  ];
+  const ids = (by: PeopleSort, v = viewer as Parameters<typeof sortPeople>[2]) =>
+    sortPeople([...list].reverse(), by, v).map((p) => p.id);
+
+  it("follows the suggested rank", () => {
+    expect(ids("suggested")).toEqual(["zed", "amy", "bo", "cy", "di"]);
   });
 
-  it("says old project for a student on a project the viewer was on", () => {
-    expect(whyLine(person("a", { projects: atlas, isStudent: true }), viewer)).toBe("On your old project");
+  it("sorts by name", () => {
+    expect(ids("name")).toEqual(["amy", "bo", "cy", "di", "zed"]);
   });
 
-  it("falls back to class, then to nothing", () => {
-    expect(whyLine(person("a", { classYear: 2020 }), viewer)).toBe("Your class");
-    expect(whyLine(person("a", { classYear: 2019 }), viewer)).toBeNull();
+  it("sorts by distance, with ties in suggested order", () => {
+    expect(ids("nearest")).toEqual(["amy", "cy", "bo", "di", "zed"]);
   });
 
-  it("puts shared projects first, then class, then city, then the rest by name", () => {
-    const far = { location: "Paris", lat: 48.85, lng: 2.35 };
-    const list = [
-      person("zed", far),
-      person("amy", far),
-      person("near", { classYear: 2019 }),
-      person("class", { classYear: 2020, ...far }),
-      person("proj", { projects: atlas, ...far }),
-    ];
-    expect(sortPeople(list, "match", viewer).map((p) => p.id)).toEqual(["proj", "class", "near", "amy", "zed"]);
-    expect(sortPeople(list, "name", viewer).map((p) => p.id)).toEqual(["amy", "class", "near", "proj", "zed"]);
+  it("sorts by closeness to the viewer's class, with no class year last", () => {
+    expect(ids("classYear")).toEqual(["cy", "bo", "di", "zed", "amy"]);
+  });
+
+  it("falls back to suggested when the viewer has no location or class year", () => {
+    const blank = { classYear: null, lat: null, lng: null };
+    expect(ids("nearest", blank)).toEqual(ids("suggested"));
+    expect(ids("classYear", blank)).toEqual(ids("suggested"));
+  });
+
+  it("offers only the sorts the viewer has the details for", () => {
+    const values = (v: Parameters<typeof peopleSortOptions>[0]) => peopleSortOptions(v).map((o) => o.value);
+    expect(values({ hasLocation: true, classYear: 2020 })).toEqual(["suggested", "nearest", "classYear", "name"]);
+    expect(values({ hasLocation: false, classYear: null })).toEqual(["suggested", "name"]);
   });
 });
 
@@ -429,11 +451,39 @@ describe("edgePosition", () => {
   });
 });
 
+describe("clearOfControls", () => {
+  const view = { width: 1000, height: 600 };
+  const at = (side: "left" | "right" | "top" | "bottom", x: number, y: number) => clearOfControls({ side, x, y }, view);
+
+  it("leaves a pin halfway down a side where it is", () => {
+    expect(at("left", 26, 300)).toEqual({ side: "left", x: 26, y: 300 });
+  });
+  it("drops pins below the legend", () => {
+    expect(at("top", 200, 26).y).toBe(60);
+    expect(at("left", 26, 30).y).toBe(60);
+  });
+  it("lifts pins above the map credit, and on the left above the zoom buttons", () => {
+    expect(at("bottom", 900, 574).y).toBe(548);
+    expect(at("right", 974, 574).y).toBe(548);
+    expect(at("left", 26, 574).y).toBe(476);
+  });
+  it("starts the bottom row to the right of the zoom buttons", () => {
+    expect(at("bottom", 0, 574).x).toBe(56);
+    expect(at("bottom", 1000, 574).x).toBe(988);
+  });
+});
+
 describe("mergeEdgePins", () => {
   const pin = (key: string, count: number, x: number, y: number) => ({ key, label: `Place ${key}`, count, x, y, side: "right" as const });
 
   it("leaves pins that do not overlap alone", () => {
     expect(mergeEdgePins([pin("a", 1, 780, 40), pin("b", 2, 780, 300)])).toHaveLength(2);
+  });
+
+  it("measures the whole pill: side by side needs more room than stacked", () => {
+    expect(mergeEdgePins([pin("a", 1, 400, 26), pin("b", 2, 500, 26)])).toHaveLength(1);
+    expect(mergeEdgePins([pin("a", 1, 400, 26), pin("b", 2, 560, 26)])).toHaveLength(2);
+    expect(mergeEdgePins([pin("a", 1, 780, 200), pin("b", 2, 780, 235)])).toHaveLength(2);
   });
 
   it("merges overlapping pins: counts add up and the biggest place names it", () => {

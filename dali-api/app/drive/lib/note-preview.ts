@@ -28,6 +28,12 @@ function keepBlock<B extends PreviewBlock>(block: B): B[] {
   ];
 }
 
+/** Text on one line, cut at a word with an ellipsis when it runs past `max`. */
+export function clipAtWord(text: string, max: number): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length <= max ? line : `${line.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
+}
+
 /** The note's opening text for a link preview: no media, transcript citations, toggles (the transcript is one) or Enhance suggestions nobody has kept. */
 export function previewBlocks<B extends PreviewBlock>(blocks: readonly B[], limit = MAX_BLOCKS): B[] {
   return blocks
@@ -40,8 +46,5 @@ export function previewBlocks<B extends PreviewBlock>(blocks: readonly B[], limi
 export function previewDescription(blocks: readonly PreviewBlock[]): string | null {
   const opening = previewBlocks(blocks).find((block) => block.type !== "heading");
   if (opening?.type !== "paragraph") return null;
-  const text = blockOwnText(opening as never).replace(/\s+/g, " ").trim();
-  if (!text) return null;
-  if (text.length <= MAX_DESCRIPTION) return text;
-  return `${text.slice(0, MAX_DESCRIPTION - 1).replace(/\s+\S*$/, "")}…`;
+  return clipAtWord(blockOwnText(opening as never), MAX_DESCRIPTION) || null;
 }

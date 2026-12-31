@@ -50,6 +50,12 @@ export type FeatureFlagDef = {
 
 export const FEATURE_FLAGS = [
   {
+    key: "alumni-home",
+    label: "Alumni home: one page",
+    description:
+      "Gives alumni one Home page with the Baker tower, coming events, latest updates and gallery photos. Currently at DALI leaves their sidebar and opens Home instead. Off, alumni keep the full-page Baker home and Currently at DALI. Ships off.",
+  },
+  {
     key: "mentorship-warnings",
     label: "Mentorship warnings",
     description:
@@ -72,12 +78,6 @@ export const FEATURE_FLAGS = [
     label: "Pixel lab for current members",
     description:
       "Opens the pixel lab game at /alumni/lab to current members, Core and Admin, with Pixel lab in the Community section of the sidebar. They build an avatar in the DALI store, walk the lab, talk to people, gesture and leave notes on boards. Tim's alumni profile quest stays alumni-only. Alumni always have the lab, whether or not this is on. Ships off.",
-  },
-  {
-    key: "project-overview",
-    label: "Project overview",
-    description:
-      "The project Overview tab shows About with link chips, the current term's people, a Partner card and, for Core, the payroll chart string. Off keeps Project details as it is. Ships off.",
   },
   {
     key: "mcp-email",

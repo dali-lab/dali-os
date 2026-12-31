@@ -41,6 +41,7 @@ vi.mock("y-prosemirror", async (importOriginal) => {
 
 import { prisma } from "~/lib/db.server";
 import { yDocToProsemirrorJSON } from "y-prosemirror";
+import { recordAuthor } from "../pending-authors.server";
 import { forceSnapshot, getPlainText, loadDocument, restoreVersion, storeDocument } from "../persistence";
 import { blocksToFragment, fragmentToBlocks, plainTextToBlocks } from "../blocknote-server";
 import { mapPmDocToBlocks } from "../legacy/pm-to-blocknote";
@@ -389,16 +390,16 @@ function fakeServer(live: Y.Doc) {
 describe("forceSnapshot", () => {
   it("rejects presence rooms without opening a connection", async () => {
     const { server } = fakeServer(new Y.Doc());
-    await expect(forceSnapshot(server, "presence:p1", "x", [])).rejects.toThrow("presence room");
+    await expect(forceSnapshot(server, "presence:p1", "x")).rejects.toThrow("presence room");
     expect(server.hocuspocus.openDirectConnection).not.toHaveBeenCalled();
   });
 
   it("writes a labeled version of the live doc, bypassing the throttle", async () => {
     const live = blockNoteDoc("before enhance");
     const { server, disconnect } = fakeServer(live);
-    await forceSnapshot(server, "doc:p1:body", "Before enhance", ["u1"]);
+    recordAuthor("doc:p1:body", "u1");
+    await forceSnapshot(server, "doc:p1:body", "Before enhance");
 
-    expect(db.collabDocumentVersion.findFirst).not.toHaveBeenCalled();
     const data = db.collabDocumentVersion.create.mock.calls[0][0].data;
     expect(data).toMatchObject({ name: "doc:p1:body", plainText: "before enhance", authorIds: ["u1"], label: "Before enhance" });
     expect(Buffer.from(data.state).equals(stateOf(live))).toBe(true);
@@ -408,7 +409,7 @@ describe("forceSnapshot", () => {
   it("disconnects and writes nothing when the document is missing", async () => {
     const { server, conn, disconnect } = fakeServer(new Y.Doc());
     conn.document = null;
-    await expect(forceSnapshot(server, "doc:p1:body", "x", [])).rejects.toThrow("Document not found");
+    await expect(forceSnapshot(server, "doc:p1:body", "x")).rejects.toThrow("Document not found");
     expect(db.collabDocumentVersion.create).not.toHaveBeenCalled();
     expect(disconnect).toHaveBeenCalledOnce();
   });
@@ -417,21 +418,21 @@ describe("forceSnapshot", () => {
 describe("restoreVersion", () => {
   it("rejects presence rooms before touching the database", async () => {
     const { server } = fakeServer(new Y.Doc());
-    await expect(restoreVersion(server, "presence:p1", "v1")).rejects.toThrow("presence room");
+    await expect(restoreVersion(server, "presence:p1", "v1", "u1")).rejects.toThrow("presence room");
     expect(db.collabDocumentVersion.findUnique).not.toHaveBeenCalled();
   });
 
   it("rejects a missing version", async () => {
     db.collabDocumentVersion.findUnique.mockResolvedValue(null);
     const { server } = fakeServer(new Y.Doc());
-    await expect(restoreVersion(server, "doc:p1:body", "v1")).rejects.toThrow("Version not found");
+    await expect(restoreVersion(server, "doc:p1:body", "v1", "u1")).rejects.toThrow("Version not found");
     expect(server.hocuspocus.openDirectConnection).not.toHaveBeenCalled();
   });
 
   it("rejects a version that belongs to another document", async () => {
     db.collabDocumentVersion.findUnique.mockResolvedValue({ name: "doc:other:body", state: stateOf(blockNoteDoc("x")) });
     const { server } = fakeServer(new Y.Doc());
-    await expect(restoreVersion(server, "doc:p1:body", "v1")).rejects.toThrow("Version not found");
+    await expect(restoreVersion(server, "doc:p1:body", "v1", "u1")).rejects.toThrow("Version not found");
     expect(server.hocuspocus.openDirectConnection).not.toHaveBeenCalled();
   });
 
@@ -440,7 +441,7 @@ describe("restoreVersion", () => {
     const live = blockNoteDoc("current");
     const { server, disconnect } = fakeServer(live);
 
-    await restoreVersion(server, "doc:p1:body", "v1");
+    await restoreVersion(server, "doc:p1:body", "v1", "u1");
 
     expect(blocksToPlainText(fragmentToBlocks(live.getXmlFragment("blocknote")))).toContain("old version");
     expect(disconnect).toHaveBeenCalledOnce();
@@ -453,7 +454,7 @@ describe("restoreVersion", () => {
     const live = blockNoteDoc("current");
     const { server } = fakeServer(live);
 
-    await restoreVersion(server, "doc:p1:body", "v1");
+    await restoreVersion(server, "doc:p1:body", "v1", "u1");
 
     expect(blocksToPlainText(fragmentToBlocks(live.getXmlFragment("blocknote")))).toBe("hello");
   });
@@ -463,7 +464,7 @@ describe("restoreVersion", () => {
     const live = new Y.Doc();
     const { server } = fakeServer(live);
 
-    await restoreVersion(server, "doc:p1:body", "v1");
+    await restoreVersion(server, "doc:p1:body", "v1", "u1");
 
     expect(blocksToPlainText(fragmentToBlocks(live.getXmlFragment("blocknote")))).toBe("ancient");
   });

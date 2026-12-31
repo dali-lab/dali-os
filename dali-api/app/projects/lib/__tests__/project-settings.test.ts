@@ -7,10 +7,12 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("../project-about.server", () => ({ pushDescriptionToAbout: vi.fn() }));
 vi.mock("~/lib/groups.server", () => ({ ensureProjectGroup: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
+import { pushDescriptionToAbout } from "../project-about.server";
 import { ensureProjectGroup } from "~/lib/groups.server";
 import {
   linesToList,
@@ -321,5 +323,25 @@ describe("updateProjectSettings events", () => {
       await save({ imageUrl: "uploads/legacy/cover.png" });
       expect(prisma.project.update).toHaveBeenCalledOnce();
     });
+  });
+});
+
+describe("the About section", () => {
+  it("follows a description that changed, and nothing else", async () => {
+    findUnique.mockResolvedValue({ description: "Old", summary: null });
+    await save({ description: "New" });
+    await vi.waitFor(() => expect(pushDescriptionToAbout).toHaveBeenCalledExactlyOnceWith("p1", "New", "u1"));
+    await save({ description: "Old" });
+    await save({ summary: "Line" });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(pushDescriptionToAbout).toHaveBeenCalledOnce();
+  });
+
+  it("doesn't fail the save when it can't be updated", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(pushDescriptionToAbout).mockRejectedValueOnce(new Error("offline"));
+    await expect(save({ description: "New" })).resolves.toBeUndefined();
+    await vi.waitFor(() => expect(log).toHaveBeenCalled());
+    log.mockRestore();
   });
 });

@@ -1017,11 +1017,12 @@ export function applyDocOps(
   options: { onApplied?: (result: DocEditResult) => void } = {},
 ): Promise<DocEditResult> {
   return transactCollabDoc(docName, authorId, (doc) => applyOpsToDoc(doc, ops), {
+    source: "agent",
     afterLiveChange: options.onApplied,
     prepare: needsUndoPoint(ops)
       ? async (doc) => {
           rehearse(doc, ops);
-          await saveVersion(docName, doc, BEFORE_AGENT_EDIT_LABEL, [authorId]);
+          await saveVersion(docName, doc, BEFORE_AGENT_EDIT_LABEL);
         }
       : undefined,
   });

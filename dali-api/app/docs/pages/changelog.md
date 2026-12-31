@@ -20,6 +20,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `manage_epic` has a `comment` action that adds a comment to an epic (`epicId`, `body`).
 - Events `epic.comment.created`, `epic.comment.updated` and `epic.comment.deleted`, and `story.reordered` when an epic's stories change order.
 - `manage_story` has a `reorder` action that sets the order of an epic's stories (`epicId` and `storyIds`, listing every story in the epic that is not archived).
+- Projects have a `summary`, one line of up to 140 characters. `update_project` sets it, and `get_project` returns it.
 - `get_task`, `list_my_tasks`, `list_board_tasks` and `list_epics` return `attention`, the reasons a task or epic needs a look. `list_my_tasks` and `list_board_tasks` take `attention: true` to return only those tasks.
 - `manage_task` has an `acknowledge_attention` action that marks a quiet task as still being worked on (`taskId`).
 - `manage_agreement` has a `rescind` action that takes an agreement out of force and tells the people asked to sign (`documentId`, `bindingId`, optional `note`).
@@ -28,9 +29,13 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `get_activity` reads one activity in full. For a scavenger hunt that includes every code and the site spots a code can show on. Core only.
 - The `timesheet.extension.connected` event fires the first time a member's JobX extension reads their hours. Only that member sees it.
 - `manage_activity` accepts two more scavenger hunt spots: `timesheet-entry` (logging hours) and `jobx-extension` (connecting the JobX extension).
+- `list_collab_versions` and `get_collab_version` return `label` and `sources`. `sources` holds `ask-ai`, `enhance`, `agent` or `restore` when a version's changes were not typed.
 
 ### Changed
 
+- `restore_collab_version` saves the current document as a version named "Before restore" first, and credits the restored one to the caller.
+- `name_collab_version` needs edit access, like the web app. Someone who can only view the document gets a 403.
+- Edits made through tools are saved as their own version, credited to the caller with the source `agent`.
 - `manage_education_session` can't open check-in more than 30 minutes after a session ends. It answers 400 "This session has ended." Closing check-in still works.
 - `manage_page` `duplicate` needs only view access. The copy goes beside the original, or in your My Drive if you can't add there (`inMyDrive` is then true), and it doesn't keep the original's sharing. A refusal gives the real reason and status.
 - `manage_education_session` and `manage_education_offering` keep the offset in a date such as `2026-10-01T18:00:00Z`, which was read as Eastern time before. `manage_education_assignment` reads a `dueAt` with no offset as Eastern time.

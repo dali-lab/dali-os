@@ -1,6 +1,6 @@
 import type { Crumb } from '~/components/Breadcrumbs'
 import type { FeatureFlagMap } from '~/lib/feature-flags'
-import { areaForPath, areasForViewer, claimingSubtab, owningSubtab, type RoleFlags, type SubTab } from '~/lib/nav-areas'
+import { areaClaimLen, areaForPath, areasForViewer, claimingSubtab, owningSubtab, type RoleFlags, type SubTab } from '~/lib/nav-areas'
 
 type SectionRoot = { label: string; to: string }
 type Viewer = Pick<RoleFlags, 'hasAlumniView' | 'isNewMember'>
@@ -35,14 +35,16 @@ export function sectionRoot(url: string, flags: Partial<FeatureFlagMap> = {}, ro
 function subtabFor(url: string, flags: Partial<FeatureFlagMap>, roles?: Viewer): SubTab | undefined {
   const p = pathnameOf(url)
   let best: SubTab | undefined
+  let areaClaim = -1
   for (const area of areasForViewer(roles, flags)) {
+    areaClaim = Math.max(areaClaim, areaClaimLen(area, p))
     for (const t of area.subtabs) {
       const under = p === t.href || p.startsWith(t.href + '/')
       if (under && t.href.length > (best?.href.length ?? -1)) best = t
     }
   }
   const claim = claimFor(url, flags, roles)
-  return claim && claim.path.length > (best?.href.length ?? -1) ? undefined : best
+  return Math.max(claim?.path.length ?? -1, areaClaim) > (best?.href.length ?? -1) ? undefined : best
 }
 
 function claimFor(url: string, flags: Partial<FeatureFlagMap>, roles?: Viewer) {

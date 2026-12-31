@@ -17,6 +17,7 @@ import { replaceProjectTerms } from "./project-terms.server";
 import { replaceProjectDomains, setProjectDomainScopes } from "./project-domains.server";
 import { PROJECT_STATUSES, type ProjectStatus } from "./project-lifecycle";
 import { isPatternCover } from "~/components/cover/CoverPattern";
+import { removeProjectLink, renameOwnLink, saveProjectLink } from "./project-links.server";
 import { linesToList, updateProjectSettings } from "./project-settings.server";
 import { BadRequestError } from "~/lib/http-error";
 
@@ -153,10 +154,39 @@ const header: ProjectActionHandler = async ({ request, projectId, userId, core, 
   return back(request, projectId);
 };
 
-const description: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
-  const value = (form.get("description") as string | null) ?? "";
-  await updateProjectSettings({ projectId, actorId: userId, request, isCore: core, patch: { description: value } });
-  return back(request, projectId);
+async function orError(ctx: ProjectActionContext, write: () => Promise<void>): Promise<ProjectActionResult> {
+  try {
+    await write();
+  } catch (err) {
+    if (err instanceof BadRequestError) return { error: err.message };
+    throw err;
+  }
+  return back(ctx.request, ctx.projectId);
+}
+
+const text = (form: FormData, name: string) => (form.get(name) as string | null) ?? "";
+
+const summary: ProjectActionHandler = (ctx) =>
+  orError(ctx, () =>
+    updateProjectSettings({
+      projectId: ctx.projectId,
+      actorId: ctx.userId,
+      request: ctx.request,
+      isCore: ctx.core,
+      patch: { summary: text(ctx.form, "summary") },
+    }),
+  );
+
+const linkIntent: ProjectActionHandler = (ctx) => {
+  const { projectId, userId: actorId, request, form } = ctx;
+  const actor = { projectId, actorId, request };
+  const fields = { url: text(form, "url"), label: text(form, "label") };
+  const id = text(form, "linkId");
+  return orError(ctx, () => {
+    if (form.get("intent") === "link-remove") return removeProjectLink({ ...actor, id });
+    if (form.get("intent") === "link-rename") return renameOwnLink({ ...actor, ...fields });
+    return saveProjectLink({ ...actor, ...fields, id: id || null });
+  });
 };
 
 const updateImage: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
@@ -269,7 +299,10 @@ export const PROJECT_DETAIL_ACTIONS: Record<string, ProjectActionHandler> = {
   "partner-unlink": partnerIntent,
   "chart-string": chartString,
   header,
-  description,
+  summary,
+  "link-save": linkIntent,
+  "link-rename": linkIntent,
+  "link-remove": linkIntent,
   "update-image": updateImage,
   status,
   visibility,

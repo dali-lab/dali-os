@@ -1,7 +1,7 @@
 import { APPLICATION_TZ, formatDateShortInZone } from "~/lib/timezone";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useState } from "react";
-import { Link, useLoaderData } from "react-router";
+import { Link, redirect, useLoaderData } from "react-router";
 import {
   ArrowRight,
   Clock,
@@ -15,6 +15,7 @@ import {
 import type { Route } from "./+types/currently";
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { prisma } from "~/lib/db.server";
 import { getUserRoles, currentTerm, currentTermMemberWhere } from "~/lib/roles";
 import { loadGalleryHighlights, type GalleryTileData } from "~/community/lib/gallery.server";
@@ -48,6 +49,9 @@ export async function loader({ request }: Route.LoaderArgs) {
     currentTerm(request),
   ]);
   if (portalRedirect) return portalRedirect;
+  if (roles.hasAlumniView && (await isFeatureEnabled("alumni-home", auth.user.sub, roles, request))) {
+    return redirect("/");
+  }
 
   const viewer = { id: auth.user.sub, core: roles.isCore, name: "" };
   const alumni = roles.hasAlumniView;

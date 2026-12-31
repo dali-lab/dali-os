@@ -1,6 +1,9 @@
 import { redirect } from "react-router";
 import { redactCoreOnlyProjectFields } from "~/lib/project-field-visibility";
 import { listProjectChartStrings } from "~/lib/chart-string.server";
+import { loadProjectMeetings } from "~/calendar/lib/upcoming-meetings.server";
+import { loadKeyDocuments, loadWhatsNew } from "~/projects/lib/overview.server";
+import { boardLinkOnProgress } from "~/projects/lib/project-tabs";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { buildProjectCalendar } from "~/projects/lib/project-calendar.server";
 import { prisma } from "~/lib/db.server";
@@ -10,7 +13,7 @@ import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { coreBoardPathFor } from "~/projects/lib/task-board";
 import { boardPathFor } from "~/lib/task-href";
-import { fullName, UNKNOWN_LABEL } from "~/lib/display";
+import { fullName } from "~/lib/display";
 import { USER_NAME_PHOTO_SELECT, USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { getCollabToken } from "~/lib/collab-token.server";
@@ -46,22 +49,6 @@ import { attentionSettings } from "~/projects/lib/attention-settings.server";
 import { loadProjectDriveScope } from "~/drive/lib/drive-scopes.server";
 import { PROJECT_PAGE_SELECT, PROJECT_FILE_SELECT } from "~/drive/lib/drive.server";
 
-// Audit actions surfaced in the Overview "Recent activity" card. Restricted to
-// actions whose metadata reliably carries a projectId — document.delete,
-// projectFile.version, and projectFile.delete don't record one, so they can't
-// be attributed to a project here without extra joins.
-const PROJECT_ACTIVITY_ACTIONS = [
-  "projectFile.create",
-  "projectFile.partner-visibility",
-  "page.partner-visibility",
-  "page.public-visibility",
-  "project.showcase-status",
-  "project.assignment.level",
-  "partner.project.link",
-  "partner.project.update",
-  "partner.project.unlink",
-] as const;
-
 export async function loadProjectDetail({
   request,
   params,
@@ -74,6 +61,9 @@ export async function loadProjectDetail({
   const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
 
+  const onProgress = boardLinkOnProgress(new URL(request.url));
+  if (onProgress) return redirect(onProgress);
+
   // ── Stage 1: project row + project-independent queries in parallel ──────────
   // allDomains, bidDomains, allTerms, and role checks don't need the project
   // row, so they run alongside it.
@@ -84,7 +74,9 @@ export async function loadProjectDetail({
       id: true,
       name: true,
       kind: true,
+      summary: true,
       description: true,
+      links: { orderBy: { createdAt: "asc" }, select: { id: true, url: true, label: true, renames: true } },
       status: true,
       maintenancePlans: { where: { endedAt: null }, take: 1, select: { plan: true } },
       calendarEmail: true,
@@ -161,6 +153,7 @@ export async function loadProjectDetail({
           userId: true,
           termId: true,
           domainId: true,
+          createdAt: true,
           user: { select: { ...USER_NAME_SELECT, photoUrl: true } },
           term: { select: { code: true, sortKey: true } },
           domain: { select: { id: true, name: true } },
@@ -313,9 +306,8 @@ export async function loadProjectDetail({
     scopeRows,
     bidDomains,
     linkablePartnerOrgs,
-    meetingRows,
+    upcomingMeetings,
     presenceUser,
-    activityRows,
   ] = await Promise.all([
     // Project pages, reused as `preloadedProjectPages` for the Drive tab below.
     prisma.page.findMany({
@@ -359,55 +351,12 @@ export async function loadProjectDetail({
           select: { id: true, name: true },
         })
       : Promise.resolve([]),
-    // Next upcoming meetings for this project (Overview card). Bounded to 5;
-    // cancelled and unscheduled (selectedAt null) meetings are excluded.
-    prisma.scheduledMeeting.findMany({
-      where: {
-        projectId: project.id,
-        status: { not: "Cancelled" },
-        selectedAt: { gte: new Date() },
-      },
-      orderBy: { selectedAt: "asc" },
-      take: 5,
-      select: { id: true, title: true, selectedAt: true, durationMinutes: true },
-    }),
+    loadProjectMeetings({ projectId: project.id, viewer: { userId: auth.user.sub, onTeam: canEdit }, request }),
     // Presence user (collab editor wiring).
     getPresenceUser(
       auth.user.sub,
       [auth.user.firstName, auth.user.lastName].filter(Boolean).join(" ") || auth.user.email,
     ),
-    // Recent project-scoped audit activity. AuditLog has no Prisma user
-    // relation (bare userId String?), so we fetch actor names in a second
-    // query. Both are awaited together inside an async IIFE so they still
-    // run concurrently with the rest of Stage 2, and the two sub-queries
-    // are sequential only within the activity fetch itself.
-    canEdit
-      ? (async () => {
-          const rows = await prisma.auditLog.findMany({
-            where: {
-              action: { in: [...PROJECT_ACTIVITY_ACTIONS] },
-              metadata: { path: ["projectId"], equals: project.id },
-            },
-            orderBy: { createdAt: "desc" },
-            take: 10,
-            select: { id: true, action: true, userId: true, createdAt: true },
-          });
-          const actorIds = [...new Set(rows.flatMap((r) => (r.userId ? [r.userId] : [])))];
-          const actors = actorIds.length
-            ? await prisma.user.findMany({
-                where: { id: { in: actorIds } },
-                select: USER_NAME_SELECT,
-              })
-            : [];
-          const actorNameById = new Map(actors.map((u) => [u.id, fullName(u)]));
-          return rows.map((r) => ({
-            id: r.id,
-            action: r.action,
-            actorName: (r.userId ? actorNameById.get(r.userId) : null) ?? UNKNOWN_LABEL,
-            createdAt: r.createdAt.toISOString(),
-          }));
-        })()
-      : Promise.resolve([] as { id: string; action: string; actorName: string; createdAt: string }[]),
   ]);
   // ── End Stage 2 ──────────────────────────────────────────────────────────────
 
@@ -774,23 +723,6 @@ export async function loadProjectDetail({
     },
   }));
   const hasActivePartner = partnerships.some((p) => p.active);
-  // linkablePartnerOrgs, meetingRows, and activityRows all fetched in Stage 2.
-
-  const upcomingMeetings = meetingRows.flatMap((m) =>
-    m.selectedAt
-      ? [
-          {
-            id: m.id,
-            title: m.title,
-            startsAt: m.selectedAt.toISOString(),
-            durationMinutes: m.durationMinutes,
-          },
-        ]
-      : [],
-  );
-
-  // activityRows is already mapped to the final shape by the async IIFE in Stage 2.
-  const recentActivity = activityRows;
 
   // The Meetings tab's month grid. Gated on the tab: it costs a viewer lookup
   // and a meetings query, and every other tab would pay for a grid it never
@@ -887,7 +819,8 @@ export async function loadProjectDetail({
     memberDirectory: boardOptions.members,
   });
 
-  const [nextPartnerMeeting, renewalStatus] = await Promise.all([
+  const sowStatus = termStatuses.find((t) => t.sowPageId);
+  const [nextPartnerMeeting, renewalStatus, keyDocuments, whatsNew] = await Promise.all([
     partnerships.length > 0
       ? prisma.partnerMeeting.findFirst({
           where: {
@@ -904,6 +837,24 @@ export async function loadProjectDetail({
           select: { nextStepDueAt: true },
         })
       : null,
+    loadKeyDocuments({
+      projectId: project.id,
+      viewerId: auth.user.sub,
+      prdPageId: project.prdPageId,
+      sow: sowStatus ? { pageId: sowStatus.sowPageId!, termCode: sowStatus.term.code } : null,
+      request,
+    }),
+    loadWhatsNew({
+      items: projectDriveScope?.items ?? [],
+      joins: project.assignments.map((a) => ({
+        id: a.userId,
+        name: fullName(a.user),
+        photoUrl: a.user.photoUrl,
+        termCode: a.term.code,
+        at: a.createdAt.toISOString(),
+      })),
+      overviewPageId: project.overviewPageId,
+    }),
   ]);
 
   return {
@@ -922,7 +873,9 @@ export async function loadProjectDetail({
         id: project.id,
         name: project.name,
         iconEmoji: project.iconEmoji,
+        summary: project.summary,
         description: project.description,
+        links: project.links,
         status: project.status,
         calendarEmail: project.calendarEmail,
         teamGroupEmail: project.teamGroupEmail,
@@ -975,7 +928,8 @@ export async function loadProjectDetail({
     termStatuses,
     upcomingMeetings,
     projectCalendar,
-    recentActivity,
+    whatsNew,
+    keyDocuments,
     epics,
     timelineTerms: termSpans,
     tasks,
@@ -984,7 +938,6 @@ export async function loadProjectDetail({
     statusBreakdown,
     canEdit,
     canEditScope,
-    canEditAssignmentLevel: core,
     canViewScope,
     hasActivePartner,
     linkablePartnerOrgs,

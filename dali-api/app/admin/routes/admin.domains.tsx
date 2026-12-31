@@ -8,7 +8,9 @@ import { addDomainLead, removeDomainLead } from "~/admin/lib/domain-leads.server
 import { canGrantRoles, isRoleGrantTarget, ROLE_GRANT_TARGET_ERROR } from "~/admin/lib/role-grants.server";
 import { parseLevel } from "~/admin/lib/eligibility";
 import {
+  NOT_A_LEVELED_DOMAIN,
   applyEligibilityWithNotify,
+  isLeveledDomain,
   removeEligibility,
 } from "~/admin/lib/eligibility.server";
 
@@ -92,6 +94,9 @@ export async function action({ request }: Route.ActionArgs) {
     const level = parseLevel(formData.get("level"));
     if (!userId || !domainId || !level) {
       return Response.json({ error: "userId, domainId, and level are required" }, { status: 400 });
+    }
+    if (!(await isLeveledDomain(domainId))) {
+      return Response.json({ error: NOT_A_LEVELED_DOMAIN }, { status: 400 });
     }
     await applyEligibilityWithNotify({ userId, domainId, level, actorId: auth.user.sub, request });
     return null;

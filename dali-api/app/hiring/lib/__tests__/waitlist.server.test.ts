@@ -128,7 +128,36 @@ describe("listActiveWaitlistEntries", () => {
     const entries = await listActiveWaitlistEntries();
 
     expect(entries.map((e) => e.domainApplicationId)).toEqual(["design-1", "dev-1", "dev-2", "dev-unranked"]);
-    expect(entries[3].rank).toBe(Number.MAX_SAFE_INTEGER);
+    expect(entries.map((e) => e.rank)).toEqual([1, 1, 2, 3]);
+  });
+
+  it("gives several unranked people their own spots after the last ranked one, earliest waitlisted first", async () => {
+    db.domainApplication.findMany.mockResolvedValue([
+      candidate("later", { decisions: [decision("d-later", "Waitlisted", null, "2026-05-03T00:00:00Z")] }),
+      candidate("earlier", { decisions: [decision("d-earlier", "Waitlisted", null, "2026-05-02T00:00:00Z")] }),
+      candidate("ranked", { decisions: [decision("d-ranked", "Waitlisted", 4, "2026-05-04T00:00:00Z")] }),
+    ]);
+
+    const entries = await listActiveWaitlistEntries();
+
+    expect(entries.map((e) => [e.domainApplicationId, e.rank, e.savedRank])).toEqual([
+      ["ranked", 4, 4],
+      ["earlier", 5, null],
+      ["later", 6, null],
+    ]);
+  });
+
+  it("keeps an unranked person's spot the same when filtered to their cycle", async () => {
+    const other = candidate("other", { decisions: [decision("d-other", "Waitlisted", 2)] });
+    other.application.applicationCycle.id = "c2";
+    db.domainApplication.findMany.mockResolvedValue([
+      other,
+      candidate("mine", { decisions: [decision("d-mine", "Waitlisted")] }),
+    ]);
+
+    const entries = await listActiveWaitlistEntries({ cycleId: "c1" });
+
+    expect(entries.map((e) => [e.domainApplicationId, e.rank])).toEqual([["mine", 3]]);
   });
 
   it("signs an uploaded applicant photo instead of passing the stored key", async () => {
@@ -149,12 +178,11 @@ describe("listActiveWaitlistEntries", () => {
     expect((await listActiveWaitlistEntries())[0].cycle.status).toBe("Draft");
   });
 
-  it("narrows by cycle and by domain when asked", async () => {
+  it("queries only the domain when asked, and the whole domain even when a cycle is given", async () => {
     await listActiveWaitlistEntries({ cycleId: "c9", domainId: "d9" });
 
     expect(db.domainApplication.findMany.mock.calls[0][0].where).toEqual({
       decisions: { some: { stage: "Released", type: "Waitlisted" } },
-      application: { applicationCycleId: "c9" },
       domainId: "d9",
     });
   });
@@ -463,7 +491,7 @@ describe("removeFromWaitlist", () => {
 });
 
 describe("reorderWaitlist", () => {
-  const entry = (id: string, rank: number, applicants = "Students") =>
+  const entry = (id: string, rank: number | null, applicants = "Students") =>
     candidate(id, {
       decisions: [decision(`dec-${id}`, "Waitlisted", rank)],
       application: {
@@ -486,6 +514,14 @@ describe("reorderWaitlist", () => {
       { where: { id: "dec-c" }, data: { waitlistRank: 1 } },
       { where: { id: "dec-a" }, data: { waitlistRank: 3 } },
     ]);
+  });
+
+  it("saves a rank for an unranked person even when their spot doesn't change", async () => {
+    db.domainApplication.findMany.mockResolvedValue([entry("a", 1), entry("b", 2), entry("c", null)]);
+
+    expect(await reorder(["b", "a", "c"])).toEqual({ ok: true });
+
+    expect(tx.decision.update).toHaveBeenCalledWith({ where: { id: "dec-c" }, data: { waitlistRank: 3 } });
   });
 
   it("audits the before and after order", async () => {

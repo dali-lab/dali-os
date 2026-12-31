@@ -1,7 +1,7 @@
 import { APIError } from "better-auth/api";
 import { logAuditEvent } from "~/lib/audit";
+import { clientOf } from "~/lib/betterauth-auth-audit.server";
 import { auditBlockedHit, autoBlockIp, isIpBlocked, isIpTrusted } from "~/lib/ip-rules.server";
-import { getClientIpFromHeaders } from "~/lib/rate-limit";
 
 // Counted in Postgres (AuditLog) rather than the in-memory rate limiter: prod
 // runs several Fly machines, each with its own memory, so a per-process cap was
@@ -34,15 +34,6 @@ export const OTP_SEND_DAY_MS = 24 * 60 * 60_000;
 export const OTP_SEND_MAX_PER_IP_DAY = 30;
 export const AUTO_BLOCK_WINDOW_MS = 60 * 60_000;
 export const AUTO_BLOCK_AFTER_THROTTLES = 3;
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function clientOf(ctx: any): { ip: string; userAgent: string | null } {
-  const headers: Headers | undefined = ctx?.request?.headers ?? ctx?.headers;
-  return {
-    ip: headers ? getClientIpFromHeaders(headers) : "unknown",
-    userAgent: headers?.get("User-Agent") ?? null,
-  };
-}
 
 // Runs on every BetterAuth endpoint, so a blocked address can't sign in by any
 // method (code, magic link, passkey, Google) or reach the session endpoints.

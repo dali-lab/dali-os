@@ -5,6 +5,7 @@ import { categorize, resolveContentType, textFormat, type FileCategory } from "~
 import { cn } from "~/lib/cn";
 import { FormattedText } from "~/components/FormattedText";
 import { IconButton } from "~/components/ui/IconButton";
+import { ItemDrawingTile } from "~/components/drive/ItemDrawing";
 import { lockPageScroll } from "~/lib/page-scroll-lock";
 
 type ViewerProps = {
@@ -149,16 +150,15 @@ export function FilePreview({
   }
   return (
     <div className="rounded-lg border border-border bg-os-well px-4 py-10 text-center text-sm text-muted-foreground">
-      <p>
-        No inline preview for this file type
-        {contentType ? ` (${contentType})` : ""}.
-      </p>
+      <div className="mb-4 flex justify-center">
+        <ItemDrawingTile item={{ kind: "file", title: fileName, contentType }} />
+      </div>
       <a
         href={downloadUrl}
-        className="mt-3 inline-flex items-center gap-1 text-os-accent-ink hover:underline"
+        className="inline-flex items-center gap-1 text-os-accent-ink hover:underline"
       >
         <Download className="size-icon-sm" />
-        Download to view
+        Download
       </a>
     </div>
   );

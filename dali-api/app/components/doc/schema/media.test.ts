@@ -96,19 +96,12 @@ describe("the stock behavior these blocks keep", () => {
   });
 });
 
-describe("copying a video with its preview off", () => {
-  const link = (url: string) =>
-    (createMediaVideoSpec().implementation.toExternalHTML as unknown as (b: unknown, e: unknown) => { dom: HTMLElement })(
-      { type: "video", props: { url, name: "Demo", caption: "", showPreview: false } },
+describe("copying a video stored with its preview off", () => {
+  it("copies the video itself, since the setting is gone", () => {
+    const { dom } = (createMediaVideoSpec().implementation.toExternalHTML as unknown as (b: unknown, e: unknown) => { dom: HTMLElement })(
+      { type: "video", props: { url: "https://example.com/a.mp4", name: "Demo", caption: "", showPreview: false } },
       {},
-    ).dom.querySelector("a")!;
-
-  it.each(["javascript:alert(1)", "data:text/html,x"])("leaves %s out of the link", (url) => {
-    expect(link(url).hasAttribute("href")).toBe(false);
-    expect(link(url).textContent).toBe("Demo");
-  });
-
-  it("links to an ordinary address", () => {
-    expect(link("https://example.com/a.mp4").getAttribute("href")).toBe("https://example.com/a.mp4");
+    );
+    expect(dom.querySelector("video")!.getAttribute("src")).toBe("https://example.com/a.mp4");
   });
 });

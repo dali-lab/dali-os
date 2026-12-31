@@ -70,7 +70,7 @@ test.describe('Staffing board and finalize', () => {
 
     expect(await projectAssignmentCount(f)).toBe(1);
 
-    await page.goto(`/projects/${f.projectId}?tab=details`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/projects/${f.projectId}?tab=overview`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByText(f.fullName).first()).toBeVisible();
     await page.reload();
     await expect(page.getByText(f.fullName).first()).toBeVisible();
@@ -91,8 +91,8 @@ test.describe('Staffing board and finalize', () => {
     expect((await assign).ok()).toBe(true);
 
     expect(await projectAssignmentCount(f)).toBe(0);
-    await page.goto(`/projects/${f.projectId}?tab=details`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('No team assignments yet.')).toBeVisible();
+    await page.goto(`/projects/${f.projectId}?tab=overview`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('Nobody is on the team yet.')).toBeVisible();
     await expect(page.getByText(f.fullName)).toHaveCount(0);
   });
 });

@@ -49,17 +49,18 @@ async function deleteBatch(ctx: JobContext): Promise<Totals> {
     removed AS (
       DELETE FROM "CollabDocumentVersion" v USING extra
       WHERE v.id = extra.id AND (v.label IS NULL OR v.label = ANY(${AUTOMATIC_VERSION_LABELS}))
-      RETURNING extra."keeperId", v."authorIds",
+      RETURNING extra."keeperId", v."authorIds", v.sources,
         pg_column_size(v.state) + pg_column_size(v."plainText") AS bytes
     ),
     credited AS (
       UPDATE "CollabDocumentVersion" k
-      SET "authorIds" = ARRAY(SELECT DISTINCT unnest(k."authorIds" || a.ids))
-      FROM (
-        SELECT "keeperId", array_agg(DISTINCT author) AS ids
-        FROM removed, unnest("authorIds") AS author GROUP BY "keeperId"
-      ) a
-      WHERE k.id = a."keeperId"
+      SET "authorIds" = ARRAY(
+          SELECT DISTINCT unnest(k."authorIds") UNION SELECT unnest(r."authorIds") FROM removed r WHERE r."keeperId" = k.id
+        ),
+        sources = ARRAY(
+          SELECT DISTINCT unnest(k.sources) UNION SELECT unnest(r.sources) FROM removed r WHERE r."keeperId" = k.id
+        )
+      WHERE k.id IN (SELECT "keeperId" FROM removed)
     )
     SELECT count(*)::int AS versions, coalesce(sum(bytes), 0)::float8 AS bytes FROM removed`;
   return row;

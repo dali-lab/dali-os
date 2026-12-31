@@ -7,6 +7,12 @@ import { prisma } from "~/lib/db.server";
 // ./eligibility.ts — keep them imported from there in route components so
 // React Router's *.server treeshake doesn't trip on client code.
 
+export const NOT_A_LEVELED_DOMAIN = "That domain doesn't have levels.";
+
+export async function isLeveledDomain(domainId: string): Promise<boolean> {
+  return (await prisma.domain.count({ where: { id: domainId, isSystem: false } })) > 0;
+}
+
 export async function addOrUpdateEligibility(
   args: {
     userId: string;

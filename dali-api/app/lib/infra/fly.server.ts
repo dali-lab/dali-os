@@ -222,6 +222,8 @@ export async function getFlyMachineHoursByApp(
   return rows.map((r) => ({ appName: r.appName, machineHours: r.value }));
 }
 
+const CPU_BUSY = 'mode!~"idle|iowait|steal"';
+
 // Per-app totals for one UTC day, or the part of today so far. Fly keeps about
 // 12 days of metrics, so the sweep stores these to keep a longer history.
 export const FLY_DAILY_QUERIES = {
@@ -233,6 +235,11 @@ export const FLY_DAILY_QUERIES = {
     `max by (app) (max_over_time((fly_instance_memory_mem_total - fly_instance_memory_mem_available)[${w}:5m]))`,
   memory_total_bytes: (w: string) => `max by (app) (max_over_time(fly_instance_memory_mem_total[${w}:5m]))`,
   machine_hours: (w: string) => `sum by (app) (sum_over_time((fly_instance_up == bool 1)[${w}:1m])) / 60`,
+  // Cores in use per running machine. fly_instance_cpu counts centiseconds.
+  cpu_avg_cores: (w: string) =>
+    `sum by (app) (increase(fly_instance_cpu{${CPU_BUSY}}[${w}])) / 100 / (sum by (app) (sum_over_time((fly_instance_up == bool 1)[${w}:1m])) * 60)`,
+  cpu_peak_cores: (w: string) =>
+    `max by (app) (max_over_time((sum by (app, instance) (rate(fly_instance_cpu{${CPU_BUSY}}[5m])) / 100)[${w}:5m]))`,
 } as const;
 
 export type FlyDailyMetric = keyof typeof FLY_DAILY_QUERIES;

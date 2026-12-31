@@ -37,7 +37,7 @@ const MAX_MARKDOWN_LENGTH = 300_000;
 // new notes seed from it even if no collab server runs in this process.
 async function writeTemplateBody(id: string, markdown: string, callerId: string): Promise<string[]> {
   const { blocks, warnings } = await parseMarkdown(markdown);
-  await replaceCollabDocContent(`mentorNoteTemplate:${id}:body`, blocks, callerId);
+  await replaceCollabDocContent(`mentorNoteTemplate:${id}:body`, blocks, callerId, "agent");
   await prisma.mentorNoteTemplate.update({
     where: { id },
     data: { contentJson: blocks as unknown as object, lastUpdatedBy: callerId },

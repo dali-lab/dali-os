@@ -28,7 +28,7 @@ To change your details, click **Edit** on your profile card, make your changes, 
 
 Roles and levels are set by Core, so you cannot edit them yourself. Once your NetID is set, only Core can change it. Alumni can correct their class year to another graduated year; a change that would make an alum a current member again needs Core, and alumni cannot add or change a NetID.
 
-The **Activity** tab shows your standing this term (your staffing forms and CE credit) next to your History: projects you joined, workshops and miniseries you taught, took or applied to, CE credits you earned, agreements you signed, and when you joined DALI. When you view someone else's profile, you only see what your role allows.
+The **Activity** tab shows your standing this term (your staffing forms and CE credit) next to your History: projects you joined, terms you were on Core or supported Technigala, workshops and miniseries you taught, took or applied to, CE credits you earned, agreements you signed, and when you joined DALI. When you view someone else's profile, you only see what your role allows.
 
 Admins can edit any member's details. Everyone else can edit only their own.
 
