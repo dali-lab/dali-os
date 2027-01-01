@@ -1,5 +1,5 @@
 import { useFetcher } from "react-router";
-import { Check, Send } from "lucide-react";
+import { CalendarPlus, Check } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import type { OfferingInviteStatus } from "~/education/lib/session-invite-sync.server";
@@ -40,8 +40,8 @@ export function SessionInvites({ status }: { status: OfferingInviteStatus | null
         </span>
       )}
       <Button variant="secondary" pending={fetcher.state !== "idle"} onClick={send}>
-        <Send className="size-icon" aria-hidden />
-        Send invites
+        <CalendarPlus className="size-icon" aria-hidden />
+        Send calendar invites
       </Button>
     </span>
   );

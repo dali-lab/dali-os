@@ -594,23 +594,23 @@ describe("SessionsTab calendar invites", () => {
 
   it("shows nothing when the course isn't live or has no students", async () => {
     await mount(makeData(twoSessions, { calendarInvites: null }));
-    expect(buttonByText(/Send invites/)).toBeUndefined();
+    expect(buttonByText(/Send calendar invites/)).toBeUndefined();
     act(() => root.unmount());
     await mount(makeData(twoSessions, { calendarInvites: status({ students: 0, notInvited: 0 }) }));
     expect(document.body.textContent).not.toContain("Calendar invites sent");
-    expect(buttonByText(/Send invites/)).toBeUndefined();
+    expect(buttonByText(/Send calendar invites/)).toBeUndefined();
   });
 
   it("says the invites are sent when every student has them", async () => {
     await mount(makeData(twoSessions, { calendarInvites: status({ notInvited: 0 }) }));
     expect(document.body.textContent).toContain("Calendar invites sent");
-    expect(buttonByText(/Send invites/)).toBeUndefined();
+    expect(buttonByText(/Send calendar invites/)).toBeUndefined();
   });
 
   it("counts students without invites and sends after confirming", async () => {
     await mount(makeData(twoSessions, { calendarInvites: status() }));
     expect(document.body.textContent).not.toContain("not invited");
-    await click(buttonByText(/Send invites/));
+    await click(buttonByText(/Send calendar invites/));
     expect(document.body.textContent).toContain("Send calendar invites to 2 students?");
     await click(buttonByText(/^Send$/));
     expect(actionCalls).toEqual([{ intent: "send-session-invites" }]);
@@ -618,7 +618,7 @@ describe("SessionsTab calendar invites", () => {
 
   it("sends nothing when the confirm is cancelled", async () => {
     await mount(makeData(twoSessions, { calendarInvites: status({ notInvited: 1 }) }));
-    await click(buttonByText(/Send invites/));
+    await click(buttonByText(/Send calendar invites/));
     expect(document.body.textContent).toContain("Send calendar invites to 1 student?");
     await click(buttonByText(/^Cancel$/));
     expect(actionCalls).toEqual([]);
@@ -627,7 +627,7 @@ describe("SessionsTab calendar invites", () => {
   it("shows the error when sending fails", async () => {
     reply = { error: "Calendar invites only go out from the live DALI OS" };
     await mount(makeData(twoSessions, { calendarInvites: status() }));
-    await click(buttonByText(/Send invites/));
+    await click(buttonByText(/Send calendar invites/));
     await click(buttonByText(/^Send$/));
     expect(document.body.querySelector('[role="alert"]')?.textContent).toBe("Calendar invites only go out from the live DALI OS");
   });
