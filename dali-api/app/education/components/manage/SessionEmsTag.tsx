@@ -73,3 +73,11 @@ export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBookin
     </span>
   );
 }
+
+export function EmsRoomName({ room }: { room: string }) {
+  return (
+    <span title="Booked in EMS" className="min-w-0 truncate rounded-full border border-border px-2 py-0.5 text-foreground">
+      {room}
+    </span>
+  );
+}

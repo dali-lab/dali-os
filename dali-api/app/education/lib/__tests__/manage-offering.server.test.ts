@@ -44,11 +44,15 @@ vi.mock("~/education/lib/journey-link.server", () => ({
   withCurrentModuleLinks: (sessions: unknown) => sessions,
 }));
 vi.mock("~/education/lib/ems-booking.server", () => ({ listEmsCancellationReminders: vi.fn(), listOfferingEmsBookings: vi.fn() }));
+vi.mock("~/education/lib/session-invite-sync.server", () => ({
+  offeringInviteStatus: vi.fn().mockResolvedValue({ upcoming: 1, students: 2, notInvited: 1, sendsFromHere: false }),
+}));
 
 import { prisma } from "~/lib/db.server";
 import { listAssignments } from "~/education/lib/assignments.server";
 import { getAttendanceMatrix } from "~/education/lib/attendance.server";
 import { getOfferingDetail } from "~/education/lib/offerings.server";
+import { offeringInviteStatus } from "~/education/lib/session-invite-sync.server";
 import { loadManageOffering, type ManageOfferingData } from "../manage-offering.server";
 
 const END = new Date("2026-10-01T18:00:00Z");
@@ -93,6 +97,12 @@ describe("loadManageOffering", () => {
     expect(vi.mocked(prisma.educationSubmission.findMany).mock.calls.at(-1)![0]!.where).toMatchObject({
       OR: [{ submittedAt: { not: null } }, { gradedAt: { not: null } }],
     });
+  });
+
+  it("passes the course's calendar invite status to the page", async () => {
+    const data = await load();
+    expect(data.calendarInvites).toEqual({ upcoming: 1, students: 2, notInvited: 1, sendsFromHere: false });
+    expect(vi.mocked(offeringInviteStatus)).toHaveBeenCalledWith("off1", expect.any(Date));
   });
 
   it("says a session has ended once late check-in is over", async () => {

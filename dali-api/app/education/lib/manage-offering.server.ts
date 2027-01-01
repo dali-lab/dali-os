@@ -24,6 +24,7 @@ import { listFeedbackResults, SESSION_FEEDBACK_SLOT, INSTRUCTOR_EXIT_SLOT } from
 import { getJourneyActivity, getOfferingJourney, listPairableJourneys, withCurrentModuleLinks } from "~/education/lib/journey-link.server";
 import { listBindableForms } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
+import { offeringInviteStatus } from "~/education/lib/session-invite-sync.server";
 import type { Question } from "~/types";
 import { formAnswerRows } from "~/forms/lib/answer-rows.server";
 import { CHECK_IN_GRACE_MS } from "~/lib/check-in-window";
@@ -108,6 +109,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     listOfferingEmsBookings(offeringId),
     listEmsCancellationReminders(offeringId),
   ]);
+  const calendarInvites = await offeringInviteStatus(offeringId, now);
 
   // Uploaded file materials for this offering (S3-backed, not Page records).
   const offeringFiles = await prisma.projectFile.findMany({
@@ -277,6 +279,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     sessionFeedback,
     exitFeedback,
     feedbackSessionId: rosterSessionId,
+    calendarInvites,
     offering: { ...offering, sessions: withCurrentModuleLinks(offering.sessions, journey) },
     applications: applicationsWithRows.map((a) => ({
       ...a,

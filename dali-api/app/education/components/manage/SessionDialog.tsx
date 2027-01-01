@@ -39,13 +39,14 @@ type SessionDialogProps = {
   terms: TermLite[];
   connected?: ReactNode;
   journeyModules?: { id: string; title: string }[] | null;
+  emsRoom?: { roomName: string; reservationId: number } | null;
 };
 
 export function SessionDialog({ state, ...props }: Omit<SessionDialogProps, "state"> & { state: SessionDialogState | null }) {
   return state && <OpenSessionDialog key={state.kind === "edit" ? state.sessionId : "new"} state={state} {...props} />;
 }
 
-function OpenSessionDialog({ state, onClose, onDelete, terms, connected, journeyModules }: SessionDialogProps) {
+function OpenSessionDialog({ state, onClose, onDelete, terms, connected, journeyModules, emsRoom }: SessionDialogProps) {
   const titleId = useId();
   const formId = useId();
   const { Form, pending, error } = useCloseOnSave(onClose);
@@ -130,6 +131,13 @@ function OpenSessionDialog({ state, onClose, onDelete, terms, connected, journey
           <label className={FIELD_COL}>
             <span className="os-field-label">Location</span>
             <TextInput name="location" value={draft.location} onChange={(e) => set({ location: e.target.value })} placeholder="Sudikoff 007" />
+            {emsRoom && (
+              <span className="text-xs text-muted-foreground">
+                {draft.location.trim() === emsRoom.roomName
+                  ? `Booked in EMS (EMS #${emsRoom.reservationId}). Typing a different room removes the booking.`
+                  : `Saving removes the EMS booking (EMS #${emsRoom.reservationId}) from DALI OS. Cancel it in EMS yourself.`}
+              </span>
+            )}
           </label>
           <label className={FIELD_COL}>
             <span className="os-field-label">Recording URL</span>

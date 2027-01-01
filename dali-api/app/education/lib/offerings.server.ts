@@ -18,8 +18,9 @@ import { isMultiSession, isOfferingType } from "./offering-type";
 import { parseCompletionRule } from "./completion-rule";
 import { expandSessionRepeat } from "./session-repeat";
 import { deleteAssignmentRow } from "./assignments.server";
-import { remindToCancelRoom } from "./ems-booking.server";
+import { remindToCancelRoom, replaceEmsBookingsWithTypedRoom } from "./ems-booking.server";
 import { checkSessionJourneyModules } from "./journey-link.server";
+import { invitesGoOut, syncSessionInvites } from "./session-invite-sync.server";
 import { APPLICATION_TZ, shiftWallClock, toWallClock, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 
 // ─── Reads ───────────────────────────────────────────────────────────────────
@@ -439,7 +440,9 @@ function parseCoverUrl(formData: FormData): string | null | false {
   return false;
 }
 
-type ActionResult = { ok: true; id?: string; count?: number } | { error: string; status: number };
+type ActionResult =
+  | { ok: true; id?: string; count?: number; removedReservations?: number[] }
+  | { error: string; status: number };
 
 const bad = (error: string, status = 400): ActionResult => ({ error, status });
 
@@ -991,7 +994,7 @@ export async function runOfferingAction(
       const sessionId = String(formData.get("sessionId") ?? "");
       const session = await prisma.educationSession.findUnique({
         where: { id: sessionId },
-        select: { offeringId: true },
+        select: { offeringId: true, location: true },
       });
       if (!session || session.offeringId !== offeringId)
         return bad("Session not found", 404);
@@ -1013,14 +1016,49 @@ export async function runOfferingAction(
         recordingUrl: String(formData.get("recordingUrl") ?? "").trim() || null,
         ...(modules ? { journeyModuleIds: modules.ids } : {}),
       };
+      let removedReservations: number[] = [];
       await withEvents(async (db) => {
+        if (data.location !== session.location) {
+          removedReservations = await replaceEmsBookingsWithTypedRoom(db, offeringId, [sessionId], data.location);
+        }
         await db.educationSession.update({ where: { id: sessionId }, data });
         await emitSessionUpdated(db, { sessionId, offeringId, fields: Object.keys(data), actorId, request });
         await recomputeOfferingDates(offeringId, db);
       });
-      return { ok: true, id: sessionId };
+      return { ok: true, id: sessionId, removedReservations };
     }
 
+    case "set-sessions-location": {
+      const sessionIds = [...new Set(formData.getAll("sessionId").map(String).filter(Boolean))];
+      if (sessionIds.length === 0) return bad("Pick at least one session");
+      const found = await prisma.educationSession.findMany({
+        where: { id: { in: sessionIds }, offeringId },
+        select: { id: true },
+      });
+      if (found.length !== sessionIds.length) return bad("Session not found", 404);
+      const location = String(formData.get("location") ?? "").trim() || null;
+      let removedReservations: number[] = [];
+      await withEvents(async (db) => {
+        removedReservations = await replaceEmsBookingsWithTypedRoom(db, offeringId, sessionIds, location);
+        await db.educationSession.updateMany({ where: { id: { in: sessionIds } }, data: { location } });
+        for (const sessionId of sessionIds) {
+          await emitSessionUpdated(db, { sessionId, offeringId, fields: ["location"], actorId, request });
+        }
+      });
+      return { ok: true, count: sessionIds.length, removedReservations };
+    }
+
+    case "send-session-invites": {
+      if (!invitesGoOut()) return bad("Calendar invites only go out from the live DALI OS", 409);
+      let result: Awaited<ReturnType<typeof syncSessionInvites>>;
+      try {
+        result = await syncSessionInvites({ now: new Date(), offeringId });
+      } catch (err) {
+        return bad(err instanceof Error ? err.message : "Couldn't send the invites", 502);
+      }
+      if (result.failed) return bad("Some invites didn't send. Try again in a minute.", 502);
+      return { ok: true, count: result.items ?? 0 };
+    }
     case "delete-session": {
       const sessionId = String(formData.get("sessionId") ?? "");
       const session = await prisma.educationSession.findUnique({

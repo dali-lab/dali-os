@@ -818,7 +818,7 @@ describe("runOfferingAction: sessions", () => {
 
     it("saves the edit with blanks as null and recomputes the offering dates", async () => {
       sessionDb.findUnique.mockResolvedValue({ offeringId: "o1" });
-      expect(await upd({ title: " ", recordingUrl: " https://zoom.example/rec " })).toEqual({ ok: true, id: "s1" });
+      expect(await upd({ title: " ", recordingUrl: " https://zoom.example/rec " })).toEqual({ ok: true, id: "s1", removedReservations: [] });
       const call = sessionDb.update.mock.calls[0][0];
       expect(call.where).toEqual({ id: "s1" });
       expect(call.data).toMatchObject({
@@ -833,7 +833,7 @@ describe("runOfferingAction: sessions", () => {
     it("replaces the session's modules, including clearing them all", async () => {
       sessionDb.findUnique.mockResolvedValue({ offeringId: "o1" });
       vi.mocked(checkSessionJourneyModules).mockResolvedValue({ ids: [] });
-      expect(await upd({ journeyModulesField: "1" })).toEqual({ ok: true, id: "s1" });
+      expect(await upd({ journeyModulesField: "1" })).toEqual({ ok: true, id: "s1", removedReservations: [] });
       expect(checkSessionJourneyModules).toHaveBeenCalledWith("o1", []);
       expect(sessionDb.update.mock.calls[0][0].data.journeyModuleIds).toEqual([]);
       expect(emit).toHaveBeenCalledWith(p, expect.objectContaining({

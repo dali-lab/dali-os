@@ -186,7 +186,7 @@ export default function CeCreditPage() {
   ];
 
   return (
-    <div className="flex max-w-reading flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <PageTitle hidden>CE credit</PageTitle>
       <div className="flex">
         <TermPicker terms={terms} selected={selected} includeAll={false} replace />

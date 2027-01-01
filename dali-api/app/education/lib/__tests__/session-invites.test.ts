@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inviteEvent, inviteSignature, planSessionInvite, type InviteSession } from "../session-invites";
+import { inviteEvent, inviteSignature, inviteStatus, planSessionInvite, type InviteSession } from "../session-invites";
 
 const NOW = new Date("2027-01-10T12:00:00Z");
 const offering = { title: "UI/UX", url: "https://os.example/education/o1" };
@@ -88,5 +88,33 @@ describe("planSessionInvite", () => {
     });
     expect(plan(past, [], false)).toEqual({ kind: "skip" });
     expect(plan({ ...past, inviteEventId: null })).toEqual({ kind: "skip" });
+  });
+});
+
+describe("inviteStatus", () => {
+  const sent = (emails: string[], over: Partial<InviteSession> = {}) => {
+    const s = session(over);
+    return { ...s, inviteSignature: inviteSignature(inviteEvent(offering, s, emails)) };
+  };
+
+  it("counts students missing from any upcoming session's invite", () => {
+    const sessions = [
+      sent(["a@x.edu", "b@x.edu"]),
+      sent(["a@x.edu"], { datetime: new Date("2027-01-20T23:30:00Z"), endsAt: new Date("2027-01-21T01:00:00Z") }),
+    ];
+    expect(inviteStatus(sessions, ["a@x.edu", "b@x.edu", "c@x.edu"], NOW)).toEqual({ upcoming: 2, people: 3, notInvited: 2 });
+  });
+
+  it("matches emails without regard to case or spaces, and counts each student once", () => {
+    expect(inviteStatus([sent(["a@x.edu"])], [" A@x.edu ", "a@x.edu"], NOW)).toEqual({ upcoming: 1, people: 1, notInvited: 0 });
+  });
+
+  it("ignores sessions that are over", () => {
+    const past = session({ datetime: new Date("2027-01-01T23:30:00Z"), endsAt: new Date("2027-01-02T01:00:00Z") });
+    expect(inviteStatus([past], ["a@x.edu"], NOW)).toEqual({ upcoming: 0, people: 1, notInvited: 0 });
+  });
+
+  it("treats a session with no invite, or an unreadable one, as inviting nobody", () => {
+    expect(inviteStatus([session(), session({ inviteSignature: "old" })], ["a@x.edu"], NOW)).toEqual({ upcoming: 2, people: 1, notInvited: 1 });
   });
 });
