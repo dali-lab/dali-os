@@ -44,21 +44,25 @@ export async function setEducationEmsApproval(
   return count > 0;
 }
 
-export async function removeEducationEmsBooking(offeringId: string, bookingId: string): Promise<boolean> {
+export async function removeEducationEmsBookings(offeringId: string, bookingIds: string[]): Promise<number> {
   return prisma.$transaction(async (tx) => {
-    const booking = await tx.emsBooking.findFirst({
-      where: { id: bookingId, educationSession: { offeringId } },
+    const bookings = await tx.emsBooking.findMany({
+      where: { id: { in: bookingIds }, educationSession: { offeringId } },
       select: { id: true, roomName: true, educationSessionId: true },
     });
-    if (!booking) return false;
-    await tx.emsBooking.delete({ where: { id: booking.id } });
-    if (booking.educationSessionId) {
+    if (bookings.length === 0) return 0;
+    const { count } = await tx.emsBooking.deleteMany({ where: { id: { in: bookings.map((b) => b.id) } } });
+    const sessionsByRoom = new Map<string, string[]>();
+    for (const { roomName, educationSessionId } of bookings) {
+      if (educationSessionId) sessionsByRoom.set(roomName, [...(sessionsByRoom.get(roomName) ?? []), educationSessionId]);
+    }
+    for (const [roomName, sessionIds] of sessionsByRoom) {
       await tx.educationSession.updateMany({
-        where: { id: booking.educationSessionId, location: booking.roomName },
+        where: { id: { in: sessionIds }, location: roomName },
         data: { location: null },
       });
     }
-    return true;
+    return count;
   });
 }
 
@@ -114,4 +118,31 @@ export async function listEmsCancellationReminders(offeringId: string): Promise<
 export async function clearEmsCancellationReminder(offeringId: string, reminderId: string): Promise<boolean> {
   const { count } = await prisma.emsCancellationReminder.deleteMany({ where: { id: reminderId, offeringId } });
   return count > 0;
+}
+
+export async function replaceEmsBookingsWithTypedRoom(
+  db: EventTx,
+  offeringId: string,
+  sessionIds: string[],
+  location: string | null,
+): Promise<number[]> {
+  const sessions = await db.educationSession.findMany({
+    where: { id: { in: sessionIds }, offeringId, emsBooking: { isNot: null } },
+    select: {
+      offeringId: true,
+      sequence: true,
+      title: true,
+      datetime: true,
+      endsAt: true,
+      emsBooking: {
+        select: { id: true, emsReservationId: true, emsSummaryLink: true, roomName: true, approvalStatus: true },
+      },
+    },
+  });
+  const replaced = sessions.filter((s) => s.emsBooking && s.emsBooking.roomName !== location);
+  for (const session of replaced) {
+    await remindToCancelRoom(db, session);
+    await db.emsBooking.delete({ where: { id: session.emsBooking!.id } });
+  }
+  return [...new Set(replaced.map((s) => s.emsBooking!.emsReservationId))];
 }

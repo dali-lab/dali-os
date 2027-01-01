@@ -28,7 +28,7 @@ import type {
 } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { isEmsApprovalStatus } from "~/education/lib/ems-booking";
-import { clearEmsCancellationReminder, removeEducationEmsBooking, setEducationEmsApproval } from "~/education/lib/ems-booking.server";
+import { clearEmsCancellationReminder, removeEducationEmsBookings, setEducationEmsApproval } from "~/education/lib/ems-booking.server";
 import { APPLICATION_TZ, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 
 
@@ -432,8 +432,8 @@ const setEmsApprovalHandler: ManageContentHandler = async ({ formData, offeringI
 
 const removeEmsBookingHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   if (!(await isCore(userId, request))) return fail({ error: "Only Core can remove EMS bookings", status: 403 });
-  const removed = await removeEducationEmsBooking(offeringId, String(formData.get("bookingId") ?? ""));
-  return removed ? { ok: true } : fail({ error: "Booking not found", status: 404 });
+  const removed = await removeEducationEmsBookings(offeringId, formData.getAll("bookingId").map(String));
+  return removed > 0 ? { ok: true } : fail({ error: "Booking not found", status: 404 });
 };
 
 const clearEmsReminderHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {

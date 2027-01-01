@@ -15,6 +15,11 @@ vi.mock("~/education/lib/access.server", () => ({
 }));
 vi.mock("~/education/lib/notifications.server", () => ({ notifyExternalInstructorInvite: vi.fn() }));
 vi.mock("~/education/lib/application-form.server", () => ({ createOfferingApplicationForm: vi.fn() }));
+vi.mock("~/education/lib/ems-booking.server", async (orig) => ({
+  ...(await orig<typeof import("~/education/lib/ems-booking.server")>()),
+  replaceEmsBookingsWithTypedRoom: vi.fn(),
+}));
+vi.mock("~/education/lib/session-invite-sync.server", () => ({ invitesGoOut: vi.fn(), syncSessionInvites: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore, currentTerm } from "~/lib/roles";
@@ -24,6 +29,8 @@ import { peopleByNetId } from "~/lib/dartmouth-people";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { notifyExternalInstructorInvite } from "~/education/lib/notifications.server";
 import { createOfferingApplicationForm } from "~/education/lib/application-form.server";
+import { invitesGoOut, syncSessionInvites } from "~/education/lib/session-invite-sync.server";
+import { replaceEmsBookingsWithTypedRoom } from "~/education/lib/ems-booking.server";
 import { runOfferingAction } from "~/education/lib/offerings.server";
 
 const m = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>> & {
@@ -53,6 +60,7 @@ beforeEach(() => {
   m.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Git", type: "Workshop", status: "Draft", sessions: [], startsAt: null, registrationOpensAt: new Date("2026-09-01T00:00:00Z") });
   m.educationSession.findMany.mockResolvedValue([]);
   m.educationOffering.update.mockResolvedValue({});
+  vi.mocked(replaceEmsBookingsWithTypedRoom).mockResolvedValue([]);
 });
 
 describe("create-offering", () => {
@@ -134,11 +142,89 @@ describe("update-session", () => {
     expect(m.educationOffering.update).toHaveBeenCalled();
   });
 
+  it("replaces the EMS booking when the room changes, before saving it", async () => {
+    m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1", location: "ECSC B12" });
+    vi.mocked(replaceEmsBookingsWithTypedRoom).mockResolvedValue([620264]);
+    const out = await run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00", endsAt: "2026-09-01T11:00", location: " Makerspace " });
+    expect(out).toEqual({ ok: true, id: "s1", removedReservations: [620264] });
+    expect(replaceEmsBookingsWithTypedRoom).toHaveBeenCalledWith(prisma, "off-1", ["s1"], "Makerspace");
+    expect(m.educationSession.update.mock.calls[0][0].data.location).toBe("Makerspace");
+  });
+
+  it("leaves the EMS booking alone when the room didn't change", async () => {
+    m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1", location: "ECSC B12" });
+    const out = await run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00", endsAt: "2026-09-01T11:00", location: "ECSC B12", title: "New name" });
+    expect(out).toEqual({ ok: true, id: "s1", removedReservations: [] });
+    expect(replaceEmsBookingsWithTypedRoom).not.toHaveBeenCalled();
+  });
+
   it("emits nothing when the update throws", async () => {
     m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1" });
     m.educationSession.update.mockRejectedValueOnce(new Error("db"));
     await expect(run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00", endsAt: "2026-09-01T11:00" })).rejects.toThrow("db");
     expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("set-sessions-location", () => {
+  it("sets one location on every picked session and emits session.updated for each", async () => {
+    m.educationSession.findMany.mockResolvedValue([{ id: "s1" }, { id: "s2" }]);
+    const out = await run({ intent: "set-sessions-location", sessionId: ["s1", "s2", "s1"], location: "  Makerspace " });
+    expect(out).toEqual({ ok: true, count: 2, removedReservations: [] });
+    expect(replaceEmsBookingsWithTypedRoom).toHaveBeenCalledWith(prisma, "off-1", ["s1", "s2"], "Makerspace");
+    expect(m.educationSession.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ["s1", "s2"] }, offeringId: "off-1" },
+      select: { id: true },
+    });
+    expect(m.educationSession.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["s1", "s2"] } },
+      data: { location: "Makerspace" },
+    });
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenCalledWith(prisma, {
+      type: "education.session.updated",
+      entityId: "s2",
+      actor,
+      data: { offeringId: "off-1", fields: ["location"] },
+      request,
+    });
+  });
+
+  it("replaces EMS bookings on the picked sessions and says which reservations to cancel", async () => {
+    m.educationSession.findMany.mockResolvedValue([{ id: "s1" }, { id: "s2" }]);
+    vi.mocked(replaceEmsBookingsWithTypedRoom).mockResolvedValue([620264]);
+    const out = await run({ intent: "set-sessions-location", sessionId: ["s1", "s2"], location: "Makerspace" });
+    expect(out).toEqual({ ok: true, count: 2, removedReservations: [620264] });
+  });
+
+  it("clears the location when it's left empty", async () => {
+    m.educationSession.findMany.mockResolvedValue([{ id: "s1" }]);
+    await run({ intent: "set-sessions-location", sessionId: "s1", location: "   " });
+    expect(m.educationSession.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["s1"] } }, data: { location: null } });
+  });
+
+  it("refuses a session from another course and writes nothing", async () => {
+    m.educationSession.findMany.mockResolvedValue([{ id: "s1" }]);
+    const out = await run({ intent: "set-sessions-location", sessionId: ["s1", "other"], location: "Makerspace" });
+    expect(out).toEqual({ error: "Session not found", status: 404 });
+    expect(m.educationSession.updateMany).not.toHaveBeenCalled();
+    expect(replaceEmsBookingsWithTypedRoom).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("asks for at least one session", async () => {
+    const out = await run({ intent: "set-sessions-location", location: "Makerspace" });
+    expect(out).toEqual({ error: "Pick at least one session", status: 400 });
+    expect(m.educationSession.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses someone who can't manage the course", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    vi.mocked(isOfferingManager).mockResolvedValue(false);
+    m.educationSession.findMany.mockResolvedValue([{ id: "s1" }]);
+    const out = await run({ intent: "set-sessions-location", sessionId: "s1", location: "Makerspace" });
+    expect(out).toMatchObject({ status: 403 });
+    expect(m.educationSession.updateMany).not.toHaveBeenCalled();
   });
 });
 
@@ -235,5 +321,46 @@ describe("remove-external-instructor", () => {
     m.instructorAssignment.deleteMany.mockResolvedValue({ count: 0 });
     await run({ intent: "remove-external-instructor", userId: "ext-1" });
     expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("send-session-invites", () => {
+  beforeEach(() => {
+    vi.mocked(invitesGoOut).mockReturnValue(true);
+    vi.mocked(syncSessionInvites).mockReset();
+  });
+
+  it("syncs only this course's invites and reports how many sessions changed", async () => {
+    vi.mocked(syncSessionInvites).mockResolvedValue({ items: 3, failed: 0, errors: [] });
+    const out = await run({ intent: "send-session-invites" });
+    expect(out).toEqual({ ok: true, count: 3 });
+    expect(syncSessionInvites).toHaveBeenCalledWith({ now: expect.any(Date), offeringId: "off-1" });
+  });
+
+  it("refuses outside prod without calling Google", async () => {
+    vi.mocked(invitesGoOut).mockReturnValue(false);
+    const out = await run({ intent: "send-session-invites" });
+    expect(out).toEqual({ error: "Calendar invites only go out from the live DALI OS", status: 409 });
+    expect(syncSessionInvites).not.toHaveBeenCalled();
+  });
+
+  it("passes on a missing Education sender", async () => {
+    vi.mocked(syncSessionInvites).mockRejectedValue(new Error("No Education sender with calendar access"));
+    const out = await run({ intent: "send-session-invites" });
+    expect(out).toEqual({ error: "No Education sender with calendar access", status: 502 });
+  });
+
+  it("says so when some invites fail", async () => {
+    vi.mocked(syncSessionInvites).mockResolvedValue({ items: 1, failed: 1, errors: ["session s2: boom"] });
+    const out = await run({ intent: "send-session-invites" });
+    expect(out).toEqual({ error: "Some invites didn't send. Try again in a minute.", status: 502 });
+  });
+
+  it("refuses someone who can't manage the course", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    vi.mocked(isOfferingManager).mockResolvedValue(false);
+    const out = await run({ intent: "send-session-invites" });
+    expect(out).toMatchObject({ status: 403 });
+    expect(syncSessionInvites).not.toHaveBeenCalled();
   });
 });

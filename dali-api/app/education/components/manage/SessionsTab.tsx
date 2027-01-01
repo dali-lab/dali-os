@@ -16,12 +16,14 @@ import { APPLICATION_TZ } from "~/lib/timezone";
 import { nextUp, sessionName, sessionWhen } from "~/education/components/course/parts";
 import type { ManageOfferingData } from "~/education/lib/manage-offering.server";
 import { isMultiSession } from "~/education/lib/offering-type";
+import { isSessionUpcoming } from "~/education/lib/session-time";
 import { AttendanceView } from "./AttendanceView";
 import { RoomBookingsDialog, roomBookingCounts } from "./RoomBookingsDialog";
 import { RoomCancellationReminders } from "./RoomCancellationReminders";
 import { SessionDialog, type SessionDialogState } from "./SessionDialog";
 import { localTimes, nextSessionDefaults } from "./session-times";
-import { SessionEmsTag } from "./SessionEmsTag";
+import { EmsRoomName, SessionEmsTag } from "./SessionEmsTag";
+import { SessionInvites } from "./SessionInvites";
 import { SessionMaterials } from "./SessionMaterials";
 import { SessionModules } from "./SessionModules";
 
@@ -133,9 +135,8 @@ function Schedule({
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         {toggle}
-        <span className="ml-auto text-sm text-muted-foreground">
-          {sessions.length} {sessions.length === 1 ? "session" : "sessions"}
-        </span>
+        <span className="flex-1" />
+        <SessionInvites status={data.calendarInvites} />
         {sessions.length > 0 && (
           <Button variant="secondary" onClick={() => setRoomsOpen(true)}>
             <CalendarCheck className="size-icon" aria-hidden />
@@ -181,8 +182,16 @@ function Schedule({
                     ) : null}
                   </span>
                   <span className="flex min-w-0 flex-wrap items-center gap-2 text-muted-foreground max-md:empty:hidden md:justify-end">
-                    {booking && <SessionEmsTag booking={booking} canEdit={isCore} />}
-                    {(booking?.roomName ?? s.location) && <span className="truncate">{booking?.roomName ?? s.location}</span>}
+                    {booking ? (
+                      <>
+                        <SessionEmsTag booking={booking} canEdit={isCore} />
+                        <EmsRoomName room={booking.roomName} />
+                      </>
+                    ) : s.location?.trim() ? (
+                      <span className="truncate">{s.location}</span>
+                    ) : isSessionUpcoming(s) ? (
+                      <Pill>No room</Pill>
+                    ) : null}
                   </span>
                 </div>
                 <Menu
@@ -224,6 +233,11 @@ function Schedule({
         onDelete={editing && (() => void remove(editing))}
         terms={repeatTerms}
         journeyModules={dialog?.kind === "new" ? (journey?.modules ?? null) : null}
+        emsRoom={
+          editing && emsBookings[editing.id]
+            ? { roomName: emsBookings[editing.id]!.roomName, reservationId: emsBookings[editing.id]!.emsReservationId }
+            : null
+        }
         connected={
           editing && (
             <SessionLinks

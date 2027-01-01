@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({
   educationSession: { findMany: vi.fn(), update: vi.fn() },
   educationInviteCancellation: { findMany: vi.fn(), delete: vi.fn() },
+  educationOffering: { findUnique: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 
@@ -31,6 +32,7 @@ import {
 } from "~/calendar/lib/google-calendar.server";
 import { inviteEvent, inviteSignature } from "~/education/lib/session-invites";
 import { runSessionInviteSync } from "../session-invite-sync.server";
+import { offeringInviteStatus, syncSessionInvites } from "~/education/lib/session-invite-sync.server";
 
 const NOW = new Date("2027-01-10T12:00:00Z");
 const ctx = { now: NOW, lastSuccessAt: null, settings: {} };
@@ -191,5 +193,52 @@ describe("session-invite-sync", () => {
     const result = await runSessionInviteSync(ctx);
     expect(createGoogleCalendarEvent).not.toHaveBeenCalled();
     expect(result).toMatchObject({ items: 60, note: "stopped at 60 calendar calls, the rest go next run" });
+  });
+});
+
+describe("syncSessionInvites for one course", () => {
+  it("only looks at that course's sessions and leaves the cancellation queue to the job", async () => {
+    db.educationSession.findMany.mockResolvedValue([row()]);
+    expect(await syncSessionInvites({ now: NOW, offeringId: "o1" })).toEqual({ items: 1, failed: 0, errors: [] });
+    expect(db.educationSession.findMany.mock.calls[0][0].where).toMatchObject({ offeringId: "o1" });
+    expect(db.educationInviteCancellation.findMany).not.toHaveBeenCalled();
+    expect(createGoogleCalendarEvent).toHaveBeenCalledOnce();
+  });
+
+  it("the job still covers every course", async () => {
+    await runSessionInviteSync(ctx);
+    expect(db.educationSession.findMany.mock.calls[0][0].where).not.toHaveProperty("offeringId");
+    expect(db.educationInviteCancellation.findMany).toHaveBeenCalled();
+  });
+});
+
+describe("offeringInviteStatus", () => {
+  const offering = (over: Record<string, unknown> = {}) => ({
+    status: "Published",
+    closedOutAt: null,
+    sessions: [{ datetime: new Date("2027-01-13T23:30:00Z"), endsAt: new Date("2027-01-14T01:00:00Z"), inviteSignature: null }],
+    applications: [student("a@dartmouth.edu"), student("b@dartmouth.edu")],
+    ...over,
+  });
+
+  it("counts approved students who aren't on the invites yet", async () => {
+    db.educationOffering.findUnique.mockResolvedValue(offering());
+    expect(await offeringInviteStatus("o1", NOW)).toEqual({ upcoming: 1, students: 2, notInvited: 2, sendsFromHere: true });
+    expect(db.educationOffering.findUnique.mock.calls[0][0].select.applications.where).toEqual({ status: "Approved" });
+  });
+
+  it("says when invites can't go out from this copy of DALI OS", async () => {
+    env.appEnv = "staging";
+    db.educationOffering.findUnique.mockResolvedValue(offering());
+    expect(await offeringInviteStatus("o1", NOW)).toMatchObject({ sendsFromHere: false });
+  });
+
+  it("is empty for a course that isn't live", async () => {
+    db.educationOffering.findUnique.mockResolvedValue(offering({ status: "Draft" }));
+    expect(await offeringInviteStatus("o1", NOW)).toBeNull();
+    db.educationOffering.findUnique.mockResolvedValue(offering({ closedOutAt: NOW }));
+    expect(await offeringInviteStatus("o1", NOW)).toBeNull();
+    db.educationOffering.findUnique.mockResolvedValue(null);
+    expect(await offeringInviteStatus("o1", NOW)).toBeNull();
   });
 });

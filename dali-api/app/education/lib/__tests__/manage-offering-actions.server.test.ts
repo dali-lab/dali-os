@@ -55,7 +55,7 @@ vi.mock("~/education/lib/journey-link.server", () => ({
   setJourneyPublicized: vi.fn(),
   setSessionJourneyModules: vi.fn(),
 }));
-vi.mock("~/education/lib/ems-booking.server", () => ({ setEducationEmsApproval: vi.fn(), removeEducationEmsBooking: vi.fn(), clearEmsCancellationReminder: vi.fn() }));
+vi.mock("~/education/lib/ems-booking.server", () => ({ setEducationEmsApproval: vi.fn(), removeEducationEmsBookings: vi.fn(), clearEmsCancellationReminder: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { updatePage } from "~/drive/lib/page-update.server";
@@ -69,7 +69,7 @@ import { saveAttendance } from "~/education/lib/attendance.server";
 import { createPost, deletePost } from "~/education/lib/discussions.server";
 import { bindOfferingCertificateTemplate } from "~/education/lib/certificate-templates.server";
 import { setSessionJourneyModules } from "~/education/lib/journey-link.server";
-import { clearEmsCancellationReminder, removeEducationEmsBooking, setEducationEmsApproval } from "~/education/lib/ems-booking.server";
+import { clearEmsCancellationReminder, removeEducationEmsBookings, setEducationEmsApproval } from "~/education/lib/ems-booking.server";
 import {
   MANAGE_CONTENT_ACTIONS,
   isManageContentIntent,
@@ -331,20 +331,35 @@ describe("remove-ems-booking", () => {
   beforeEach(() => vi.mocked(isCore).mockResolvedValue(true));
 
   it("removes a booking scoped to the URL offering", async () => {
-    vi.mocked(removeEducationEmsBooking).mockResolvedValue(true);
+    vi.mocked(removeEducationEmsBookings).mockResolvedValue(1);
     expect(await run({ intent: "remove-ems-booking", bookingId: "b1", offeringId: "other" })).toEqual({ ok: true });
-    expect(removeEducationEmsBooking).toHaveBeenCalledWith("off1", "b1");
+    expect(removeEducationEmsBookings).toHaveBeenCalledWith("off1", ["b1"]);
+  });
+
+  it("removes every booking id sent", async () => {
+    vi.mocked(removeEducationEmsBookings).mockResolvedValue(2);
+    const formData = new FormData();
+    formData.append("bookingId", "b1");
+    formData.append("bookingId", "b2");
+    const res = await MANAGE_CONTENT_ACTIONS["remove-ems-booking"]({
+      formData,
+      offeringId: "off1",
+      userId: "u1",
+      request: new Request("http://localhost/"),
+    } as never);
+    expect(res).toEqual({ ok: true });
+    expect(removeEducationEmsBookings).toHaveBeenCalledWith("off1", ["b1", "b2"]);
   });
 
   it("is Core only, even for an instructor", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
     const res = (await run({ intent: "remove-ems-booking", bookingId: "b1" })) as Response;
     expect(res.status).toBe(403);
-    expect(removeEducationEmsBooking).not.toHaveBeenCalled();
+    expect(removeEducationEmsBookings).not.toHaveBeenCalled();
   });
 
   it("returns 404 for a booking outside this offering", async () => {
-    vi.mocked(removeEducationEmsBooking).mockResolvedValue(false);
+    vi.mocked(removeEducationEmsBookings).mockResolvedValue(0);
     const res = (await run({ intent: "remove-ems-booking", bookingId: "b9" })) as Response;
     expect(res.status).toBe(404);
   });
