@@ -8,7 +8,10 @@ vi.mock("../server", () => ({ getCollabServer }));
 const storeDocument = vi.fn();
 const maybeSnapshot = vi.fn();
 const loadDocument = vi.fn();
-vi.mock("../persistence", () => ({ maybeSnapshot, storeDocument, loadDocument }));
+const saveEditorsWork = vi.fn();
+const saveSourcedVersion = vi.fn();
+const captureDoc = vi.fn((name: string, doc: unknown) => ({ state: doc, plainText: name }));
+vi.mock("../persistence", () => ({ maybeSnapshot, storeDocument, loadDocument, saveEditorsWork, saveSourcedVersion, captureDoc }));
 const blocksToFragment = vi.fn();
 vi.mock("../blocknote-server", () => ({ BLOCKNOTE_FRAGMENT: "blocknote", blocksToFragment }));
 vi.mock("../legacy/pm-to-blocknote", () => ({ ensureBlocks: (c: unknown) => c }));
@@ -167,6 +170,39 @@ describe("transactCollabDoc", () => {
     ).rejects.toThrow("no");
     expect(conn.transact).not.toHaveBeenCalled();
     expect(conn.disconnect).toHaveBeenCalled();
+  });
+
+  it("saves people's edits first and the sourced result after the store", async () => {
+    const order: string[] = [];
+    const doc = { name: "live" };
+    const conn = {
+      document: doc,
+      transact: vi.fn(async (fn: (d: unknown) => void) => {
+        fn(doc);
+        order.push("stored");
+      }),
+      disconnect: vi.fn(async () => {}),
+    };
+    const open = vi.fn(async () => conn);
+    getCollabServer.mockReturnValue({ hocuspocus: { openDirectConnection: open } });
+    saveEditorsWork.mockImplementation(async () => void order.push("editors"));
+    saveSourcedVersion.mockImplementation(async () => void order.push("sourced"));
+
+    await transactCollabDoc("doc:p1:body", "u-ada", () => void order.push("mutate"), { source: "agent" });
+
+    expect(open).toHaveBeenCalledWith("doc:p1:body", { authorId: "u-ada", source: "agent" });
+    expect(order).toEqual(["editors", "mutate", "stored", "sourced"]);
+    expect(saveSourcedVersion).toHaveBeenCalledWith("doc:p1:body", { state: doc, plainText: "doc:p1:body" }, "u-ada", "agent");
+  });
+
+  it("saves a sourced version instead of an automatic one when no server runs", async () => {
+    getCollabServer.mockReturnValue(null);
+    findUnique.mockResolvedValue({ state: Y.encodeStateAsUpdate(new Y.Doc()) });
+    const stored = { state: new Uint8Array([1]), plainText: "x" };
+    storeDocument.mockResolvedValue(stored);
+    await transactCollabDoc("doc:p1:body", "u-ada", () => {}, { source: "enhance" });
+    expect(saveSourcedVersion).toHaveBeenCalledWith("doc:p1:body", stored, "u-ada", "enhance");
+    expect(maybeSnapshot).not.toHaveBeenCalled();
   });
 
   it("seeds a doc with no saved state the way the editor would, then stores and snapshots it", async () => {

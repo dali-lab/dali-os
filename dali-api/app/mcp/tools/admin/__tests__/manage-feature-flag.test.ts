@@ -15,7 +15,7 @@ import {
 import type { McpCtx } from "~/mcp/registry";
 
 const CURRENT = {
-  key: "project-overview",
+  key: "mcp-email",
   label: "Infrastructure dashboard",
   description: "…",
   enabled: false,
@@ -54,7 +54,7 @@ describe("manage_feature_flag", () => {
   it("throws McpForbiddenError when caller is not isCore", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
     await expect(
-      runManageFeatureFlag(makeCtx("u-nobody"), { action: "set_config", key: "project-overview", enabled: true }),
+      runManageFeatureFlag(makeCtx("u-nobody"), { action: "set_config", key: "mcp-email", enabled: true }),
     ).rejects.toMatchObject({ name: "McpForbiddenError", status: 403 });
   });
 
@@ -67,12 +67,12 @@ describe("manage_feature_flag", () => {
     it("patches only the provided fields, preserving the rest", async () => {
       const out = await runManageFeatureFlag(makeCtx(), {
         action: "set_config",
-        key: "project-overview",
+        key: "mcp-email",
         enabled: true,
       });
       expect(out).toEqual({ ok: true });
       expect(updateFlag).toHaveBeenCalledWith(
-        "project-overview",
+        "mcp-email",
         { enabled: true, everyone: false, roles: ["isCore"], userIds: ["u-1"], note: "old note" },
         { userId: "u-core", request: expect.any(Request) },
       );
@@ -81,11 +81,11 @@ describe("manage_feature_flag", () => {
     it("clears the note with an empty string", async () => {
       await runManageFeatureFlag(makeCtx(), {
         action: "set_config",
-        key: "project-overview",
+        key: "mcp-email",
         note: "",
       });
       expect(updateFlag).toHaveBeenCalledWith(
-        "project-overview",
+        "mcp-email",
         expect.objectContaining({ note: null }),
         { userId: "u-core", request: expect.any(Request) },
       );
@@ -106,7 +106,7 @@ describe("manage_feature_flag", () => {
       await expect(
         runManageFeatureFlag(makeCtx(), {
           action: "set_config",
-          key: "project-overview",
+          key: "mcp-email",
           roles: ["isWizard"],
         }),
       ).rejects.toMatchObject({ name: "McpInvalidError", status: 400 });
@@ -121,7 +121,7 @@ describe("manage_feature_flag", () => {
 
     it("throws McpInvalidError when nothing to update", async () => {
       await expect(
-        runManageFeatureFlag(makeCtx(), { action: "set_config", key: "project-overview" }),
+        runManageFeatureFlag(makeCtx(), { action: "set_config", key: "mcp-email" }),
       ).rejects.toMatchObject({ name: "McpInvalidError", status: 400 });
     });
   });

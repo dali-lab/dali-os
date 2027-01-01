@@ -187,7 +187,7 @@ export async function runCreatePage(callerId: string, input: Input) {
   });
 
   if (blocks) {
-    await replaceCollabDocContent(pageDocName(page.id), blocks, callerId);
+    await replaceCollabDocContent(pageDocName(page.id), blocks, callerId, "agent");
   }
 
   return { id: page.id, kind, parentPageId, position, ...(warnings.length ? { warnings } : {}) };

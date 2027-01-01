@@ -1,7 +1,8 @@
 import * as Y from "yjs";
 import { prisma } from "~/lib/db.server";
 import { getCollabServer } from "./server";
-import { maybeSnapshot, storeDocument } from "./persistence";
+import { transactCollabDoc } from "./write";
+import type { VersionSource } from "./version-sources";
 import { readDeck, type DeckRead } from "./read-deck.server";
 import { slidesRoomName } from "./roomName";
 import { agentAnnouncer, pagePresenceRoom } from "./agent-presence.server";
@@ -31,33 +32,19 @@ export async function readLiveDeck(pageId: string): Promise<{ read: DeckRead; up
 }
 
 /** Applies `mutate` to the live deck through the collab server so connected editors see it; falls back to the stored state. */
-export async function transactDeck(pageId: string, authorId: string, mutate: (doc: Y.Doc) => void): Promise<void> {
-  const name = slidesRoomName(pageId);
+export async function transactDeck(
+  pageId: string,
+  authorId: string,
+  mutate: (doc: Y.Doc) => void,
+  source?: VersionSource,
+): Promise<void> {
   const announce = await agentAnnouncer();
-  const run = (live: Y.Doc) => {
-    const touch = collectDeckTouch(live, () => mutate(live));
-    announceDeckEdit(announce, pageId, touch);
-  };
-  const server = getCollabServer();
-  if (server) {
-    const conn = await server.hocuspocus.openDirectConnection(name);
-    try {
-      await conn.transact(run);
-    } finally {
-      await conn.disconnect();
-    }
-    return;
-  }
-  const live = new Y.Doc();
-  try {
-    const row = await prisma.collabDocument.findUnique({ where: { name }, select: { state: true } });
-    if (row) Y.applyUpdate(live, new Uint8Array(row.state));
-    run(live);
-    const stored = await storeDocument(name, live);
-    if (stored) await maybeSnapshot(name, stored, [authorId]);
-  } finally {
-    live.destroy();
-  }
+  await transactCollabDoc(
+    slidesRoomName(pageId),
+    authorId,
+    (live) => announceDeckEdit(announce, pageId, collectDeckTouch(live, () => mutate(live))),
+    { source },
+  );
 }
 
 function announceDeckEdit(announce: Awaited<ReturnType<typeof agentAnnouncer>>, pageId: string, touch: DeckTouch): void {

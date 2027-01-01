@@ -8,13 +8,14 @@ const db = vi.hoisted(() => ({
   term: { findFirst: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (key: string | null) => (key ? `signed:${key}` : null)) }));
 const meetings = vi.hoisted(() => ({ listUpcomingMeetings: vi.fn() }));
 vi.mock("~/calendar/lib/upcoming-meetings-list.server", () => meetings);
 
 import { loadHomeEvents, loadOpenTo, loadProjectPeers, loadTermGap, loadTermProjects } from "../home-timeline.server";
 
 const now = new Date("2026-11-17T12:00:00Z");
-const row = (id: string, startsAt: string, rsvps: { userId: string; user: { classYear: number | null } }[] = []) => ({
+const row = (id: string, startsAt: string, rsvps: { userId: string; user: { classYear: number | null; firstName?: string; lastName?: string; photoUrl?: string } }[] = []) => ({
   id,
   title: `Event ${id}`,
   startsAt: new Date(startsAt),
@@ -60,6 +61,20 @@ describe("loadHomeEvents", () => {
     const [a, b] = await loadHomeEvents({ id: "u1", hasAlumniView: true }, now);
     expect(a).toMatchObject({ id: "a", source: "alumni", viewerGoing: true, goingCount: 3, classmates: 1, hostName: "Ada Lovelace" });
     expect(b).toMatchObject({ viewerGoing: false, goingCount: 0, classmates: 0 });
+  });
+
+  it("shows up to three faces, first to say yes first, and never the viewer's own", async () => {
+    const guest = (id: string) => ({
+      userId: id,
+      user: { classYear: null, firstName: id, lastName: "Guest", photoUrl: `${id}.jpg` },
+    });
+    db.communityEvent.findMany.mockResolvedValue([
+      row("a", "2026-11-20T00:00:00Z", ["u2", "u1", "u3", "u4", "u5"].map(guest)),
+    ]);
+    const [a] = await loadHomeEvents({ id: "u1", hasAlumniView: true }, now);
+    expect(a.goingCount).toBe(5);
+    expect(a.attendees.map((g) => g.id)).toEqual(["u2", "u3", "u4"]);
+    expect(a.attendees[0]).toEqual({ id: "u2", name: "u2 Guest", photoUrl: "signed:u2.jpg" });
   });
 
   it("has no classmates when the viewer has no class year", async () => {

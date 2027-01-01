@@ -52,6 +52,7 @@ import {
   updateAiPluginState,
 } from "./AiCursorPlugin";
 import { AiSparkleIcon } from "./AiSparkleIcon";
+import { signalAiEdit } from "../ai-edit-signal";
 import { TextInput } from "~/components/ui/TextInput";
 
 // ── Config / Props ────────────────────────────────────────────────────────────
@@ -64,6 +65,8 @@ export interface AiBarConfig {
 
 export interface AiBarProps {
   editor: DocEditorInstance;
+  /** The collab room the AI writes into; undefined for an editor that isn't collaborative. */
+  documentName?: string;
   config: AiBarConfig;
   onClose: () => void;
   toastInfo: (msg: string) => void;
@@ -167,7 +170,7 @@ type SuggestionEntry = {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
-  { editor, config, onClose, toastInfo, toastError, onHasResultChange, dialog, onAnchorChange, anchorBlockId },
+  { editor, documentName, config, onClose, toastInfo, toastError, onHasResultChange, dialog, onAnchorChange, anchorBlockId },
   ref,
 ) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -185,6 +188,21 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
   const originalSnapshotRef = useRef<DocPartialBlock[] | null>(null);
   // Whether any content has been written to the document (for hasResult).
   const hasContentRef = useRef(false);
+
+  const aiEditOpenRef = useRef(false);
+  const startAiEdit = () => {
+    if (aiEditOpenRef.current) return;
+    aiEditOpenRef.current = true;
+    signalAiEdit(documentName, "start", "ask-ai");
+  };
+  const endAiEdit = useCallback(
+    (step: "done" | "cancel") => {
+      if (!aiEditOpenRef.current) return;
+      aiEditOpenRef.current = false;
+      signalAiEdit(documentName, step, "ask-ai");
+    },
+    [documentName],
+  );
 
   // Abort controller for the streaming fetch.
   const abortRef = useRef<AbortController | null>(null);
@@ -335,6 +353,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
     if (isFirstRun) {
       originalSnapshotRef.current = captureSnapshot(selectionIds);
       firstTurnInstructionRef.current = instruction;
+      startAiEdit();
     }
 
     hasContentRef.current = false;
@@ -354,6 +373,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
         updateCursorPos(ids);
       },
       onEmpty: () => {
+        if (isFirstRun) endAiEdit("cancel");
         toastInfo("AI returned nothing.");
         unregisterCursorPlugin();
         setPhase("idle");
@@ -385,6 +405,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
         if (!controller.signal.aborted) {
           // On error with no content: unregister immediately.
           if (engine.aiBlockIds.length === 0) {
+            if (isFirstRun) endAiEdit("cancel");
             unregisterCursorPlugin();
             toastError(msg);
             setPhase("idle");
@@ -505,6 +526,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
   function handleAccept() {
     unregisterCursorPlugin();
     originalSnapshotRef.current = null;
+    endAiEdit("done");
     onClose();
   }
 
@@ -513,8 +535,9 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
   const handleRevertAndClose = useCallback(async () => {
     unregisterCursorPlugin();
     doRevert();
+    endAiEdit("cancel");
     onClose();
-  }, [doRevert, onClose]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [doRevert, endAiEdit, onClose]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Escape ───────────────────────────────────────────────────────────────
 
@@ -569,6 +592,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
+      endAiEdit(hasContentRef.current ? "done" : "cancel");
       editor.unregisterExtension(AI_CURSOR_EXT_KEY);
     };
   }, [editor]); // eslint-disable-line react-hooks/exhaustive-deps

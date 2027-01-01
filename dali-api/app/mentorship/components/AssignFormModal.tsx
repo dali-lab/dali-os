@@ -3,6 +3,8 @@ import { useFetcher } from "react-router";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
+import { FormSelect } from "~/forms/components/FormSelect";
+import type { BindableForm } from "~/forms/lib/form-picker";
 import { useToast } from "~/components/ui/toast";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import type { FormAssignment } from "../lib/form-assignments";
@@ -22,7 +24,7 @@ export function AssignFormModal({
   open: boolean;
   onClose: () => void;
   termId: string;
-  forms: { id: string; name: string }[];
+  forms: BindableForm[];
   weeks: number[];
   defaultWeek: number | null;
   pairCount: number;
@@ -62,12 +64,7 @@ export function AssignFormModal({
       <div className="flex flex-col gap-4">
         <label className={fieldLabel}>
           Form
-          <Select
-            ariaLabel="Form"
-            value={formId}
-            onChange={setFormId}
-            options={[{ value: "", label: "Choose a form" }, ...forms.map((f) => ({ value: f.id, label: f.name }))]}
-          />
+          <FormSelect ariaLabel="Form" value={formId} onChange={setFormId} forms={forms} />
         </label>
         <label className={fieldLabel}>
           Week

@@ -239,6 +239,16 @@ describe("Timeline planning writes", () => {
     expect(posts(calls)).toEqual([{ url: "/api/stories/s1", method: "POST", body: { epicId: "e2" } }]);
   });
 
+  it("keeps the epic search out of the part of the menu that scrolls", async () => {
+    await mount({ url: "/?view=timeline" });
+    await click(byLabel("Expand Accounts"));
+    await openRowMenu("s1");
+    await click(menuItem("Move to epic…"));
+    const rows = q('[data-menu-sub][aria-label="Move to epic…"] [role=menuitem]')!.parentElement!;
+    expect(rows.className).toContain("overflow-y-auto");
+    expect(rows.querySelector("input")).toBeNull();
+  });
+
   it("archives a story with an Undo that restores it", async () => {
     const { calls } = await mount({ url: "/?view=timeline" });
     await click(byLabel("Expand Accounts"));

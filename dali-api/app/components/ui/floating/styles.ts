@@ -11,6 +11,12 @@ export const OS_SURFACE_CLASS =
 
 export const OS_PANEL_CLASS = `${Z.popover} overflow-y-auto ${OS_SURFACE_CLASS} p-1.5 focus:outline-none motion-safe:animate-panel-in origin-top`;
 
+/** A panel with a search box over rows. Only PANEL_ROWS_CLASS scrolls; everything else in the column stays put.
+ *  A wrapper between the panel and the rows needs PANEL_COLUMN_CLASS to pass the height down. */
+export const PANEL_COLUMN_CLASS = "flex min-h-0 flex-col";
+export const PANEL_ROWS_CLASS = "min-h-0 overflow-y-auto";
+export const SEARCH_PANEL_CLASS = `${OS_PANEL_CLASS} ${PANEL_COLUMN_CLASS} max-w-[22rem]`;
+
 // No text colour: cn() has no tailwind-merge, so a row's own colour
 // (destructive, muted) would race a base text-foreground on stylesheet order.
 export const OS_MENU_ITEM_CLASS =

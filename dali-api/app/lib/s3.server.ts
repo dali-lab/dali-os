@@ -230,6 +230,21 @@ export async function getObjectBytes(
   return { body: Buffer.from(bytes), contentType: res.ContentType ?? undefined }
 }
 
+const START_TIMEOUT_MS = 3000
+
+// The first `length` bytes of an object, or all of a shorter one.
+export async function getObjectStart(key: string, length: number): Promise<Uint8Array> {
+  try {
+    const command = new GetObjectCommand({ Bucket: BUCKET, Key: key, Range: `bytes=0-${length - 1}` })
+    const res = await s3.send(command, { abortSignal: AbortSignal.timeout(START_TIMEOUT_MS) })
+    return await res.Body!.transformToByteArray()
+  } catch (err) {
+    // S3 answers a range on an empty object with an error.
+    if (err instanceof Error && err.name === "InvalidRange") return new Uint8Array()
+    throw err
+  }
+}
+
 export async function getObjectWithMetadata(
   key: string,
 ): Promise<{ body: Buffer; metadata: Record<string, string> } | null> {

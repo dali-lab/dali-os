@@ -62,7 +62,7 @@ A pay period is two weeks, Sunday through Saturday, the first starting on July 5
 
 ## Reminders
 
-DALI OS sends a **Timesheet reminders** notification about a day before each pay period closes, to members who hold a paid role. In-app, desktop and Slack DM are on by default, and email is off. Change this in your notification settings. See [Notifications and tasks](/help/articles/notifications).
+DALI OS sends a **Timesheet reminders** notification about a day before each pay period closes, to members who hold a paid role. Staff do not get it for being on Core. In-app, desktop and Slack DM are on by default, and email is off. Change this in your notification settings. See [Notifications and tasks](/help/articles/notifications).
 
 ## Submit in JobX
 

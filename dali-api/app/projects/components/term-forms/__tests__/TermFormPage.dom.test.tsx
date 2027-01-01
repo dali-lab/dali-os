@@ -43,6 +43,7 @@ vi.mock("../TermFormTermPicker", () => ({
     createElement("button", { type: "button" }, selected ? `picker ${selected.code}` : "picker none"),
 }));
 
+import { bindableForm } from "~/forms/lib/__tests__/bindable-form-fixture";
 import { TermFormPage, type TermFormPageData } from "../TermFormPage";
 
 vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
@@ -500,7 +501,7 @@ describe("a term that isn't open", () => {
       formMeta: null,
       missing: [],
       reuse: { termCode: "27W", formName: "Winter intent form", questionCount: 6, editedAt: "2026-10-28T12:00:00.000Z" },
-      forms: [{ id: "f9", name: "Spring intent form", published: false }],
+      forms: [bindableForm({ id: "f9", name: "Spring intent form", published: false })],
       ...over,
     });
     d.row = { ...d.row, term: { id: "t27s", code: "27S" }, state: "not-open", collecting: false, binding: null, counts: null } as never;

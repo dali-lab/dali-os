@@ -24,6 +24,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import { ensureHiringFolder } from "~/drive/lib/drive-roots.server";
 import { setFormPublished } from "~/forms/lib/form-publish.server";
+import { bindableForm } from "~/forms/lib/__tests__/bindable-form-fixture";
 import { listSelectableForms } from "~/projects/lib/form-slots";
 import {
   clearOnboardingFormBinding,
@@ -87,10 +88,10 @@ describe("new member profile form", () => {
 
   it("loads the bound form and the forms to choose from", async () => {
     vi.mocked(getOnboardingFormBinding).mockResolvedValue(BOUND);
-    vi.mocked(listSelectableForms).mockResolvedValue([{ id: "f-profile", name: "Welcome", published: true }]);
+    vi.mocked(listSelectableForms).mockResolvedValue([bindableForm({ id: "f-profile", name: "Welcome" })]);
     const data = (await run()) as any;
     expect(data.profileForm).toEqual(BOUND);
-    expect(data.selectableForms).toEqual([{ id: "f-profile", name: "Welcome", published: true }]);
+    expect(data.selectableForms).toEqual([bindableForm({ id: "f-profile", name: "Welcome" })]);
   });
 
   it("binds a form through the owner", async () => {

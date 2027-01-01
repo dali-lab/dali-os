@@ -11,10 +11,11 @@ const TRIGGER_CLASS =
   "rounded-md px-1.5 py-0.5 text-xs text-inherit opacity-60 transition-opacity hover:opacity-100 disabled:hover:opacity-60";
 
 const baseSpec = createCodeBlockSpec(codeBlockOptions);
-type Render = typeof baseSpec.implementation.render;
+type Render = NonNullable<typeof baseSpec.implementation.render>;
+const baseRender = baseSpec.implementation.render as Render;
 
 const render = function (this: ThisParameterType<Render>, block, editor) {
-  const out = baseSpec.implementation.render.call(this, block, editor);
+  const out = baseRender.call(this as never, block, editor);
   const native = out.dom.querySelector("select");
   if (this.renderType !== "nodeView" || !native) return out;
 

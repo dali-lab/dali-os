@@ -2,7 +2,7 @@ import { prisma } from "~/lib/db.server";
 import type { OfferingType } from "~/education/lib/offering-type";
 import { attendanceCopy, type AttendanceSummary } from "~/education/lib/session-time";
 import { groupHistory, termForDate, type HistoryGroup } from "./activity-history";
-import type { JoinedLab } from "./joined-lab";
+import type { JoinedLab } from "~/lib/joined-lab";
 
 type Education = {
   attended: Array<{
@@ -18,23 +18,24 @@ type Education = {
   ceCredits: Array<{ termCode: string; count: number }>;
 } | null;
 
-/** The Activity tab's History: projects joined, offerings taught and taken
- *  (only when the viewer may see education), and joining the lab. */
 export async function loadActivityHistory({
   targetId,
+  isStaff = false,
   joined,
   education,
   agreements = [],
   now = new Date(),
 }: {
   targetId: string;
+  isStaff?: boolean;
   joined: JoinedLab | null;
   education: Education;
   /** Signed agreements, when the viewer may see compliance. */
   agreements?: Array<{ signatureId: string; documentName: string; context: string; signedAt: string; href?: string }>;
   now?: Date;
 }): Promise<HistoryGroup[]> {
-  const [assignments, terms] = await Promise.all([
+  const startedRole = { userId: targetId, term: { startDate: { lte: now } } };
+  const [assignments, coreRows, technigalaRows, terms] = await Promise.all([
     prisma.projectAssignment.findMany({
       where: { userId: targetId },
       select: {
@@ -45,6 +46,15 @@ export async function loadActivityHistory({
         domain: { select: { name: true } },
         term: { select: { code: true, startDate: true, endDate: true } },
       },
+    }),
+    prisma.coreAssignment.findMany({
+      where: isStaff ? { ...startedRole, backfilled: true } : startedRole,
+      select: { id: true, leadTitle: true, term: { select: { code: true } } },
+      orderBy: [{ leadTitle: "asc" }, { id: "asc" }],
+    }),
+    prisma.technigalaAssignment.findMany({
+      where: startedRole,
+      select: { id: true, term: { select: { code: true } } },
     }),
     prisma.term.findMany({ select: { code: true, sortKey: true, startDate: true, endDate: true } }),
   ]);
@@ -69,6 +79,24 @@ export async function loadActivityHistory({
       strong: true,
       assignmentId: a.id,
       href: `/projects/${a.project.id}`,
+    })),
+    ...coreRows.map((c) => ({
+      key: `core-${c.id}`,
+      termCode: c.term.code,
+      date: null,
+      verb: "Served on",
+      title: "Core",
+      meta: c.leadTitle && c.leadTitle !== "Core" ? c.leadTitle : "Lab role",
+      strong: true,
+    })),
+    ...technigalaRows.map((t) => ({
+      key: `technigala-${t.id}`,
+      termCode: t.term.code,
+      date: null,
+      verb: "Supported",
+      title: "Technigala",
+      meta: "Lab role",
+      strong: true,
     })),
     ...agreements.map((a) => ({
       key: `signed-${a.signatureId}`,

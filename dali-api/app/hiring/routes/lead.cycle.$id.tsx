@@ -272,6 +272,7 @@ function HiringLeadCycleDetails() {
       {tab === 'review' && (
         <ReviewTab
           data={loaderData}
+          cycleStatus={cycleStatus}
           members={allMembers}
           reviewers={live.reviewers}
           interviewers={live.interviewers}
@@ -282,6 +283,7 @@ function HiringLeadCycleDetails() {
           onRemoveReviewer={live.removeReviewer}
           onAddInterviewer={live.addInterviewer}
           onRemoveInterviewer={live.removeInterviewer}
+          onReviewersAssigned={() => void revalidator.revalidate()}
         />
       )}
       {tab !== 'review' && activeInterviewRound && activeInterviewRound.index > 0 && (

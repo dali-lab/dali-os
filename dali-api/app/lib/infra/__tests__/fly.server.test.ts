@@ -65,7 +65,7 @@ describe("getFlyDayByApp", () => {
   it("reads a whole past day ending at midnight", async () => {
     fetchMock.mockImplementation(async () => prom([]));
     await getFlyDayByApp("tok", "dali", day, new Date("2026-10-27T15:00:00Z"));
-    expect(queries().map((q) => q.get("time"))).toEqual(Array(6).fill(String(Date.parse("2026-10-26T00:00:00Z") / 1000)));
+    expect(queries().map((q) => q.get("time"))).toEqual(Array(8).fill(String(Date.parse("2026-10-26T00:00:00Z") / 1000)));
     expect(queries().map((q) => q.get("query"))).toEqual([
       "sum by (app) (increase(fly_edge_http_responses_count[86400s]))",
       'sum by (app) (increase(fly_edge_http_responses_count{status=~"5.."}[86400s]))',
@@ -73,6 +73,8 @@ describe("getFlyDayByApp", () => {
       "max by (app) (max_over_time((fly_instance_memory_mem_total - fly_instance_memory_mem_available)[86400s:5m]))",
       "max by (app) (max_over_time(fly_instance_memory_mem_total[86400s:5m]))",
       "sum by (app) (sum_over_time((fly_instance_up == bool 1)[86400s:1m])) / 60",
+      'sum by (app) (increase(fly_instance_cpu{mode!~"idle|iowait|steal"}[86400s])) / 100 / (sum by (app) (sum_over_time((fly_instance_up == bool 1)[86400s:1m])) * 60)',
+      'max by (app) (max_over_time((sum by (app, instance) (rate(fly_instance_cpu{mode!~"idle|iowait|steal"}[5m])) / 100)[86400s:5m]))',
     ]);
   });
 
@@ -95,7 +97,9 @@ describe("getFlyDayByApp", () => {
       .mockResolvedValueOnce(prom([{ app: "web", v: "412.5" }, { app: "worker", v: "NaN" }]))
       .mockResolvedValueOnce(prom([{ app: "web", v: "500000000" }]))
       .mockResolvedValueOnce(prom([{ app: "web", v: "1000000000" }]))
-      .mockResolvedValueOnce(prom([{ app: "web", v: "23.5" }]));
+      .mockResolvedValueOnce(prom([{ app: "web", v: "23.5" }]))
+      .mockResolvedValueOnce(prom([{ app: "web", v: "0.08" }]))
+      .mockResolvedValueOnce(prom([{ app: "web", v: "0.21" }]));
     expect(await getFlyDayByApp("tok", "dali", day, new Date("2026-10-27T00:00:00Z"))).toEqual([
       { appName: "web", metric: "requests", value: 1200 },
       { appName: "web", metric: "errors_5xx", value: 2 },
@@ -103,6 +107,8 @@ describe("getFlyDayByApp", () => {
       { appName: "web", metric: "memory_peak_bytes", value: 5e8 },
       { appName: "web", metric: "memory_total_bytes", value: 1e9 },
       { appName: "web", metric: "machine_hours", value: 23.5 },
+      { appName: "web", metric: "cpu_avg_cores", value: 0.08 },
+      { appName: "web", metric: "cpu_peak_cores", value: 0.21 },
     ]);
   });
 });

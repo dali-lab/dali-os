@@ -203,13 +203,9 @@ test.describe('project hub share toggle (member)', () => {
     return item;
   };
 
-  test('project details shows the Partners section; drive shows share states', async ({ page }) => {
-    // Partners live on Project details; the project's files (and their
-    // partner-share toggles) live on the Drive tab.
-    await page.goto('/projects/project-tuck-alumni?tab=details');
-    await expect(page.getByRole('heading', { name: 'Partners' })).toBeVisible();
-    // The os Partners view leads with the contacts — name and role on their
-    // own lines rather than the old "Name (Role)" org summary.
+  test('the overview shows the partner contact; drive shows share states', async ({ page }) => {
+    await page.goto('/projects/project-tuck-alumni');
+    await expect(page.getByRole('heading', { name: 'Details' })).toBeVisible();
     await expect(page.getByText('Pat Tuck', { exact: true })).toBeVisible();
     await expect(page.getByText('Program Sponsor', { exact: true })).toBeVisible();
 

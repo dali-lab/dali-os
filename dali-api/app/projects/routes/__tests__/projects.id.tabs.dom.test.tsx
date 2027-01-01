@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 import { MemoryRouter } from "react-router";
-import { FeatureFlagsProvider } from "~/components/FeatureFlags";
 import type { ReactNode } from "react";
 
 vi.mock("~/lib/db.server");
@@ -28,9 +27,6 @@ vi.mock("~/projects/components/detail/ProjectSettings", () => ({
   ScopeTab: () => <div data-testid="settings-view" />,
   SaveAsTemplateSection: () => null,
   DeleteProjectSection: () => null,
-}));
-vi.mock("~/projects/components/detail/OverviewTab", () => ({
-  OverviewTab: () => <div data-testid="details" />,
 }));
 vi.mock("~/projects/components/detail/ProjectOverview", () => ({
   ProjectOverview: () => <div data-testid="overview" />,
@@ -67,7 +63,9 @@ function loaderData(over: Record<string, unknown> = {}) {
   return {
     project: { id: "p1", name: "Atlas", partners: [] },
     teams: [],
-    progress: { boardKind: "Standard" },
+    progress: { boardKind: "Standard", terms: [], anchor: "None", todayMs: 0 },
+    overview: { partnerCheckInAt: null, renewalDecisionDueAt: null },
+    upcomingMeetings: [],
     boardOptions: { epics: [], members: [], terms: [], currentTermId: null },
     tasks: [],
     canEdit: true,
@@ -78,17 +76,15 @@ function loaderData(over: Record<string, unknown> = {}) {
   };
 }
 
-function mount(search: string, over: Record<string, unknown> = {}, flags: Record<string, boolean> = {}) {
+function mount(search: string, over: Record<string, unknown> = {}) {
   const Page = ProjectDetail as unknown as (p: { loaderData: unknown }) => ReactNode;
   return renderDom(
-    <FeatureFlagsProvider flags={flags}>
       <MemoryRouter initialEntries={[`/projects/p1${search}`]}>
         <PageBarSlotProvider>
           <OverflowMenu />
           <Page loaderData={loaderData(over)} />
         </PageBarSlotProvider>
-      </MemoryRouter>
-    </FeatureFlagsProvider>,
+      </MemoryRouter>,
   );
 }
 
@@ -107,56 +103,42 @@ describe("project page tabs", () => {
     click(tabs(container).find((t) => t.textContent === "Drive")!);
     expect(container.querySelector('[data-testid="drive"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="header"]')).toBe(header);
-    click(tabs(container).find((t) => t.textContent === "Project details")!);
+    click(tabs(container).find((t) => t.textContent === "Overview")!);
     expect(container.querySelector('[data-testid="header"]')).toBe(header);
   });
 
-  it("keeps Project details with the old layout while the project-overview flag is off", () => {
-    const { container } = mount("?tab=details");
-    expect(container.querySelector('[data-testid="details"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="overview"]')).toBeNull();
-    expect(tabs(container).map((t) => t.textContent)).toContain("Project details");
-  });
-
-  it("shows the new Overview layout and tab name when the project-overview flag is on", () => {
-    const { container } = mount("?tab=details", {}, { "project-overview": true });
-    expect(container.querySelector('[data-testid="overview"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="details"]')).toBeNull();
+  it("opens on Overview, the first tab, with no param", () => {
+    const { container } = mount("");
     expect(selected(container)).toEqual(["Overview"]);
-    expect(tabs(container).map((t) => t.textContent)).not.toContain("Project details");
+    expect(tabs(container).map((t) => t.textContent)).toEqual(["Overview", "Progress", "Drive", "Mentorship"]);
+    expect(container.querySelector('[data-testid="overview"]')).not.toBeNull();
   });
 
-  it("opens on Progress with no param", () => {
-    const { container } = mount("");
-    expect(selected(container)).toEqual(["Progress"]);
-    expect(container.querySelector('[data-testid="progress-tab"]')).not.toBeNull();
-  });
-
-  it("shows the progress tab with no feature flag involved", () => {
-    const { container } = mount("");
+  it("opens Progress from a link that names it", () => {
+    const { container } = mount("?tab=progress&task=t1");
     expect(container.querySelector('[data-testid="progress-tab"]')).not.toBeNull();
   });
 
   it("shows no progress tab when the server sent no progress data", () => {
-    const { container } = mount("", { progress: null });
+    const { container } = mount("?tab=progress", { progress: null });
     expect(container.querySelector('[data-testid="progress-tab"]')).toBeNull();
   });
 
   it.each([
-    ["?tab=overview", "Project details"],
-    ["?tab=details", "Project details"],
+    ["?tab=overview", "Overview"],
+    ["?tab=details", "Overview"],
     ["?tab=board", "Progress"],
     ["?tab=drive", "Drive"],
     ["?tab=mentorship", "Mentorship"],
-    ["?tab=nonsense", "Progress"],
+    ["?tab=nonsense", "Overview"],
   ])("resolves %s to %s", (search, label) => {
     const { container } = mount(search);
     expect(selected(container)).toEqual([label]);
   });
 
-  it("falls back to Progress for a mentorship link when the viewer cannot see it", () => {
+  it("falls back to Overview for a mentorship link when the viewer cannot see it", () => {
     const { container } = mount("?tab=mentorship", { canViewMentorshipTab: false });
-    expect(selected(container)).toEqual(["Progress"]);
+    expect(selected(container)).toEqual(["Overview"]);
     expect(tabs(container).map((t) => t.textContent)).not.toContain("Mentorship");
     expect(container.querySelector('[data-testid="mentorship"]')).toBeNull();
   });
@@ -187,18 +169,18 @@ describe("project page tabs", () => {
     expect(settingsTab(container)).toBeNull();
     expect(container.querySelector('button[aria-label="More actions"]')).toBeNull();
     expect(container.querySelector('[data-testid="settings-view"]')).toBeNull();
-    expect(selected(container)).toEqual(["Progress"]);
+    expect(selected(container)).toEqual(["Overview"]);
   });
 
   it("shows each tab's own controls in the page row and swaps them with the tab", () => {
-    const { container } = mount("");
+    const { container } = mount("?tab=progress");
     const rowLabels = () =>
       [...container.querySelectorAll("[data-density] button:not([role=tab])")].map((b) => b.textContent?.trim());
     expect(rowLabels()).toContain("New");
     click(tabs(container).find((t) => t.textContent === "Drive")!);
     expect(rowLabels()).toContain("Upload");
     expect(rowLabels()).not.toContain("New");
-    click(tabs(container).find((t) => t.textContent === "Project details")!);
+    click(tabs(container).find((t) => t.textContent === "Overview")!);
     expect(rowLabels()).not.toContain("Upload");
     expect(rowLabels()).not.toContain("New");
   });

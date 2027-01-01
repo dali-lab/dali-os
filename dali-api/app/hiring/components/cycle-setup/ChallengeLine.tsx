@@ -3,7 +3,8 @@ import { Link, useFetcher } from "react-router";
 import { Plus, X } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
-import { Select } from "~/components/ui/floating";
+import { FormSelect } from "~/forms/components/FormSelect";
+import type { BindableForm } from "~/forms/lib/form-picker";
 import { useDialog } from "~/components/ui/dialog";
 import { formatVersionName, type VersionLabelInput } from "~/lib/formatVersion";
 import { DomainSubRow, SubRowEmpty, SubRowVersion } from "./DomainSubRow";
@@ -12,12 +13,12 @@ import { AlertIcon } from "./SetupCard";
 export type DomainChallenge = {
   forms: ({ id: string; formId: string } & VersionLabelInput)[];
   /** Existing forms the lead can still link as a challenge. */
-  pickable: { id: string; name: string }[];
+  pickable: BindableForm[];
 };
 
 /** Pick an existing form as a challenge, or start a new one. */
 export function ChallengeFormPicker({ pickable, onAdd, onCancel }: {
-  pickable: { id: string; name: string }[];
+  pickable: BindableForm[];
   /** Called with the picked form's id, or nothing for a new form. */
   onAdd: (formId?: string) => void;
   onCancel: () => void;
@@ -27,13 +28,12 @@ export function ChallengeFormPicker({ pickable, onAdd, onCancel }: {
     <div className="flex flex-wrap items-center gap-2">
       {pickable.length > 0 && (
         <div className="min-w-[14rem] flex-1">
-          <Select
+          <FormSelect
             ariaLabel="Challenge form"
             defaultValue=""
             placeholder="Pick a form"
             onChange={(id) => id && onAdd(id)}
-            options={pickable.map((f) => ({ value: f.id, label: f.name }))}
-            buttonClassName="w-full"
+            forms={pickable}
           />
         </div>
       )}

@@ -16,6 +16,7 @@ vi.mock("~/lib/pageAccess.server", () => ({ PAGE_ACCESS_SELECT: { id: true }, ge
 vi.mock("~/lib/fileAccess.server", () => ({ filterViewableFiles: vi.fn() }));
 vi.mock("~/calendar/lib/upcoming-meetings-list.server", () => ({ listUpcomingMeetings: vi.fn() }));
 vi.mock("~/lib/doc-search.server", () => ({ searchPageContent: vi.fn() }));
+vi.mock("~/drive/lib/card-preview.server", () => ({ loadCardPreview: vi.fn(), loadFilePreview: vi.fn() }));
 vi.mock("~/drive/lib/drive.server", () => ({ DRIVE_PAGE_KINDS: ["Folder", "FreeForm", "Whiteboard", "Slides", "Form"] }));
 vi.mock("~/drive/lib/drive-search.server", () => ({ searchDriveTitles: vi.fn() }));
 
@@ -24,6 +25,7 @@ import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
 import { listUpcomingMeetings } from "~/calendar/lib/upcoming-meetings-list.server";
 import { searchPageContent } from "~/lib/doc-search.server";
+import { loadCardPreview, loadFilePreview } from "~/drive/lib/card-preview.server";
 import { searchDriveTitles } from "~/drive/lib/drive-search.server";
 import { NO_HOME_FILTERS } from "../space-ui";
 import { loadHome, searchHome } from "../home-data.server";
@@ -64,6 +66,8 @@ beforeEach(() => {
   db.project.findMany.mockResolvedValue([{ id: "p1", name: "Bike Share" }]);
   db.educationOffering.findMany.mockResolvedValue([]);
   db.user.findMany.mockResolvedValue([]);
+  vi.mocked(loadCardPreview).mockResolvedValue(null);
+  vi.mocked(loadFilePreview).mockResolvedValue(null);
 });
 
 describe("Home: next meetings", () => {
@@ -118,6 +122,45 @@ describe("Home: next meetings", () => {
 });
 
 describe("Home: recent", () => {
+  const edited = (...pages: ReturnType<typeof page>[]) =>
+    db.page.findMany.mockImplementation(async ({ where }: any) => (where.lastEditedById ? pages : []));
+
+  it("puts each page's own content on its card, and leaves the drawing where there is none", async () => {
+    edited(page("doc"), page("blank"));
+    const preview = { type: "text" as const, lines: [{ kind: "text" as const, text: "Ship it" }] };
+    vi.mocked(loadCardPreview).mockImplementation(async (_u, p) => (p.id === "doc" ? preview : null));
+    const { recents } = await loadHome("u1", request, NOW);
+    expect(Object.fromEntries(recents.map((r) => [r.id, r.preview]))).toEqual({ doc: preview, blank: undefined });
+  });
+
+  it("shows a file's own content only when the viewer can open it", async () => {
+    const file = (id: string) => ({ id, title: `${id}.csv`, updatedAt: hoursAgo(1), projectId: null, workspaceType: "Lab", workspaceId: null, currentVersion: { s3Key: `uploads/${id}`, fileName: `${id}.csv`, contentType: "text/csv" } });
+    db.projectFile.findMany.mockResolvedValue([file("open"), file("locked")]);
+    vi.mocked(filterViewableFiles).mockImplementation(async (_u, files) => files.filter((f) => (f as unknown as { id: string }).id !== "locked"));
+    const preview = { type: "table" as const, rows: [["Name"]] };
+    vi.mocked(loadFilePreview).mockResolvedValue(preview);
+    const { recents } = await loadHome("u1", request, NOW);
+    expect(recents).toMatchObject([{ id: "open", preview }]);
+    expect(vi.mocked(loadFilePreview).mock.calls.map(([f]) => f.id)).toEqual(["open"]);
+    expect(JSON.stringify(recents)).not.toContain("uploads/");
+  });
+
+  it("asks only about pages the viewer can open, and says which they can edit", async () => {
+    edited(page("mine"), page("shared"), page("locked"));
+    vi.mocked(getPageAccessBulk).mockImplementation(
+      async (_u, pages) => new Map((pages as { id: string }[]).map((p) => [p.id, { canView: p.id !== "locked", canEdit: p.id === "mine" } as never])),
+    );
+    await loadHome("u1", request, NOW);
+    const asked = vi.mocked(loadCardPreview).mock.calls.map(([, p]) => [p.id, p.canEdit]);
+    expect(Object.fromEntries(asked)).toEqual({ mine: true, shared: false });
+  });
+
+  it("reads content for the four cards shown and no more", async () => {
+    edited(...["a", "b", "c", "d", "e", "f"].map((id, i) => page(id, { updatedAt: hoursAgo(i + 1) })));
+    await loadHome("u1", request, NOW);
+    expect(vi.mocked(loadCardPreview).mock.calls.map(([, p]) => p.id)).toEqual(["a", "b", "c", "d"]);
+  });
+
   it("merges pages the viewer opened and edited, newest first, once each, four at most", async () => {
     db.userFavorite.findMany.mockImplementation(async ({ where }: any) =>
       where.visitedAt

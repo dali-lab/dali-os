@@ -110,6 +110,12 @@ async function apiGet(pathOrUrl: string, signal?: AbortSignal): Promise<Response
   });
 }
 
+export class SectionsNotFoundError extends Error {
+  constructor() {
+    super("Dartmouth sections returned 404");
+  }
+}
+
 export async function fetchTermSections(sisTerm: string, signal?: AbortSignal): Promise<DartmouthSection[]> {
   const out: DartmouthSection[] = [];
   let next: string | null =
@@ -121,6 +127,7 @@ export async function fetchTermSections(sisTerm: string, signal?: AbortSignal): 
   for (let page = 0; next && page < MAX_PAGES; page += 1) {
     const res = await apiGet(next, signal);
     if (page === 0 && res.status === 404) return [];
+    if (res.status === 404) throw new SectionsNotFoundError();
     if (!res.ok) throw new Error(`Dartmouth sections returned ${res.status}`);
     const body: unknown = await res.json();
     if (!Array.isArray(body)) throw new Error("Dartmouth sections returned an unexpected body");

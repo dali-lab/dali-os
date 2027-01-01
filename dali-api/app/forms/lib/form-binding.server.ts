@@ -1,19 +1,49 @@
 import { prisma } from "~/lib/db.server";
-import { formUsages, isActiveExclusiveUsage, usageNames, type FormUsage } from "./form-usages.server";
+import type { Question } from "~/types";
+import { isLayoutOnly } from "./form-answers";
+import type { BindableForm } from "./form-picker";
+import { formPlaces, formUsages, isActiveExclusiveUsage, usageNames, type FormUsage } from "./form-usages.server";
 
-export type BindableForm = { id: string; name: string; published: boolean };
+export type { BindableForm };
 
 export const FORM_GONE = "That form no longer exists.";
 
-export function bindableFormLabel(f: { name: string; published: boolean }): string {
-  return f.published ? f.name : `${f.name} (unpublished)`;
+function countQuestions(questions: unknown): number {
+  return Array.isArray(questions) ? (questions as Question[]).filter((q) => !isLayoutOnly(q.type)).length : 0;
 }
 
 export async function listBindableForms(): Promise<BindableForm[]> {
-  return prisma.form.findMany({
+  const forms = await prisma.form.findMany({
     where: { archivedAt: null, versions: { some: {} } },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, published: true },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, name: true, published: true, createdAt: true },
+  });
+  const places = await formPlaces(forms.map((f) => f.id));
+  const unused = forms.filter((f) => {
+    const p = places.get(f.id);
+    return !p?.usedBy.length && !p?.lastUsedBy.length;
+  });
+  const versions = await prisma.formVersion.findMany({
+    where: { formId: { in: unused.map((f) => f.id) } },
+    orderBy: [{ formId: "asc" }, { versionNumber: "desc" }],
+    distinct: ["formId"],
+    select: { formId: true, questions: true },
+  });
+  const questionCounts = new Map(versions.map((v) => [v.formId, countQuestions(v.questions)]));
+  return forms.map((f) => ({
+    ...f,
+    usedBy: places.get(f.id)?.usedBy ?? [],
+    lastUsedBy: places.get(f.id)?.lastUsedBy ?? [],
+    questionCount: questionCounts.get(f.id) ?? null,
+  }));
+}
+
+/** Forms an announcement or banner can point people to. */
+export function listPublishedForms() {
+  return prisma.form.findMany({
+    where: { published: true, archivedAt: null },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, name: true, audience: true },
   });
 }
 

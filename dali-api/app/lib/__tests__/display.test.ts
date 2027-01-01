@@ -7,12 +7,14 @@ import {
   formatDeadline,
   formatSessionWhen,
   formatTimeOnly,
+  formatWeekday,
   formatTimeRange,
   initialsFromName,
   termCodeLabel,
   termCodeOf,
   termSeason,
   userInitials,
+  formatDateStack,
 } from "~/lib/display";
 
 describe("initialsFromName", () => {
@@ -175,5 +177,20 @@ describe("dates", () => {
     expect(formatSessionWhen("2026-12-26T04:00:00Z", "2026-12-26T06:00:00Z", ET, at)).toBe(
       "Fri, Dec 25, 11:00 PM – Sat, Dec 26, 1:00 AM",
     );
+  });
+});
+
+describe("formatWeekday", () => {
+  it("names the day in the reader's time zone", () => {
+    expect(formatWeekday("2027-01-08T03:00:00Z", "America/New_York")).toBe("Thursday");
+    expect(formatWeekday("2027-01-08T03:00:00Z", "UTC")).toBe("Friday");
+  });
+});
+
+describe("formatDateStack", () => {
+  it("splits the month and the day, in the reader's own time zone", () => {
+    const at = "2027-02-01T03:00:00Z";
+    expect(formatDateStack(at, "America/New_York")).toEqual({ month: "Jan", day: "31" });
+    expect(formatDateStack(at, "Europe/London")).toEqual({ month: "Feb", day: "1" });
   });
 });

@@ -13,7 +13,56 @@ import { ProjectCoverModal } from "~/projects/components/ProjectCoverModal";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { ProjectIconDialog, ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
+import { SUMMARY_MAX } from "~/projects/lib/project-links";
 import { type LoaderData } from "~/projects/components/detail/types";
+
+function Summary({ summary, canEdit }: { summary: string | null; canEdit: boolean }) {
+  const submit = useSubmit();
+  const [draft, setDraft] = useState<string | null>(null);
+  if (!canEdit) return summary ? <p className="text-sm text-os-on-band">{summary}</p> : null;
+  if (draft === null) {
+    return (
+      <button
+        type="button"
+        onClick={() => setDraft(summary ?? "")}
+        className={cn(
+          "-mx-1 max-w-full cursor-text self-start rounded-md px-1 text-left text-sm transition-colors hover:bg-os-band-chip",
+          summary ? "text-os-on-band" : "text-os-on-band-meta",
+        )}
+      >
+        {summary ?? "Add a one-line summary"}
+      </button>
+    );
+  }
+  const save = () => {
+    const next = draft.trim();
+    setDraft(null);
+    if (next !== (summary ?? "")) submit({ intent: "summary", summary: next }, { method: "post" });
+  };
+  return (
+    <TextInput
+      variant="bare"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => {
+        if (isComposing(e)) return;
+        if (e.key === "Enter") {
+          e.preventDefault();
+          save();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          setDraft(null);
+        }
+      }}
+      aria-label="Summary"
+      placeholder="What the project is, in one line"
+      maxLength={SUMMARY_MAX}
+      autoFocus
+      className="w-full max-w-reading border-b border-os-band-line text-sm text-os-on-band placeholder:text-os-on-band-meta focus:border-os-on-band"
+    />
+  );
+}
 
 export function ProjectHeader({
   project,
@@ -148,6 +197,7 @@ export function ProjectHeader({
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-3">
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2.5">{titleCluster}</div>
+          <Summary summary={project.summary} canEdit={canEdit} />
           {subtitle && <p className="text-sm text-os-on-band-meta">{subtitle}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">

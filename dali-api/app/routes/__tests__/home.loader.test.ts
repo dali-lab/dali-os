@@ -16,6 +16,9 @@ vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({
 }));
 vi.mock("~/lib/tasks.server", () => ({ listMyProjectTasks: vi.fn(async () => []), listOpenTasks: vi.fn(async () => []) }));
 vi.mock("~/lib/roles", () => ({ currentTermStrict: vi.fn(async () => null), getUserRoles: vi.fn(async () => ({ isLabMember: true })) }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn(async () => false) }));
+vi.mock("~/community/lib/gallery.server", () => ({ loadGalleryHighlights: vi.fn(async () => [{ id: "g1" }]) }));
+vi.mock("~/members/lib/home-updates.server", () => ({ loadHomeUpdates: vi.fn(async () => [{ id: "story:s1" }]) }));
 vi.mock("~/components/CommandPalette", () => ({ resultIcon: vi.fn() }));
 vi.mock("~/members/lib/home-timeline.server", () => ({
   loadHomeEvents: vi.fn(async () => [{ id: "e1" }]),
@@ -30,6 +33,8 @@ import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { currentTermStrict } from "~/lib/roles";
 import { loadShellUser } from "~/lib/shell-user.server";
 import { loadLabProgress } from "~/alumni/lib/alumni-onboarding.server";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
+import { loadHomeEvents, loadProjectPeers } from "~/members/lib/home-timeline.server";
 import { listMyProjectTasks } from "~/lib/tasks.server";
 import { loader } from "../home";
 
@@ -106,6 +111,30 @@ describe("home loader", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("loads the one-page home instead of the Baker panel when the flag is on", async () => {
+    vi.mocked(isFeatureEnabled).mockResolvedValueOnce(true);
+    vi.mocked(loadHomeEvents).mockResolvedValueOnce([{ id: "e1" }, { id: "e2" }, { id: "e3" }] as never);
+    vi.mocked(loadProjectPeers).mockClear();
+    const res = await loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
+    expect(res).toMatchObject({
+      alumniHome: true,
+      timeline: null,
+      openTo: null,
+      onePage: {
+        events: [{ id: "e1" }, { id: "e2" }],
+        updates: [{ id: "story:s1" }],
+        photos: [{ id: "g1" }],
+        gap: { next: "27W" },
+      },
+    });
+    expect(loadProjectPeers).not.toHaveBeenCalled();
+  });
+
+  it("keeps the Baker panel home while the flag is off", async () => {
+    const res = await loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
+    expect(res).toMatchObject({ onePage: null, timeline: { events: [{ id: "e1" }] } });
   });
 
   it("never shows the Baker tower home to members", async () => {

@@ -14,6 +14,7 @@ import {
   type IntentAnswer,
   type IntentFilter,
 } from "~/projects/lib/bid-intent";
+import { formPickerOptions, type BindableForm } from "~/forms/lib/form-picker";
 import { postTermFormAction } from "~/projects/lib/term-forms-client";
 
 type Person = { userId: string; name: string; intent?: IntentAnswer };
@@ -87,7 +88,7 @@ export function OtherBidFormsDialog({
 }: {
   termId: string;
   current: string[];
-  options: { id: string; name: string }[];
+  options: BindableForm[];
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -123,7 +124,9 @@ export function OtherBidFormsDialog({
         ariaLabel="Other bid forms"
         placeholder="No other forms"
         searchable
-        options={options.map((f) => ({ value: f.id, label: f.name }))}
+        searchPlaceholder="Search forms"
+        noMatchesLabel="No forms match"
+        options={formPickerOptions(options)}
       />
       {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
       <div className="mt-6 flex items-center justify-end gap-2">

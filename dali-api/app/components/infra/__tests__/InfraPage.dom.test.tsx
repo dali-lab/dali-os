@@ -82,7 +82,7 @@ describe("InfraPage for Core", () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     await mount(pageData(trailsFleet(), { core: true }));
-    expect(button(/Invite in Fly/)?.getAttribute("href")).toBe("https://fly.io/dashboard/trails/members");
+    expect(button(/Invite in Fly/)?.getAttribute("href")).toBe("https://fly.io/dashboard/trails/team");
     await click(button("Copy email"));
     expect(writeText).toHaveBeenCalledWith("lynn@example.edu");
     expect(text()).toContain("Copied 1 email");

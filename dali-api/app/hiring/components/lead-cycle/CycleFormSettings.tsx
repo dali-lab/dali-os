@@ -1,3 +1,4 @@
+import type { BindableForm } from "~/forms/lib/form-picker";
 import { useState } from "react";
 import { Form } from "react-router";
 import { FormBindingRow } from "~/forms/components/FormBindingRow";
@@ -44,7 +45,7 @@ export function CycleFormRow({
   description,
 }: {
   form: { id: string; name: string } | null;
-  allForms: { id: string; name: string; published: boolean }[];
+  allForms: BindableForm[];
   swappable: boolean;
   createIntent: string;
   setIntent: string;
@@ -79,7 +80,7 @@ export function GeneralApplicationSection({
 }: {
   cycleStatus: string;
   applicationForm: { id: string; name: string } | null;
-  allForms: { id: string; name: string; published: boolean }[];
+  allForms: BindableForm[];
   currentRubricVersionId: string | null;
   rubricVersionOptions: RubricVersionOption[];
   rubricLocked: boolean;

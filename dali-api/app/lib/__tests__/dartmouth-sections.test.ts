@@ -10,6 +10,7 @@ import {
   COURSE_BATCH,
   fetchSectionTypes,
   fetchTermSections,
+  SectionsNotFoundError,
   htmlToPlainText,
   isSyncedSection,
   loadTermOfferings,
@@ -256,7 +257,9 @@ describe("fetchTermSections", () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(json([{ id: "a" }], { "X-Next-Page": "/api/academic/sections?page=2" }))
       .mockResolvedValueOnce(json({}, {}, 404));
-    await expect(fetchTermSections("202701")).rejects.toThrow("returned 404");
+    const err = await fetchTermSections("202701").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SectionsNotFoundError);
+    expect(err).toHaveProperty("message", "Dartmouth sections returned 404");
   });
 });
 

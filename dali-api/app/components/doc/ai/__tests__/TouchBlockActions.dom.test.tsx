@@ -26,8 +26,6 @@ vi.mock("@blocknote/react", () => {
         Button: (p: { label: string; onClick: () => void }) => createElement("button", { "aria-label": p.label, onClick: p.onClick }),
       },
     }),
-    AddCommentButton: stub("comment"),
-    AddTiptapCommentButton: stub("tiptapComment"),
     BasicTextStyleButton: stub("style"),
     BlockTypeSelect: stub("blockType"),
     ColorStyleButton: stub("color"),
@@ -35,7 +33,6 @@ vi.mock("@blocknote/react", () => {
     FileCaptionButton: stub("fileCaption"),
     FileDeleteButton: stub("fileDelete"),
     FileDownloadButton: stub("fileDownload"),
-    FilePreviewButton: stub("filePreview"),
     FileRenameButton: stub("fileRename"),
     FileReplaceButton: stub("fileReplace"),
     NestBlockButton: stub("nest"),
@@ -44,6 +41,7 @@ vi.mock("@blocknote/react", () => {
     UnnestBlockButton: stub("unnest"),
   };
 });
+vi.mock("@blocknote/react/comments", () => ({ AddCommentButton: () => null }));
 
 import { AiFormattingToolbar } from "../AiFormattingToolbar";
 

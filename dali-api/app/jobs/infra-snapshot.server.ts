@@ -220,6 +220,31 @@ async function upsertUsage(projectId: string, r: UsageRow): Promise<void> {
   });
 }
 
+const COVERAGE_METRICS = ["requests", "machine_hours"];
+
+// Fly deletes its oldest day piece by piece while the sweep still re-reads it,
+// so a read that covers less of a day than the stored one is dropped whole.
+async function withoutShrunkenFlyDays(rows: UsageRow[]): Promise<UsageRow[]> {
+  const daily = rows.filter((r) => r.scopeType === SCOPE.flyDaily);
+  if (daily.length === 0) return rows;
+  const stored = await prisma.infraUsageSample.findMany({
+    where: {
+      provider: "fly",
+      scopeType: SCOPE.flyDaily,
+      scopeId: { in: [...new Set(daily.map((r) => r.scopeId))] },
+      metric: { in: COVERAGE_METRICS },
+      at: { in: [...new Set(daily.map((r) => r.at.getTime()))].map((t) => new Date(t)) },
+    },
+    select: { scopeId: true, metric: true, at: true, value: true },
+  });
+  const dayKey = (r: { scopeId: string; at: Date }) => `${r.scopeId}|${r.at.getTime()}`;
+  const read = new Map(daily.map((r) => [`${dayKey(r)}|${r.metric}`, r.value]));
+  const shrunken = new Set(
+    stored.filter((s) => (read.get(`${dayKey(s)}|${s.metric}`) ?? 0) < s.value).map(dayKey),
+  );
+  return rows.filter((r) => r.scopeType !== SCOPE.flyDaily || !shrunken.has(dayKey(r)));
+}
+
 export async function runInfraSnapshot(ctx: JobContext): Promise<JobResult> {
   const failures = jobFailures("infra-snapshot");
   let vault = 0;
@@ -349,7 +374,8 @@ async function sweepProjects(
         await prisma.infraSnapshot.deleteMany({ where: { projectId: p.projectId, provider: "fly-error" } });
         const usage = await once(flyUsage, org, () => loadFlyOrgUsage(token, org, ctx));
         const linked = new Set(projectFlyApps(p, inv));
-        for (const r of flyUsageRows(usage, ctx.now).filter((r) => linked.has(r.scopeId))) {
+        const rows = flyUsageRows(usage, ctx.now).filter((r) => linked.has(r.scopeId));
+        for (const r of await withoutShrunkenFlyDays(rows)) {
           await upsertUsage(p.projectId, r);
           usageCount++;
         }

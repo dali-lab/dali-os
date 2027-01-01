@@ -12,6 +12,8 @@ export type TimelineEvent = {
   goingCount: number;
   classmates: number;
   viewerGoing: boolean;
+  /** Up to three people going, never the viewer. Empty for DALI meetings. */
+  attendees: { id: string; name: string; photoUrl: string | null }[];
   href: string | null;
 };
 
@@ -77,6 +79,13 @@ export function eventMeta(e: TimelineEvent, tz: string): string {
   ]
     .filter(Boolean)
     .join(" · ");
+}
+
+/** "Thu 6:30 PM, Aeronaut Brewing" */
+export function eventWhenWhere(e: TimelineEvent, tz: string): string {
+  const day = formatInTimeZone(e.startsAt, tz, { weekday: "short" });
+  const time = formatInTimeZone(e.startsAt, tz, { hour: "numeric", minute: "2-digit" });
+  return [`${day} ${time}`, e.location].filter(Boolean).join(", ");
 }
 
 export function projectsLine(p: TimelineProjects): string | null {

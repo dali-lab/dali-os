@@ -3,7 +3,7 @@ import { logAuditEvent } from "~/lib/audit";
 import { afterCommit, emit, memberActor, withEvents, type EventTx } from "~/lib/events/emit.server";
 import { removeProjectAssignments } from "./project-assignments.server";
 import type { Level } from "~/lib/level";
-import { applyEligibilityWithNotify } from "~/admin/lib/eligibility.server";
+import { NOT_A_LEVELED_DOMAIN, applyEligibilityWithNotify } from "~/admin/lib/eligibility.server";
 import { publishCycleChange } from "./staffing-events.server";
 import { dedupeLiveAssignments } from "./staffing-board";
 import { possibleHireProblem } from "./staffing-waitlist.server";
@@ -178,12 +178,13 @@ export async function setDomainEligibility(a: {
       : Promise.resolve(null),
     prisma.domain.findUnique({
       where: { id: domainId },
-      select: { id: true, name: true, displayName: true },
+      select: { id: true, name: true, displayName: true, isSystem: true },
     }),
     prisma.user.findUnique({ where: { id: userId }, select: { id: true } }),
   ]);
   if (cycleId && !cycle) throw new StaffingWriteError("Cycle not found", 404);
   if (!domain) throw new StaffingWriteError("Domain not found", 404);
+  if (domain.isSystem) throw new StaffingWriteError(NOT_A_LEVELED_DOMAIN, 400);
   if (!user) throw new StaffingWriteError("User not found", 404);
 
   const existing = await prisma.domainEligibility.findFirst({

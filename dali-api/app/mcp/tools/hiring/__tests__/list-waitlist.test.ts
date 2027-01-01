@@ -43,6 +43,7 @@ const fakeEntry = {
   domainApplicationId: "da1",
   decisionId: "dec1",
   rank: 1,
+  savedRank: 1,
   waitlistedAt: new Date("2026-10-01"),
   applicant: {
     userId: "u2",

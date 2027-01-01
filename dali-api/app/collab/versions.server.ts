@@ -43,7 +43,7 @@ export async function restoreCollabVersion(args: {
   request?: Request;
 }): Promise<void> {
   const personal = await isPersonalRoom(args.documentName);
-  await restoreVersion(args.server, args.documentName, args.versionId);
+  await restoreVersion(args.server, args.documentName, args.versionId, args.actorId);
   if (personal) {
     await logAuditEvent({
       action: "note.version.restore",

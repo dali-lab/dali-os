@@ -1956,45 +1956,19 @@ svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="0"], [stroke-
   }
 }
 
-/* Community map: event pins drawn as date blocks. Alumni events sit on the
-   yellow accent, DALI events on the pink one. */
-.community-event-pin {
-  display: flex;
-  width: 44px;
-  height: 48px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  color: var(--color-navy-deep);
-  cursor: pointer;
-  box-shadow: 0 2px 8px var(--color-os-shadow);
-  transition: transform var(--dur-press) var(--ease-os);
+/* Community map: MapLibre's own stylesheet is unlayered, so utilities can't restyle its credit. */
+.community-map .maplibregl-ctrl-attrib.maplibregl-ctrl-attrib {
+  background: var(--color-os-raised);
+  color: var(--color-os-muted);
 }
-.community-event-pin:hover,
-.community-event-pin.is-selected {
-  transform: scale(1.12);
+.community-map .maplibregl-ctrl-attrib a {
+  color: inherit;
 }
-.community-event-pin--alumni {
-  background: var(--color-accent-yellow);
+.community-map .maplibregl-ctrl-attrib.maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
+  background-color: transparent;
 }
-.community-event-pin--dali {
-  background: var(--color-accent-pink);
-}
-.community-event-pin.is-selected {
-  outline: 2px solid var(--color-os-fg);
-}
-.community-event-pin__month {
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.04em;
-}
-.community-event-pin__day {
-  margin-top: 2px;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1;
+html:not(.light) .community-map .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
 }
 
 /* Cover art (project and hub covers). Illustration, not chrome: the same value in light and

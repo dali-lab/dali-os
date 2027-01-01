@@ -192,7 +192,7 @@ async function createDeck(userId: string, args: Args) {
     clearSlides(doc);
     if (args.themeId) setThemeId(doc, args.themeId);
     slideIds = writeOutline(doc, prepared);
-  });
+  }, "agent");
   await prisma.page.update({ where: { id }, data: { lastEditedById: userId } });
   const read = await readDeckModel(id);
   const created = slideIds.map((sid) => read.slides.find((s) => s.id === sid)!).filter(Boolean);
@@ -206,7 +206,7 @@ function clearSlides(doc: Y.Doc): void {
 }
 
 async function editDeck(userId: string, pageId: string, title: string, mutate: (doc: Y.Doc) => void) {
-  await transactDeck(pageId, userId, mutate);
+  await transactDeck(pageId, userId, mutate, "agent");
   await prisma.page.update({ where: { id: pageId }, data: { lastEditedById: userId } });
   return deckOutput(title, await readDeckModel(pageId));
 }
@@ -239,7 +239,7 @@ export async function runManageSlideDeck(userId: string, input: Args) {
     let slideIds: string[] = [];
     await transactDeck(args.pageId, userId, (doc) => {
       slideIds = writeOutline(doc, prepared, args.index);
-    });
+    }, "agent");
     await prisma.page.update({ where: { id: args.pageId }, data: { lastEditedById: userId } });
     const read = await readDeckModel(args.pageId);
     const added = read.slides.filter((s) => slideIds.includes(s.id)).sort((a, b) => slideIds.indexOf(a.id) - slideIds.indexOf(b.id));

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minus, Plus } from "lucide-react";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import { IconButton } from "~/components/ui/IconButton";
 import { cn } from "~/lib/cn";
 import { initialsFromName } from "~/lib/display";
 import {
   HOME_ZOOM,
-  MAP_TILES_ORIGIN,
+  clearOfControls,
   clusterPlaces,
   edgePosition,
   mergeEdgePins,
@@ -18,6 +19,7 @@ import {
   type EdgeView,
   type MapBounds,
 } from "~/members/lib/community";
+import { MAP_STYLE_URL, layerColors, readMapPalette, themeMapStyle } from "~/members/lib/map-style";
 import { eventDateBlock } from "~/members/lib/community-view";
 import type { CommunityEvent } from "~/members/lib/community.server";
 
@@ -30,79 +32,70 @@ export function normalizeBounds(b: { south: number; west: number; north: number;
   return { ...b, west: wrap(b.west), east: wrap(b.east) };
 }
 
-export const mapStyleUrl = (dark: boolean) => `${MAP_TILES_ORIGIN}/styles/${dark ? "dark" : "positron"}`;
 const isDark = () => !document.documentElement.classList.contains("light");
 
-// OpenFreeMap hides state borders below zoom 8 in light and draws them near-black in dark.
-const STATE_BORDERS: Record<string, { minzoom?: number; color: string }> = {
-  boundary_3: { minzoom: 3, color: "hsl(0,0%,62%)" },
-  boundary_state: { color: "hsl(0,0%,38%)" },
-};
-
-export function showStateBorders(m: Pick<MapLibreMap, "getLayer" | "setLayerZoomRange" | "setPaintProperty">) {
-  for (const [id, { minzoom, color }] of Object.entries(STATE_BORDERS)) {
-    if (!m.getLayer(id)) continue;
-    if (minzoom != null) m.setLayerZoomRange(id, minzoom, 24);
-    m.setPaintProperty(id, "line-color", color);
-  }
-}
-
-const AVATAR = 30;
-const EVENT_PIN = { width: 44, height: 48, lift: 18 };
+const FACE_CENTER = 17;
+const EVENT_PIN = { width: 40, height: 44, lift: 22 };
 const Z = { event: 1, place: 2, selectedPlace: 3, selectedEvent: 4, hover: 5 };
 const CLUSTER_FIT_MAX_ZOOM = 10;
 
+const INITIALS_CLASS =
+  "flex items-center justify-center bg-[color-mix(in_srgb,var(--color-os-accent-ink)_14%,var(--color-os-raised))] text-xs font-bold text-os-accent-ink";
+
 // Built as DOM nodes, not an HTML string, so a name or photo URL can never be read as markup.
+function node<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  el.className = className;
+  if (text != null) el.textContent = text;
+  return el;
+}
+
 function pinElement(cluster: MapPlace[], selected: boolean, dim: boolean): HTMLElement {
   const faded = cluster.every((p) => p.faded);
   const people = (faded ? cluster : cluster.filter((p) => !p.faded)).flatMap((p) => p.people);
-  const root = document.createElement("div");
+  const root = node(
+    "div",
+    cn(
+      "flex h-[34px] w-max cursor-pointer items-center gap-1.5 rounded-full border bg-popover p-[3px] pr-2.5 text-xs font-semibold text-foreground shadow",
+      selected ? "border-os-accent-ink ring-1 ring-os-accent-ink" : "border-border",
+    ),
+  );
   root.dataset.faded = String(faded);
-  root.style.cssText = `opacity:${faded ? 0.35 : dim ? 0.5 : 1};display:flex;align-items:center;gap:6px;width:max-content;cursor:pointer;transition:transform var(--dur-press) var(--ease-os);transform-origin:${AVATAR / 2}px 50%`;
+  root.style.cssText = `opacity:${faded ? 0.35 : dim ? 0.5 : 1};transition:transform var(--dur-press) var(--ease-os);transform-origin:${FACE_CENTER}px 50%`;
 
-  const faces = document.createElement("div");
-  faces.style.cssText = "display:flex";
+  const faces = node("div", "flex");
   people.slice(0, 3).forEach((a, i) => {
-    const ring = `box-shadow:0 0 0 2px ${selected ? "var(--color-os-accent)" : "var(--color-os-card)"}`;
-    const base = `width:${AVATAR}px;height:${AVATAR}px;border-radius:9999px;flex:none;${ring};margin-left:${i === 0 ? 0 : -10}px`;
+    const base = cn("size-[26px] flex-none rounded-full ring-2 ring-popover", i > 0 && "-ml-2");
     if (a.photoUrl) {
-      const img = document.createElement("img");
+      const img = node("img", cn(base, "bg-muted object-cover"));
       img.src = a.photoUrl;
       img.alt = "";
-      img.style.cssText = `${base};object-fit:cover;background:var(--color-os-container)`;
       faces.append(img);
     } else {
-      const span = document.createElement("span");
-      span.textContent = initialsFromName(a.name);
-      span.style.cssText = `${base};display:flex;align-items:center;justify-content:center;background:var(--color-os-accent);color:var(--color-os-on-accent);font-size:11px;font-weight:700`;
-      faces.append(span);
+      faces.append(node("span", cn(base, INITIALS_CLASS), initialsFromName(a.name)));
     }
   });
 
-  const label = document.createElement("span");
-  label.textContent =
-    cluster.length > 1
-      ? `${people.length} people`
-      : people.length > 1
-        ? `${cluster[0].label} · ${people.length}`
-        : people[0].name;
-  label.style.cssText = `padding:2px 8px;border-radius:9999px;background:var(--color-os-card);color:var(--color-foreground);font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 1px 4px var(--color-os-shadow)${selected ? ",0 0 0 2px var(--color-os-accent)" : ""}`;
-
-  root.append(faces, label);
+  const label = cluster.length > 1 ? `${people.length} people` : people.length > 1 ? cluster[0].label : people[0].name;
+  root.append(faces, node("span", "whitespace-nowrap", label));
+  if (cluster.length === 1 && people.length > 1) root.append(node("span", "text-os-muted", String(people.length)));
   return root;
 }
 
 function eventPinElement(e: MapEvent, tz: string, selected: boolean): HTMLElement {
   const { month, day } = eventDateBlock(e.startsAt, tz);
-  const root = document.createElement("div");
-  root.className = `community-event-pin community-event-pin--${e.source}${selected ? " is-selected" : ""}`;
-  const m = document.createElement("span");
-  m.className = "community-event-pin__month";
-  m.textContent = month;
-  const d = document.createElement("span");
-  d.className = "community-event-pin__day";
-  d.textContent = day;
-  root.append(m, d);
+  const root = node(
+    "div",
+    cn(
+      "h-11 w-10 cursor-pointer overflow-hidden rounded-os-item border bg-popover text-center font-bold leading-none text-foreground shadow hover:border-os-container-hi",
+      selected ? "border-foreground ring-1 ring-foreground" : "border-border",
+    ),
+  );
+  root.dataset.source = e.source;
+  root.append(
+    node("div", cn("py-0.5 text-xs leading-none text-navy-deep", e.source === "alumni" ? "bg-accent-yellow" : "bg-accent-pink"), month),
+    node("div", "pt-1 text-lg leading-none", day),
+  );
   return root;
 }
 
@@ -224,7 +217,7 @@ export function CommunityMap({
           element.parentElement!.style.zIndex = String(z);
           element.style.transform = "";
         });
-        return { element, offset: [-AVATAR / 2, -AVATAR / 2], z };
+        return { element, offset: [-FACE_CENTER, -FACE_CENTER], z };
       },
     );
     sync(
@@ -310,7 +303,6 @@ export function CommunityMap({
       let dark = isDark();
       const m = new L.Map({
         container: el.current,
-        style: mapStyleUrl(dark),
         center: [0, 25],
         zoom: 1,
         minZoom: minZoomToFill(el.current.clientHeight),
@@ -323,7 +315,26 @@ export function CommunityMap({
       m.touchZoomRotate.disableRotation();
       m.keyboard.disableRotation();
       m.on("resize", () => m.setMinZoom(minZoomToFill(m.getContainer().clientHeight)));
-      m.on("style.load", () => showStateBorders(m));
+      let styleReady = false;
+      const repaint = () => {
+        const palette = readMapPalette(m.getContainer());
+        for (const layer of m.getStyle().layers) {
+          for (const [name, color] of Object.entries(layerColors(layer, palette))) {
+            m.setPaintProperty(layer.id, name as keyof ReturnType<typeof layerColors>, color);
+          }
+        }
+      };
+      let paintedDark = dark;
+      m.on("style.load", () => {
+        styleReady = true;
+        if (paintedDark !== dark) repaint();
+      });
+      m.setStyle(MAP_STYLE_URL, {
+        transformStyle: (_previous, next) => {
+          paintedDark = dark;
+          return themeMapStyle(next, readMapPalette(m.getContainer()));
+        },
+      });
       let frame = 0;
       const scheduleEdges = () => {
         cancelAnimationFrame(frame);
@@ -342,7 +353,7 @@ export function CommunityMap({
       themeObserver = new MutationObserver(() => {
         if (isDark() === dark) return;
         dark = isDark();
-        m.setStyle(mapStyleUrl(dark));
+        if (styleReady) repaint();
       });
       themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
       drawRef.current();
@@ -385,7 +396,7 @@ export function CommunityMap({
       places.flatMap((p) => {
         if (p.faded) return [];
         const pos = edgePosition(edgeView, p, EDGE_INSET);
-        return pos ? [{ ...pos, key: p.key, label: p.label, count: p.people.length }] : [];
+        return pos ? [{ ...clearOfControls(pos, edgeView), key: p.key, label: p.label, count: p.people.length }] : [];
       }),
     );
   }, [places, edgeView]);
@@ -397,37 +408,39 @@ export function CommunityMap({
 
   return (
     <div className={cn("relative", className)}>
-      <div ref={el} className="isolate h-full w-full" role="application" aria-label="Map of alumni and events" />
+      <div ref={el} className="community-map isolate h-full w-full" role="application" aria-label="Map of alumni and events" />
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {edgePins.map((pin) => (
-          <EdgePinButton key={pin.keys.join("|")} pin={pin} dim={dimPeople} onPick={() => pickEdge(pin.keys)} />
+          <EdgePinButton key={pin.keys.join("|")} pin={pin} mapWidth={edgeView?.width ?? 0} dim={dimPeople} onPick={() => pickEdge(pin.keys)} />
         ))}
+      </div>
+      <div className="absolute bottom-3 left-3 flex flex-col max-sm:bottom-12 rounded-os-item border border-border bg-popover p-0.5 shadow">
+        <IconButton icon={Plus} label="Zoom in" tooltipSide="top" onClick={() => map.current?.zoomIn()} />
+        <IconButton icon={Minus} label="Zoom out" tooltipSide="top" onClick={() => map.current?.zoomOut()} />
       </div>
     </div>
   );
 }
 
 const EDGE_INSET = 26;
+const EDGE_GAP = 12;
 const EDGE_CHEVRON = { left: ChevronLeft, right: ChevronRight, top: ChevronUp, bottom: ChevronDown } as const;
-const EDGE_LABEL_CLASS: Record<EdgeSide, string> = {
-  left: "left-full top-1/2 ml-1 -translate-y-1/2",
-  right: "right-full top-1/2 mr-1 -translate-y-1/2",
-  top: "top-full left-1/2 mt-0.5 -translate-x-1/2",
-  bottom: "bottom-full left-1/2 mb-0.5 -translate-x-1/2",
-};
-const EDGE_CHEVRON_CLASS: Record<EdgeSide, string> = {
-  left: "right-full top-1/2 mr-0.5 -translate-y-1/2",
-  right: "left-full top-1/2 ml-0.5 -translate-y-1/2",
-  top: "bottom-full left-1/2 mb-0 -translate-x-1/2",
-  bottom: "top-full left-1/2 mt-0 -translate-x-1/2",
-};
+
+/** Keeps the pill inside the map: side pins hang off their edge, top and bottom ones slide with x. */
+function edgePillPosition(pin: { x: number; y: number; side: EdgeSide }, mapWidth: number) {
+  if (pin.side === "left") return { left: EDGE_GAP, top: pin.y, transform: "translateY(-50%)" };
+  if (pin.side === "right") return { right: EDGE_GAP, top: pin.y, transform: "translateY(-50%)" };
+  return { left: pin.x, top: pin.y, transform: `translate(${mapWidth ? (-100 * pin.x) / mapWidth : -50}%, -50%)` };
+}
 
 function EdgePinButton({
   pin,
+  mapWidth,
   dim,
   onPick,
 }: {
   pin: ReturnType<typeof mergeEdgePins>[number];
+  mapWidth: number;
   dim: boolean;
   onPick: () => void;
 }) {
@@ -438,24 +451,17 @@ function EdgePinButton({
       data-edge-pin={pin.side}
       aria-label={`${pin.label}, ${pin.count} ${pin.count === 1 ? "person" : "people"}, outside the view`}
       onClick={onPick}
-      style={{
-        left: pin.x,
-        top: pin.y,
-        opacity: dim ? 0.5 : 1,
-        background: "color-mix(in srgb, var(--os-accent-ink) 75%, transparent)",
-      }}
-      className="pointer-events-auto absolute flex h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-xs font-bold leading-none text-white shadow"
+      style={{ ...edgePillPosition(pin, mapWidth), opacity: dim ? 0.5 : 1 }}
+      className={cn(
+        "pointer-events-auto absolute flex h-7 items-center gap-1.5 rounded-full border border-border bg-popover px-2 text-xs font-semibold text-foreground shadow hover:border-os-container-hi",
+        pin.side === "right" && "flex-row-reverse",
+      )}
     >
-      {pin.count}
-      <span
-        className={cn(
-          "absolute max-w-[120px] truncate whitespace-nowrap text-xs font-semibold text-muted-foreground",
-          EDGE_LABEL_CLASS[pin.side],
-        )}
-      >
-        {pin.label}
+      <Chevron className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="max-w-[120px] truncate">{pin.label}</span>
+        <span className="text-os-muted">{pin.count}</span>
       </span>
-      <Chevron className={cn("absolute h-3 w-3 text-muted-foreground", EDGE_CHEVRON_CLASS[pin.side])} aria-hidden />
     </button>
   );
 }

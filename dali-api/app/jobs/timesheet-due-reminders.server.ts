@@ -5,6 +5,7 @@
 // and notify()'s dedupKey for "once per period".
 
 import { prisma } from "~/lib/db.server";
+import { NOT_STAFF_WHERE } from "~/lib/prisma-shapes";
 import { notify } from "~/lib/notify.server";
 import { currentTerm } from "~/lib/roles";
 import { shouldRunDigest } from "~/lib/notification-digest.server";
@@ -32,7 +33,7 @@ export async function paidRoleUserIds(): Promise<string[]> {
           distinct: ["userId"],
         }),
         prisma.coreAssignment.findMany({
-          where: { termId: term.id },
+          where: { termId: term.id, user: NOT_STAFF_WHERE },
           select: { userId: true },
           distinct: ["userId"],
         }),

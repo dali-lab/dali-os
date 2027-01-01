@@ -4,7 +4,7 @@
 // rendering lives here; RecordingRail / RecordStartSheet / RecordingTranscript
 // / EnhanceBar take this hook's return value as props.
 
-import { BEFORE_ENHANCE_LABEL } from "~/collab/version-labels";
+import { signalAiEdit } from "~/components/doc/ai-edit-signal";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
@@ -1200,14 +1200,6 @@ export function useMeetingRecording({
       const notes = json as StoredEnhanceNotes;
       setEnhanceNotes(notes);
 
-      await fetch("/api/collab/versions", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: documentName, label: BEFORE_ENHANCE_LABEL }),
-      }).catch(() => null);
-      if (!live()) return;
-
       const lockRes = await fetch(`/api/meeting-recordings/${recordingId}`, {
         method: "POST",
         credentials: "include",
@@ -1227,9 +1219,11 @@ export function useMeetingRecording({
 
       const { ops, skipped } = applyEnhancePlan(notes.snapshot, state.blocks, notes.plan, { untouchedTemplate });
       const paragraphs = transcriptParagraphs(lines, speakers, roster);
+      signalAiEdit(documentName, "start", "enhance");
       const result = onApplyEnhance(ops, recordingId, paragraphs, (at) =>
         speakerFirstNameAt(lines, at, speakers, roster, speakerNames),
       );
+      signalAiEdit(documentName, result.ok ? "done" : "cancel", "enhance");
       if (!result.ok) {
         setEnhanceError("The note is still loading. Try again in a moment.");
         return;

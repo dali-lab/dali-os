@@ -101,6 +101,14 @@ export function formatDateShort(date: When, timeZone: string = APPLICATION_TZ, o
   return formatInTimeZone(d, timeZone, { month: "short", day: "numeric", ...yearPart(d, timeZone, options) });
 }
 
+/** The month and the day apart, for a date stacked in a column: "Jan" over "14". */
+export function formatDateStack(date: When, timeZone: string = APPLICATION_TZ): { month: string; day: string } {
+  return {
+    month: formatInTimeZone(date, timeZone, { month: "short" }),
+    day: formatInTimeZone(date, timeZone, { day: "numeric" }),
+  };
+}
+
 /** Whether text from a URL is a day there is, as "2026-12-27". */
 export function isRealDay(day: string): boolean {
   const d = new Date(`${day}T00:00:00Z`);
@@ -117,6 +125,11 @@ export function formatDayParam(text: string): string {
 export function formatDay(date: When, timeZone: string = APPLICATION_TZ, options: DateOptions = {}): string {
   const d = new Date(date);
   return formatInTimeZone(d, timeZone, { weekday: "short", month: "short", day: "numeric", ...yearPart(d, timeZone, options) });
+}
+
+/** "Thursday", for something that happens every week. */
+export function formatWeekday(date: When, timeZone: string = APPLICATION_TZ): string {
+  return formatInTimeZone(date, timeZone, { weekday: "long" });
 }
 
 /** "10:58 AM". */

@@ -14,7 +14,7 @@ const run = (stored: Record<string, number> = { deleteVersions: 1 }) =>
     settings: resolveJobSettings(jobByName("doc-version-prune")!, stored),
   });
 
-const add = (id: string, createdAt: string, extra: { name?: string; label?: string; authorIds?: string[] } = {}) =>
+const add = (id: string, createdAt: string, extra: { name?: string; label?: string; authorIds?: string[]; sources?: string[] } = {}) =>
   prisma.collabDocumentVersion.create({
     data: { id, name: DOC, state: new Uint8Array([1, 2, 3]), plainText: "x", authorIds: [], createdAt: new Date(createdAt), ...extra },
   });
@@ -72,7 +72,7 @@ describe("which versions are kept", () => {
     expect(await kept()).toEqual(["last", "named", "newest"]);
   });
 
-  it.each(["Before agent edit", "Before enhance"])("keeps %s for 14 days, then thins it", async (label) => {
+  it.each(["Before agent edit", "Before enhance", "Before restore"])("keeps %s for 14 days, then thins it", async (label) => {
     await add("recent-auto", "2026-12-17T14:05:00Z", { label });
     await add("recent-last", "2026-12-17T14:55:00Z");
     await add("old-auto", "2026-10-05T14:00:00Z", { label });
@@ -98,12 +98,13 @@ describe("which versions are kept", () => {
 });
 
 it("credits everyone from the deleted versions on the one that stays", async () => {
-  await add("a", "2026-12-10T14:05:00Z", { authorIds: ["u1", "u2"] });
+  await add("a", "2026-12-10T14:05:00Z", { authorIds: ["u1", "u2"], sources: ["agent"] });
   await add("b", "2026-12-10T14:10:00Z", { authorIds: [] });
-  await add("c", "2026-12-10T14:55:00Z", { authorIds: ["u2", "u3"] });
+  await add("c", "2026-12-10T14:55:00Z", { authorIds: ["u2", "u3"], sources: ["ask-ai"] });
   await run();
   const keeper = await prisma.collabDocumentVersion.findUniqueOrThrow({ where: { id: "c" } });
   expect([...keeper.authorIds].sort()).toEqual(["u1", "u2", "u3"]);
+  expect([...keeper.sources].sort()).toEqual(["agent", "ask-ai"]);
   expect(Array.from(keeper.state)).toEqual([1, 2, 3]);
 });
 

@@ -23,6 +23,7 @@ import {
   attachmentDisposition,
   getDownloadUrl,
   getObjectStream,
+  getObjectStart,
   getObjectWithMetadata,
   getUploadPost,
   headObject,
@@ -214,6 +215,23 @@ describe("getObjectStream", () => {
   it("rethrows other storage errors", async () => {
     vi.spyOn(S3Client.prototype, "send").mockRejectedValue(new Error("boom") as never);
     await expect(getObjectStream("uploads/a")).rejects.toThrow("boom");
+  });
+});
+
+describe("getObjectStart", () => {
+  it("asks for only the first bytes, and gives up rather than hang", async () => {
+    const send = vi.spyOn(S3Client.prototype, "send").mockResolvedValueOnce({ Body: { transformToByteArray: async () => new Uint8Array([7]) } } as never);
+    expect(await getObjectStart("uploads/a.csv", 1024)).toEqual(new Uint8Array([7]));
+    const [command, options] = send.mock.calls.at(-1) as unknown as [{ input: unknown }, { abortSignal: AbortSignal }];
+    expect(command.input).toMatchObject({ Key: "uploads/a.csv", Range: "bytes=0-1023" });
+    expect(options.abortSignal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("reads an empty object as no bytes, and passes other errors on", async () => {
+    const send = vi.spyOn(S3Client.prototype, "send").mockRejectedValueOnce(Object.assign(new Error("range"), { name: "InvalidRange" }) as never);
+    expect(await getObjectStart("uploads/a.csv", 1024)).toHaveLength(0);
+    send.mockRejectedValueOnce(new Error("boom") as never);
+    await expect(getObjectStart("uploads/a.csv", 1024)).rejects.toThrow("boom");
   });
 });
 

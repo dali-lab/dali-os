@@ -159,7 +159,7 @@ describe("ended usages", () => {
     });
     expect(mockPrisma.applicationCycle.findMany).toHaveBeenCalledWith({
       where: { applicationFormId: "f1" },
-      select: { id: true, name: true, statusUpdates: { orderBy: { createdAt: "desc" }, take: 1, select: { newStatus: true } } },
+      select: { id: true, applicationFormId: true, name: true, statusUpdates: { orderBy: { createdAt: "desc" }, take: 1, select: { newStatus: true } } },
     });
   });
 

@@ -21,6 +21,7 @@ import {
   defaultStyleSpecs,
 } from "@blocknote/core";
 import { ServerBlockNoteEditor } from "@blocknote/server-util";
+import { getDocument } from "@blocknote/server-util/dom";
 import { withMultiColumn } from "@blocknote/xl-multi-column";
 import { randomUUID } from "node:crypto";
 import { createElement } from "react";
@@ -259,22 +260,46 @@ const buildServerSchema = (media: { markdown?: boolean }) => withMultiColumn(Blo
 export const serverSchema = buildServerSchema({});
 
 // ---------------------------------------------------------------------------
-// Singleton editor + a serialization lock. The async conversions install a
-// jsdom window on globalThis for their duration (_withJSDOM); two interleaved
-// conversions would tear each other's globals down, so they queue.
+// server-util leaves its window and document on globalThis, which would make
+// server rendering think it is in a browser. Each conversion puts them there
+// itself and takes them away again, so conversions run one at a time.
+
+let serverDocument: Document | null = null;
+
+function conversionDocument(): Document {
+  if (!serverDocument) {
+    serverDocument = getDocument();
+    // BlockNote's toggle blocks read localStorage, which throws on jsdom's opaque origin.
+    Object.defineProperty(serverDocument.defaultView, "localStorage", {
+      value: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    });
+  }
+  return serverDocument;
+}
+
+async function withServerDom<T>(fn: () => Promise<T>): Promise<T> {
+  const document = conversionDocument();
+  const dom = { window: document.defaultView, document };
+  const names = Object.keys(dom) as (keyof typeof dom)[];
+  const before = names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
+  for (const name of names) {
+    Object.defineProperty(globalThis, name, { value: dom[name], configurable: true, writable: true });
+  }
+  try {
+    return await fn();
+  } finally {
+    for (const [name, descriptor] of before) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete (globalThis as Record<string, unknown>)[name];
+    }
+  }
+}
 
 let editorSingleton: ServerBlockNoteEditor<any, any, any> | null = null;
 let markdownEditorSingleton: ServerBlockNoteEditor<any, any, any> | null = null;
 
 function createServerEditor(schema: unknown): ServerBlockNoteEditor<any, any, any> {
-  const editor = ServerBlockNoteEditor.create({ schema: schema as any });
-  // server-util's default jsdom has an opaque origin, where localStorage
-  // throws. BlockNote's toggle wrapper (toggle list items, toggle headings)
-  // reads localStorage during blocksToFullHTML, so any doc with a toggle
-  // failed the full-HTML render. A real origin gives it an in-memory store.
-  (editor as unknown as { jsdom: { reconfigure(o: { url: string }): void } }).jsdom
-    .reconfigure({ url: "http://localhost/" });
-  return editor;
+  return ServerBlockNoteEditor.create({ schema: schema as any }, conversionDocument());
 }
 
 export function getServerEditor(): ServerBlockNoteEditor<any, any, any> {
@@ -290,7 +315,8 @@ function getMarkdownEditor(): ServerBlockNoteEditor<any, any, any> {
 let conversionChain: Promise<unknown> = Promise.resolve();
 
 function serialized<T>(fn: () => Promise<T>): Promise<T> {
-  const next = conversionChain.then(fn, fn);
+  const run = () => withServerDom(fn);
+  const next = conversionChain.then(run, run);
   conversionChain = next.then(
     () => undefined,
     () => undefined,
@@ -365,15 +391,13 @@ export interface MarkdownOptions {
   inlineRefs?: boolean;
 }
 
-const escapeMarkdown = (text: string) => text.replace(/[\\[\]*_`<>]/g, "\\$&");
-
 function refLink(inline: DocInline): DocInline | null {
   const props = inline.props ?? {};
   const label = String(props.label ?? "");
   const link = (href: string, text: string): DocInline => ({
     type: "link",
     href,
-    content: [{ type: "text", text: escapeMarkdown(text), styles: {} }],
+    content: [{ type: "text", text, styles: {} }],
   });
   if (inline.type === "mention" && props.id) return link(`/members/${props.id}`, `@${label}`);
   if (inline.type === "pageMention" && props.pageId) return link(`/documents/${props.pageId}`, label || "Untitled");
@@ -460,7 +484,7 @@ function restoreVideos(blocks: DocBlock[]): DocBlock[] {
 }
 
 /** Write blocks into a Y.XmlFragment. REPLACE semantics: server-util diffs the
- * fragment to match the given blocks (verified against 0.52.1), so this is
+ * fragment to match the given blocks, so this is
  * safe on both fresh and already-populated fragments. Callers must run inside
  * the owning doc's transaction context where one exists. */
 export function blocksToFragment(blocks: DocBlock[], fragment: Y.XmlFragment): void {

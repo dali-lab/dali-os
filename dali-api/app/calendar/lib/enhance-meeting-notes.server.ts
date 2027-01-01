@@ -137,7 +137,7 @@ export async function enhanceMeetingNotes(ctx: EnhanceCtx, input: EnhanceInput) 
     throw new HttpError(409, "Keep or revert the current changes first");
   }
 
-  await forceSnapshot(server, rec.documentName, BEFORE_ENHANCE_LABEL, [callerId]);
+  await forceSnapshot(server, rec.documentName, BEFORE_ENHANCE_LABEL);
 
   const current = enhanceSnapshotDocBlocks(liveBlocks);
   const untouchedTemplate = isUntouchedTemplate(
@@ -173,7 +173,7 @@ export async function enhanceMeetingNotes(ctx: EnhanceCtx, input: EnhanceInput) 
     throw new HttpError(409, "stale");
   }
 
-  await replaceCollabDocContent(rec.documentName, withTranscript, callerId);
+  await replaceCollabDocContent(rec.documentName, withTranscript, callerId, "enhance");
 
   const enhancedBy =
     [ctx.user.firstName, ctx.user.lastName].filter(Boolean).join(" ") ||

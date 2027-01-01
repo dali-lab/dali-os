@@ -5,8 +5,8 @@ import { Button } from "~/components/ui/Button";
 import { Card } from "~/components/ui/Card";
 import { type LoaderData } from "~/projects/components/detail/types";
 
-function ChallengeDomain({ domainName, scope }: { domainName: string; scope: string }) {
-  const [open, setOpen] = useState(false);
+function ChallengeDomain({ domainName, scope, startsOpen = false }: { domainName: string; scope: string; startsOpen?: boolean }) {
+  const [open, setOpen] = useState(startsOpen);
 
   return (
     <div>
@@ -14,7 +14,7 @@ function ChallengeDomain({ domainName, scope }: { domainName: string; scope: str
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center gap-1.5 text-left text-base font-semibold text-foreground transition-colors hover:underline"
+        className="flex w-full items-center gap-1.5 text-left text-sm font-semibold text-foreground transition-colors hover:underline"
       >
         {open ? (
           <ChevronDown className="size-icon flex-shrink-0 text-muted-foreground" />
@@ -33,11 +33,13 @@ export function ChallengeSection({
   currentTerm,
   plannedTerms,
   domainScopeGrid,
+  openDomainIds = [],
 }: {
   className?: string;
   currentTerm: LoaderData["currentTerm"];
   plannedTerms: LoaderData["plannedTerms"];
   domainScopeGrid: LoaderData["domainScopeGrid"];
+  openDomainIds?: string[];
 }) {
   const [showFuture, setShowFuture] = useState(false);
   if (!currentTerm) return null;
@@ -74,7 +76,12 @@ export function ChallengeSection({
         {currentChallenges.length > 0 ? (
           <div className="flex flex-col gap-2">
             {currentChallenges.map((c) => (
-              <ChallengeDomain key={c.domainId} domainName={c.domainName} scope={c.scope} />
+              <ChallengeDomain
+                key={c.domainId}
+                domainName={c.domainName}
+                scope={c.scope}
+                startsOpen={currentChallenges.length === 1 || openDomainIds.includes(c.domainId)}
+              />
             ))}
           </div>
         ) : (
