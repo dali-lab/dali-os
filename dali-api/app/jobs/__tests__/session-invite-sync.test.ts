@@ -41,6 +41,10 @@ const student = (email: string) => ({
   applicant: { id: email, firstName: "S", daliEmail: null, dartmouthEmail: email, personalEmail: null, netId: null },
 });
 
+const instructor = (email: string) => ({
+  user: { id: email, firstName: "I", daliEmail: email, dartmouthEmail: null, personalEmail: null, netId: null },
+});
+
 const row = (over: Record<string, unknown> = {}, offering: Record<string, unknown> = {}) => ({
   id: "s1",
   sequence: 1,
@@ -57,6 +61,7 @@ const row = (over: Record<string, unknown> = {}, offering: Record<string, unknow
     status: "Published",
     closedOutAt: null,
     applications: [student("a@dartmouth.edu")],
+    instructors: [],
     ...offering,
   },
   ...over,
@@ -85,6 +90,21 @@ describe("session-invite-sync", () => {
     await expect(runSessionInviteSync(ctx)).rejects.toThrow(/Education sender/);
     expect(getCalendarSender).toHaveBeenCalledWith("Education");
     expect(db.educationSession.findMany).not.toHaveBeenCalled();
+  });
+
+  it("invites the instructors along with the approved students", async () => {
+    db.educationSession.findMany.mockResolvedValue([row({}, { instructors: [instructor("i@dali.dartmouth.edu")] })]);
+    await runSessionInviteSync(ctx);
+    expect(vi.mocked(createGoogleCalendarEvent).mock.calls[0][0].attendees).toEqual([
+      { email: "a@dartmouth.edu" },
+      { email: "i@dali.dartmouth.edu" },
+    ]);
+  });
+
+  it("sends no invite to instructors alone when no student is approved", async () => {
+    db.educationSession.findMany.mockResolvedValue([row({}, { applications: [], instructors: [instructor("i@dali.dartmouth.edu")] })]);
+    await runSessionInviteSync(ctx);
+    expect(createGoogleCalendarEvent).not.toHaveBeenCalled();
   });
 
   it("creates an invite as the Education sender, with guests hidden from each other, and stores it", async () => {
@@ -218,13 +238,24 @@ describe("offeringInviteStatus", () => {
     closedOutAt: null,
     sessions: [{ datetime: new Date("2027-01-13T23:30:00Z"), endsAt: new Date("2027-01-14T01:00:00Z"), inviteSignature: null }],
     applications: [student("a@dartmouth.edu"), student("b@dartmouth.edu")],
+    instructors: [],
     ...over,
   });
 
   it("counts approved students who aren't on the invites yet", async () => {
     db.educationOffering.findUnique.mockResolvedValue(offering());
-    expect(await offeringInviteStatus("o1", NOW)).toEqual({ upcoming: 1, students: 2, notInvited: 2, sendsFromHere: true });
+    expect(await offeringInviteStatus("o1", NOW)).toEqual({ upcoming: 1, people: 2, notInvited: 2, sendsFromHere: true });
     expect(db.educationOffering.findUnique.mock.calls[0][0].select.applications.where).toEqual({ status: "Approved" });
+  });
+
+  it("counts the instructors with the students", async () => {
+    db.educationOffering.findUnique.mockResolvedValue(offering({ instructors: [instructor("i@dali.dartmouth.edu")] }));
+    expect(await offeringInviteStatus("o1", NOW)).toMatchObject({ people: 3, notInvited: 3 });
+  });
+
+  it("leaves the instructors out until a student is approved", async () => {
+    db.educationOffering.findUnique.mockResolvedValue(offering({ applications: [], instructors: [instructor("i@dali.dartmouth.edu")] }));
+    expect(await offeringInviteStatus("o1", NOW)).toMatchObject({ people: 0, notInvited: 0 });
   });
 
   it("says when invites can't go out from this copy of DALI OS", async () => {

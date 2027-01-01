@@ -19,6 +19,22 @@ const LOOKBACK_MS = 24 * 3_600_000;
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const isGone = (err: unknown) => /\((404|410)\)/.test(errorMessage(err));
 
+const PERSON = { id: true, firstName: true, daliEmail: true, dartmouthEmail: true, personalEmail: true, netId: true } as const;
+
+const INVITEES = {
+  applications: { where: { status: "Approved" as const }, select: { applicant: { select: PERSON } } },
+  instructors: { select: { user: { select: PERSON } } },
+};
+
+type Person = { id: string; firstName: string; daliEmail: string | null; dartmouthEmail: string | null; personalEmail: string | null; netId: string | null };
+
+export function inviteeEmails(offering: { applications: { applicant: Person }[]; instructors: { user: Person }[] }): string[] {
+  if (offering.applications.length === 0) return [];
+  return [...offering.applications.map((a) => a.applicant), ...offering.instructors.map((i) => i.user)]
+    .map((p) => recipientEmail(p))
+    .filter((e): e is string => !!e);
+}
+
 export const invitesGoOut = () => getAppEnv() === "prod";
 
 export async function syncSessionInvites({ now, offeringId }: { now: Date; offeringId?: string }): Promise<JobResult> {
@@ -87,14 +103,7 @@ export async function syncSessionInvites({ now, offeringId }: { now: Date; offer
           title: true,
           status: true,
           closedOutAt: true,
-          applications: {
-            where: { status: "Approved" },
-            select: {
-              applicant: {
-                select: { id: true, firstName: true, daliEmail: true, dartmouthEmail: true, personalEmail: true, netId: true },
-              },
-            },
-          },
+          ...INVITEES,
         },
       },
     },
@@ -107,7 +116,7 @@ export async function syncSessionInvites({ now, offeringId }: { now: Date; offer
       session: s,
       live: s.offering.status === "Published" && s.offering.closedOutAt === null,
       offering: { title: s.offering.title, url: `${getFrontendUrl()}/education/${s.offering.id}` },
-      attendees: s.offering.applications.map((a) => recipientEmail(a.applicant)).filter((e): e is string => !!e),
+      attendees: inviteeEmails(s.offering),
       now,
     });
     if (plan.kind === "skip") continue;
@@ -171,15 +180,9 @@ export async function offeringInviteStatus(offeringId: string, now: Date): Promi
       status: true,
       closedOutAt: true,
       sessions: { select: { datetime: true, endsAt: true, inviteSignature: true } },
-      applications: {
-        where: { status: "Approved" },
-        select: {
-          applicant: { select: { id: true, firstName: true, daliEmail: true, dartmouthEmail: true, personalEmail: true, netId: true } },
-        },
-      },
+      ...INVITEES,
     },
   });
   if (!offering || offering.status !== "Published" || offering.closedOutAt) return null;
-  const students = offering.applications.map((a) => recipientEmail(a.applicant)).filter((e): e is string => !!e);
-  return { ...inviteStatus(offering.sessions, students, now), sendsFromHere: invitesGoOut() };
+  return { ...inviteStatus(offering.sessions, inviteeEmails(offering), now), sendsFromHere: invitesGoOut() };
 }

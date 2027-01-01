@@ -102,19 +102,19 @@ describe("inviteStatus", () => {
       sent(["a@x.edu", "b@x.edu"]),
       sent(["a@x.edu"], { datetime: new Date("2027-01-20T23:30:00Z"), endsAt: new Date("2027-01-21T01:00:00Z") }),
     ];
-    expect(inviteStatus(sessions, ["a@x.edu", "b@x.edu", "c@x.edu"], NOW)).toEqual({ upcoming: 2, students: 3, notInvited: 2 });
+    expect(inviteStatus(sessions, ["a@x.edu", "b@x.edu", "c@x.edu"], NOW)).toEqual({ upcoming: 2, people: 3, notInvited: 2 });
   });
 
   it("matches emails without regard to case or spaces, and counts each student once", () => {
-    expect(inviteStatus([sent(["a@x.edu"])], [" A@x.edu ", "a@x.edu"], NOW)).toEqual({ upcoming: 1, students: 1, notInvited: 0 });
+    expect(inviteStatus([sent(["a@x.edu"])], [" A@x.edu ", "a@x.edu"], NOW)).toEqual({ upcoming: 1, people: 1, notInvited: 0 });
   });
 
   it("ignores sessions that are over", () => {
     const past = session({ datetime: new Date("2027-01-01T23:30:00Z"), endsAt: new Date("2027-01-02T01:00:00Z") });
-    expect(inviteStatus([past], ["a@x.edu"], NOW)).toEqual({ upcoming: 0, students: 1, notInvited: 0 });
+    expect(inviteStatus([past], ["a@x.edu"], NOW)).toEqual({ upcoming: 0, people: 1, notInvited: 0 });
   });
 
   it("treats a session with no invite, or an unreadable one, as inviting nobody", () => {
-    expect(inviteStatus([session(), session({ inviteSignature: "old" })], ["a@x.edu"], NOW)).toEqual({ upcoming: 2, students: 1, notInvited: 1 });
+    expect(inviteStatus([session(), session({ inviteSignature: "old" })], ["a@x.edu"], NOW)).toEqual({ upcoming: 2, people: 1, notInvited: 1 });
   });
 });

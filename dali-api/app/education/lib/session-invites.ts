@@ -77,15 +77,15 @@ function invitedEmails(signature: string | null): Set<string> {
 
 export function inviteStatus(
   sessions: { datetime: Date; endsAt: Date; inviteSignature: string | null }[],
-  students: string[],
+  people: string[],
   now: Date,
-): { upcoming: number; students: number; notInvited: number } {
-  const emails = [...new Set(students.map((e) => e.trim().toLowerCase()).filter(Boolean))];
+): { upcoming: number; people: number; notInvited: number } {
+  const emails = [...new Set(people.map((e) => e.trim().toLowerCase()).filter(Boolean))];
   const upcoming = sessions.filter((s) => sessionEnd(s) > now);
   const lists = upcoming.map((s) => invitedEmails(s.inviteSignature));
   return {
     upcoming: upcoming.length,
-    students: emails.length,
+    people: emails.length,
     notInvited: emails.filter((e) => lists.some((invited) => !invited.has(e))).length,
   };
 }

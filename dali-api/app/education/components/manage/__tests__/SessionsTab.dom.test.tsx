@@ -590,13 +590,13 @@ describe("SessionsTab journey modules", () => {
 });
 
 describe("SessionsTab calendar invites", () => {
-  const status = (over: Record<string, unknown> = {}) => ({ upcoming: 2, students: 3, notInvited: 2, sendsFromHere: true, ...over });
+  const status = (over: Record<string, unknown> = {}) => ({ upcoming: 2, people: 3, notInvited: 2, sendsFromHere: true, ...over });
 
   it("shows nothing when the course isn't live or has no students", async () => {
     await mount(makeData(twoSessions, { calendarInvites: null }));
     expect(buttonByText(/Send calendar invites/)).toBeUndefined();
     act(() => root.unmount());
-    await mount(makeData(twoSessions, { calendarInvites: status({ students: 0, notInvited: 0 }) }));
+    await mount(makeData(twoSessions, { calendarInvites: status({ people: 0, notInvited: 0 }) }));
     expect(document.body.textContent).not.toContain("Calendar invites sent");
     expect(buttonByText(/Send calendar invites/)).toBeUndefined();
   });
@@ -611,7 +611,7 @@ describe("SessionsTab calendar invites", () => {
     await mount(makeData(twoSessions, { calendarInvites: status() }));
     expect(document.body.textContent).not.toContain("not invited");
     await click(buttonByText(/Send calendar invites/));
-    expect(document.body.textContent).toContain("Send calendar invites to 2 students?");
+    expect(document.body.textContent).toContain("Send calendar invites to 2 people?");
     await click(buttonByText(/^Send$/));
     expect(actionCalls).toEqual([{ intent: "send-session-invites" }]);
   });
@@ -619,7 +619,7 @@ describe("SessionsTab calendar invites", () => {
   it("sends nothing when the confirm is cancelled", async () => {
     await mount(makeData(twoSessions, { calendarInvites: status({ notInvited: 1 }) }));
     await click(buttonByText(/Send calendar invites/));
-    expect(document.body.textContent).toContain("Send calendar invites to 1 student?");
+    expect(document.body.textContent).toContain("Send calendar invites to 1 person?");
     await click(buttonByText(/^Cancel$/));
     expect(actionCalls).toEqual([]);
   });

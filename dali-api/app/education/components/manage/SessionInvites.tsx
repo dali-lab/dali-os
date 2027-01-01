@@ -4,12 +4,12 @@ import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import type { OfferingInviteStatus } from "~/education/lib/session-invite-sync.server";
 
-const students = (n: number) => (n === 1 ? "1 student" : `${n} students`);
+const people = (n: number) => (n === 1 ? "1 person" : `${n} people`);
 
 export function SessionInvites({ status }: { status: OfferingInviteStatus | null }) {
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const { confirm } = useDialog();
-  if (!status || status.upcoming === 0 || status.students === 0) return null;
+  if (!status || status.upcoming === 0 || status.people === 0) return null;
 
   const error = fetcher.state === "idle" ? fetcher.data?.error : undefined;
 
@@ -24,9 +24,9 @@ export function SessionInvites({ status }: { status: OfferingInviteStatus | null
 
   const send = async () => {
     const ok = await confirm({
-      title: `Send calendar invites to ${students(status.notInvited)}?`,
+      title: `Send calendar invites to ${people(status.notInvited)}?`,
       description:
-        "They get an invite for each upcoming session from the Education calendar. Students who already have the invites aren't sent them again.",
+        "Approved students and instructors get an invite for each upcoming session from the Education calendar. People who already have the invites aren't sent them again.",
       confirmLabel: "Send",
     });
     if (ok) fetcher.submit({ intent: "send-session-invites" }, { method: "post" });
