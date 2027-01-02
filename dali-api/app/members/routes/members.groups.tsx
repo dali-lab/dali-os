@@ -40,7 +40,7 @@ import { Plus, Trash2, ChevronRight, ChevronDown, Archive, ArchiveRestore, Exter
 import { Button } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Radio } from "~/components/ui/Radio";
-import { PersonPicker } from "~/components/ui/PersonPicker";
+import { PersonPicker, personOption } from "~/components/ui/PersonPicker";
 import {
   GROUP_KIND_ORDER,
   GROUP_KIND_LABELS,
@@ -421,7 +421,7 @@ export default function AdminConsoleGroups() {
 export function groupMemberOptions(members: MemberCardData[]) {
   return members
     .filter((m) => m.isCurrentMember)
-    .map((m) => ({ value: m.id, label: memberLabel(m), description: m.daliEmail ?? undefined }));
+    .map((m) => personOption({ id: m.id, name: memberLabel(m), photoUrl: m.photoUrl, secondary: m.daliEmail }));
 }
 
 function CreateGroupForm({

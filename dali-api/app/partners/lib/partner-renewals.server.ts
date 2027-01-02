@@ -1,3 +1,4 @@
+import { resolvePhotoUrl } from "~/lib/photo";
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, SYSTEM, withEvents, type EventTx } from "~/lib/events/emit.server";
 import type { MaintenancePlan } from "~/generated/prisma/enums";
@@ -40,7 +41,7 @@ export async function loadRenewalCards(
       projectTerms: {
         select: {
           termId: true,
-          pi: { select: { id: true, firstName: true, lastName: true, daliEmail: true } },
+          pi: { select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true } },
         },
       },
       partners: {
@@ -94,7 +95,7 @@ export async function loadRenewalCards(
     return [...merged.values()];
   };
 
-  const cards = projects.map((p): RenewalCardModel => {
+  const cards = await Promise.all(projects.map(async (p): Promise<RenewalCardModel> => {
     const mine = statuses.filter((s) => s.projectId === p.id);
     const rows = mine
       .map((s) => ({ s, t: termById.get(s.termId) }))
@@ -130,6 +131,7 @@ export async function loadRenewalCards(
       termCount: p.projectTerms.length,
       piUserId: pi?.id ?? null,
       piName: pi ? personName(pi) : null,
+      piPhotoUrl: await resolvePhotoUrl(pi?.photoUrl),
       column: verdict.column,
       fromTermCode: verdict.fromTermCode,
       nextStep: detail?.nextStep ?? null,
@@ -143,7 +145,7 @@ export async function loadRenewalCards(
         ? { plan: plan.plan, feeCents: plan.feeCents, startTermCode: plan.startTerm?.code ?? null }
         : null,
     };
-  });
+  }));
   return { decisionTerm, cards };
 }
 

@@ -28,6 +28,7 @@ const card = (o: Partial<RenewalCardModel>): RenewalCardModel => ({
   maintenance: null,
   piUserId: null,
   piName: null,
+  piPhotoUrl: null,
   projectId: "p",
   name: "Alpha",
   iconEmoji: null,

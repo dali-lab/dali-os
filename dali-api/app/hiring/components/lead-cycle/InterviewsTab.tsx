@@ -1,3 +1,4 @@
+import { personOption } from "~/components/ui/PersonPicker";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDateShort, formatSessionWhen } from "~/lib/display";
 import { SaveBar } from "~/components/ui/SaveBar";
@@ -344,6 +345,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                             return {
                               id: i.id as string,
                               name: im?.firstName && im?.lastName ? `${im.firstName} ${im.lastName}` : im?.daliEmail ?? i.id,
+                              photoUrl: im?.photoUrl ?? null,
                               availability: (interview.availability[i.userId] ?? 'no-calendar') as InterviewerAvailability,
                             }
                           })
@@ -365,9 +367,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                                 disabled={!anyAssignable}
                                 ariaLabel={`Reassign ${a.role === 'InDomain' ? 'in-domain' : 'cross-domain'} interviewer`}
                                 options={candidates.map((c): SelectOption => ({
-                                  value: c.id,
-                                  label: c.name,
-                                  description: AVAILABILITY_NOTE[c.availability],
+                                  ...personOption({ id: c.id, name: c.name, photoUrl: c.photoUrl, secondary: AVAILABILITY_NOTE[c.availability] }),
                                   disabled: c.availability === 'booked',
                                 }))}
                                 size="sm"

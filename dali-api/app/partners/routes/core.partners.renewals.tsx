@@ -1,3 +1,4 @@
+import { personOption } from "~/components/ui/PersonPicker";
 import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
 import { useMemo } from "react";
 import { UserRound } from "lucide-react";
@@ -85,7 +86,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       decisionTerm: null as TermRef | null,
       cards: [] as RenewalCardModel[],
       domains: [] as { id: string; name: string }[],
-      coreMembers: [] as { userId: string; name: string; photoUrl?: string | null }[],
+      coreMembers: [] as { userId: string; name: string; photoUrl: string | null }[],
       maintenancePrices,
     };
   }
@@ -193,9 +194,17 @@ export default function PartnersRenewals() {
             icon: UserRound,
             values: pis,
             options: [
-              ...[...new Map(cards.flatMap((c) => (c.piUserId ? [[c.piUserId, c.piName ?? "Unknown"] as const] : [])))]
-                .map(([value, label]) => ({ value, label }))
-                .sort((a, b) => a.label.localeCompare(b.label)),
+              ...[
+                ...new Map(
+                  cards.flatMap((c) =>
+                    c.piUserId
+                      ? [[c.piUserId, { id: c.piUserId, name: c.piName ?? "Unknown", photoUrl: c.piPhotoUrl }] as const]
+                      : [],
+                  ),
+                ).values(),
+              ]
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map(personOption),
               { value: NO_PI, label: "No PI" },
             ],
             onChange: (next) => setPiParam(next.join(",")),

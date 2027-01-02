@@ -41,7 +41,7 @@ export function DomainRosterCard({
   domains: { id: string; name: string }[];
   people: RosterPerson[];
   /** Everyone who can be added (current lab members). */
-  members: { id: string; name: string }[];
+  members: { id: string; name: string; photoUrl: string | null }[];
   onAdd: (userId: string, domainId: string) => void;
   onRemove: (person: RosterPerson) => void;
   /** Offer "Add all mentors" (Students cycles, where domains have mentors). */
@@ -119,7 +119,7 @@ export function DomainRosterCard({
           placeholder="Add person"
           noMatchesLabel={candidates.length === 0 ? `Everyone is on ${domainName}` : "No matches"}
           onChange={(userId) => userId && onAdd(userId, selected)}
-          people={candidates.map((m) => ({ id: m.id, name: m.name }))}
+          people={candidates}
           className="w-full"
         />
       </div>

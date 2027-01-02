@@ -92,6 +92,13 @@ describe("DriveFilters", () => {
     expect(h.onTagsChange).not.toHaveBeenCalled();
   });
 
+  it("keeps the icon each type was given", async () => {
+    await mount({ typeOptions: [{ value: "doc", label: "Documents", icon: createElement("i", { "data-icon": "doc" }) }, { value: "file", label: "Files", icon: createElement("i", { "data-icon": "file" }) }] });
+    await click(container.querySelector("button[aria-haspopup='dialog']"));
+    await click(byText("[data-column]", "Type"));
+    expect([...document.querySelectorAll("[role='option'] [data-icon]")].map((i) => i.getAttribute("data-icon"))).toEqual(["doc", "file"]);
+  });
+
   it("changes only the tags when a tag is picked", async () => {
     const h = await mount();
     await click(container.querySelector("button[aria-haspopup='dialog']"));

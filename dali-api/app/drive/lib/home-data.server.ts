@@ -7,6 +7,7 @@ import { searchPageContent } from "~/lib/doc-search.server";
 import { DRIVE_PAGE_KINDS } from "~/drive/lib/drive.server";
 import { searchDriveTitles } from "~/drive/lib/drive-search.server";
 import { loadCardPreview, loadFilePreview } from "~/drive/lib/card-preview.server";
+import { withPlaces } from "~/drive/lib/home-places.server";
 import { pageOpenHref } from "~/drive/lib/page-href";
 import { MODIFIED_DAYS, type HomeSearchRow, type HomeActivity, type HomeData, type HomeDoc, type HomeItem, type HomeItemKind, type HomeMeeting, type HomeSearchFilters } from "~/drive/lib/space-ui";
 
@@ -15,7 +16,7 @@ const upcomingMeetings = () => import("~/calendar/lib/upcoming-meetings-list.ser
 
 const MEETINGS_SHOWN = 2;
 const DOCS_PER_MEETING = 2;
-const RECENTS_SHOWN = 4;
+const RECENTS_SHOWN = 8;
 const STARRED_SHOWN = 8;
 const MEETING_WINDOW_DAYS = 14;
 
@@ -177,8 +178,9 @@ async function recentsSection(userId: string, request: Request): Promise<HomeIte
     activity: "added",
   }));
   const recents = [...pageItems, ...fileItems].sort((a, b) => b.at.localeCompare(a.at)).slice(0, RECENTS_SHOWN);
+  const placed = await withPlaces(userId, recents, { pages, files: viewableFiles }, request);
   return Promise.all(
-    recents.map(async (item) => {
+    placed.map(async (item) => {
       const page = pageTimes.get(item.id)?.page;
       const file = viewableFiles.find((f) => f.id === item.id);
       const preview = page
@@ -197,7 +199,8 @@ async function starredSection(userId: string, request: Request): Promise<HomeIte
     select: { page: { select: PAGE_ROW } },
   });
   const pages = await viewablePages(userId, rows.flatMap((r) => r.page ?? []), request);
-  return (await itemsFor(userId, pages, (p) => p.updatedAt)).slice(0, STARRED_SHOWN);
+  const items = (await itemsFor(userId, pages, (p) => p.updatedAt)).slice(0, STARRED_SHOWN);
+  return withPlaces(userId, items, { pages, files: [] }, request);
 }
 
 /** Home: the viewer's next meetings with their docs, what they opened or edited last, and their stars. Personal only. */
@@ -364,7 +367,7 @@ export async function searchHome({
       return {
         id: p.id, kind: pageKind(p.kind), title: p.title, href: pageHref(p.kind, p.id), spaceLabel: space.label, spaceKey: space.key,
         at: p.updatedAt.toISOString(), ownerId: p.createdById ?? null, ownerName: p.createdById ? (ownerName.get(p.createdById) ?? null) : null,
-        snippet: snippets.get(p.id) ?? "",
+        snippet: snippets.get(p.id) ?? "", iconEmoji: p.iconEmoji ?? null, ...(p.kind === "Notebook" ? { notebook: true } : {}),
       };
     }),
     ...files.map((f) => {
@@ -377,11 +380,12 @@ export async function searchHome({
       };
     }),
   ];
-  return rows
+  const found = rows
     .filter((r) => matchesType(r, filters.type))
     .filter((r) => filters.space === "all" || r.spaceKey === filters.space)
     .filter((r) => (ownerId ? r.ownerId === ownerId : filters.owner === "all" || r.ownerId !== userId))
     .filter((r) => !since || new Date(r.at) >= since)
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, SEARCH_LIMIT);
+  return withPlaces(userId, found, { pages, files }, request);
 }

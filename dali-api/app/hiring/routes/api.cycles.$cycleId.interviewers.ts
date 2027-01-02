@@ -1,3 +1,4 @@
+import { resolvePhotoUrl } from "~/lib/photo";
 import type { Route } from "./+types/api.cycles.$cycleId.interviewers";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
@@ -31,7 +32,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const interviewers = await prisma.cycleInterviewer.findMany({
     where: { applicationCycleId: params.cycleId, interviewRoundId: roundId },
     include: {
-      user: { select: { firstName: true, lastName: true, daliEmail: true } },
+      user: { select: { firstName: true, lastName: true, daliEmail: true, photoUrl: true } },
       domain: { select: { id: true, name: true } },
     },
     orderBy: { createdAt: "asc" },
@@ -45,7 +46,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const calendars = config
     ? await interviewerCalendars(interviewers.map((i) => i.userId), config)
     : new Map();
-  const withStats = interviewers.map((i) => {
+  const withStats = await Promise.all(interviewers.map(async (i) => {
     const cal = calendars.get(i.userId)
     const blocks = cal?.available ?? [];
     const totalMs = blocks.reduce(
@@ -54,13 +55,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     );
     return {
       ...i,
+      user: { ...i.user, photoUrl: await resolvePhotoUrl(i.user.photoUrl) },
       availabilityBlocks: blocks,
       availabilityBlockCount: blocks.length,
       availabilityHours: totalMs / (1000 * 60 * 60),
       hasCalendar: cal?.hasCalendar ?? false,
       hasWorkingHours: cal?.hasWorkingHours ?? false,
     };
-  });
+  }));
 
   return Response.json(withStats);
 }

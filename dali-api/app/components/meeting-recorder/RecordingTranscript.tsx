@@ -1,3 +1,4 @@
+import { personOption } from "~/components/ui/PersonPicker";
 import { useMemo, useState } from "react";
 import { Combobox, type SelectOption } from "~/components/ui/floating";
 import { SearchInput } from "~/components/ui/SearchInput";
@@ -111,14 +112,12 @@ function SpeakerChip({ speakerKey, rec }: { speakerKey: string; rec: UseMeetingR
   }
 
   const assigned = rec.speakers[speakerKey];
-  const rosterOptions: SelectOption[] = rec.roster.map((r) => ({
-    value: r.userId,
-    label: r.name,
-    description: "In this meeting",
-  }));
+  const rosterOptions: SelectOption[] = rec.roster.map((r) =>
+    personOption({ id: r.userId, name: r.name, photoUrl: r.photoUrl ?? null, secondary: "In this meeting" }),
+  );
   const searchOptions: SelectOption[] = results
     .filter((m) => !rec.roster.some((r) => r.userId === m.id))
-    .map((m) => ({ value: m.id, label: m.name }));
+    .map((m) => personOption({ id: m.id, name: m.name, photoUrl: m.photoUrl }));
   // Merging two speakers (Fix 3): every OTHER speaker in this recording that
   // already has an assignment, so a mis-split voice can be folded into the
   // one it belongs to instead of renamed separately.

@@ -7,7 +7,7 @@ import type { RenewalRole } from "../../lib/partner-renewals";
 import { SpotsStepper } from "../SpotsStepper";
 import { fetcherError, PLANNING_ACTION } from "./SavedTextField";
 
-export type CoreMember = { userId: string; name: string; photoUrl?: string | null };
+export type CoreMember = { userId: string; name: string; photoUrl: string | null };
 export type DomainOption = { id: string; name: string };
 
 export function sameSpots(a: RenewalRole[], b: RenewalRole[]): boolean {
@@ -59,7 +59,7 @@ export function PlanBlock({
 
   const piOptions = [
     { value: "", label: "No PI" },
-    ...(pi && !coreMembers.some((m) => m.userId === pi.userId) ? [{ value: pi.userId, label: pi.name }] : []),
+    ...(pi && !coreMembers.some((m) => m.userId === pi.userId) ? [personOption({ id: pi.userId, name: pi.name, photoUrl: pi.photoUrl })] : []),
     ...coreMembers.map((m) => personOption({ id: m.userId, name: m.name, photoUrl: m.photoUrl })),
   ];
 

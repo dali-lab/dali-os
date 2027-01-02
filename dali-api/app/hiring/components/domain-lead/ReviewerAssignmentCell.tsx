@@ -1,3 +1,4 @@
+import { personOption } from "~/components/ui/PersonPicker";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState, useEffect } from "react";
 import { useRevalidator } from "react-router";
@@ -177,12 +178,11 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
             onChange={(v) => setSelectedReviewerId(v)}
             options={available.map((cr) => {
               const m = cr.user;
-              return {
-                value: cr.id as string,
-                label: m?.firstName && m?.lastName
-                  ? `${m.firstName} ${m.lastName}`
-                  : m?.daliEmail ?? cr.id,
-              };
+              return personOption({
+                id: cr.id,
+                name: m?.firstName && m?.lastName ? `${m.firstName} ${m.lastName}` : m?.daliEmail ?? cr.id,
+                photoUrl: m?.photoUrl ?? null,
+              });
             })}
             buttonClassName="rounded-full border border-border bg-card px-2.5 py-1 text-xs text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:border-os-container-hi" bare
           />

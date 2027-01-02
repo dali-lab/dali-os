@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { Select, Menu, type SelectOption } from "~/components/ui/floating";
-import { PersonPicker } from "~/components/ui/PersonPicker";
+import { PersonPicker, type PersonOption } from "~/components/ui/PersonPicker";
 import { DateField } from "~/components/ui/DateField";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
@@ -62,6 +62,7 @@ type RosterEntry = {
   userId: string;
   name: string;
   email: string | null;
+  photoUrl: string | null;
   present: boolean;
   markedAt: string | null;
   applicant: boolean;
@@ -250,6 +251,7 @@ function EventRow({
   const attendeeRows: AttendanceRow[] = roster.map((r) => ({
     userId: r.userId,
     name: r.applicant ? r.name : `${r.name} · Not an applicant yet`,
+    photoUrl: r.photoUrl,
     present: r.present,
   }));
   // Anyone can be a walk-in, not only this cycle's applicants: someone who
@@ -257,13 +259,13 @@ function EventRow({
   // the door. The cycle's own applicants are offered without typing; a search
   // across every account fills in the rest.
   const presentIds = new Set(roster.filter((r) => r.present).map((r) => r.userId));
-  const walkInOptions = new Map<string, { value: string; label: string }>();
+  const walkInOptions = new Map<string, PersonOption>();
   for (const r of roster) {
-    if (r.applicant && !r.present) walkInOptions.set(r.userId, { value: r.userId, label: r.name });
+    if (r.applicant && !r.present) walkInOptions.set(r.userId, { id: r.userId, name: r.name, photoUrl: r.photoUrl });
   }
   for (const u of searchHits ?? []) {
     if (!presentIds.has(u.id) && !walkInOptions.has(u.id)) {
-      walkInOptions.set(u.id, { value: u.id, label: u.email ? `${u.name} · ${u.email}` : u.name });
+      walkInOptions.set(u.id, { id: u.id, name: u.name, photoUrl: u.photoUrl, secondary: u.email });
     }
   }
 
@@ -381,7 +383,7 @@ function EventRow({
                     ? "Type a name to search everyone"
                     : "No one found"
               }
-              people={[...walkInOptions.values()].map((o) => ({ id: o.value, name: o.label }))}
+              people={[...walkInOptions.values()]}
               onQueryChange={setWalkInQuery}
               onChange={(userId) => {
                 if (userId) {

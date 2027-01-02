@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v?: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/groups.server", () => ({ listVisibleGroupsForUser: vi.fn() }));
 
@@ -11,7 +12,7 @@ const m = prisma as any;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.user.findMany.mockResolvedValue([{ id: "u2", firstName: "Ada", lastName: "Lovelace" }]);
+  m.user.findMany.mockResolvedValue([{ id: "u2", firstName: "Ada", lastName: "Lovelace", photoUrl: "uploads/ada" }]);
   vi.mocked(listVisibleGroupsForUser).mockResolvedValue([{ id: "g1", name: "Studio" }] as never);
 });
 
@@ -36,7 +37,7 @@ describe("loadShareOptions", () => {
       }),
     );
     expect(res).toEqual({
-      members: [{ id: "u2", label: "Ada Lovelace" }],
+      members: [{ id: "u2", label: "Ada Lovelace", photoUrl: "signed:uploads/ada" }],
       groups: [{ id: "g1", label: "Studio" }],
     });
   });

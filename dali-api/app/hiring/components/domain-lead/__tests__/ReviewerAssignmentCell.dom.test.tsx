@@ -17,7 +17,7 @@ const cycleReviewers: CycleReviewerRow[] = [
     userId: "u9",
     applicationCycleId: "c1",
     domainId: "d1",
-    user: { id: "u9", daliEmail: null, firstName: "Grace", lastName: "Hopper" },
+    user: { id: "u9", daliEmail: null, firstName: "Grace", lastName: "Hopper", photoUrl: "https://img.test/grace.png" },
   },
 ];
 
@@ -82,7 +82,9 @@ describe("ReviewerAssignmentCell", () => {
       [...container.querySelectorAll<HTMLElement>("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent)?.includes(label))!;
     await click(container.querySelector("button")!);
     await click(button("Select"));
-    await click([...document.querySelectorAll<HTMLElement>("[role=option]")].find((o) => o.textContent?.includes("Grace"))!);
+    const grace = [...document.querySelectorAll<HTMLElement>("[role=option]")].find((o) => o.textContent?.includes("Grace"))!;
+    expect(grace.querySelector("img")?.getAttribute("src")).toContain("grace.png");
+    await click(grace);
     await click([...container.querySelectorAll<HTMLElement>("button")].find((b) => ["Add", "Save"].includes(b.textContent ?? ""))!);
     expect(document.body.textContent).toContain("Couldn't reach the server.");
   });

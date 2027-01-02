@@ -20,7 +20,7 @@ import { createPartnerOrg } from "../lib/partner-org-records.server";
 import { isCore } from "~/lib/roles";
 import { createPartnerContact } from "~/partners/lib/partner-contact-records.server";
 import { classifyPartnerEmail, normalizeEmail } from "../lib/magic-link.server";
-import { Building2, CircleDot, Download, Plus, Shapes, Tag, User } from "lucide-react";
+import { Building2, CircleDot, Contact, Download, Plus, Shapes, Tag, User, type LucideIcon } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import {
@@ -198,8 +198,15 @@ function NewContactDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+const KIND_ICONS: Record<string, LucideIcon> = { Organization: Building2, Individual: User, Person: Contact };
+
+function kindIcon(kind: string) {
+  const Icon = KIND_ICONS[kind];
+  return Icon && <Icon className="size-icon shrink-0 text-muted-foreground" aria-hidden />;
+}
+
 const FILTER_COLUMNS: FilterColumn[] = [
-  { key: "kind", label: "Kind", icon: Shapes, order: DIRECTORY_KIND_OPTIONS },
+  { key: "kind", label: "Kind", icon: Shapes, order: DIRECTORY_KIND_OPTIONS, optionIcon: kindIcon },
   {
     key: "type",
     label: "Type",

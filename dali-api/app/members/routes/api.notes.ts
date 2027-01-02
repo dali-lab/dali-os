@@ -1,3 +1,4 @@
+import { resolvePhotoUrl } from "~/lib/photo";
 import type { Route } from "./+types/api.notes";
 import { userTextWhere } from "~/lib/person-search";
 import { requireAuth, isImpersonating, forbiddenWhileImpersonating } from "~/lib/auth";
@@ -108,7 +109,7 @@ export async function action({ request }: Route.ActionArgs) {
                 },
                 orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
                 take: 8,
-                select: { id: true, firstName: true, lastName: true },
+                select: { id: true, firstName: true, lastName: true, photoUrl: true },
               }),
           listVisibleGroupsForUser(me),
         ]);
@@ -116,10 +117,13 @@ export async function action({ request }: Route.ActionArgs) {
           request,
           Response.json({
             ok: true,
-            members: members.map((m) => ({
-              id: m.id,
-              label: `${m.firstName} ${m.lastName}`.trim(),
-            })),
+            members: await Promise.all(
+              members.map(async (m) => ({
+                id: m.id,
+                label: `${m.firstName} ${m.lastName}`.trim(),
+                photoUrl: await resolvePhotoUrl(m.photoUrl),
+              })),
+            ),
             groups: groups.map((g) => ({ id: g.id, label: g.name })),
           }),
         );

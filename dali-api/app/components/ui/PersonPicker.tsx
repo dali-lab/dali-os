@@ -7,10 +7,10 @@ export type PersonOption = {
   id: string;
   name: string;
   secondary?: string | null;
-  photoUrl?: string | null;
+  photoUrl: string | null;
 };
 
-export function PersonLabel({ name, photoUrl, secondary }: Omit<PersonOption, "id">) {
+export function PersonLabel({ name, photoUrl, secondary }: Omit<PersonOption, "id" | "photoUrl"> & { photoUrl: string | null | undefined }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       <Avatar name={name} photoUrl={photoUrl} size="xs" />

@@ -51,7 +51,7 @@ export function InitiativeDialog({
   onSaved,
 }: {
   initiative: OutreachInitiative | null;
-  owners: { id: string; name: string; photoUrl?: string | null }[];
+  owners: { id: string; name: string; photoUrl: string | null }[];
   onClose: () => void;
   onSaved?: (id: string) => void;
 }) {

@@ -22,7 +22,7 @@ const mount = (canEdit: boolean) =>
   renderDom(
     <MemoryRouter><ToastProvider><DialogProvider>
       <PropertyRail application={application as never} canEdit={canEdit} sections="status" domainOptions={[]} contractDocuments={[]} contract={{} as never}
-        termOptions={[{ id: "t1", code: "27W" }]} coreMembers={[{ userId: "u1", name: "Grace" }, { userId: "u2", name: "Lin" }]} onChanged={() => {}} />
+        termOptions={[{ id: "t1", code: "27W" }]} coreMembers={[{ userId: "u1", name: "Grace", photoUrl: null }, { userId: "u2", name: "Lin", photoUrl: null }]} onChanged={() => {}} />
     </DialogProvider></ToastProvider></MemoryRouter>,
   ).container;
 

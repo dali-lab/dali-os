@@ -2,6 +2,7 @@ import { Pill } from "~/components/ui/Pill";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
 import { ChevronLeft, X } from "lucide-react";
+import { Avatar } from "~/components/ui/Avatar";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { Select } from "~/components/ui/floating";
@@ -16,7 +17,7 @@ type ProjectOption = { id: string; name: string; iconEmoji?: string | null };
 // A person the flow can act on. `onBoard` decides which destinations make sense:
 // on-board members (their bid/eligibility is loaded) can be staffed onto a
 // project directly; off-board people are added to the board first.
-type Person = { userId: string; name: string; email: string | null; onBoard: boolean };
+type Person = { userId: string; name: string; email: string | null; photoUrl: string | null; onBoard: boolean };
 
 // The single "Add member" entry point for the staffing board. Replaces the old
 // trio (board-wide add, per-project "+", per-project external-mentor icon): pick
@@ -101,6 +102,7 @@ export function AddMemberFlow({
         userId: m.userId,
         name: `${m.firstName} ${m.lastName}`.trim(),
         email: m.email,
+        photoUrl: m.photoUrl ?? null,
         onBoard: true,
       }));
   }, [members, q]);
@@ -124,7 +126,7 @@ export function AddMemberFlow({
           { credentials: "include", signal: ctrl.signal },
         );
         const json = (await res.json().catch(() => ({}))) as {
-          results?: { userId: string; name: string; email: string | null }[];
+          results?: Omit<Person, "onBoard">[];
         };
         setServerResults((json.results ?? []).map((r) => ({ ...r, onBoard: false })));
       } catch (e) {
@@ -256,11 +258,14 @@ export function AddMemberFlow({
                         role="option"
                         aria-selected={false}
                         onClick={() => setSelected(p)}
-                        className="flex w-full flex-col rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted"
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted"
                       >
-                        <span className="font-medium text-foreground">{p.name}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {[p.email, p.onBoard ? "On board" : "Not on board"].filter(Boolean).join(" · ")}
+                        <Avatar name={p.name} photoUrl={p.photoUrl} size="compact" />
+                        <span className="flex min-w-0 flex-col">
+                          <span className="truncate font-medium text-foreground">{p.name}</span>
+                          <span className="truncate text-xs text-muted-foreground">
+                            {[p.email, p.onBoard ? "On board" : "Not on board"].filter(Boolean).join(" · ")}
+                          </span>
                         </span>
                       </button>
                     </li>

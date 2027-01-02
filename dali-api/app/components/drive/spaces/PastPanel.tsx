@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { CalendarDays, FolderKanban, Lock, User } from "lucide-react";
 import { ColumnFilters, useColumnFilters, type FilterColumn } from "~/projects/components/ColumnFilters";
 import { groupPastByTerm, pastMembersLabel, pastRowLine, type PastSpace } from "~/drive/lib/space-ui";
+import { driveSpaceIcon } from "~/components/drive/filter-icons";
 import { SpaceTile } from "./SpaceTile";
 import { useFetchedJson } from "./use-fetched-json";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
@@ -14,7 +15,7 @@ const OTHERS = "Others";
 
 const PAST_COLUMNS: FilterColumn[] = [
   { key: "term", label: "Term", icon: CalendarDays },
-  { key: "kind", label: "Kind", icon: FolderKanban },
+  { key: "kind", label: "Kind", icon: FolderKanban, optionIcon: (v) => driveSpaceIcon(v === "Projects" ? "projects" : "education") },
   { key: "membership", label: "Membership", icon: User, order: [MINE, OTHERS] },
 ];
 

@@ -87,8 +87,8 @@ describe("ReviewTab", () => {
 
   it("counts interviewers with free time once the window is set", () => {
     const interviewers = [
-      { id: "i1", userId: "u1", domainId: "d1", user: { firstName: "Alan", lastName: "Turing", daliEmail: null }, domain: { id: "d1", name: "Design" }, availabilityHours: 4 },
-      { id: "i2", userId: "u2", domainId: "d1", user: { firstName: "Edsger", lastName: "Dijkstra", daliEmail: null }, domain: { id: "d1", name: "Design" }, availabilityHours: 0 },
+      { id: "i1", userId: "u1", domainId: "d1", user: { firstName: "Alan", lastName: "Turing", daliEmail: null, photoUrl: null }, domain: { id: "d1", name: "Design" }, availabilityHours: 4 },
+      { id: "i2", userId: "u2", domainId: "d1", user: { firstName: "Edsger", lastName: "Dijkstra", daliEmail: null, photoUrl: null }, domain: { id: "d1", name: "Design" }, availabilityHours: 0 },
     ];
     const { container } = mount({ hasInterviews: true, interviewWindowSet: true, interviewers });
     expect(container.querySelector('[data-testid="roster-Interviewers"]')?.textContent).toContain("1 of 2 have free time on their calendar.");

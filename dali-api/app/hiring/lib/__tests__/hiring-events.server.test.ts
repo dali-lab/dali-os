@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v?: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles");
 vi.mock("~/lib/events/emit.server", async (orig) => ({
@@ -489,7 +490,7 @@ describe("getEventRoster", () => {
       },
       {
         userId: "applicant-absent",
-        user: { firstName: "Bo", lastName: "Diaz", dartmouthEmail: null, netId: "bd123" },
+        user: { firstName: "Bo", lastName: "Diaz", dartmouthEmail: null, netId: "bd123", photoUrl: "uploads/bo" },
       },
     ]);
     mockPrisma.hiringEventAttendance.findMany.mockResolvedValue([
@@ -504,7 +505,7 @@ describe("getEventRoster", () => {
 
     expect(mockPrisma.user.findMany).toHaveBeenCalledWith({
       where: { id: { in: ["walkin-1"] } },
-      select: { id: true, firstName: true, lastName: true, dartmouthEmail: true, netId: true },
+      select: { id: true, firstName: true, lastName: true, dartmouthEmail: true, netId: true, photoUrl: true },
     });
 
     const byUserId = new Map(roster.map((r) => [r.userId, r]));
@@ -517,6 +518,7 @@ describe("getEventRoster", () => {
     expect(byUserId.get("applicant-absent")).toMatchObject({
       name: "Bo Diaz",
       email: "bd123@dartmouth.edu",
+      photoUrl: "signed:uploads/bo",
       present: false,
       markedAt: null,
       applicant: true,

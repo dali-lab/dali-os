@@ -2,7 +2,7 @@ import { PageTitle } from "~/components/PageTitle";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ExternalLink, Plus, Shapes } from "lucide-react";
+import { Briefcase, Coffee, ExternalLink, Plus, Shapes } from "lucide-react";
 import type { OpportunityFeedPost, OpportunityShow } from "~/community/lib/opportunities-feed.server";
 import type { loadOpportunitiesPage } from "~/community/lib/opportunities-feed.server";
 import { OpportunityPostCard } from "~/community/components/opportunities/OpportunityPostCard";
@@ -134,8 +134,8 @@ export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
                 icon: Shapes,
                 value: data.show === "all" ? null : data.show,
                 options: [
-                  { value: "jobs", label: "Jobs", count: data.counts.jobs },
-                  { value: "chats", label: "Coffee chats", count: data.counts.chats },
+                  { value: "jobs", label: "Jobs", icon: <Briefcase className="size-icon shrink-0 text-muted-foreground" aria-hidden />, count: data.counts.jobs },
+                  { value: "chats", label: "Coffee chats", icon: <Coffee className="size-icon shrink-0 text-muted-foreground" aria-hidden />, count: data.counts.chats },
                 ],
                 onChange: (next) => setParams(next ? { show: next } : {}, { replace: true }),
               }),

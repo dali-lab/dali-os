@@ -6,6 +6,7 @@
 // build on. Request/Response objects never reach this module; routes
 // translate the `{ error, status }` results.
 
+import { resolvePhotoUrl } from "~/lib/photo";
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { isCycleAdmin } from "~/lib/roles";
@@ -311,6 +312,7 @@ export type EventRosterEntry = {
   userId: string;
   name: string;
   email: string | null;
+  photoUrl: string | null;
   present: boolean;
   markedAt: Date | null;
   applicant: boolean;
@@ -338,7 +340,7 @@ export async function getEventRoster(eventId: string): Promise<EventRosterEntry[
       where: { applicationCycleId: event.applicationCycleId },
       select: {
         userId: true,
-        user: { select: { firstName: true, lastName: true, dartmouthEmail: true, netId: true } },
+        user: { select: { firstName: true, lastName: true, dartmouthEmail: true, netId: true, photoUrl: true } },
       },
     }),
     prisma.hiringEventAttendance.findMany({
@@ -356,6 +358,7 @@ export async function getEventRoster(eventId: string): Promise<EventRosterEntry[
       userId: app.userId,
       name: `${app.user.firstName} ${app.user.lastName}`,
       email: displayEmail(app.user),
+      photoUrl: await resolvePhotoUrl(app.user.photoUrl),
       present: !!attendance,
       markedAt: attendance?.markedAt ?? null,
       applicant: true,
@@ -366,7 +369,7 @@ export async function getEventRoster(eventId: string): Promise<EventRosterEntry[
   if (walkInUserIds.length > 0) {
     const walkIns = await prisma.user.findMany({
       where: { id: { in: walkInUserIds } },
-      select: { id: true, firstName: true, lastName: true, dartmouthEmail: true, netId: true },
+      select: { id: true, firstName: true, lastName: true, dartmouthEmail: true, netId: true, photoUrl: true },
     });
     for (const user of walkIns) {
       const attendance = attendanceByUserId.get(user.id);
@@ -374,6 +377,7 @@ export async function getEventRoster(eventId: string): Promise<EventRosterEntry[
         userId: user.id,
         name: `${user.firstName} ${user.lastName}`,
         email: displayEmail(user),
+        photoUrl: await resolvePhotoUrl(user.photoUrl),
         present: true,
         markedAt: attendance?.markedAt ?? null,
         applicant: false,

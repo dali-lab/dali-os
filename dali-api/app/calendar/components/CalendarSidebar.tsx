@@ -3,6 +3,7 @@ import { Link, useRevalidator } from "react-router";
 import { Check, ChevronDown, ChevronRight, Link2, UsersRound, X } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { HuntSpot } from "~/components/activities/HuntSpot";
+import { PersonLabel } from "~/components/ui/PersonPicker";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -201,9 +202,9 @@ export function MeetWith({
                   onPick(u.id);
                   setQuery("");
                 }}
-                className="w-full truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted/60"
+                className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted/60"
               >
-                {userLabel(u)}
+                <PersonLabel name={userLabel(u)} photoUrl={u.photoUrl} />
               </button>
             ))}
           </div>

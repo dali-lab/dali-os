@@ -78,7 +78,7 @@ const MENTEE_FIELD_TIP: Partial<Record<string, string>> = {
   textField: "Types a short response.",
 };
 
-type PersonResult = { userId: string; name: string; email: string | null };
+type PersonResult = { userId: string; name: string; email: string | null; photoUrl: string | null };
 
 function SignatoryPicker({ onPick }: { onPick: (p: PersonResult) => void }) {
   const [q, setQ] = useState("");
@@ -107,7 +107,7 @@ function SignatoryPicker({ onPick }: { onPick: (p: PersonResult) => void }) {
     };
   }, [q]);
 
-  const people: PersonOption[] = results.map((r) => ({ id: r.userId, name: r.name, secondary: r.email }));
+  const people: PersonOption[] = results.map((r) => ({ id: r.userId, name: r.name, photoUrl: r.photoUrl, secondary: r.email }));
 
   return (
     <div className="w-72">

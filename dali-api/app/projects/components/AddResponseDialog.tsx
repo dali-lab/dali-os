@@ -8,7 +8,7 @@ import { PersonPicker } from "~/components/ui/PersonPicker";
 import { MemberFormFillView, type MemberFormData } from "~/forms/components/MemberFormFillView";
 import type { Slot } from "~/projects/lib/form-slots";
 
-type Person = { userId: string; name: string; email: string | null };
+type Person = { userId: string; name: string; email: string | null; photoUrl: string | null };
 
 const ENDPOINT = "/api/staffing/responses";
 
@@ -96,7 +96,7 @@ export function AddResponseDialog({
       {!person || !form ? (
         <div className="flex flex-col gap-2">
           <PersonPicker
-            people={results.map((p) => ({ id: p.userId, name: p.name, secondary: p.email }))}
+            people={results.map((p) => ({ id: p.userId, name: p.name, photoUrl: p.photoUrl, secondary: p.email }))}
             value={null}
             onChange={(id) => {
               const p = results.find((r) => r.userId === id);

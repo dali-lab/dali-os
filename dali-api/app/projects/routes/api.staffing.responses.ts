@@ -1,3 +1,4 @@
+import { resolvePhotoUrl } from "~/lib/photo";
 import type { Route } from "./+types/api.staffing.responses";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
@@ -76,20 +77,23 @@ export async function loader({ request }: Route.LoaderArgs) {
     respondedUserIds(cycleId, slot),
     prisma.user.findMany({
       where: memberSearchWhere(q),
-      select: { id: true, firstName: true, lastName: true, daliEmail: true, dartmouthEmail: true },
+      select: { id: true, firstName: true, lastName: true, daliEmail: true, dartmouthEmail: true, photoUrl: true },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
       take: 25,
     }),
   ]);
   return Response.json({
-    results: users
-      .filter((u) => !responded.has(u.id))
-      .slice(0, 10)
-      .map((u) => ({
-        userId: u.id,
-        name: `${u.firstName} ${u.lastName}`.trim(),
-        email: primaryEmail(u) ?? null,
-      })),
+    results: await Promise.all(
+      users
+        .filter((u) => !responded.has(u.id))
+        .slice(0, 10)
+        .map(async (u) => ({
+          userId: u.id,
+          name: `${u.firstName} ${u.lastName}`.trim(),
+          email: primaryEmail(u) ?? null,
+          photoUrl: await resolvePhotoUrl(u.photoUrl),
+        })),
+    ),
   });
 }
 

@@ -205,6 +205,16 @@ describe("HomePanel", () => {
     expect(await filterColumns()).toEqual(["Type", "Space", "Owner", "Modified"]);
   });
 
+  it("shows an icon beside every type and every space in Filter", async () => {
+    await mountHome(home());
+    for (const [column, count] of [["Type", 6], ["Space", 4]] as const) {
+      await openFilter(column);
+      const options = [...document.querySelectorAll("[role=option]")];
+      expect(options).toHaveLength(count);
+      for (const o of options) expect(o.querySelector(".truncate")!.previousElementSibling, o.textContent!).not.toBeNull();
+    }
+  });
+
   const type = async (label: string, value: string) => {
     const input = document.querySelector<HTMLInputElement>(`input[aria-label='${label}']`)!;
     await act(async () => {
@@ -271,7 +281,7 @@ describe("HomePanel", () => {
     let answer!: (res: Response) => void;
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
     await mount(createElement(MemoryRouter, null, createElement(HomePanel, { spaces: [], onOpen: vi.fn() })));
-    expect(q("home-loading")!.children).toHaveLength(4);
+    expect(q("home-loading")!.children).toHaveLength(8);
     const recents = [{ id: "d1", kind: "doc", title: "Plan", href: "/documents/d1", spaceLabel: "Lab", at: hoursAgo(1), preview: { type: "text", lines: [{ kind: "text", text: "Ship the map" }] } }];
     await act(async () => {
       answer(new Response(JSON.stringify({ meetings: [], recents, starred: [] })));
@@ -380,7 +390,7 @@ describe("HomePanel", () => {
       }),
     });
     await mount(createElement(MemoryRouter, null, createElement(HomePanel, { spaces: [], onOpen: vi.fn() })));
-    const icon = (id: string) => q(`home-favorite-${id}`)!.querySelector("[data-testid='home-favorite-icon']")!;
+    const icon = (id: string) => q(`home-favorite-${id}`)!.querySelector("[data-testid='home-row-icon']")!;
     expect(icon("s1").textContent).toBe("📘");
     expect(icon("s2").querySelector("svg")!.getAttribute("class")).toContain("lucide-presentation");
     expect(q("home-favorites")!.querySelector(".lucide-star")).toBeNull();

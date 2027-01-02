@@ -154,7 +154,7 @@ describe("Milestones refused changes", () => {
 
 it("lists an owner and a project that have left, so they can be taken off", async () => {
   const left = { ...item, owners: [{ id: "gone", name: "Grace Hopper" }], projects: [{ id: "old", name: "Old wiki" }] };
-  const el = await open({ ...page, selectedWeek: 5, items: [left], members: [{ id: "ada", name: "Ada" }], projects: [] });
+  const el = await open({ ...page, selectedWeek: 5, items: [left], members: [{ id: "ada", name: "Ada", photoUrl: null }], projects: [] });
   await act(async () => el.querySelector<HTMLElement>('[aria-label^="Assigned to"]')!.click());
   const options = [...document.querySelectorAll<HTMLElement>("[role=option]")];
   expect(options.map((o) => o.textContent).join("|")).toMatch(/Old wiki.*Ada.*Grace Hopper/);

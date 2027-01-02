@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v?: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     term: { findMany: vi.fn() },
@@ -30,7 +31,7 @@ const TERMS = [
   { id: "t26f", code: "26F", sortKey: 4 },
 ];
 
-const ada = { id: "u-ada", firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@example.edu" };
+const ada = { id: "u-ada", firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@example.edu", photoUrl: "uploads/ada" };
 
 function project(over: Record<string, unknown> = {}) {
   return {
@@ -545,7 +546,7 @@ describe("loadPlanningData popups for potential and backlog work", () => {
     expect(projectInfo.p1.lastTerm).toEqual({
       id: "t26w",
       code: "26W",
-      pi: { userId: "u-ada", name: "Ada Lovelace" },
+      pi: { userId: "u-ada", name: "Ada Lovelace", photoUrl: "signed:uploads/ada" },
       spots: [{ domainId: "eng", name: "Engineering", slots: 4 }],
     });
   });

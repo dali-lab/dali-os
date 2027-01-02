@@ -53,7 +53,7 @@ export type ListservData = {
   isLead: boolean;
   lead: { id: string; name: string } | null;
   fromAddress: string;
-  candidates: { id: string; name: string }[];
+  candidates: { id: string; name: string; photoUrl: string | null }[];
   submissions: ListservRow[];
   today: string;
 };

@@ -6,8 +6,8 @@ import { renderDom } from "~/test-utils/render";
 import { PersonPicker, type PersonOption } from "./PersonPicker";
 
 const people: PersonOption[] = [
-  { id: "u1", name: "Ada Lovelace", secondary: "ada@example.edu" },
-  { id: "u2", name: "Grace Hopper", secondary: "grace@example.edu" },
+  { id: "u1", name: "Ada Lovelace", secondary: "ada@example.edu", photoUrl: "https://img.test/ada.png" },
+  { id: "u2", name: "Grace Hopper", secondary: "grace@example.edu", photoUrl: null },
 ];
 
 function typeInto(input: HTMLInputElement, value: string) {
@@ -51,6 +51,15 @@ describe("PersonPicker multi", () => {
     expect(container.querySelector("input[type='hidden'][name='userIds']")).toHaveProperty("value", "u1");
     click(options()[0]);
     expect(onChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it("shows a photo, or an initial without one", () => {
+    const { container } = renderDom(<Multi />);
+    click(container.querySelector("button[aria-label='People']")!);
+    const [ada, grace] = options();
+    expect(ada.querySelector("img")?.getAttribute("src")).toContain("ada.png");
+    expect(grace.querySelector("img")).toBeNull();
+    expect(grace.querySelector('[aria-label="Grace Hopper"]')?.textContent).toBe("G");
   });
 
   it("does not open when disabled", () => {

@@ -4,7 +4,7 @@ import type { OfferingOption, TaskStatus } from "~/projects/lib/task-board";
 export type TaskBoardKind = "Standard" | "CoreBoard" | "EducationBoard";
 export type TaskProjectSection = "lab" | "yours" | "all";
 export type TaskProject = { id: string; name: string; kind?: TaskBoardKind; section?: TaskProjectSection };
-export type TaskPerson = { userId: string; name: string; domainId?: string | null };
+export type TaskPerson = { userId: string; name: string; domainId?: string | null; photoUrl?: string | null };
 export type TaskEpicOption = { id: string; title: string };
 export type TaskStoryOption = { id: string; title: string; epicId: string; epicTitle: string };
 export type TaskOfferingOption = OfferingOption & { defaultDueAt: string };

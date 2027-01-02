@@ -1,3 +1,5 @@
+import { personOption } from "~/components/ui/PersonPicker";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher, useLoaderData } from "react-router";
 import { ListChecks, Plus } from "lucide-react";
@@ -57,14 +59,16 @@ export async function loader({ request }: Route.LoaderArgs) {
       select: { id: true, name: true, firstName: true, lastName: true, photoUrl: true },
     }),
   ]);
-  const warnings: Warning[] = rows.map((w) => ({
+  const warnings: Warning[] = await Promise.all(rows.map(async (w) => ({
     id: w.id,
-    member: { id: w.member.id, name: personName(w.member), photoUrl: w.member.photoUrl },
+    member: { id: w.member.id, name: personName(w.member), photoUrl: await resolvePhotoUrl(w.member.photoUrl) },
     notes: w.notes,
     occurredOn: w.occurredOn.toISOString().slice(0, 10),
     status: w.status === "resolved" ? "resolved" : "open",
-  }));
-  const members: Person[] = users.map((u) => ({ id: u.id, name: personName(u), photoUrl: u.photoUrl }));
+  })));
+  const members: Person[] = await Promise.all(
+    users.map(async (u) => ({ id: u.id, name: personName(u), photoUrl: await resolvePhotoUrl(u.photoUrl) })),
+  );
   return { warnings, members };
 }
 
@@ -347,11 +351,7 @@ function WarningModal({
     });
   };
 
-  const memberOptions = members.map((m) => ({
-    value: m.id,
-    label: m.name,
-    icon: <Avatar name={m.name} photoUrl={m.photoUrl} size="xs" />,
-  }));
+  const memberOptions = members.map(personOption);
 
   return (
     <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass()} initialFocusRef={memberRef}>

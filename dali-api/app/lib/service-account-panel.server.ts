@@ -1,3 +1,4 @@
+import { resolvePhotoUrl } from "~/lib/photo";
 import { prisma } from "~/lib/db.server";
 import { ACTIVE_LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 import { fullName } from "~/lib/display";
@@ -19,7 +20,7 @@ export type ServiceAccountRowDTO = {
 };
 
 export type ServiceAccountFormOptions = {
-  members: { id: string; name: string }[];
+  members: { id: string; name: string; photoUrl: string | null }[];
   projects: { id: string; name: string }[];
 };
 
@@ -51,10 +52,15 @@ export async function loadServiceAccountFormOptions(): Promise<ServiceAccountFor
   const [members, projects] = await Promise.all([
     prisma.user.findMany({
       where: ACTIVE_LAB_MEMBER_WHERE,
-      select: { id: true, firstName: true, lastName: true },
+      select: { id: true, firstName: true, lastName: true, photoUrl: true },
       orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
     }),
     prisma.project.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
-  return { members: members.map((m) => ({ id: m.id, name: fullName(m) })), projects };
+  return {
+    members: await Promise.all(
+      members.map(async (m) => ({ id: m.id, name: fullName(m), photoUrl: await resolvePhotoUrl(m.photoUrl) })),
+    ),
+    projects,
+  };
 }

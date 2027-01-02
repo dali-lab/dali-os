@@ -1,3 +1,4 @@
+import { PersonLabel } from "~/components/ui/PersonPicker";
 import { Notice } from "~/components/ui/Notice";
 import { useEffect, useRef, useState } from "react";
 import { Link2, Folder, User, Users, X } from "lucide-react";
@@ -196,7 +197,7 @@ export function ShareDialog({
   const [inherited, setInherited] = useState<InheritedScope | null>(null);
   const [sources, setSources] = useState<AccessSources | null>(null);
   const [query, setQuery] = useState("");
-  const [members, setMembers] = useState<Option[] | null>(null);
+  const [members, setMembers] = useState<(Option & { photoUrl: string | null })[] | null>(null);
   const [groups, setGroups] = useState<Option[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -408,8 +409,7 @@ export function ShareDialog({
                     }
                     className="w-full text-left px-2 py-1.5 text-sm rounded-md hover:bg-muted/40 disabled:opacity-50 disabled:hover:bg-transparent"
                   >
-                    {m.label}
-                    {shared && <span className="text-xs text-muted-foreground">, already added</span>}
+                    <PersonLabel name={m.label} photoUrl={m.photoUrl} secondary={shared ? "Already added" : null} />
                   </button>
                 </li>
               );

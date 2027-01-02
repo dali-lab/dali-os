@@ -5,7 +5,7 @@ import { renderDom } from "~/test-utils/render";
 import { ParticipantPicker } from "../scheduling";
 
 const users = [
-  { id: "u1", firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@example.edu" },
+  { id: "u1", firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@example.edu", photoUrl: "https://img.test/ada.png" },
   { id: "u2", firstName: "Grace", lastName: "Hopper", daliEmail: "grace@example.edu" },
 ];
 
@@ -50,6 +50,7 @@ describe("ParticipantPicker", () => {
     expect(options().map((o) => o.textContent)).toEqual([expect.stringContaining("Grace Hopper")]);
     typeInto(input, "ada@");
     expect(options()[0].textContent).toContain("ada@example.edu");
+    expect(options()[0].querySelector("img")?.getAttribute("src")).toContain("ada.png");
     act(() => {
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });

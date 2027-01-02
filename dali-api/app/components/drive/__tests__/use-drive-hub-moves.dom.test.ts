@@ -442,6 +442,14 @@ describe("useDriveHubMoves: drives that are not loaded yet", () => {
     expect(ensureScopes).not.toHaveBeenCalled();
   });
 
+  it("offers places for an item in a drive that only just loaded", async () => {
+    const inCourse = { ...lab.items[0], id: "late", parentFolderId: "course" } as DriveItem;
+    const loaded = { ...loadedEducation, items: [folder("course"), inCourse] };
+    const { result } = setup({ driveScopes: [lab, core, unloaded], getScopes: () => [lab, core, loaded] });
+    await act(async () => void result.current.requestMoveCrossDrive("education", inCourse));
+    expect(result.current.movePicker?.drives.map((d) => d.id)).toContain("lab");
+  });
+
   it("moves into a drive that only just loaded, reading it as it is now", async () => {
     const { calls, result } = setup({ driveScopes: [lab, core, unloaded], getScopes: () => [lab, core, loadedEducation] });
     await act(async () => result.current.onMoveToScope("lab", "education", [lab.items[0]], "course"));

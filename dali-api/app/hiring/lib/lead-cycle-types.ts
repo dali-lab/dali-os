@@ -104,7 +104,7 @@ export interface CycleInterviewer {
   id: string
   userId: string
   domainId: string
-  user: { firstName: string | null; lastName: string | null; daliEmail: string | null } | null
+  user: { firstName: string | null; lastName: string | null; daliEmail: string | null; photoUrl: string | null } | null
   domain: { id: string; name: string } | null
   availabilityHours?: number
   availabilityBlockCount?: number

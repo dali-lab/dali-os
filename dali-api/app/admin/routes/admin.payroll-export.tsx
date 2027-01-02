@@ -1,3 +1,5 @@
+import { PersonLabel, type PersonOption } from "~/components/ui/PersonPicker";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Notice } from "~/components/ui/Notice";
 import { Table } from "~/components/ui/Table";
@@ -48,7 +50,7 @@ import {
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 
-type AddableMember = { id: string; name: string; netId: string | null };
+type AddableMember = { id: string; name: string; netId: string | null; photoUrl: string | null };
 
 function parseCsvParam(raw: string | null): string[] {
   if (!raw) return [];
@@ -157,9 +159,16 @@ export async function loader({ request }: Route.LoaderArgs) {
         const users = await prisma.user.findMany({
           where,
           orderBy: MEMBER_LIST_ORDER_BY,
-          select: { id: true, firstName: true, lastName: true, netId: true },
+          select: { id: true, firstName: true, lastName: true, netId: true, photoUrl: true },
         });
-        return users.map((u) => ({ id: u.id, name: fullName(u), netId: u.netId }));
+        return Promise.all(
+          users.map(async (u) => ({
+            id: u.id,
+            name: fullName(u),
+            netId: u.netId,
+            photoUrl: await resolvePhotoUrl(u.photoUrl),
+          })),
+        );
       })(),
     ]);
 
@@ -281,11 +290,11 @@ function HireSetup({ data }: { data: ReturnType<typeof useLoaderData<typeof load
   }, [technigalaHires]);
 
   const hiredIds = useMemo(() => new Set(technigalaHires.map((h) => h.userId)), [technigalaHires]);
-  const addOptions = useMemo(
+  const addable = useMemo(
     () =>
       data.addableMembers
         .filter((m) => !hiredIds.has(m.id))
-        .map((m) => ({ value: m.id, label: m.netId ? `${m.name} · ${m.netId}` : m.name })),
+        .map((m): PersonOption => ({ id: m.id, name: m.name, photoUrl: m.photoUrl, secondary: m.netId })),
     [data.addableMembers, hiredIds],
   );
 
@@ -470,7 +479,7 @@ function HireSetup({ data }: { data: ReturnType<typeof useLoaderData<typeof load
               <a href={csvHref} download data-discover="false" className={buttonClasses("secondary")}>
                 <Download className="size-icon" aria-hidden /> Export CSV
               </a>
-              <TechnigalaPicker options={addOptions} onPick={addTechnigala} />
+              <TechnigalaPicker people={addable} onPick={addTechnigala} />
             </>
           }
         />
@@ -645,15 +654,15 @@ function HireSetup({ data }: { data: ReturnType<typeof useLoaderData<typeof load
 }
 
 function TechnigalaPicker({
-  options,
+  people,
   onPick,
 }: {
-  options: { value: string; label: string }[];
+  people: PersonOption[];
   onPick: (userId: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
-  const matches = q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
+  const matches = q ? people.filter((p) => `${p.name} ${p.secondary ?? ""}`.toLowerCase().includes(q)) : people;
   return (
     <Popover
       align="right"
@@ -677,21 +686,21 @@ function TechnigalaPicker({
           <ul className="max-h-72 overflow-y-auto">
             {matches.length === 0 ? (
               <li className="px-2.5 py-2 text-sm text-os-muted">
-                {options.length === 0 ? "Everyone eligible is already hired." : "No matches"}
+                {people.length === 0 ? "Everyone eligible is already hired." : "No matches"}
               </li>
             ) : (
-              matches.map((o) => (
-                <li key={o.value}>
+              matches.map((p) => (
+                <li key={p.id}>
                   <button
                     type="button"
                     onClick={() => {
-                      onPick(o.value);
+                      onPick(p.id);
                       setQuery("");
                       close();
                     }}
                     className="flex w-full rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted"
                   >
-                    {o.label}
+                    <PersonLabel {...p} />
                   </button>
                 </li>
               ))

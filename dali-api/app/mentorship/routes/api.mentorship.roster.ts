@@ -1,3 +1,4 @@
+import { resolvePhotoUrl } from "~/lib/photo";
 import type { Route } from "./+types/api.mentorship.roster";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -36,7 +37,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       userId: true,
       domainId: true,
       level: true,
-      user: { select: { firstName: true, lastName: true } },
+      user: { select: { firstName: true, lastName: true, photoUrl: true } },
     },
   });
 
@@ -47,6 +48,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     id: string;
     firstName: string;
     lastName: string;
+    photoUrl: string | null;
     domainId: string;
     level: "P1" | "P2" | "P3";
     isMentor: boolean;
@@ -63,20 +65,21 @@ export async function loader({ request }: Route.LoaderArgs) {
         select: {
           userId: true,
           domainId: true,
-          user: { select: { firstName: true, lastName: true } },
+          user: { select: { firstName: true, lastName: true, photoUrl: true } },
         },
       }),
     ]);
     overrides = new Map(overrideRows.map((r) => [r.userId, r.isMentor]));
-    externalMembers = externals.map((e) => ({
+    externalMembers = await Promise.all(externals.map(async (e) => ({
       id: e.userId,
       firstName: e.user.firstName,
       lastName: e.user.lastName,
+      photoUrl: await resolvePhotoUrl(e.user.photoUrl),
       domainId: e.domainId,
       level: "P3" as const,
       isMentor: true,
       external: true,
-    }));
+    })));
   }
 
   const domainIds = [
@@ -91,15 +94,16 @@ export async function loader({ request }: Route.LoaderArgs) {
     orderBy: { code: "asc" },
   });
 
-  const rosterMembers = assignments.map((a) => ({
+  const rosterMembers = await Promise.all(assignments.map(async (a) => ({
     id: a.userId,
     firstName: a.user.firstName,
     lastName: a.user.lastName,
+    photoUrl: await resolvePhotoUrl(a.user.photoUrl),
     domainId: a.domainId,
     level: a.level,
     isMentor: overrides.get(a.userId) ?? a.level === "P3",
     external: false,
-  }));
+  })));
 
   const members = [...rosterMembers, ...externalMembers].sort((x, y) =>
     `${x.lastName} ${x.firstName}`.localeCompare(`${y.lastName} ${y.firstName}`),

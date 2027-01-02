@@ -5,6 +5,7 @@ export type CurrentMember = {
   daliEmail: string;
   firstName?: string | null;
   lastName?: string | null;
+  photoUrl?: string | null;
 };
 
 export const CURRENT_MEMBERS_MAX_AGE_MS = 5 * 60_000;

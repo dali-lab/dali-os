@@ -1,7 +1,8 @@
+import { personOption } from "~/components/ui/PersonPicker";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { TriangleAlert } from "lucide-react";
-import { Select } from "~/components/ui/floating";
+import { Select, type SelectOption } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import {
   isMentorMember,
@@ -15,7 +16,7 @@ type Person = { id: string; firstName: string; lastName: string };
 type Pair = {
   id: string;
   manual: boolean;
-  mentor: Person;
+  mentor: Person & { photoUrl: string | null };
   mentee: Person;
   domain: { id: string; code: string; displayName: string };
 };
@@ -124,16 +125,22 @@ export function PairingReviewPanel({
     group: (typeof groups)[number],
     current: Pair | undefined,
   ) {
-    const opts = group.mentors.map((m) => ({
-      value: m.id,
-      label: `${memberName(m)}${m.external ? " (external)" : ""} · ${
-        group.load.get(m.id) ?? 0
-      }`,
-    }));
+    const opts: SelectOption[] = group.mentors.map((m) => {
+      const load = group.load.get(m.id) ?? 0;
+      const mentees = `${load} ${load === 1 ? "mentee" : "mentees"}`;
+      return personOption({
+        id: m.id,
+        name: memberName(m),
+        photoUrl: m.photoUrl,
+        secondary: m.external ? `External, ${mentees}` : mentees,
+      });
+    });
     // Keep the current mentor selectable even if they're no longer classified a
     // mentor (e.g. a role flipped after the pair was made).
     if (current && !group.mentors.some((m) => m.id === current.mentor.id)) {
-      opts.unshift({ value: current.mentor.id, label: fullName(current.mentor) });
+      opts.unshift(
+        personOption({ id: current.mentor.id, name: fullName(current.mentor), photoUrl: current.mentor.photoUrl }),
+      );
     }
     return [{ value: UNPAIRED, label: "Unpaired" }, ...opts];
   }

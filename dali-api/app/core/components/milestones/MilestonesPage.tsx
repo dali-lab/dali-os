@@ -702,7 +702,7 @@ export function ItemRow({ item, choices, send }: { item: MilestoneItem; choices:
               groups={groups}
               projects={projects}
               chosen={{
-                people: item.owners.map((o) => members.find((m) => m.id === o.id) ?? o),
+                people: item.owners.map((o) => members.find((m) => m.id === o.id) ?? { ...o, photoUrl: null }),
                 groups: item.groups,
                 projects: item.projects,
               }}

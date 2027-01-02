@@ -146,6 +146,53 @@ describe("DriveHub spaces", () => {
     expect(q("drive-space-home")!.getAttribute("aria-current")).toBe("page");
   });
 
+  describe("acting on a Home card", () => {
+    const can = { edit: true, organize: true, delete: true, share: true };
+    const card = { id: "d1", kind: "doc", title: "doc d1", href: "/documents/d1", spaceLabel: "Lab", at: "2026-01-01T00:00:00Z", place: { scope: "lab", parentFolderId: null, can, favorited: false } };
+    const empty = FETCHED["/api/drive/home"];
+    const choose = async (label: string) => {
+      await click("drive-item-actions-d1");
+      await act(async () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((r) => r.textContent === label)!.click());
+      await settle();
+      await settle();
+    };
+    const homeLoads = () => vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/drive/home").length;
+    beforeEach(() => {
+      FETCHED["/api/drive/home"] = { meetings: [], recents: [card], starred: [] };
+    });
+    afterEach(() => {
+      FETCHED["/api/drive/home"] = empty;
+      delete FETCHED["/api/drive/items"];
+    });
+
+    it("opens the move picker on the drive the item is in", async () => {
+      Element.prototype.scrollIntoView = () => {};
+      await mountHub("/drive", { ...base, spaces: SPACES });
+      await choose("Move to…");
+      expect(document.querySelector('[role="dialog"]')?.textContent).toMatch(/^Move "doc d1".*Top level of Lab/);
+    });
+
+    it("renames through Drive's own rename and loads Home again", async () => {
+      FETCHED["/api/drive/items"] = { title: "New name" };
+      await mountHub("/drive", { ...base, spaces: SPACES });
+      const before = homeLoads();
+      await choose("Rename");
+      const input = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
+      expect(input.value).toBe("doc d1");
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "New name");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => [...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].find((b) => b.textContent === "Rename")!.click());
+      await settle();
+      await settle();
+      const writes = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method && init.method !== "GET");
+      expect(writes).toHaveLength(1);
+      expect(`${writes[0][0]} ${writes[0][1]!.body}`).toMatch(/d1.*New name/);
+      expect(homeLoads()).toBeGreaterThan(before);
+    });
+  });
+
   it("shows a folder made from Home in My Drive, with its name ready to type", async () => {
     const data = { ...base, spaces: SPACES, driveScopes: [{ ...scopes[0], items: [item("folder", "f9", null, { title: "New folder" })] }, ...scopes.slice(1)] };
     FETCHED["/api/notes"] = { id: "f9" };

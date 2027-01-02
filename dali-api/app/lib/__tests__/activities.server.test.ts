@@ -27,6 +27,7 @@ const { prismaMock, resolveGroupMembers, getCoreAccessTermIds, adminEnv, mech } 
   };
 });
 
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v?: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
@@ -117,17 +118,17 @@ describe("isAssigned", () => {
 describe("resolveActivityRoster", () => {
   it("lists every lab member for an everyone audience, name-sorted", async () => {
     prismaMock.user.findMany.mockResolvedValue([
-      { id: "u1", firstName: "Ada", lastName: "Lovelace" },
-      { id: "u2", firstName: "Grace", lastName: null },
+      { id: "u1", firstName: "Ada", lastName: "Lovelace", photoUrl: "uploads/ada" },
+      { id: "u2", firstName: "Grace", lastName: null, photoUrl: null },
     ]);
     const out = await resolveActivityRoster(aud({ audienceEveryone: true }));
     expect(out).toEqual([
-      { id: "u1", name: "Ada Lovelace" },
-      { id: "u2", name: "Grace" },
+      { id: "u1", name: "Ada Lovelace", photoUrl: "signed:uploads/ada" },
+      { id: "u2", name: "Grace", photoUrl: null },
     ]);
     expect(prismaMock.user.findMany).toHaveBeenCalledWith({
       where: { daliMember: { isNot: null } },
-      select: { id: true, firstName: true, lastName: true },
+      select: { id: true, firstName: true, lastName: true, photoUrl: true },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     });
   });

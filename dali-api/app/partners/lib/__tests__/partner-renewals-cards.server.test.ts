@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v?: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     project: { findMany: vi.fn() },
@@ -18,7 +19,7 @@ const T1 = { id: "t1", code: "26W", sortKey: 2 };
 const T2 = { id: "t2", code: "26S", sortKey: 3 };
 const T3 = { id: "t3", code: "26F", sortKey: 4 };
 const ALL = [T1, T2, T3];
-const ada = { id: "u1", firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@example.edu" };
+const ada = { id: "u1", firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@example.edu", photoUrl: "uploads/ada" };
 
 function project(over: Record<string, unknown> = {}) {
   return {
@@ -52,6 +53,13 @@ describe("loadRenewalCards", () => {
       projectId: { in: ["p1"] },
       termId: { in: ["t1", "t2", "t3"] },
     });
+  });
+
+  it("carries the PI's photo for the PI picker", async () => {
+    const { cards } = await loadRenewalCards(T1, ALL);
+    expect(cards[0]).toMatchObject({ piUserId: "u1", piName: "Ada Lovelace", piPhotoUrl: "signed:uploads/ada" });
+    db.project.findMany.mockResolvedValue([project({ projectTerms: [{ termId: "t1", pi: null }] })]);
+    expect((await loadRenewalCards(T1, ALL)).cards[0].piPhotoUrl).toBeNull();
   });
 
   it("returns no cards when the picked term is the last one", async () => {

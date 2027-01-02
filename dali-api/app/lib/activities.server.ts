@@ -4,6 +4,7 @@
 // route uses getActivityForMember + the mechanic registry; the admin routes use
 // the CRUD helpers. `kind` is validated against the registry, never a DB enum.
 
+import { resolvePhotoUrl } from "~/lib/photo";
 import { prisma } from "~/lib/db.server";
 import type {
   Prisma,
@@ -144,10 +145,12 @@ export async function resolveActivityRoster(
 
   const rows = await prisma.user.findMany({
     where,
-    select: { id: true, firstName: true, lastName: true },
+    select: { id: true, firstName: true, lastName: true, photoUrl: true },
     orderBy: MEMBER_LIST_ORDER_BY,
   });
-  return rows.map((u) => ({ id: u.id, name: fullName(u) }));
+  return Promise.all(
+    rows.map(async (u) => ({ id: u.id, name: fullName(u), photoUrl: await resolvePhotoUrl(u.photoUrl) })),
+  );
 }
 
 // ─── Teams ───────────────────────────────────────────────────────────────────

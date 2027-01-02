@@ -5,7 +5,7 @@ export type MentionUser = {
   id: string;
   name: string;
   handle: string;
-  photoUrl?: string | null;
+  photoUrl: string | null;
 };
 
 export type MentionPage = {

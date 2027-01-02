@@ -70,11 +70,12 @@ export async function canManageSharing(
   page: ManagePageShape,
   userId: string,
   knownAccess?: PageAccessResult,
+  request?: Request,
 ): Promise<boolean> {
   const access =
     knownAccess?.limited !== undefined
       ? knownAccess
-      : await getPageAccess(userId, page.id, undefined, { withSources: true, includeArchived: true });
+      : await getPageAccess(userId, page.id, request, { withSources: true, includeArchived: true });
   if (access.limited) {
     const sources = access.sources ?? [];
     if (sources.some((s) => s.principal.type !== "space" && s.principal.type !== "link" && s.permission === "FullAccess")) {
@@ -85,12 +86,12 @@ export async function canManageSharing(
   switch (page.workspaceType) {
     case "Lab": {
       const { labDocAccess } = await import("~/lib/lab-documents.server");
-      const access = await labDocAccess({ id: page.id, createdById: page.createdById }, userId);
+      const access = await labDocAccess({ id: page.id, createdById: page.createdById }, userId, request);
       if (access.canManageAccess) return true;
       break;
     }
     case "Core": {
-      if (await isCore(userId)) return true;
+      if (await isCore(userId, request)) return true;
       break;
     }
     case "Member": {
@@ -100,21 +101,21 @@ export async function canManageSharing(
       break;
     }
     case "Project": {
-      if (page.workspaceId && ((await isCore(userId)) || (await isProjectMember(userId, page.workspaceId)))) {
+      if (page.workspaceId && ((await isCore(userId, request)) || (await isProjectMember(userId, page.workspaceId, request)))) {
         return true;
       }
       break;
     }
     case "EducationOffering": {
       if (page.workspaceId) {
-        if (await isCore(userId)) return true;
+        if (await isCore(userId, request)) return true;
         if (await isOfferingInstructor(userId, page.workspaceId)) return true;
       }
       break;
     }
   }
   // A FullAccess grantee can re-share, whatever the workspace.
-  return (await sharePermissionFor(page.id, userId)) === "FullAccess";
+  return (await sharePermissionFor(page.id, userId, request)) === "FullAccess";
 }
 
 export type PageShareManagerContext = {

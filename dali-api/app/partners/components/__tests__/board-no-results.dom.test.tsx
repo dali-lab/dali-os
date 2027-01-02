@@ -17,7 +17,7 @@ const card = {
   hasUnreadEmail: false, createdAt: "2026-10-01T00:00:00Z",
 } as unknown as PartnerCardModel;
 const renewal: RenewalCardModel = {
-  projectId: "p1", name: "Atlas", iconEmoji: null, orgName: null, termCount: 1, piUserId: null, piName: null, column: "undecided",
+  projectId: "p1", name: "Atlas", iconEmoji: null, orgName: null, termCount: 1, piUserId: null, piName: null, piPhotoUrl: null, column: "undecided",
   fromTermCode: null, nextStep: null, nextStepDueAt: null, lastContactAt: null, reason: null, feeCents: null, lastRoles: [],
   decidedRoles: [], maintenance: null,
 };

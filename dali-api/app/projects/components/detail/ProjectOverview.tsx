@@ -234,7 +234,7 @@ function ChangePiDialog({
   const pi = pisByTerm[termId] ?? null;
   const options = [
     { value: "", label: "No principal investigator" },
-    ...(pi && !coreMembers.some((m) => m.userId === pi.userId) ? [{ value: pi.userId, label: pi.name }] : []),
+    ...(pi && !coreMembers.some((m) => m.userId === pi.userId) ? [personOption({ id: pi.userId, name: pi.name, photoUrl: pi.photoUrl })] : []),
     ...coreMembers.map((m) => personOption({ id: m.userId, name: m.name, photoUrl: m.photoUrl })),
   ];
   return (

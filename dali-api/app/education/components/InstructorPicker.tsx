@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { PersonPicker } from "~/components/ui/PersonPicker";
 
-export type InstructorCandidate = { id: string; name: string };
+export type InstructorCandidate = { id: string; name: string; photoUrl: string | null };
 
 export function InstructorPicker({
   candidates,

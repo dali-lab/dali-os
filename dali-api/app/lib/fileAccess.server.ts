@@ -118,17 +118,23 @@ export async function canViewFile(
   return (await fileGrantLevel(userSub, file, request, place.limited, place.folderGeneral)) !== null;
 }
 
+async function fileCanFrom(place: Place, userSub: string, file: FileAccessShape, request?: Request): Promise<{ edit: boolean; share: boolean }> {
+  if (place.readOnly) return { edit: false, share: false };
+  if (place.edit) return { edit: true, share: true };
+  const [level, named] = await Promise.all([
+    fileGrantLevel(userSub, file, request, place.limited, place.folderGeneral),
+    file.id ? sharePermissionForFile(file.id, userSub, request) : null,
+  ]);
+  return { edit: level === "Edit" || level === "FullAccess", share: named === "FullAccess" };
+}
+
 /** Whether `userSub` may edit (rename/reversion/delete) the file. */
 export async function canEditFile(
   userSub: string,
   file: FileAccessShape,
   request?: Request,
 ): Promise<boolean> {
-  const place = await placeAccess(userSub, file, request);
-  if (place.readOnly) return false;
-  if (place.edit) return true;
-  const level = await fileGrantLevel(userSub, file, request, place.limited, place.folderGeneral);
-  return level === "Edit" || level === "FullAccess";
+  return (await fileCanFrom(await placeAccess(userSub, file, request), userSub, file, request)).edit;
 }
 
 /** Whether `userSub` may change the file's sharing: it can be edited through where it lives, or they hold FullAccess. */
@@ -137,31 +143,47 @@ export async function canManageFileSharing(
   file: FileAccessShape,
   request?: Request,
 ): Promise<boolean> {
-  const place = await placeAccess(userSub, file, request);
-  if (place.readOnly) return false;
-  if (place.edit) return true;
-  if (!file.id) return false;
-  return (await sharePermissionForFile(file.id, userSub, request)) === "FullAccess";
+  return (await fileCanFrom(await placeAccess(userSub, file, request), userSub, file, request)).share;
 }
 
 type FileWithPlace = FileAccessShape & { id: string };
 
-/** The files in `files` the viewer may see; the inherited check runs once per place (workspace, folder, project). */
+/** Access by place (workspace, folder, project), walked once for each place asked about. */
+function placesOnce(userSub: string, request?: Request) {
+  const byPlace = new Map<string, Promise<Place>>();
+  return (file: FileAccessShape): Promise<Place> => {
+    const key = [file.workspaceType, file.workspaceId, file.folderPageId, file.projectId].join(":");
+    let pending = byPlace.get(key);
+    if (!pending) {
+      pending = placeAccess(userSub, file, request);
+      byPlace.set(key, pending);
+    }
+    return pending;
+  };
+}
+
+/** What the viewer may do to each file, by file id. */
+export async function fileCapabilitiesBulk(
+  userSub: string,
+  files: FileWithPlace[],
+  request?: Request,
+): Promise<Map<string, { edit: boolean; share: boolean }>> {
+  const placeOf = placesOnce(userSub, request);
+  return new Map(
+    await Promise.all(files.map(async (file) => [file.id, await fileCanFrom(await placeOf(file), userSub, file, request)] as const)),
+  );
+}
+
+/** The files in `files` the viewer may see. */
 export async function filterViewableFiles<T extends FileWithPlace>(
   userSub: string,
   files: T[],
   request?: Request,
 ): Promise<T[]> {
-  const byPlace = new Map<string, Promise<Place>>();
+  const placeOf = placesOnce(userSub, request);
   const allowed = await Promise.all(
     files.map(async (file) => {
-      const key = [file.workspaceType, file.workspaceId, file.folderPageId, file.projectId].join(":");
-      let pending = byPlace.get(key);
-      if (!pending) {
-        pending = placeAccess(userSub, file, request);
-        byPlace.set(key, pending);
-      }
-      const place = await pending;
+      const place = await placeOf(file);
       return place.view || (await fileGrantLevel(userSub, file, request, place.limited, place.folderGeneral)) !== null;
     }),
   );

@@ -1,3 +1,4 @@
+import { resolvePhotoUrl } from "~/lib/photo";
 import type { Route } from "./+types/api.mentorship.pairs";
 import { prisma } from "~/lib/db.server";
 import { isLabMemberSession, requireAuth } from "~/lib/auth";
@@ -107,7 +108,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       termId: true,
       domainId: true,
       manual: true,
-      mentor: { select: { id: true, firstName: true, lastName: true } },
+      mentor: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
       mentee: { select: { id: true, firstName: true, lastName: true } },
     },
   });
@@ -136,15 +137,15 @@ export async function loader({ request }: Route.LoaderArgs) {
   return withCors(
     request,
     Response.json({
-      pairs: pairs.map((p) => ({
+      pairs: await Promise.all(pairs.map(async (p) => ({
         id: p.id,
         manual: p.manual,
-        mentor: p.mentor,
+        mentor: { ...p.mentor, photoUrl: await resolvePhotoUrl(p.mentor.photoUrl) },
         mentee: p.mentee,
         project: projectMap.get(p.projectId) ?? { id: p.projectId, name: "Unknown" },
         term: termMap.get(p.termId) ?? { id: p.termId, code: "?" },
         domain: domainMap.get(p.domainId) ?? { id: p.domainId, code: "?", displayName: "Unknown" },
-      })),
+      }))),
     }),
   );
 }

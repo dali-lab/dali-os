@@ -14,7 +14,7 @@ const onPick = vi.fn();
 const onPickGroup = vi.fn();
 
 const USERS: UserOption[] = [
-  { id: "u1", firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@example.edu" },
+  { id: "u1", firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@example.edu", photoUrl: "https://img.test/ada.png" },
   { id: "u2", firstName: "Grace", lastName: "Hopper", daliEmail: "grace@example.edu" },
 ];
 const GROUPS: GroupOption[] = [
@@ -72,7 +72,10 @@ describe("MeetWith", () => {
     await type("26f");
     expect(rows()).toEqual(["26F PMs2 members"]);
     await type("o");
-    expect(rows()).toEqual(["Core1 member", "Ada Lovelace", "Grace Hopper"]);
+    expect(rows()).toEqual(["Core1 member", "Ada Lovelace", "GGrace Hopper"]);
+    const [, ada, grace] = container.querySelectorAll("button");
+    expect(ada.querySelector("img")?.getAttribute("src")).toContain("ada.png");
+    expect(grace.querySelector("[aria-label='Grace Hopper']")?.textContent).toBe("G");
   });
 
   it("lists matches on a raised surface, so they don't print over the calendar list", async () => {

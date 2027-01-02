@@ -4,6 +4,7 @@ const db = vi.hoisted(() => ({
   mentorshipWarning: { findMany: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
   user: { findMany: vi.fn(), findUnique: vi.fn() },
 }));
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v?: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 vi.mock("../../lib/warnings.server", () => ({ requireWarningsAdmin: vi.fn() }));
 
@@ -42,21 +43,21 @@ describe("loader", () => {
         notes: "n",
         occurredOn: new Date("2026-11-02T00:00:00Z"),
         status: "resolved",
-        member: { id: "m1", name: "", firstName: "Ada", lastName: "Lovelace", photoUrl: null },
+        member: { id: "m1", name: "", firstName: "Ada", lastName: "Lovelace", photoUrl: "uploads/ada" },
       },
     ]);
-    db.user.findMany.mockResolvedValue([{ id: "m1", name: "Ada L", firstName: "Ada", lastName: "Lovelace", photoUrl: null }]);
+    db.user.findMany.mockResolvedValue([{ id: "m1", name: "Ada L", firstName: "Ada", lastName: "Lovelace", photoUrl: "uploads/ada" }]);
     const data = await loader({ request: request() } as never);
     expect(data.warnings).toEqual([
       {
         id: "w1",
-        member: { id: "m1", name: "Ada Lovelace", photoUrl: null },
+        member: { id: "m1", name: "Ada Lovelace", photoUrl: "signed:uploads/ada" },
         notes: "n",
         occurredOn: "2026-11-02",
         status: "resolved",
       },
     ]);
-    expect(data.members).toEqual([{ id: "m1", name: "Ada L", photoUrl: null }]);
+    expect(data.members).toEqual([{ id: "m1", name: "Ada L", photoUrl: "signed:uploads/ada" }]);
     expect(db.user.findMany.mock.calls[0][0].where).toEqual({ membershipStatus: "Active" });
   });
 });

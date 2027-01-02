@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v?: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), requireProjectEditAccess: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), isCore: vi.fn() }));
@@ -136,14 +137,14 @@ describe("GET /api/task-options?projectId=", () => {
     });
     mockPrisma.user = {
       findMany: vi.fn().mockResolvedValue([
-        { id: "u2", firstName: "Grace", lastName: "Park" },
+        { id: "u2", firstName: "Grace", lastName: "Park", photoUrl: "uploads/grace" },
         { id: "u1", firstName: "Ada", lastName: "Park" },
       ]),
     };
     const res = await get("?projectId=p1");
     expect((await res.json()).members).toEqual([
-      { userId: "u1", name: "Ada Park", domainId: null },
-      { userId: "u2", name: "Grace Park", domainId: null },
+      { userId: "u1", name: "Ada Park", domainId: null, photoUrl: null },
+      { userId: "u2", name: "Grace Park", domainId: null, photoUrl: "signed:uploads/grace" },
     ]);
     expect(mockPrisma.user.findMany.mock.calls[0]![0].where).toEqual({ id: { in: ["u2", "u1"] } });
     expect(resolveProjectTeam).toHaveBeenCalledWith("p1", expect.objectContaining({ request: expect.any(Request) }));
@@ -164,7 +165,7 @@ describe("GET /api/task-options?projectId=", () => {
       domainByUserId: new Map([["u1", "design"]]),
     });
     mockPrisma.user = { findMany: vi.fn().mockResolvedValue([{ id: "u1", firstName: "Ada", lastName: "Park" }]) };
-    expect((await (await get("?projectId=p1")).json()).members).toEqual([{ userId: "u1", name: "Ada Park", domainId: "design" }]);
+    expect((await (await get("?projectId=p1")).json()).members).toEqual([{ userId: "u1", name: "Ada Park", domainId: "design", photoUrl: null }]);
   });
 
   it("returns the board's defaults and who is asking", async () => {
@@ -185,7 +186,7 @@ describe("GET /api/task-options?projectId=", () => {
     vi.mocked(resolveProjectTeam).mockResolvedValue({ kind: "EducationBoard", memberIds: new Set(["u9"]), source: "education" });
     mockPrisma.user = { findMany: vi.fn().mockResolvedValue([{ id: "u9", firstName: "Grace", lastName: "Hall" }]) };
     const body = await (await get("?projectId=edu")).json();
-    expect(body.members).toEqual([{ userId: "u9", name: "Grace Hall", domainId: null }]);
+    expect(body.members).toEqual([{ userId: "u9", name: "Grace Hall", domainId: null, photoUrl: null }]);
     expect(requireProjectEditAccess).toHaveBeenCalledWith(expect.any(Request), "edu");
     expect(loadComposerBoardOptions).toHaveBeenCalledWith("edu", "EducationBoard", expect.any(Request));
   });

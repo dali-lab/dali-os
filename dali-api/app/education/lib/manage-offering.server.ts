@@ -1,3 +1,4 @@
+import { resolvePhotoUrl } from "~/lib/photo";
 import { redirect } from "react-router";
 import { redirectToLogin } from "~/lib/login-next";
 import { requireAuth } from "~/lib/auth";
@@ -93,7 +94,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
           // in the current term. Alums, future-term members, and anyone not
           // staffed this cycle should still be addable.
           where: { daliMember: { isNot: null } },
-          select: { id: true, firstName: true, lastName: true },
+          select: { id: true, firstName: true, lastName: true, photoUrl: true },
           orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
         })
       : Promise.resolve([]),
@@ -342,10 +343,13 @@ export async function loadManageOffering(request: Request, offeringId: string) {
       isDefault: t.isDefault,
     })),
     certificateBinding,
-    instructorCandidates: instructorCandidates.map((u) => ({
-      id: u.id,
-      name: `${u.firstName} ${u.lastName}`.trim(),
-    })),
+    instructorCandidates: await Promise.all(
+      instructorCandidates.map(async (u) => ({
+        id: u.id,
+        name: `${u.firstName} ${u.lastName}`.trim(),
+        photoUrl: await resolvePhotoUrl(u.photoUrl),
+      })),
+    ),
     memberInstructorIds,
     externalInstructors,
     collabToken: await getCollabToken(request),

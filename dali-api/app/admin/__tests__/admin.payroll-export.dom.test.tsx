@@ -54,8 +54,8 @@ const DATA = {
   instructorCandidates: [{ userId: "u-ins", netId: "f003", firstName: "Katherine", lastName: "Johnson", subtitle: "Intro to React" }],
   technigalaCandidates: [{ userId: "u-tech", netId: "f004", firstName: "Hedy", lastName: "Lamarr", subtitle: "Technigala" }],
   addableMembers: [
-    { id: "u-tech", name: "Hedy Lamarr", netId: "f004" },
-    { id: "u-new", name: "Mary Jackson", netId: "f005" },
+    { id: "u-tech", name: "Hedy Lamarr", netId: "f004", photoUrl: null },
+    { id: "u-new", name: "Mary Jackson", netId: "f005", photoUrl: "https://img.test/mary.png" },
   ],
   termDomains: [{ id: "d-eng", displayName: "Engineering" }],
   selectedDomainIds: [] as string[],
@@ -197,9 +197,10 @@ describe("Payroll hire setup page", () => {
   it("the Technigala picker lists only members not already hired and posts add-technigala", async () => {
     await mount();
     await click([...document.querySelectorAll("button")].find((b) => b.textContent!.trim() === "New Technigala hire")!);
-    const options = Array.from(document.querySelectorAll("ul li button")).map((b) => b.textContent);
-    expect(options).toEqual(["Mary Jackson · f005"]);
-    await click(Array.from(document.querySelectorAll("ul li button")).find((b) => b.textContent === "Mary Jackson · f005")!);
+    const options = Array.from(document.querySelectorAll("ul li button"));
+    expect(options.map((b) => b.textContent)).toEqual(["Mary Jacksonf005"]);
+    expect(options[0].querySelector("img")?.getAttribute("src")).toContain("mary.png");
+    await click(options[0]);
     expect(actionSpy).toHaveBeenCalledWith({ intent: "add-technigala", userId: "u-new", termId: "t-26s" });
   });
 

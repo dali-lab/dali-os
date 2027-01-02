@@ -34,6 +34,7 @@ export type RenewalCardModel = {
   termCount: number;
   piUserId: string | null;
   piName: string | null;
+  piPhotoUrl: string | null;
   column: RenewalColumn;
   fromTermCode: string | null;
   nextStep: string | null;

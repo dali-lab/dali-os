@@ -39,7 +39,7 @@ async function mount(canEdit = true, projectInfo: PlanningProjectInfo = info, on
     createElement(PlanningProjectModal, {
       project: { id: "p1", name: "Example", iconEmoji: null },
       info: projectInfo,
-      coreMembers: [{ userId: "c1", name: "Core Person" }],
+      coreMembers: [{ userId: "c1", name: "Core Person", photoUrl: null }],
       domains,
       currentTermId: "t26s",
       canEdit,
@@ -200,7 +200,7 @@ describe("PlanningProjectModal for an undecided renewal", () => {
     lastTerm: {
       id: "t26w",
       code: "26W",
-      pi: { userId: "c1", name: "Core Person" },
+      pi: { userId: "c1", name: "Core Person", photoUrl: null },
       spots: [{ domainId: "eng", name: "Engineering", slots: 4 }],
     },
   };

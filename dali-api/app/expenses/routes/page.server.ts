@@ -45,11 +45,14 @@ function toCategoryOption(c: Awaited<ReturnType<typeof listCategories>>[number])
   return { id: c.id, label: c.label, chartString: c.chartString, hints: c.hints, archived: c.archivedAt !== null };
 }
 
-async function namesFor(ids: string[]): Promise<Map<string, string>> {
+async function usersFor(ids: string[]) {
   const unique = [...new Set(ids)];
-  if (unique.length === 0) return new Map();
-  const users = await prisma.user.findMany({ where: { id: { in: unique } }, select: { id: true, firstName: true, lastName: true } });
-  return new Map(users.map((u) => [u.id, person(u)]));
+  if (unique.length === 0) return [];
+  return prisma.user.findMany({ where: { id: { in: unique } }, select: { id: true, firstName: true, lastName: true, photoUrl: true } });
+}
+
+async function namesFor(ids: string[]): Promise<Map<string, string>> {
+  return new Map((await usersFor(ids)).map((u) => [u.id, person(u)]));
 }
 
 async function loadExpenseParam(viewer: ExpenseViewer, id: string | null): Promise<ExpenseView | null> {
@@ -91,7 +94,8 @@ async function loadCardsTab(viewer: ExpenseViewer, params: URLSearchParams, card
           ? await listCharges(viewer, selected.id, { state: "needs_receipt" })
           : [];
     const holderIds = (await cardHolderIds(selected)).filter((id) => id !== viewer.userId);
-    const names = await namesFor([...[...rows, ...needsRows].flatMap((r) => (r.expense ? [r.expense.submitterId] : [])), ...holderIds]);
+    const users = await usersFor([...[...rows, ...needsRows].flatMap((r) => (r.expense ? [r.expense.submitterId] : [])), ...holderIds]);
+    const names = new Map(users.map((u) => [u.id, person(u)]));
     const toRow = (r: (typeof rows)[number]): ChargeRow => ({
       id: r.id,
       postedAt: r.postedAt.toISOString().slice(0, 10),
@@ -105,8 +109,13 @@ async function loadCardsTab(viewer: ExpenseViewer, params: URLSearchParams, card
     });
     charges = rows.map(toRow);
     openCharges = needsRows.map(toRow);
-    holders = holderIds
-      .map((id) => ({ id, name: names.get(id) ?? "" }))
+    holders = (
+      await Promise.all(
+        users
+          .filter((u) => holderIds.includes(u.id))
+          .map(async (u) => ({ id: u.id, name: person(u), photoUrl: await resolvePhotoUrl(u.photoUrl) })),
+      )
+    )
       .filter((h) => h.name)
       .sort((a, b) => a.name.localeCompare(b.name));
     const batch = (await latestImportBatch(selected.id)) ?? null;
@@ -123,12 +132,11 @@ async function loadCardsTab(viewer: ExpenseViewer, params: URLSearchParams, card
         listAllGroups(request),
       ])
     : [[], []];
-  const members: PersonRow[] = people.map((u) => ({ id: u.id, name: person(u) }));
-  const staff: PersonRow[] = await Promise.all(
-    people
-      .filter((u) => u.adminMembership?.isStaff)
-      .map(async (u) => ({ id: u.id, name: person(u), photoUrl: await resolvePhotoUrl(u.photoUrl) })),
+  const members: PersonRow[] = await Promise.all(
+    people.map(async (u) => ({ id: u.id, name: person(u), photoUrl: await resolvePhotoUrl(u.photoUrl) })),
   );
+  const staffIds = new Set(people.filter((u) => u.adminMembership?.isStaff).map((u) => u.id));
+  const staff = members.filter((m) => staffIds.has(m.id));
   const groups: GroupRow[] = orderGroupsForPicker(allGroups.filter((g) => !g.archived && isCardHolderGroup(g))).map((g) => ({
     id: g.id,
     name: g.name,

@@ -7,7 +7,7 @@ import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useLoaderData, useNavigate, useLocation, redirect } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/drive.hub";
-import { FileText, ClipboardList, FileSignature, Paperclip, Plus, ChevronDown, Shapes, Presentation, NotebookPen } from "lucide-react";
+import { Plus, ChevronDown } from "lucide-react";
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { loadSpacesColumn } from "~/drive/lib/space-data.server";
@@ -21,6 +21,7 @@ import { loadDriveScopeContents, loadDriveScopeList } from "~/drive/lib/drive-sc
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import type { DriveToolbar, FileDropOptions, RowActions } from "~/components/drive/DriveBrowser";
+import { driveTypeIcon } from "~/components/drive/filter-icons";
 import { DriveFilters } from "~/components/drive/DriveFilters";
 import { FolderPicker } from "~/components/drive/FolderPicker";
 import { driveShellTrail, publishDriveScopes } from "~/components/drive/drive-trail";
@@ -51,6 +52,7 @@ import { SpacesLayoutContext } from "~/components/drive/spaces/spaces-layout";
 import { SpacesFrame } from "~/components/drive/spaces/SpacesFrame";
 import type { ActiveSpace } from "~/components/drive/spaces/SpacesColumn";
 import { SpaceEnd, SpaceInfoCard, SpaceLine, spaceTitle, useSpaceFacts } from "~/components/drive/spaces/SpaceHeader";
+import { HomeMenuProvider } from "~/components/drive/spaces/home-menu";
 import { HomePanel } from "~/components/drive/spaces/HomePanel";
 import { PastPanel } from "~/components/drive/spaces/PastPanel";
 import { activeSpaceFor, describeSpace } from "~/components/drive/spaces/space-of-scope";
@@ -182,14 +184,14 @@ const TYPE_FILTERS: {
   requiresCap?: "canManageAgreements";
 }[] = [
   { value: "all", label: "All", icon: null },
-  { value: "doc", label: "Documents", icon: <FileText className="size-icon-sm" /> },
-  { value: "notebook", label: "Notebooks", icon: <NotebookPen className="size-icon-sm" /> },
-  { value: "whiteboard", label: "Whiteboards", icon: <Shapes className="size-icon-sm" /> },
-  { value: "slides", label: "Slide decks", icon: <Presentation className="size-icon-sm" /> },
-  { value: "file", label: "Files", icon: <Paperclip className="size-icon-sm" /> },
-  { value: "form", label: "Forms", icon: <ClipboardList className="size-icon-sm" /> },
-  { value: "agreement", label: "Agreements", icon: <FileSignature className="size-icon-sm" />, requiresCap: "canManageAgreements" },
-  { value: "rubric", label: "Rubrics", icon: <ClipboardList className="size-icon-sm" />, requiresCap: "canManageAgreements" },
+  { value: "doc", label: "Documents", icon: driveTypeIcon("doc") },
+  { value: "notebook", label: "Notebooks", icon: driveTypeIcon("notebook") },
+  { value: "whiteboard", label: "Whiteboards", icon: driveTypeIcon("whiteboard") },
+  { value: "slides", label: "Slide decks", icon: driveTypeIcon("slides") },
+  { value: "file", label: "Files", icon: driveTypeIcon("file") },
+  { value: "form", label: "Forms", icon: driveTypeIcon("form") },
+  { value: "agreement", label: "Agreements", icon: driveTypeIcon("agreement"), requiresCap: "canManageAgreements" },
+  { value: "rubric", label: "Rubrics", icon: driveTypeIcon("rubric"), requiresCap: "canManageAgreements" },
 ];
 
 // ── Template picker ────────────────────────────────────────────────────────────
@@ -241,7 +243,8 @@ export default function DriveHub() {
   const openCreated = useCallback((href: string) => void navigate(href), [navigate]);
   const history = useDriveHistory({ onChange: revalidate });
   useDriveHistoryKeys(history);
-  const pendingHidden = usePendingHidden(loading ? "loading" : "idle", listedScopes);
+  const [homeRefreshing, setHomeRefreshing] = useState(false);
+  const pendingHidden = usePendingHidden(loading || homeRefreshing ? "loading" : "idle", listedScopes);
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   // Search is a client-side filter over already-loaded items, so it lives in
   // local state — keeping it out of the URL avoids a loader revalidation on
@@ -676,7 +679,27 @@ export default function DriveHub() {
           <HuntSpot spot="drive-star" recheckEvent={FAVORITES_CHANGED_EVENT} />
         </div>
       )}
-      {spaces && spaceView === "home" && <HomePanel spaces={[...spaces.projects, ...spaces.courses]} onOpen={(href) => void navigate(href)} actions={toolbarActions} />}
+      {spaces && spaceView === "home" && (
+        <HomeMenuProvider
+          scopeActions={(scopeId) => (isVirtualSpace(scopeId) ? undefined : (scopeActionsMap.get(scopeId) ?? scopeActionsMap.get("mine")))}
+          ensure={ensure}
+          requestMove={requestMoveCrossDrive}
+          requestCopy={requestCopy}
+          onToggleFavorite={(item) => void onToggleFavorite(item)}
+          onChanged={() => revalidate()}
+          dialog={dialog}
+          toast={toast}
+        >
+          <HomePanel
+            spaces={[...spaces.projects, ...spaces.courses]}
+            onOpen={(href) => void navigate(href)}
+            actions={toolbarActions}
+            version={trashVersion}
+            hidden={pendingHidden.ids}
+            onRefreshing={setHomeRefreshing}
+          />
+        </HomeMenuProvider>
+      )}
       {spaces && spaceView === "past" && (
         <PastPanel onOpenSpace={(space) => void navigate(spaceHref(space.scope, space.id, { term: "all" }))} />
       )}

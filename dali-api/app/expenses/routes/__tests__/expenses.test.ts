@@ -29,6 +29,7 @@ const m = vi.hoisted(() => {
   };
 });
 
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v?: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/db.server", () => ({ prisma: m.prisma }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: m.requireAuth,
@@ -271,7 +272,7 @@ describe("loader data", () => {
   it("gives the cards tab the holders, the waiting state, the open charges and the last upload", async () => {
     m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true, ownedCardIds: [] }));
     m.prisma.user.findMany.mockImplementation(async (args: { where: { id?: unknown } }) =>
-      args.where.id ? [{ id: "h1", firstName: "Grace", lastName: "Hopper" }, { id: "u1", firstName: "Me", lastName: "Self" }, { id: "f1", firstName: "Ada", lastName: "Lovelace" }] : [],
+      args.where.id ? [{ id: "h1", firstName: "Grace", lastName: "Hopper", photoUrl: "uploads/grace" }, { id: "u1", firstName: "Me", lastName: "Self" }, { id: "f1", firstName: "Ada", lastName: "Lovelace" }] : [],
     );
     m.listAllGroups.mockResolvedValue([]);
     m.resolveGroupMembers.mockResolvedValue([]);
@@ -285,7 +286,7 @@ describe("loader data", () => {
     m.lib.latestImportBatch.mockResolvedValue({ id: "b1", count: 3, importedAt: new Date("2026-12-01T00:00:00Z") });
     const data = await review("/core/expenses?tab=cards&charges=matched");
     const tab = data.cardsTab!;
-    expect(tab.holders).toEqual([{ id: "h1", name: "Grace Hopper" }]);
+    expect(tab.holders).toEqual([{ id: "h1", name: "Grace Hopper", photoUrl: "signed:uploads/grace" }]);
     expect(tab.candidates.map((e) => e.id)).toEqual(["e9"]);
     expect(tab.openCharges.map((c) => c.id)).toEqual(["n"]);
     expect(tab.lastBatch).toEqual({ id: "b1", count: 3, importedAt: "2026-12-01T00:00:00.000Z" });

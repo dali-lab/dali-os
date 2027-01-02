@@ -4,6 +4,7 @@ const m = vi.hoisted(() => ({
   prisma: { user: { findMany: vi.fn() }, project: { findMany: vi.fn() } },
   listMyProjects: vi.fn(),
 }));
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v?: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/db.server", () => ({ prisma: m.prisma }));
 vi.mock("~/projects/lib/my-projects.server", () => ({ listMyProjects: m.listMyProjects }));
 
@@ -13,14 +14,14 @@ const viewer = (over = {}) => ({ userId: "u1", isCore: false, isStaff: false, ow
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.prisma.user.findMany.mockResolvedValue([{ id: "a", firstName: "Ada", lastName: "Lovelace" }]);
+  m.prisma.user.findMany.mockResolvedValue([{ id: "a", firstName: "Ada", lastName: "Lovelace", photoUrl: "uploads/ada" }]);
 });
 
 describe("listFilingOptions", () => {
-  it("offers current lab members by name", async () => {
+  it("offers current lab members with their photos", async () => {
     m.listMyProjects.mockResolvedValue({ projects: [] });
     const r = await listFilingOptions(viewer());
-    expect(r.people).toEqual([{ id: "a", name: "Ada Lovelace" }]);
+    expect(r.people).toEqual([{ id: "a", name: "Ada Lovelace", photoUrl: "signed:uploads/ada" }]);
     expect(m.prisma.user.findMany.mock.calls[0][0].where).toMatchObject({ daliMember: { isNot: null }, membershipStatus: "Active" });
   });
   it("offers a member only the projects they are on, without archived ones", async () => {

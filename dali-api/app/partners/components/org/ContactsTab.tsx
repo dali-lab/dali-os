@@ -1,3 +1,4 @@
+import { personOption } from "~/components/ui/PersonPicker";
 import { formatDateShort } from "~/lib/display";
 import { useState } from "react";
 import { Form, Link } from "react-router";
@@ -65,11 +66,9 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
               onChange={setAddContactId}
               ariaLabel="Add existing contact"
               placeholder="Search contacts"
-              options={addContactCandidates.map((c) => ({
-                value: c.id,
-                label: c.name || c.email || c.id,
-                description: c.email ?? undefined,
-              }))}
+              options={addContactCandidates.map((c) =>
+                personOption({ id: c.id, name: c.name || c.email || c.id, photoUrl: null, secondary: c.email }),
+              )}
               className="flex w-full"
             />
           </label>

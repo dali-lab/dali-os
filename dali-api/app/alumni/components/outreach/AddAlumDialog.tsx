@@ -26,7 +26,7 @@ export function AddAlumDialog({
 }: {
   seed: { storyId?: string | null; epicId?: string | null; ownerId?: string | null };
   fixedAlumIds?: string[];
-  ownerOptions: { id: string; name: string; photoUrl?: string | null }[];
+  ownerOptions: { id: string; name: string; photoUrl: string | null }[];
   currentUserId: string;
   onClose: () => void;
   onDone?: (result: AddAlumsResponse) => void;

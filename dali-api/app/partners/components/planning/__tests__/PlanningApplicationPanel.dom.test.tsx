@@ -21,7 +21,7 @@ async function mount(info: PlanningApplicationInfo, canEdit = true) {
       applicationId: "a1",
       info,
       canEdit,
-      coreMembers: [{ userId: "c1", name: "Core Person" }],
+      coreMembers: [{ userId: "c1", name: "Core Person", photoUrl: null }],
       domains: [
         { id: "eng", name: "Engineering" },
         { id: "des", name: "Design" },
@@ -68,7 +68,7 @@ afterEach(() => {
 
 describe("PlanningApplicationPanel", () => {
   it("leaves the summary and PI to the application window, showing the PI read-only", async () => {
-    await mount({ ...info, pi: { userId: "c1", name: "Core Person" } });
+    await mount({ ...info, pi: { userId: "c1", name: "Core Person", photoUrl: null } });
     expect(document.body.querySelector("textarea[aria-label='Application summary']")).toBeNull();
     expect(document.body.querySelector("button[aria-label='PI for Application']")).toBeNull();
     expect(document.body.textContent).toContain("Core Person");
